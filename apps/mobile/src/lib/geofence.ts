@@ -23,7 +23,7 @@ TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: { iden
 );
 
 export async function mulaiGeofence(
-  lokasi: Array<{ id: string; lat: number; lng: number; radius_m: number }>,
+  lokasi: { id: string; lat: number; lng: number; radius_m: number }[],
 ): Promise<void> {
   const { status } = await Location.requestBackgroundPermissionsAsync();
   if (status !== 'granted') {

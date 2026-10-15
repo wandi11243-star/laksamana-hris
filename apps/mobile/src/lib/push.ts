@@ -7,6 +7,7 @@ import { api } from './api';
 // Foreground presentation: show the banner, no sound (crew decide).
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
+    shouldShowAlert: true,
     shouldShowBanner: true,
     shouldShowList: true,
     shouldPlaySound: false,
