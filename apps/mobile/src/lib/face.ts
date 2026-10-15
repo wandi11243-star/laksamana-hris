@@ -1,21 +1,42 @@
-// On-device face embedding (decision A2): front camera frame -> detect+crop+align
-// -> TFLite embedding -> float descriptor. No liveness (decision A4).
-//
-// MODEL GATE (human decision required, see apps/mobile/README.md "Model wajah"):
-// no .tflite is bundled because no community MobileFaceNet weight has a clear
-// commercial license (InsightFace pretrained weights are non-commercial
-// research only). embedFace() throws until the owner picks a licensed model,
-// drops the file under assets/models/, and records source+license+SHA256.
-import { decode } from 'jpeg-js';
-import type { TfliteModel } from 'react-native-fast-tflite';
+import { Asset } from 'expo-asset';
+import { InferenceSession, Tensor } from 'onnxruntime-react-native';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { decodeJpeg, resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './pixels';
+import {
+  DESCRIPTOR_DIM,
+  assertDescriptor,
+} from './face-math';
+import {
+  YUNET_INPUT,
+  decodeAll,
+  type YunetFace,
+  type YunetOutputs,
+} from './yunet';
+import { SFACE_SIZE, estimateSimilarity, l2Normalize, warpCrop } from './sface';
 
-export const FACE_MODEL = 'mobilefacenet-v1';
-export const FACE_MODEL_ASSET = 'mobilefacenet-v1.tflite';
-export const DESCRIPTOR_DIM = 192;
+// On-device face pipeline (hris.md A2): YuNet (detection + 5 landmarks,
+// MIT) + SFace int8 (opencv_zoo, Apache-2.0) on ONNX Runtime.
+// Model id `sface-2021dec-int8`, cosine metric. No liveness (A4).
+// Single-shot per capture (memory-safe): takePhoto -> 640px JPEG ->
+// YuNet on 320x320 -> top face -> align 112x112 -> SFace 128-dim.
 
-// Server contract (docs/api/hris.md): descriptor length must be 32..1024.
-export const DESCRIPTOR_MIN = 32;
-export const DESCRIPTOR_MAX = 1024;
+// Re-exported so screens keep one import; the math itself is native-free.
+export {
+  DESCRIPTOR_DIM,
+  DESCRIPTOR_MAX,
+  DESCRIPTOR_MIN,
+  FACE_MODEL,
+  assertDescriptor,
+  cosineDistance,
+  euclideanDistance,
+} from './face-math';
+
+// Detection photo width (aspect kept). YuNet sees faces 10..300px at 320,
+// so 640px keeps small faces detectable while staying memory-safe.
+export const DETEKSI_LEBAR = 640;
+
+const YUNET_FILE = 'face_detection_yunet_2026may.onnx';
+const SFACE_FILE = 'face_recognition_sface_2021dec_int8bq.onnx';
 
 export interface FaceCapture {
   descriptor: number[];
@@ -23,100 +44,153 @@ export interface FaceCapture {
   photoBase64: string;
 }
 
-// Cosine distance; server compares with the same metric + per-model threshold.
-export function cosineDistance(a: number[], b: number[]): number {
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  if (na === 0 || nb === 0) return 1;
-  return 1 - dot / (Math.sqrt(na) * Math.sqrt(nb));
+// ---------------------------------------------------------------- sessions
+
+let yunet: InferenceSession | null = null;
+let sface: InferenceSession | null = null;
+
+async function modelPath(nama: string): Promise<string> {
+  // Bundle asset -> on-device file; ONNX Runtime opens the plain path.
+  const [{ localUri }] = await Asset.loadAsync([
+    nama === YUNET_FILE
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro bundles .onnx via require
+      ? require('../../assets/models/face_detection_yunet_2026may.onnx')
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro bundles .onnx via require
+      : require('../../assets/models/face_recognition_sface_2021dec_int8bq.onnx'),
+  ]);
+  if (!localUri) throw new Error('Aset model tidak terbaca.');
+  return localUri.replace(/^file:\/\//, '');
 }
 
-// Euclidean distance; the server supports both metrics per model
-// (`wajahAmbang.<model>.metric`). Calibration measures both.
-export function euclideanDistance(a: number[], b: number[]): number {
-  let s = 0;
-  for (let i = 0; i < a.length; i++) {
-    const d = a[i] - b[i];
-    s += d * d;
-  }
-  return Math.sqrt(s);
+async function sesiYunet(): Promise<InferenceSession> {
+  if (!yunet) yunet = await InferenceSession.create(await modelPath(YUNET_FILE));
+  return yunet;
 }
 
-// Bounding box of one detected face in source-image pixels, as returned by
-// the on-device detector (VisionCamera face-detector plugin). Used to crop
-// the aligned face before embedding.
-export interface FaceBounds {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+async function sesiSface(): Promise<InferenceSession> {
+  if (!sface) sface = await InferenceSession.create(await modelPath(SFACE_FILE));
+  return sface;
 }
 
-// Runs the TFLite model. Requires `react-native-fast-tflite` + the model
-// asset bundled under assets/models/. Throws a clear error in Expo Go
-// (custom native code needs a development build).
-//
-// MODEL GATE: the licensed .tflite file is NOT bundled yet (see README
-// "Model wajah" — no community MobileFaceNet weight is cleared for
-// commercial use). When the owner picks a model:
-//   1. put the file at assets/models/<model>.tflite,
-//   2. record source URL + license + SHA256 in apps/mobile/README.md,
-//   3. load it with loadTensorflowModel(require(...)) and pass it to
-//      runEmbedding() below.
-export async function embedFace(_croppedJpegBase64: string): Promise<number[]> {
-  throw new Error(
-    'Model wajah berlisensi belum dipilih pemilik. ' +
-      'Lihat apps/mobile/README.md bagian "Model wajah".',
-  );
+// ---------------------------------------------------------------- pipeline
+
+function tensorNchw(data: Float32Array, n: number, c: number, h: number, w: number): Tensor {
+  return new Tensor('float32', data, [n, c, h, w]);
 }
 
-export function assertDescriptor(d: number[]): void {
-  if (!Array.isArray(d) || d.length < DESCRIPTOR_MIN || d.length > DESCRIPTOR_MAX) {
-    throw new Error(`Descriptor harus float[${DESCRIPTOR_MIN}..${DESCRIPTOR_MAX}]`);
+/** Group YuNet outputs by stride: names cls/obj/bbox/kps *_8|16|32, else positional. */
+function kelompokYunet(names: readonly string[], values: Float32Array[], dims: number[][]): YunetOutputs {
+  const strides = [8, 16, 32];
+  const ambil = (prefix: string): Float32Array[] | null => {
+    const rows = strides.map((s) => {
+      const i = names.findIndex((n) => n.startsWith(prefix) && (n.endsWith(`_${s}`) || n.includes(`_${s}_`) || n === `${prefix}_${s}`));
+      return i;
+    });
+    if (rows.some((i) => i < 0)) return null;
+    return rows.map((i) => values[i]);
+  };
+  const dimsAmbil = (prefix: string): number[][] | null => {
+    const rows = strides.map((s) => {
+      const i = names.findIndex((n) => n.startsWith(prefix) && (n.endsWith(`_${s}`) || n.includes(`_${s}_`) || n === `${prefix}_${s}`));
+      return i;
+    });
+    if (rows.some((i) => i < 0)) return null;
+    return rows.map((i) => dims[i]);
+  };
+  const cls = ambil('cls');
+  const obj = ambil('obj');
+  const bbox = ambil('bbox');
+  const kps = ambil('kps');
+  const dd = dimsAmbil('cls');
+  if (cls && obj && bbox && kps && dd) {
+    return {
+      cls,
+      obj,
+      bbox,
+      kps,
+      cols: dd.map((d) => d[3]),
+      rows: dd.map((d) => d[2]),
+    };
   }
-  if (!d.every((v) => Number.isFinite(v))) {
-    throw new Error('Descriptor mengandung nilai tak hingga.');
-  }
+  // Positional fallback: [cls8,cls16,cls32,obj8,...,bbox8,...,kps8,...].
+  if (values.length < 12) throw new Error('Output YuNet tidak dikenal.');
+  const at = (k: number): Float32Array[] => [values[k], values[k + 1], values[k + 2]];
+  const dt = (k: number): number[][] => [dims[k], dims[k + 1], dims[k + 2]];
+  return {
+    cls: at(0),
+    obj: at(3),
+    bbox: at(6),
+    kps: at(9),
+    cols: dt(0).map((d) => d[3]),
+    rows: dt(0).map((d) => d[2]),
+  };
 }
 
-// Tensor I/O for react-native-fast-tflite v3 (ready for the licensed model).
-// The embedding crop is a 112x112 JPEG (see photo.ts cropWajah); it is
-// decoded with pure-JS jpeg-js, normalized, and fed to model.runSync().
-export const MODEL_INPUT = 112;
-export const MODEL_CHANNELS = 3;
-
-/** Decode a 112x112 JPEG (base64) to a normalized float tensor (HWC, RGB interleaved). */
-export function cropKeTensor(croppedJpegBase64: string): Float32Array {
-  const bytes = Uint8Array.from(atob(croppedJpegBase64), (c) => c.charCodeAt(0));
-  const img = decode(bytes, { maxMemoryUsageInMB: 64 });
-  if (img.width !== MODEL_INPUT || img.height !== MODEL_INPUT) {
-    throw new Error(`Crop wajah harus ${MODEL_INPUT}x${MODEL_INPUT}.`);
+/** Run YuNet on a 320x320 RGB image; coordinates come back in 320-space. */
+export async function deteksiWajah(foto320: RgbImage): Promise<YunetFace[]> {
+  const sesi = await sesiYunet();
+  const inputName = sesi.inputNames[0];
+  const feeds: Record<string, Tensor> = {
+    [inputName]: tensorNchw(toBgrNchw(foto320), 1, 3, YUNET_INPUT, YUNET_INPUT),
+  };
+  const hasil = await sesi.run(feeds);
+  const names = sesi.outputNames;
+  const values: Float32Array[] = [];
+  const dims: number[][] = [];
+  for (const n of names) {
+    const t = hasil[n] as Tensor;
+    values.push(Float32Array.from(t.data as Float32Array));
+    dims.push([...(t.dims as number[])]);
   }
-  const out = new Float32Array(MODEL_INPUT * MODEL_INPUT * MODEL_CHANNELS);
-  const px = img.data;
-  for (let i = 0; i < MODEL_INPUT * MODEL_INPUT; i++) {
-    // ArcFace/MobileFaceNet standard: (x - 127.5) / 128. The final values
-    // must follow the chosen model's card (README "Model wajah").
-    out[i * 3] = (px[i * 4] - 127.5) / 128;
-    out[i * 3 + 1] = (px[i * 4 + 1] - 127.5) / 128;
-    out[i * 3 + 2] = (px[i * 4 + 2] - 127.5) / 128;
-  }
-  return out;
+  return decodeAll(kelompokYunet(names, values, dims));
 }
 
-/** Run one embedding. Input/output buffers follow the model's card. */
-export function runEmbedding(model: TfliteModel, input: Float32Array): number[] {
-  const view = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
-  const copy = new ArrayBuffer(view.byteLength);
-  new Uint8Array(copy).set(view);
-  const [out] = model.runSync([copy]);
-  const descriptor = Array.from(new Float32Array(out));
+/** Align one face (320-space landmarks) from the detection photo to 112x112. */
+export function selaraskan(foto: RgbImage, wajah: YunetFace): RgbImage {
+  const sx = foto.width / YUNET_INPUT;
+  const sy = foto.height / YUNET_INPUT;
+  const l = wajah.landmarks;
+  const src: [number, number][] = [
+    [l[0] * sx, l[1] * sy],
+    [l[2] * sx, l[3] * sy],
+    [l[4] * sx, l[5] * sy],
+    [l[6] * sx, l[7] * sy],
+    [l[8] * sx, l[9] * sy],
+  ];
+  return warpCrop(foto, estimateSimilarity(src));
+}
+
+/** Run SFace on an aligned 112x112 RGB crop. */
+export async function vektorSface(crop112: RgbImage): Promise<number[]> {
+  const sesi = await sesiSface();
+  const inputName = sesi.inputNames[0];
+  const hasil = await sesi.run({ [inputName]: tensorNchw(toRgbNchw(crop112), 1, 3, SFACE_SIZE, SFACE_SIZE) });
+  const t = hasil[sesi.outputNames[0]] as Tensor;
+  return l2Normalize(Array.from(t.data as Float32Array));
+}
+
+/**
+ * Full single-shot pipeline from a camera photo URI: downscale to 640px,
+ * YuNet detect, exactly-one-face gate, align, SFace embed.
+ */
+export async function embedFace(photoUri: string): Promise<number[]> {
+  const out = await manipulateAsync(photoUri, [{ resize: { width: DETEKSI_LEBAR } }], {
+    compress: 0.85,
+    format: SaveFormat.JPEG,
+    base64: true,
+  });
+  if (!out.base64) throw new Error('Gagal membaca foto.');
+  const foto = decodeJpeg(out.base64);
+  const kecil320 = resizeBilinear(foto, YUNET_INPUT, YUNET_INPUT);
+  const wajah = await deteksiWajah(kecil320);
+  if (wajah.length === 0) throw new Error('Tidak ada wajah terdeteksi. Hadap kamera di tempat terang.');
+  if (wajah.length > 1) throw new Error('Pastikan hanya satu wajah terlihat.');
+  const top = [...wajah].sort((a, b) => b.score - a.score)[0];
+  const crop = selaraskan(foto, top);
+  const descriptor = await vektorSface(crop);
   assertDescriptor(descriptor);
+  if (descriptor.length !== DESCRIPTOR_DIM) {
+    throw new Error(`Model mengeluarkan ${descriptor.length} dimensi, harus ${DESCRIPTOR_DIM}.`);
+  }
   return descriptor;
 }

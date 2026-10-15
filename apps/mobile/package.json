@@ -16,6 +16,7 @@
     "@laksamana/api": "workspace:*",
     "@tanstack/react-query": "^5.59.0",
     "expo": "~57.0.29",
+    "expo-asset": "~57.0.20",
     "expo-constants": "~57.0.22",
     "expo-dev-client": "~57.0.20",
     "expo-device": "~57.0.2",
@@ -30,15 +31,12 @@
     "expo-task-manager": "~57.0.21",
     "expo-updates": "~57.0.26",
     "jpeg-js": "^0.4.4",
+    "onnxruntime-react-native": "^1.24.3",
     "react": "19.2.3",
     "react-native": "0.86.3",
-    "react-native-fast-tflite": "^3.0.1",
-    "react-native-nitro-modules": "^0.37.1",
     "react-native-safe-area-context": "5.7.0",
     "react-native-screens": "~4.26.2",
-    "react-native-vision-camera": "^4.6.3",
-    "react-native-vision-camera-face-detector": "^1.10.2",
-    "react-native-worklets-core": "^1.6.3"
+    "react-native-vision-camera": "^4.6.3"
   },
   "expo": {
     "doctor": {
