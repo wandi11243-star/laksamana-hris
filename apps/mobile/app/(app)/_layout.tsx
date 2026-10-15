@@ -1,0 +1,13 @@
+import { Tabs } from 'expo-router';
+
+export default function AppTabs() {
+  return (
+    <Tabs screenOptions={{ headerShown: true }}>
+      <Tabs.Screen name="index" options={{ title: 'Beranda' }} />
+      <Tabs.Screen name="absen" options={{ title: 'Absen' }} />
+      <Tabs.Screen name="riwayat" options={{ title: 'Riwayat' }} />
+      <Tabs.Screen name="profil" options={{ title: 'Profil' }} />
+      <Tabs.Screen name="daftar-wajah" options={{ title: 'Daftar Wajah', href: null }} />
+    </Tabs>
+  );
+}

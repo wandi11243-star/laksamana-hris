@@ -1,0 +1,16 @@
+{
+  "name": "laksamana-hris",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HRIS Laksamana Muda: mobile kru (Expo) + console HR (Nuxt) + klien API. Pengganti Talenta, deadline Maret 2027.",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "gen:api": "pnpm --filter @laksamana/api gen:api"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}

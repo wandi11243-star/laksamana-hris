@@ -1,0 +1,32 @@
+// Maps backend error codes to human Indonesian messages.
+const MESSAGES: Record<string, string> = {
+  unauthenticated: 'Sesi berakhir. Silakan masuk lagi.',
+  module_not_granted: 'Akun ini tidak punya akses HRIS.',
+  not_found: 'Data tidak ditemukan.',
+  validation_failed: 'Periksa kembali isian formulir.',
+  version_conflict: 'Data sudah diubah orang lain. Muat ulang lalu coba lagi.',
+  version_required: 'Versi data wajib disertakan.',
+  wajah_milik_orang_lain: 'Wajah ini cocok dengan karyawan lain. Hubungi HR.',
+  wajah_sudah_terdaftar: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
+  saldo_kurang: 'Saldo tidak cukup untuk pengajuan ini.',
+  antrean_penuh: 'Masih ada antrean yang menunggu di periode ini.',
+  forbidden: 'Anda tidak berhak melakukan aksi ini.',
+};
+
+const QUEUE_REASONS: Record<string, string> = {
+  LUAR_AREA: 'di luar area absen',
+  TANPA_SHIFT: 'tidak ada jadwal shift hari ini',
+  HARI_LIBUR: 'hari libur',
+  LUAR_SHIFT: 'di luar jam shift',
+  WAJAH: 'kecocokan wajah rendah',
+  WAJAH_KOSONG: 'data wajah belum terdaftar',
+};
+
+export function pesanError(code: string, fallback?: string): string {
+  return MESSAGES[code] ?? fallback ?? 'Terjadi kesalahan. Coba lagi.';
+}
+
+export function humanAlasan(codes: string[]): string {
+  if (codes.length === 0) return '';
+  return codes.map((c) => QUEUE_REASONS[c] ?? c).join(', ');
+}

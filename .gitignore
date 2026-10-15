@@ -1,0 +1,12 @@
+node_modules/
+.output/
+.nuxt/
+.dist/
+.expo/
+dist/
+build/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example

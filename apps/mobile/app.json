@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "HRIS Laksamana Muda",
+    "slug": "laksamana-hris",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "laksamana-hris",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0f3d2e"
+    },
+    "ios": {
+      "bundleIdentifier": "id.laksamanamuda.hris",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Kamera depan dipakai untuk verifikasi wajah saat absen.",
+        "NSLocationWhenInUseUsageDescription": "Lokasi dipakai untuk memastikan absen dilakukan di area kerja.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Izin lokasi selalu dipakai agar pengingat absen bisa muncul saat masuk atau keluar area kerja.",
+        "NSLocationAlwaysUsageDescription": "Izin lokasi selalu dipakai agar pengingat absen bisa muncul saat masuk atau keluar area kerja.",
+        "UIBackgroundModes": ["location", "remote-notification"]
+      }
+    },
+    "android": {
+      "package": "id.laksamanamuda.hris",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "USE_BIOMETRIC",
+        "RECEIVE_BOOT_COMPLETED"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Izin lokasi dipakai untuk verifikasi area absen dan pengingat masuk atau keluar area kerja.",
+          "locationAlwaysPermission": "Izin lokasi selalu dipakai agar pengingat absen bisa muncul saat masuk atau keluar area kerja.",
+          "locationWhenInUsePermission": "Lokasi dipakai untuk memastikan absen dilakukan di area kerja.",
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0f3d2e"
+        }
+      ],
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "Kamera depan dipakai untuk verifikasi wajah saat absen."
+        }
+      ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "[ISI-PROJECT-ID-SETELAH-eas-init]"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/[ISI-PROJECT-ID-SETELAH-eas-init]",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
+  }
+}
