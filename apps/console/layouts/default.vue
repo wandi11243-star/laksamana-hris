@@ -37,6 +37,9 @@ const menu = computed(() => {
       { to: '/kpi', label: 'KPI Tim' },
       { to: '/penilaian', label: 'Penilaian' },
       { to: '/skor', label: 'Skor' },
+      { to: '/rekrutmen', label: 'Rekrutmen' },
+      { to: '/tiket', label: 'Tiket' },
+      { to: '/onboarding', label: 'Onboarding' },
     );
   } else {
     base.push(
