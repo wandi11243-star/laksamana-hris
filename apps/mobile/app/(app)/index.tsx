@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { humanAlasan, type TodayResponse } from '@laksamana/api';
 import { api } from '../../src/lib/api';
+import { SaldoStrip } from './pengajuan';
 import { styles } from '../../src/ui/styles';
 
 export default function Beranda() {
@@ -76,6 +77,7 @@ export default function Beranda() {
           <Text style={[styles.buttonText, { color: '#0f3d2e' }]}>Daftar wajah</Text>
         </Pressable>
       </Link>
+      <SaldoStrip />
     </View>
   );
 }
