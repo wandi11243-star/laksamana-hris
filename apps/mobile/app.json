@@ -2,6 +2,7 @@
   "expo": {
     "name": "HRIS Laksamana Muda",
     "slug": "laksamana-hris",
+    "owner": "dwipapaps-team",
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "laksamana-hris",
@@ -28,7 +29,13 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
         "USE_BIOMETRIC",
-        "RECEIVE_BOOT_COMPLETED"
+        "RECEIVE_BOOT_COMPLETED",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.CAMERA"
       ]
     },
     "plugins": [
@@ -68,11 +75,11 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "[ISI-PROJECT-ID-SETELAH-eas-init]"
+        "projectId": "9f206e22-7d46-4757-b04d-12e84186892f"
       }
     },
     "updates": {
-      "url": "https://u.expo.dev/[ISI-PROJECT-ID-SETELAH-eas-init]",
+      "url": "https://u.expo.dev/9f206e22-7d46-4757-b04d-12e84186892f",
       "fallbackToCacheTimeout": 0
     },
     "runtimeVersion": {
