@@ -32,6 +32,16 @@ const menu = computed(() => {
       { to: '/wajah', label: 'Wajah Terdaftar' },
       { to: '/lokasi', label: 'Lokasi Absen' },
       { to: '/pengaturan', label: 'Pengaturan' },
+      { to: '/uang-makan', label: 'Uang Makan' },
+      { to: '/disiplin', label: 'Disiplin' },
+      { to: '/kpi', label: 'KPI Tim' },
+      { to: '/penilaian', label: 'Penilaian' },
+      { to: '/skor', label: 'Skor' },
+    );
+  } else {
+    base.push(
+      { to: '/kpi', label: 'KPI Tim' },
+      { to: '/penilaian', label: 'Penilaian' },
     );
   }
   return base;
