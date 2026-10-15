@@ -7,6 +7,7 @@
     "orientation": "portrait",
     "scheme": "laksamana-hris",
     "userInterfaceStyle": "light",
+    "icon": "./assets/images/icon.png",
     "ios": {
       "bundleIdentifier": "id.laksamanamuda.hris",
       "supportsTablet": false,
@@ -36,7 +37,11 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.CAMERA"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#0f3d2e"
+      }
     },
     "plugins": [
       "expo-router",
@@ -44,6 +49,9 @@
       [
         "expo-splash-screen",
         {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
           "backgroundColor": "#0f3d2e"
         }
       ],
@@ -68,7 +76,6 @@
           "cameraPermissionText": "Kamera depan dipakai untuk verifikasi wajah saat absen."
         }
       ],
-      "expo-splash-screen",
       "onnxruntime-react-native",
       "expo-asset"
     ],
