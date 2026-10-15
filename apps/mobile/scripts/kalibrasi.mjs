@@ -1,7 +1,8 @@
 // node scripts/kalibrasi.mjs sampel.json [--metric=cosine|euclid]
 // Reads [{orang, v:[...]}] (5-10 people, 2+ captures each) and prints
-// same-person (intra) vs different-person (inter) distances plus a starting
-// `wajahAmbang` proposal for the face model. The final value is stored in the
+// same-person (intra) vs different-person (inter) distances, a starting
+// `wajahAmbang` proposal (midpoint of p99-intra and p1-inter), and FAR/FRR
+// at the proposal. The final value is stored in the
 // backend `hris_pengaturan` (`wajahAmbang` per model); this script only
 // proposes it. Collect samples on a real device via app/dev/kalibrasi.tsx.
 import { readFileSync } from 'node:fs';
@@ -35,15 +36,25 @@ for (let i = 0; i < samples.length; i++)
 
 const stat = (xs) => xs.length === 0 ? 'n/a'
   : `min ${Math.min(...xs).toFixed(4)} maks ${Math.max(...xs).toFixed(4)} rerata ${(xs.reduce((a,b)=>a+b,0)/xs.length).toFixed(4)}`;
+const pct = (xs, p) => {
+  if (xs.length === 0) return NaN;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.max(0, Math.floor((p / 100) * s.length)))];
+};
 console.log(`metrik: ${metric}, orang: ${orang.size}, sampel: ${samples.length}`);
 console.log(`intra (orang sama): ${stat(intra)}`);
 console.log(`inter (orang beda): ${stat(inter)}`);
 if (orang.size < 5) console.log('PERINGATAN: butuh 5-10 orang agar ambang bisa dipercaya.');
 if (intra.length && inter.length) {
-  const maksIntra = Math.max(...intra);
-  const minInter = Math.min(...inter);
-  console.log(`usulan ambang awal: ${((maksIntra + minInter) / 2).toFixed(4)}`);
-  if (maksIntra >= minInter) console.log('PERINGATAN: intra dan inter bertumpuk — model/pencahayaan perlu dievaluasi.');
+  const p99 = pct(intra, 99);
+  const p1 = pct(inter, 1);
+  const ambang = (p99 + p1) / 2;
+  const far = inter.filter((d) => d <= ambang).length / inter.length;
+  const frr = intra.filter((d) => d > ambang).length / intra.length;
+  console.log(`intra p99: ${p99.toFixed(4)}, inter p1: ${p1.toFixed(4)}`);
+  console.log(`usulan ambang awal: ${ambang.toFixed(4)} (titik tengah p99-intra dan p1-inter)`);
+  console.log(`pada ambang itu: FAR ${(far * 100).toFixed(2)}%, FRR ${(frr * 100).toFixed(2)}%`);
+  if (p99 >= p1) console.log('PERINGATAN: intra dan inter bertumpuk — model/pencahayaan perlu dievaluasi.');
 } else {
   console.log('Butuh sampel orang yang sama DAN berbeda.');
 }

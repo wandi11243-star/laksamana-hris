@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, Alert, TextInput } from 'react-native';
 import type { Camera as KameraNative } from 'react-native-vision-camera';
-import type { Face } from 'react-native-vision-camera-face-detector';
 import {
   ApiError,
   humanAlasan,
@@ -13,13 +12,13 @@ import {
 import { api } from '../../src/lib/api';
 import { ambilPosisi, jarakMeter } from '../../src/lib/location';
 import { FACE_MODEL, assertDescriptor, embedFace } from '../../src/lib/face';
-import { cropWajah, siapkanFoto } from '../../src/lib/photo';
-import WajahCamera, { type Bingkai } from '../../src/ui/WajahCamera';
+import { siapkanFoto } from '../../src/lib/photo';
+import WajahCamera from '../../src/ui/WajahCamera';
 import { useQuery } from '@tanstack/react-query';
 import { styles } from '../../src/ui/styles';
 
-// Punch flow: front camera + on-device face detection -> crop -> embed ->
-// GPS fix -> POST /hris/punches as JSON:
+// Punch flow: front camera single shot -> YuNet detect (exactly one face) +
+// SFace embed on-device -> GPS fix -> POST /hris/punches as JSON:
 // {arah, lat, lng, akurasi, descriptor: number[], model, foto: base64, alasan?}.
 // Result shows VALID / MENUNGGU (+ human queue reasons) / DITOLAK / duplikat.
 export default function Absen() {
@@ -27,20 +26,16 @@ export default function Absen() {
   const [alasan, setAlasan] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasil, setHasil] = useState<PunchResult | null>(null);
-  const [wajah, setWajah] = useState<Face[]>([]);
   const [lokasiPalsu, setLokasiPalsu] = useState(false);
   const kameraRef = useRef<KameraNative | null>(null);
-  const bingkaiRef = useRef<Bingkai | null>(null);
 
   const today = useQuery({
     queryKey: ['today'],
     queryFn: () => api().get<TodayResponse>('/hris/me/today'),
   });
 
-  const satuWajah = wajah.length === 1;
-
   async function kirim() {
-    if (!kameraRef.current || !bingkaiRef.current || !satuWajah) return;
+    if (!kameraRef.current) return;
     setBusy(true);
     setHasil(null);
     try {
@@ -48,11 +43,7 @@ export default function Absen() {
       setLokasiPalsu(fix.mock);
       const foto = await kameraRef.current.takePhoto({ flash: 'off' });
       const uri = foto.path.startsWith('file://') ? foto.path : `file://${foto.path}`;
-      const crop = await cropWajah(uri, wajah[0].bounds, {
-        width: bingkaiRef.current.lebar,
-        height: bingkaiRef.current.tinggi,
-      });
-      const descriptor = await embedFace(crop);
+      const descriptor = await embedFace(uri);
       assertDescriptor(descriptor);
       const fotoBase64 = await siapkanFoto(uri);
       const res = await api().post<PunchResult>('/hris/punches', {
@@ -95,16 +86,9 @@ export default function Absen() {
         ))}
       </View>
 
-      <WajahCamera
-        active={!busy}
-        kameraRef={kameraRef}
-        onDeteksi={(faces, bingkai) => {
-          setWajah(faces);
-          bingkaiRef.current = bingkai;
-        }}
-      />
+      <WajahCamera active={!busy} kameraRef={kameraRef} />
       <Text style={styles.subtitle}>
-        {satuWajah ? 'Wajah terdeteksi.' : 'Posisikan satu wajah di bingkai kamera.'}
+        Posisikan satu wajah di bingkai kamera.
         {lokasiAktif.length > 0 ? ` ${lokasiAktif.length} lokasi absen aktif.` : ''}
       </Text>
       {lokasiPalsu ? (
@@ -114,7 +98,7 @@ export default function Absen() {
       <Text style={styles.label}>Catatan (wajib bila di luar ketentuan)</Text>
       <TextInput style={styles.input} value={alasan} onChangeText={setAlasan} placeholder="Contoh: dinas luar" />
 
-      <Pressable style={[styles.button, !satuWajah && { opacity: 0.5 }]} onPress={kirim} disabled={busy || !satuWajah}>
+      <Pressable style={styles.button} onPress={kirim} disabled={busy}>
         {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Kirim absen</Text>}
       </Pressable>
 

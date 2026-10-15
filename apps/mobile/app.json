@@ -61,7 +61,9 @@
           "cameraPermissionText": "Kamera depan dipakai untuk verifikasi wajah saat absen."
         }
       ],
-      "expo-splash-screen"
+      "expo-splash-screen",
+      "onnxruntime-react-native",
+      "expo-asset"
     ],
     "extra": {
       "router": {},

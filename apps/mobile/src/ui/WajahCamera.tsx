@@ -1,40 +1,17 @@
 import { useEffect, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import {
-  useCameraDevice,
-  useCameraPermission,
-  type Camera as KameraNative,
-  type Frame,
-} from 'react-native-vision-camera';
-import {
-  Camera,
-  type Face,
-  type FrameFaceDetectionOptions,
-} from 'react-native-vision-camera-face-detector';
+import { Camera, useCameraDevice, useCameraPermission, type Camera as KameraNative } from 'react-native-vision-camera';
 
-// Front camera + on-device face detection (ML Kit on Android, Apple Vision
-// on iOS via react-native-vision-camera-face-detector, MIT). Bounds arrive
-// in frame pixels (autoMode off); photo.ts scales them to photo pixels.
-// Requires a development build — native modules do not run in Expo Go.
-export interface Bingkai {
-  lebar: number;
-  tinggi: number;
-}
-
-interface Props {
+// Front camera preview + single-shot capture. Detection runs on the taken
+// photo (YuNet, one shot — memory-safe), not on live frames, so no frame
+// processor or detector plugin is needed. Requires a development build.
+export default function WajahCamera({
+  active,
+  kameraRef,
+}: {
   active: boolean;
   kameraRef: RefObject<KameraNative | null>;
-  onDeteksi: (wajah: Face[], bingkai: Bingkai) => void;
-}
-
-const DETEKSI: FrameFaceDetectionOptions = {
-  cameraFacing: 'front',
-  performanceMode: 'accurate',
-  landmarkMode: 'all',
-  autoMode: false,
-};
-
-export default function WajahCamera({ active, kameraRef, onDeteksi }: Props) {
+}) {
   const device = useCameraDevice('front');
   const { hasPermission, requestPermission } = useCameraPermission();
 
@@ -62,17 +39,7 @@ export default function WajahCamera({ active, kameraRef, onDeteksi }: Props) {
 
   return (
     <View style={gaya.bingkai}>
-      <Camera
-        ref={kameraRef}
-        style={StyleSheet.absoluteFill}
-        device={device}
-        isActive={active}
-        photo
-        faceDetectionOptions={DETEKSI}
-        faceDetectionCallback={(faces: Face[], frame: Frame) =>
-          onDeteksi(faces, { lebar: frame.width, tinggi: frame.height })
-        }
-      />
+      <Camera ref={kameraRef} style={StyleSheet.absoluteFill} device={device} isActive={active} photo />
     </View>
   );
 }
