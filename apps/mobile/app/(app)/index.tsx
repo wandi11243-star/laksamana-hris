@@ -31,15 +31,16 @@ export default function Beranda() {
   }
 
   const d = today.data;
-  const masuk = d.ketukan.find((k) => k.arah === 'MASUK');
-  const pulang = d.ketukan.find((k) => k.arah === 'PULANG');
+  const masuk = d.masuk;
+  const pulang = d.pulang;
+  const shift = d.shift && typeof d.shift === 'object' ? d.shift : null;
 
   return (
     <View style={styles.screen}>
       <Text style={styles.title}>Hari ini</Text>
       <Text style={styles.subtitle}>
-        {d.shift
-          ? `Shift ${d.shift.kode} ${d.shift.mulai} - ${d.shift.selesai}`
+        {shift
+          ? `Shift ${shift.kode} ${shift.mulai} - ${shift.selesai}`
           : 'Tidak ada jadwal shift hari ini'}
       </Text>
 
@@ -60,9 +61,10 @@ export default function Beranda() {
             <Text>belum absen</Text>
           )}
         </Text>
-        {d.lokasi_terdekat ? (
+        {d.lokasi.length > 0 ? (
           <Text style={[styles.subtitle, { marginTop: 8 }]}>
-            Lokasi terdekat: {d.lokasi_terdekat.nama} ({Math.round(d.lokasi_terdekat.jarak_m)} m)
+            {d.lokasi.length} lokasi absen aktif
+            {d.wajahTerdaftar ? '' : ' - daftar wajah dulu sebelum absen'}
           </Text>
         ) : null}
       </View>

@@ -1,17 +1,8 @@
 import { View, Text, FlatList, Pressable } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { humanAlasan } from '@laksamana/api';
+import { humanAlasan, type PunchItem, type PunchesResponse } from '@laksamana/api';
 import { api } from '../../src/lib/api';
 import { styles } from '../../src/ui/styles';
-
-interface RiwayatItem {
-  id: string;
-  tanggal_kerja: string;
-  arah: string;
-  waktu: string;
-  status: 'VALID' | 'MENUNGGU' | 'DITOLAK';
-  alasan_antrean: string[];
-}
 
 function bulanIni(): { from: string; to: string } {
   const now = new Date();
@@ -27,7 +18,7 @@ export default function Riwayat() {
   const { from, to } = bulanIni();
   const q = useQuery({
     queryKey: ['punches', from, to],
-    queryFn: () => api().get<RiwayatItem[]>(`/hris/punches?from=${from}&to=${to}`),
+    queryFn: () => api().get<PunchesResponse>(`/hris/punches?from=${from}&to=${to}`),
   });
 
   if (q.isPending) return <View style={styles.center}><Text>Memuat riwayat...</Text></View>;
@@ -41,7 +32,8 @@ export default function Riwayat() {
       </View>
     );
   }
-  if (q.data.length === 0) {
+  const rows: PunchItem[] = q.data?.ketukan ?? [];
+  if (rows.length === 0) {
     return (
       <View style={styles.center}>
         <Text style={styles.title}>Belum ada absen</Text>
@@ -53,14 +45,17 @@ export default function Riwayat() {
   return (
     <View style={styles.screen}>
       <FlatList
-        data={q.data}
+        data={rows}
         keyExtractor={(i) => i.id}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <Text style={{ fontWeight: '700' }}>
               {item.tanggal_kerja} - {item.arah}
             </Text>
-            <Text style={styles.subtitle}>{item.waktu}</Text>
+            <Text style={styles.subtitle}>
+              {item.jam}
+              {item.shift_kode ? ` - shift ${item.shift_kode}` : ''}
+            </Text>
             <Text
               style={
                 item.status === 'VALID'

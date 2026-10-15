@@ -22,7 +22,7 @@
     <div v-for="it in items" :key="it.id" class="mt-3 rounded-xl border border-[#e2ddd0] bg-white p-4">
       <div class="flex flex-wrap items-baseline gap-2">
         <strong>{{ it.nama }}</strong>
-        <span class="text-sm text-[#5f6b62]">{{ it.tanggal_kerja }} - {{ it.arah }} - {{ it.waktu }}</span>
+        <span class="text-sm text-[#5f6b62]">{{ it.tanggal_kerja }} - {{ it.arah }} - {{ it.jam }} ({{ it.divisi || 'nonshift' }})</span>
         <span class="ml-auto text-sm font-bold text-[#8a5a00]">MENUNGGU</span>
       </div>
       <p class="mt-1 text-sm">Alasan: {{ humanAlasan(it.alasan_antrean) }}</p>
@@ -34,10 +34,13 @@
       <div class="w-full max-w-lg rounded-xl bg-white p-6" role="dialog" aria-modal="true">
         <h2 class="font-bold">Putusan untuk {{ aktif.nama }}</h2>
         <p class="mt-1 text-sm text-[#5f6b62]">
-          {{ aktif.tanggal_kerja }} - {{ aktif.arah }}. Jarak {{ aktif.jarak_m ?? '?' }} m dari lokasi.
-          Skor wajah {{ aktif.skor_wajah ?? 'tidak ada' }}.
+          {{ aktif.tanggal_kerja }} - {{ aktif.arah }} ({{ aktif.jam }}). Jarak {{ aktif.jarak_m ?? '?' }} m
+          dari lokasi. Skor wajah {{ aktif.skor_wajah ?? 'tidak ada' }}.
         </p>
-        <p class="mt-2 text-sm">Foto + peta titik vs radius tampil di sini (stream foto HR + tile peta).</p>
+        <p v-if="aktif.ada_foto && aktif.foto_url" class="mt-2 text-sm">
+          <button class="underline" @click="bukaFoto(aktif)">Buka foto absen (stream HR)</button>
+          <span class="text-[#5f6b62]"> - peta titik vs radius dipasang di sini.</span>
+        </p>
         <label class="mt-4 block text-sm font-semibold" for="nota">Nota (wajib bila menolak)</label>
         <textarea id="nota" v-model="nota" class="mt-1 w-full rounded-lg border border-[#e2ddd0] p-2 text-sm" rows="2" />
         <p v-if="putusError" class="mt-2 text-sm text-[#b3261e]">{{ putusError }}</p>
@@ -55,22 +58,15 @@
 </template>
 
 <script setup lang="ts">
-import { ApiError, humanAlasan, pesanError, type QueueItem } from '@laksamana/api';
+import { ApiError, humanAlasan, pesanError, type AlasanAntrean, type QueueItem } from '@laksamana/api';
+import { LABEL_ALASAN as LABEL } from '../utils/status';
 
 definePageMeta({ middleware: 'auth' });
 
-const LABEL: Record<string, string> = {
-  LUAR_AREA: 'Luar area',
-  TANPA_SHIFT: 'Tanpa shift',
-  HARI_LIBUR: 'Hari libur',
-  LUAR_SHIFT: 'Luar jam shift',
-  WAJAH: 'Kecocokan wajah rendah',
-  WAJAH_KOSONG: 'Wajah belum terdaftar',
-};
 const ALASAN = Object.keys(LABEL);
 
 const api = useApi();
-const filter = reactive({ tanggal: new Date().toISOString().slice(0, 10), alasan: '', divisi: '' });
+const filter = reactive({ tanggal: new Date().toISOString().slice(0, 10), alasan: '' as AlasanAntrean | '', divisi: '' });
 const items = ref<QueueItem[]>([]);
 const pending = ref(false);
 const error = ref<string | null>(null);
@@ -83,10 +79,14 @@ async function muat() {
   pending.value = true;
   error.value = null;
   try {
-    const q = new URLSearchParams({ tanggal: filter.tanggal });
-    if (filter.alasan) q.set('alasan', filter.alasan);
-    if (filter.divisi) q.set('divisi', filter.divisi);
-    items.value = await api.get<QueueItem[]>(`/hris/queue?${q}`);
+    // Server /hris/queue takes no filters; filter the (<=500) rows locally.
+    const semua = await api.get<QueueItem[]>('/hris/queue');
+    items.value = semua.filter(
+      (it) =>
+        (!filter.tanggal || it.tanggal_kerja === filter.tanggal) &&
+        (!filter.alasan || it.alasan_antrean.includes(filter.alasan)) &&
+        (!filter.divisi || it.divisi === filter.divisi),
+    );
   } catch (e) {
     error.value = e instanceof ApiError ? pesanError(e.code) : 'Gagal memuat antrean.';
   } finally {
@@ -98,6 +98,22 @@ function pilih(it: QueueItem) {
   aktif.value = it;
   nota.value = '';
   putusError.value = null;
+}
+
+// Photo stream with the Bearer token (Sanctum reads headers, not ?token=).
+async function bukaFoto(it: QueueItem) {
+  try {
+    const config = useRuntimeConfig();
+    const token = import.meta.client ? localStorage.getItem('hris_token') : '';
+    const res = await fetch(`${config.public.apiBase}${it.foto_url}`, {
+      headers: { Authorization: `Bearer ${token ?? ''}` },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const url = URL.createObjectURL(await res.blob());
+    window.open(url, '_blank');
+  } catch {
+    putusError.value = 'Foto tidak bisa dibuka.';
+  }
 }
 
 async function putus(status: 'VALID' | 'DITOLAK') {

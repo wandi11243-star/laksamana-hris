@@ -7,7 +7,7 @@ import {
   humanAlasan,
   pesanError,
   type ArahKetukan,
-  type PunchResponse,
+  type PunchResult,
   type TodayResponse,
 } from '@laksamana/api';
 import { api } from '../../src/lib/api';
@@ -26,7 +26,7 @@ export default function Absen() {
   const [arah, setArah] = useState<ArahKetukan>('MASUK');
   const [alasan, setAlasan] = useState('');
   const [busy, setBusy] = useState(false);
-  const [hasil, setHasil] = useState<PunchResponse | null>(null);
+  const [hasil, setHasil] = useState<PunchResult | null>(null);
   const [wajah, setWajah] = useState<Face[]>([]);
   const [lokasiPalsu, setLokasiPalsu] = useState(false);
   const kameraRef = useRef<KameraNative | null>(null);
@@ -55,7 +55,7 @@ export default function Absen() {
       const descriptor = await embedFace(crop);
       assertDescriptor(descriptor);
       const fotoBase64 = await siapkanFoto(uri);
-      const res = await api().post<PunchResponse>('/hris/punches', {
+      const res = await api().post<PunchResult>('/hris/punches', {
         arah,
         lat: fix.lat,
         lng: fix.lng,
@@ -79,7 +79,7 @@ export default function Absen() {
     }
   }
 
-  const dekat = today.data?.lokasi_terdekat;
+  const lokasiAktif = today.data?.lokasi ?? [];
 
   return (
     <View style={styles.screen}>
@@ -105,7 +105,7 @@ export default function Absen() {
       />
       <Text style={styles.subtitle}>
         {satuWajah ? 'Wajah terdeteksi.' : 'Posisikan satu wajah di bingkai kamera.'}
-        {dekat ? ` ${dekat.nama}: ${Math.round(dekat.jarak_m)} m (radius ${dekat.radius_m} m)` : ''}
+        {lokasiAktif.length > 0 ? ` ${lokasiAktif.length} lokasi absen aktif.` : ''}
       </Text>
       {lokasiPalsu ? (
         <Text style={styles.statusTolak}>Lokasi tampak tiruan (mock). Absen tetap dikirim sebagai sinyal.</Text>
@@ -122,20 +122,23 @@ export default function Absen() {
         <View style={styles.card}>
           <Text
             style={
-              hasil.status === 'VALID'
+              hasil.punch.status === 'VALID'
                 ? styles.statusValid
-                : hasil.status === 'MENUNGGU'
+                : hasil.punch.status === 'MENUNGGU'
                   ? styles.statusTunggu
                   : styles.statusTolak
             }>
-            {hasil.status === 'VALID'
+            {hasil.punch.status === 'VALID'
               ? 'Absen tercatat'
-              : hasil.status === 'MENUNGGU'
+              : hasil.punch.status === 'MENUNGGU'
                 ? 'Menunggu keputusan HR'
                 : 'Absen ditolak'}
           </Text>
-          {hasil.alasan_antrean.length > 0 ? (
-            <Text style={styles.subtitle}>Alasan: {humanAlasan(hasil.alasan_antrean)}</Text>
+          <Text style={styles.subtitle}>
+            {hasil.punch.tanggal_kerja} {hasil.punch.jam} - {hasil.punch.jarak_m} m dari lokasi
+          </Text>
+          {hasil.punch.alasan_antrean.length > 0 ? (
+            <Text style={styles.subtitle}>Alasan: {humanAlasan(hasil.punch.alasan_antrean)}</Text>
           ) : null}
           {hasil.duplikat ? (
             <Text style={styles.subtitle}>Sudah ada absen {arah} hari ini.</Text>

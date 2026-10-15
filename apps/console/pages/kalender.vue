@@ -23,9 +23,9 @@
       </div>
       <p v-if="formError" class="mt-2 text-sm text-[#b3261e]">{{ formError }}</p>
     </div>
-    <div v-for="h in rows" :key="h.tanggal" class="mt-2 flex items-center gap-3 rounded-xl border border-[#e2ddd0] bg-white p-3">
+    <div v-for="h in rows" :key="h.id" class="mt-2 flex items-center gap-3 rounded-xl border border-[#e2ddd0] bg-white p-3">
       <div><strong>{{ h.tanggal }}</strong> <span class="text-sm">{{ h.nama }} ({{ h.jenis }})</span></div>
-      <button class="ml-auto text-sm underline" @click="hapus(h.tanggal)">Hapus</button>
+      <button class="ml-auto text-sm underline" @click="hapus(h.id, h.tanggal)">Hapus</button>
     </div>
   </div>
 </template>
@@ -43,7 +43,10 @@ const formError = ref<string | null>(null);
 
 async function muat() {
   try {
-    rows.value = await api.get<KalenderHari[]>(`/hris/calendar?tahun=${tahun.value}`);
+    // Server contract: GET /hris/calendar?dari&sampai.
+    rows.value = await api.get<KalenderHari[]>(
+      `/hris/calendar?dari=${tahun.value}-01-01&sampai=${tahun.value}-12-31`,
+    );
   } catch (e) {
     formError.value = e instanceof ApiError ? pesanError(e.code) : 'Gagal memuat.';
   }
@@ -65,10 +68,10 @@ async function tambah() {
   }
 }
 
-async function hapus(tanggal: string) {
+async function hapus(id: string, tanggal: string) {
   if (!confirm(`Hapus libur ${tanggal}?`)) return;
   try {
-    await api.del(`/hris/calendar/${tanggal}`);
+    await api.del(`/hris/calendar/${id}`);
     await muat();
   } catch (e) {
     alert(e instanceof ApiError ? pesanError(e.code) : 'Gagal.');

@@ -9,7 +9,7 @@
         <div class="flex gap-2">
           <input v-model.number="form.lat" type="number" step="any" class="w-full rounded-lg border border-[#e2ddd0] p-2 text-sm" placeholder="Lat" />
           <input v-model.number="form.lng" type="number" step="any" class="w-full rounded-lg border border-[#e2ddd0] p-2 text-sm" placeholder="Lng" />
-          <input v-model.number="form.radius_m" type="number" class="w-full rounded-lg border border-[#e2ddd0] p-2 text-sm" placeholder="Radius m" />
+          <input v-model.number="form.radius" type="number" class="w-full rounded-lg border border-[#e2ddd0] p-2 text-sm" placeholder="Radius m" />
         </div>
       </div>
       <p class="mt-2 text-sm text-[#5f6b62]">Peta interaktif (titik + lingkaran radius) dipasang di sini.</p>
@@ -23,7 +23,7 @@
       <div>
         <strong>{{ l.nama }}</strong>
         <span v-if="!l.aktif" class="ml-2 text-xs text-[#8a5a00]">(nonaktif)</span>
-        <p class="text-sm text-[#5f6b62]">{{ l.lat }}, {{ l.lng }} - radius {{ l.radius_m }} m</p>
+        <p class="text-sm text-[#5f6b62]">{{ l.lat }}, {{ l.lng }} - radius {{ l.radius }} m</p>
       </div>
       <div class="ml-auto flex gap-2">
         <button class="text-sm underline" @click="ubah(l)">Ubah</button>
@@ -40,7 +40,7 @@ definePageMeta({ middleware: 'auth' });
 
 const api = useApi();
 const rows = ref<LokasiAbsen[]>([]);
-const form = reactive({ id: '', nama: '', lat: 0, lng: 0, radius_m: 100 });
+const form = reactive({ id: '', nama: '', lat: 0, lng: 0, radius: 100 });
 const formError = ref<string | null>(null);
 
 async function muat() {
@@ -52,11 +52,11 @@ async function muat() {
 }
 
 function ubah(l: LokasiAbsen) {
-  Object.assign(form, { id: l.id, nama: l.nama, lat: l.lat, lng: l.lng, radius_m: l.radius_m });
+  Object.assign(form, { id: l.id, nama: l.nama, lat: l.lat, lng: l.lng, radius: l.radius });
 }
 
 function batal() {
-  Object.assign(form, { id: '', nama: '', lat: 0, lng: 0, radius_m: 100 });
+  Object.assign(form, { id: '', nama: '', lat: 0, lng: 0, radius: 100 });
   formError.value = null;
 }
 
