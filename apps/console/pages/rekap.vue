@@ -36,7 +36,7 @@
 
 <script setup lang="ts">
 import * as XLSX from 'xlsx';
-import { ApiError, pesanError } from '@laksamana/api';
+import { ApiError, pesanError, type HrisSettings, type PunchesResponse } from '@laksamana/api';
 
 definePageMeta({ middleware: 'auth' });
 
@@ -55,11 +55,44 @@ const rows = ref<RekapRow[]>([]);
 const pending = ref(false);
 const error = ref<string | null>(null);
 
+function menit(hhmm: string): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+}
+
 async function muat() {
   pending.value = true;
   error.value = null;
   try {
-    rows.value = await api.get<RekapRow[]>(`/hris/rekap?bulan=${bulan.value}`);
+    // No /hris/rekap endpoint: aggregate the month's punches client-side.
+    // Only VALID punches count as presence; MENUNGGU/DITOLAK are reported.
+    const [y, mo] = bulan.value.split('-').map(Number);
+    const akhir = new Date(y, mo, 0).getDate();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const res = await api.get<PunchesResponse>(
+      `/hris/punches?from=${y}-${pad(mo)}-01&to=${y}-${pad(mo)}-${akhir}`,
+    );
+    const setelan = (await api.get<HrisSettings>('/hris/settings')) as Record<string, number>;
+    const toleransi = Number(setelan.toleransiTelat ?? 5);
+    const per: Record<string, RekapRow> = {};
+    for (const k of res.ketukan) {
+      const r = (per[k.user_id] ??= { user_id: k.user_id, nama: k.nama, hadir: 0, telat: 0, menunggu: 0, ditolak: 0 });
+      r.nama = k.nama;
+      if (k.status === 'MENUNGGU') {
+        r.menunggu++;
+        continue;
+      }
+      if (k.status === 'DITOLAK') {
+        r.ditolak++;
+        continue;
+      }
+      if (k.arah !== 'MASUK') continue;
+      r.hadir++;
+      const mulai = menit(k.shift_mulai);
+      const datang = menit(k.jam);
+      if (mulai >= 0 && datang >= 0 && datang - (mulai + toleransi) > 0) r.telat++;
+    }
+    rows.value = Object.values(per).sort((a, b) => a.nama.localeCompare(b.nama));
   } catch (e) {
     error.value = e instanceof ApiError ? pesanError(e.code) : 'Gagal memuat rekap.';
   } finally {

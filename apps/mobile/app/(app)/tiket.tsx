@@ -8,7 +8,8 @@ import { styles } from '../../src/ui/styles';
 export default function Tiket() {
   const q = useQuery({
     queryKey: ['tiket'],
-    queryFn: () => api().get<TiketRow[]>('/hris/coordination?lingkup=saya'),
+    // Scoped server-side (own traffic + own tickets); no filter needed.
+    queryFn: () => api().get<TiketRow[]>('/hris/coordination'),
   });
   const [judul, setJudul] = useState('');
   const [tujuan, setTujuan] = useState('');
@@ -19,7 +20,8 @@ export default function Tiket() {
       return;
     }
     try {
-      await api().post('/hris/coordination', { judul: judul.trim(), divisi_tujuan: tujuan.trim() });
+      // Server keys: {judul, keDivisi, ...} (contract B6).
+      await api().post('/hris/coordination', { judul: judul.trim(), keDivisi: tujuan.trim() });
       setJudul('');
       setTujuan('');
       await q.refetch();
@@ -45,7 +47,7 @@ export default function Tiket() {
           <View style={styles.card}>
             <Text style={{ fontWeight: '700' }}>{item.judul}</Text>
             <Text style={styles.subtitle}>
-              {item.divisi_tujuan} - {item.status}
+              {item.keDivisi} - {item.status}
             </Text>
           </View>
         )}

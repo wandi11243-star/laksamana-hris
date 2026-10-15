@@ -18,6 +18,9 @@
     <div v-for="it in items" :key="it.id" class="mt-3 rounded-xl border border-[#e2ddd0] bg-white p-4">
       <strong>{{ it.nama }} - {{ it.jenis }}</strong>
       <p class="text-sm text-[#5f6b62]">{{ it.tgl_mulai }} s/d {{ it.tgl_selesai }} ({{ it.hari }} hari). {{ it.alasan }}</p>
+      <p v-if="it.ada_lampiran" class="text-sm">
+        <button class="underline" @click="bukaLampiran(it)">Buka lampiran ({{ it.lampiran_nama || 'berkas' }})</button>
+      </p>
       <p class="text-sm">Tahap: {{ it.status === 'MENUNGGU' ? 'Kepala Divisi' : 'HRD' }}</p>
       <div class="mt-2 flex gap-2">
         <input v-model="nota[it.id]" class="flex-1 rounded-lg border border-[#e2ddd0] p-2 text-sm" placeholder="Nota (wajib bila menolak)" />
@@ -48,8 +51,10 @@ async function muat() {
   pending.value = true;
   error.value = null;
   try {
+    // Server contract: GET /hris/requests?status (scoped: heads see their
+    // divisions, HR all). No /inbox endpoint.
     const q = tahap.value ? `?status=${tahap.value}` : '';
-    items.value = await api.get<InboxItem[]>(`/hris/requests/inbox${q}`);
+    items.value = await api.get<InboxItem[]>(`/hris/requests${q}`);
   } catch (e) {
     error.value = e instanceof ApiError ? pesanError(e.code) : 'Gagal memuat.';
   } finally {
@@ -57,16 +62,32 @@ async function muat() {
   }
 }
 
-async function putus(it: InboxItem, setuju: boolean) {
-  if (!setuju && !(nota.value[it.id] ?? '').trim()) {
+// Attachment download with the Bearer token (scoped server-side).
+async function bukaLampiran(it: InboxItem) {
+  try {
+    const config = useRuntimeConfig();
+    const token = import.meta.client ? localStorage.getItem('hris_token') : '';
+    const res = await fetch(`${config.public.apiBase}/hris/requests/${it.id}/lampiran`, {
+      headers: { Authorization: `Bearer ${token ?? ''}` },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const url = URL.createObjectURL(await res.blob());
+    window.open(url, '_blank');
+  } catch {
+    alert('Lampiran tidak bisa dibuka.');
+  }
+}
+
+async function putus(it: InboxItem, setuju: boolean) {  if (!setuju && !(nota.value[it.id] ?? '').trim()) {
     alert('Nota wajib diisi bila menolak.');
     return;
   }
   try {
+    // Server contract: {status: DISETUJUI|DITOLAK, nota?} (two steps in one
+    // endpoint; stale rows answer 409 already_decided).
     await api.post(`/hris/requests/${it.id}/decision`, {
-      setuju,
+      status: setuju ? 'DISETUJUI' : 'DITOLAK',
       nota: (nota.value[it.id] ?? '').trim() || undefined,
-      berubah: it.berubah,
     });
     await muat();
   } catch (e) {

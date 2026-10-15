@@ -23,13 +23,13 @@ TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: { iden
 );
 
 export async function mulaiGeofence(
-  lokasi: { id: string; lat: number; lng: number; radius_m: number }[],
+  lokasi: { id: string; lat: number; lng: number; radius: number }[],
 ): Promise<void> {
   const { status } = await Location.requestBackgroundPermissionsAsync();
   if (status !== 'granted') {
     throw new Error('Izin lokasi "Selalu" dibutuhkan agar pengingat masuk/keluar area bisa muncul.');
   }
-  const aktif = lokasi.filter((l) => l.radius_m >= 30).slice(0, 20); // OS limit
+  const aktif = lokasi.filter((l) => l.radius >= 30).slice(0, 20); // OS limit
   if (aktif.length === 0) return;
   const sudah = await Location.hasStartedGeofencingAsync(GEOFENCE_TASK).catch(() => false);
   if (sudah) await Location.stopGeofencingAsync(GEOFENCE_TASK);
@@ -39,7 +39,7 @@ export async function mulaiGeofence(
       identifier: l.id,
       latitude: l.lat,
       longitude: l.lng,
-      radius: Math.min(Math.max(l.radius_m, 30), 2000),
+      radius: Math.min(Math.max(l.radius, 30), 2000),
       notifyOnEnter: true,
       notifyOnExit: true,
     })),

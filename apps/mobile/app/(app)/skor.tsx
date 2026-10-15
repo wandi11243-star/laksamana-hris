@@ -12,14 +12,17 @@ function bulanLalu(): string {
 
 export default function Skor() {
   const bulan = bulanLalu();
+  // Server has no /skor/me or /kpi/me: the scoped list endpoints force crew
+  // to their own rows (score) and resolve their division (kpi).
   const skor = useQuery({
     queryKey: ['skor', bulan],
-    queryFn: () => api().get<PeopleScore>(`/hris/skor/me?bulan=${bulan}`),
+    queryFn: () => api().get<PeopleScore[]>(`/hris/skor?bulan=${bulan}`),
   });
   const kpi = useQuery({
     queryKey: ['kpi-me', bulan],
-    queryFn: () => api().get<KpiDivisi>('/hris/kpi/me'),
+    queryFn: () => api().get<KpiDivisi>(`/hris/kpi?bulan=${bulan}`),
   });
+  const milik = (skor.data ?? []).filter((s) => s.diranking).slice(0, 1);
 
   return (
     <ScrollView style={styles.screen}>
@@ -33,26 +36,29 @@ export default function Skor() {
           </Pressable>
         </View>
       ) : null}
-      {skor.data ? (
+      {milik.length > 0 ? (
         <View style={styles.card}>
-          <Text style={[styles.title, { fontSize: 40 }]}>{skor.data.skor}</Text>
-          {Object.entries(skor.data.komponen).map(([k, v]) => (
+          <Text style={[styles.title, { fontSize: 40 }]}>{milik[0].skor}</Text>
+          {Object.entries(milik[0].komponen).map(([k, v]) => (
             <Text key={k} style={styles.subtitle}>
-              {k}: {v}
+              {k}: {v.skor} (kelengkapan {v.kelengkapan}%)
             </Text>
           ))}
-          <Text style={styles.subtitle}>Kelengkapan data {skor.data.kelengkapan}%</Text>
+          <Text style={styles.subtitle}>Kelengkapan data {milik[0].kelengkapan}%</Text>
         </View>
+      ) : skor.data ? (
+        <Text style={styles.subtitle}>Data kurang untuk diranking bulan ini.</Text>
       ) : null}
       <Text style={[styles.label, { marginTop: 16 }]}>KPI divisiku</Text>
       {kpi.data ? (
         <View style={styles.card}>
           <Text style={{ fontWeight: '700' }}>
-            {kpi.data.divisi}: {kpi.data.capaian}%
+            {kpi.data.divisi}: {kpi.data.skor ?? '-'}%
           </Text>
-          {kpi.data.items.map((it) => (
-            <Text key={it.nama} style={styles.subtitle}>
-              {it.nama}: {it.realisasi ?? '-'} / {it.target}
+          {kpi.data.item.map((it) => (
+            <Text key={it.id} style={styles.subtitle}>
+              {it.nama}: {it.nilai ?? '-'} / {it.target}
+              {it.capaian !== null ? ` (${it.capaian}%)` : ''}
             </Text>
           ))}
         </View>

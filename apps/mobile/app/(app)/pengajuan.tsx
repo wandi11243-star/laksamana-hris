@@ -1,7 +1,8 @@
 import { View, Text, FlatList, Pressable, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, pesanError, type JenisPengajuan, type Pengajuan as PengajuanRow, type SaldoItem } from '@laksamana/api';
+import * as ImagePicker from 'expo-image-picker';
+import { ApiError, pesanError, type JenisPengajuan, type Pengajuan as PengajuanRow, type SaldoMe } from '@laksamana/api';
 import { api } from '../../src/lib/api';
 import { styles } from '../../src/ui/styles';
 
@@ -22,25 +23,52 @@ export default function Pengajuan() {
   const [mulai, setMulai] = useState('');
   const [selesai, setSelesai] = useState('');
   const [alasan, setAlasan] = useState('');
+  const [lampiran, setLampiran] = useState<{ base64: string; nama: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  async function pilihLampiran() {
+    const izin = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!izin.granted) {
+      Alert.alert('Lampiran', 'Izin galeri dibutuhkan untuk melampirkan bukti.');
+      return;
+    }
+    const hasil = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.6,
+      base64: true,
+    });
+    if (!hasil.canceled && hasil.assets[0]?.base64) {
+      const a = hasil.assets[0];
+      setLampiran({
+        base64: `data:${a.mimeType ?? 'image/jpeg'};base64,${a.base64}`,
+        nama: a.fileName ?? 'bukti.jpg',
+      });
+    }
+  }
 
   async function ajukan() {
     if (!mulai || !selesai || !alasan.trim()) {
       Alert.alert('Pengajuan', 'Isi tanggal mulai, selesai, dan alasan.');
       return;
     }
+    if (jenis === 'IZIN' && !lampiran) {
+      Alert.alert('Pengajuan', 'IZIN wajib melampirkan foto bukti.');
+      return;
+    }
     setBusy(true);
     try {
-      // TODO(lampiran): untuk IZIN, lampirkan foto via FormData di sini.
+      // Server contract: {jenis, dari, sampai?, alasan, lampiran?, lampiran_nama?}.
       await api().post('/hris/requests', {
         jenis,
-        tgl_mulai: mulai,
-        tgl_selesai: selesai,
+        dari: mulai,
+        sampai: selesai,
         alasan: alasan.trim(),
+        ...(lampiran ? { lampiran: lampiran.base64, lampiran_nama: lampiran.nama } : {}),
       });
       setMulai('');
       setSelesai('');
       setAlasan('');
+      setLampiran(null);
       await list.refetch();
     } catch (e) {
       Alert.alert('Pengajuan', e instanceof ApiError ? pesanError(e.code) : 'Gagal mengajukan.');
@@ -83,7 +111,15 @@ export default function Pengajuan() {
             <Text style={styles.label}>Alasan</Text>
             <TextInput style={styles.input} value={alasan} onChangeText={setAlasan} placeholder="Keperluan..." />
             {jenis === 'IZIN' ? (
-              <Text style={styles.subtitle}>Lampiran foto untuk IZIN: pilih dari galeri (TODO dev build).</Text>
+              <View>
+                <Pressable
+                  style={[styles.button, { backgroundColor: '#fff', borderWidth: 1, borderColor: '#0f3d2e' }]}
+                  onPress={pilihLampiran}>
+                  <Text style={[styles.buttonText, { color: '#0f3d2e' }]}>
+                    {lampiran ? `Bukti: ${lampiran.nama}` : 'Pilih foto bukti dari galeri'}
+                  </Text>
+                </Pressable>
+              </View>
             ) : null}
             <Pressable style={styles.button} onPress={ajukan} disabled={busy}>
               {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Ajukan {jenis}</Text>}
@@ -115,19 +151,24 @@ export default function Pengajuan() {
 export function SaldoStrip() {
   const saldo = useQuery({
     queryKey: ['balances-me'],
-    queryFn: () => api().get<SaldoItem[]>('/hris/balances/me'),
+    queryFn: () => api().get<SaldoMe>('/hris/balances/me'),
   });
-  if (!saldo.data) return null;
+  const d = saldo.data;
+  if (!d) return null;
+  const dekat = d.PH.hangus_dekat.filter((b) => b.kedaluwarsa).map((b) => b.kedaluwarsa as string);
+  dekat.sort();
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-      {saldo.data.map((s) => (
-        <View key={s.jenis} style={[styles.card, { flex: 1 }]}>
-          <Text style={{ fontWeight: '700' }}>{s.jenis}: {s.sisa} hari</Text>
-          {s.hangus_terdekat ? (
-            <Text style={styles.subtitle}>Hangus terdekat {s.hangus_terdekat}</Text>
-          ) : null}
-        </View>
-      ))}
+      <View style={[styles.card, { flex: 1 }]}>
+        <Text style={{ fontWeight: '700' }}>PH: {d.PH.saldo} hari</Text>
+        {dekat.length > 0 ? (
+          <Text style={styles.subtitle}>Hangus terdekat {dekat[0]}</Text>
+        ) : null}
+      </View>
+      <View style={[styles.card, { flex: 1 }]}>
+        <Text style={{ fontWeight: '700' }}>CUTI: {d.CUTI.saldo} hari</Text>
+        <Text style={styles.subtitle}>Jatah {d.CUTI.jatah_tahunan} hari/tahun</Text>
+      </View>
     </View>
   );
 }

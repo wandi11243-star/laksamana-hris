@@ -6,9 +6,11 @@ import { styles } from '../../src/ui/styles';
 
 export default function Kalender() {
   const tahun = new Date().getFullYear();
+  const dari = `${tahun}-01-01`;
+  const sampai = `${tahun}-12-31`;
   const q = useQuery({
     queryKey: ['calendar', tahun],
-    queryFn: () => api().get<KalenderHari[]>(`/hris/calendar?tahun=${tahun}`),
+    queryFn: () => api().get<KalenderHari[]>(`/hris/calendar?dari=${dari}&sampai=${sampai}`),
   });
 
   if (q.isPending) return <View style={styles.center}><Text>Memuat kalender...</Text></View>;

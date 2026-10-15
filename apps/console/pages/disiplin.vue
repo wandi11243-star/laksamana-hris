@@ -36,13 +36,21 @@ const form = reactive({ user_id: '', tanggal: new Date().toISOString().slice(0, 
 const formError = ref<string | null>(null);
 
 async function muat() {
-  rows.value = await api.get('/hris/violations');
+  // Server contract: GET /hris/pelanggaran (scoped by Lingkup).
+  rows.value = await api.get('/hris/pelanggaran');
 }
 
 async function simpan() {
   formError.value = null;
   try {
-    await api.post('/hris/violations', { ...form, keterangan: form.keterangan.trim() });
+    // Server contract: POST /hris/pelanggaran {user, tanggal, ...}.
+    await api.post('/hris/pelanggaran', {
+      user: form.user_id,
+      tanggal: form.tanggal,
+      tingkat: form.tingkat,
+      sp_ke: form.sp_ke,
+      keterangan: form.keterangan.trim(),
+    });
     Object.assign(form, { user_id: '', sp_ke: null, keterangan: '' });
     await muat();
   } catch (e) {
@@ -51,7 +59,7 @@ async function simpan() {
 }
 
 async function batalkan(id: string) {
-  await api.post(`/hris/violations/${id}/cancel`, {});
+  await api.post(`/hris/pelanggaran/${id}/batal`, {});
   await muat();
 }
 

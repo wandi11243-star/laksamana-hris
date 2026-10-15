@@ -1,7 +1,7 @@
 // HRIS contract types (Indonesian UI domain, English comments).
-// Source of truth: laksamana-api/docs/modules/hris.md (decisions A1..O1)
-// + docs/api/hris.md once backend B1 lands. This stub lets the frontend
-// build before B1 merges; `pnpm gen:api` replaces the generated part.
+// Source of truth: laksamana-api/docs/api/hris.md (verified against the
+// B1–B6 services, Prompt 2). `generated.ts` (openapi-typescript output) is
+// kept as a reference export; these aliases are the UI-facing shapes.
 
 export type ArahKetukan = 'MASUK' | 'PULANG';
 export type StatusKetukan = 'VALID' | 'MENUNGGU' | 'DITOLAK';
@@ -13,11 +13,13 @@ export type AlasanAntrean =
   | 'WAJAH'
   | 'WAJAH_KOSONG';
 
-export interface ShiftSnapshot {
+export interface ShiftHari {
   kode: string;
   mulai: string;
   selesai: string;
   lintas_hari: boolean;
+  sumber: string;
+  libur: number;
 }
 
 export interface LokasiAbsen {
@@ -25,21 +27,53 @@ export interface LokasiAbsen {
   nama: string;
   lat: number;
   lng: number;
-  radius_m: number;
+  radius: number;
   aktif: boolean;
 }
 
+/** Public projection of one punch (HrisAttendanceService::shape). */
+export interface PunchItem {
+  id: string;
+  user_id: string;
+  nama: string;
+  divisi: string;
+  tanggal_kerja: string;
+  arah: ArahKetukan;
+  waktu: number;
+  jam: string;
+  lokasi_id: string | null;
+  jarak_m: number;
+  dalam_area: boolean;
+  shift_kode: string;
+  shift_mulai: string;
+  shift_selesai: string;
+  lintas_hari: boolean;
+  shift_sumber: string;
+  dalam_shift: boolean;
+  skor_wajah: number | null;
+  wajah_ok: boolean;
+  status: StatusKetukan;
+  alasan_antrean: AlasanAntrean[];
+  alasan_kru: string;
+  diputus_oleh: string;
+  diputus_at: number;
+  nota: string;
+  berubah: number;
+  ada_foto: boolean;
+  foto_url: string | null;
+}
+
 export interface TodayResponse {
-  shift: (ShiftSnapshot & { tanggal_kerja: string }) | null;
-  ketukan: Array<{
-    id: string;
-    arah: ArahKetukan;
-    waktu: string;
-    status: StatusKetukan;
-    alasan_antrean: AlasanAntrean[];
-  }>;
-  lokasi_terdekat: (LokasiAbsen & { jarak_m: number }) | null;
-  waktu_server: string;
+  siapa: { id: string; nama: string };
+  tgl: string;
+  waktuServer: number;
+  jam: string;
+  shift: ShiftHari | null | false;
+  masuk: PunchItem | null;
+  pulang: PunchItem | null;
+  wajahTerdaftar: boolean;
+  lokasi: LokasiAbsen[];
+  lingkup: string;
 }
 
 export interface PunchRequest {
@@ -49,32 +83,25 @@ export interface PunchRequest {
   akurasi: number;
   descriptor: number[];
   model: string;
-  // Base64 JPEG (EXIF/GPS stripped on device), <= 5MB. Source of truth:
-  // laksamana-api/docs/api/hris.md "Punch body".
+  // Base64 JPEG (EXIF/GPS stripped on device), <= 5MB.
   foto: string;
   alasan?: string;
 }
 
-export interface PunchResponse {
-  id: string;
-  status: StatusKetukan;
-  alasan_antrean: AlasanAntrean[];
-  duplikat?: boolean;
-  berubah: number;
+/** POST /hris/punches answers {duplikat, punch, wajahTerdaftar}. */
+export interface PunchResult {
+  duplikat: boolean;
+  punch: PunchItem;
+  wajahTerdaftar: boolean;
 }
 
-export interface QueueItem extends PunchResponse {
-  user_id: string;
-  nama: string;
-  arah: ArahKetukan;
-  divisi?: string;
-  tanggal_kerja: string;
-  waktu: string;
-  jarak_m: number | null;
-  lokasi_id: string | null;
-  skor_wajah: number | null;
-  alasan_kru?: string;
+export interface PunchesResponse {
+  dari: string;
+  sampai: string;
+  ketukan: PunchItem[];
 }
+
+export interface QueueItem extends PunchItem {}
 
 export interface DecisionRequest {
   status: 'VALID' | 'DITOLAK';
@@ -86,8 +113,10 @@ export interface FaceRow {
   user_id: string;
   nama: string;
   model: string;
-  status: 'AKTIF' | 'DIRESET';
   consent_at: string;
+  dibuat_oleh: string;
+  ada_foto: boolean;
+  version: number;
 }
 
 export type HrisSettings = Record<string, unknown>;
@@ -101,27 +130,64 @@ export type StatusPengajuan =
   | 'DITOLAK'
   | 'DIBATALKAN';
 
-export interface SaldoItem {
-  jenis: 'PH' | 'CUTI';
-  sisa: number;
-  hangus_terdekat: string | null;
+export interface SaldoMe {
+  PH: { saldo: number; hangus_dekat: Array<{ id: string; sisa: number; kedaluwarsa: string | null; tanggal: string }> };
+  CUTI: { saldo: number; jatah_tahunan: number };
+}
+
+export interface SaldoRow {
+  user_id: string;
+  nama: string;
+  PH: SaldoMe['PH'];
+  CUTI: SaldoMe['CUTI'];
+}
+
+export interface MutasiItem {
+  id: string;
+  tanggal: string;
+  jenis: string;
+  delta: number;
+  sumber: string;
+  catatan: string;
+  kedaluwarsa: string | null;
 }
 
 export interface Pengajuan {
   id: string;
+  user_id: string;
+  nama: string;
   jenis: JenisPengajuan;
   tgl_mulai: string;
   tgl_selesai: string;
   hari: number;
   alasan: string;
+  ada_lampiran: boolean;
+  lampiran_nama: string | null;
+  lampiran_url: string | null;
   status: StatusPengajuan;
+  head_oleh: string;
+  head_nota: string;
+  hrd_oleh: string;
+  hrd_nota: string;
   berubah: number;
 }
 
+/** POST /hris/requests body: note the dari/sampai keys. */
+export interface PengajuanBody {
+  jenis: JenisPengajuan;
+  dari: string;
+  sampai?: string;
+  alasan: string;
+  lampiran?: string;
+  lampiran_nama?: string;
+}
+
 export interface KalenderHari {
+  id: string;
   tanggal: string;
   nama: string;
   jenis: 'NASIONAL' | 'PERUSAHAAN';
+  sumber: string;
 }
 
 // Payroll / score (B3 surface)
@@ -130,19 +196,40 @@ export interface Periode {
   status: 'TERBUKA' | 'TERKUNCI';
 }
 
-export interface PeopleScore {
-  bulan: string;
+export interface SkorKomponen {
+  bobot: number;
   skor: number;
-  komponen: Record<string, number>;
   kelengkapan: number;
+}
+
+export interface PeopleScore {
+  user_id: string;
+  bulan: string;
   formula_versi: number;
+  komponen: Record<string, SkorKomponen>;
+  skor: number;
+  kelengkapan: number;
+  terkunci: boolean;
+  diranking: boolean;
+}
+
+export interface KpiItem {
+  id: string;
+  nama: string;
+  target: number;
+  arah: string;
+  bobot: number;
+  sumber: string;
+  nilai: number | null;
+  capaian: number | null;
 }
 
 export interface KpiDivisi {
   divisi: string;
   bulan: string;
-  capaian: number;
-  items: Array<{ nama: string; target: number; realisasi: number | null; capaian: number | null }>;
+  skor: number | null;
+  item: KpiItem[];
+  kelengkapan: number;
 }
 
 // Recruitment + tickets + onboarding (B5/B6 surface)
@@ -164,6 +251,15 @@ export interface Lowongan {
 export interface Tiket {
   id: string;
   judul: string;
-  divisi_tujuan: string;
-  status: 'Diminta' | 'Diproses' | 'Review' | 'Selesai';
+  dariDivisi: string;
+  keDivisi: string;
+  pemohon: string;
+  pelaksana: string;
+  pelaksana_nama: string;
+  status: string;
+  prioritas: string;
+  tenggat: string;
+  proyek: string;
+  detail: string;
+  berubah: number | null;
 }

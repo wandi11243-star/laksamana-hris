@@ -15,8 +15,8 @@
       </li>
     </ul>
     <h2 class="mt-6 font-bold">Progres karyawan</h2>
-    <div v-for="o in progres" :key="o.user_id" class="mt-2 rounded-xl border border-[#e2ddd0] bg-white p-3 text-sm">
-      <strong>{{ o.nama }}</strong> (mulai {{ o.mulai }}) - {{ o.selesai }}/{{ o.total }} langkah
+    <div v-for="o in progres" :key="o.id" class="mt-2 rounded-xl border border-[#e2ddd0] bg-white p-3 text-sm">
+      <strong>{{ o.nama }}</strong> (mulai {{ o.mulai }}) - {{ o.maju[0] }}/{{ o.maju[1] }} langkah
     </div>
   </div>
 </template>
@@ -29,16 +29,25 @@ definePageMeta({ middleware: 'auth' });
 const api = useApi();
 const tpl = reactive({ divisi: '', langkah: [] as string[] });
 const langkahBaru = ref('');
-const progres = ref<Array<{ user_id: string; nama: string; mulai: string; selesai: number; total: number }>>([]);
+const progres = ref<Array<{ id: string; nama: string; mulai: string; maju: [number, number] }>>([]);
 
 function tambahLangkah() {
   if (langkahBaru.value.trim()) tpl.langkah.push(langkahBaru.value.trim());
   langkahBaru.value = '';
 }
 
+function kunci(s: string): string {
+  const k = s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return k === '' ? `langkah-${Date.now()}` : k.slice(0, 64);
+}
+
 async function simpanTpl() {
   try {
-    await api.post('/hris/onboarding-template', { divisi: tpl.divisi, langkah: tpl.langkah });
+    // Server contract: {divisi, langkah: [{kunci, judul}], program_akademi_id?}.
+    await api.post('/hris/onboarding/templates', {
+      divisi: tpl.divisi,
+      langkah: tpl.langkah.map((judul) => ({ kunci: kunci(judul), judul })),
+    });
     tpl.divisi = '';
     tpl.langkah = [];
   } catch (e) {

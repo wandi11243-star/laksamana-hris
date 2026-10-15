@@ -3,13 +3,16 @@
     <h1 class="text-xl font-bold text-[#0f3d2e]">Saldo Cuti & PH</h1>
     <p class="text-sm text-[#5f6b62]">HR saja. Penyesuaian manual wajib beralasan.</p>
     <div class="mt-4 flex gap-2">
-      <input v-model="cari" class="rounded-lg border border-[#e2ddd0] bg-white p-2 text-sm" placeholder="Cari nama" />
+      <input v-model="cari" class="rounded-lg border border-[#e2ddd0] bg-white p-2 text-sm" placeholder="ID user (mis. u-dwipa)" />
       <button class="rounded-lg bg-[#0f3d2e] px-4 py-2 text-sm font-bold text-white" @click="muat">Tampilkan</button>
     </div>
     <p v-if="error" class="mt-3 text-sm text-[#b3261e]">{{ error }}</p>
     <div v-for="r in rows" :key="r.user_id" class="mt-3 rounded-xl border border-[#e2ddd0] bg-white p-4">
-      <strong>{{ r.nama }}</strong>
-      <p class="text-sm">CUTI: {{ r.cuti }} hari - PH: {{ r.ph }} hari (hangus terdekat {{ r.hangus_terdekat ?? '-' }})</p>
+      <strong>{{ r.nama }} ({{ r.user_id }})</strong>
+      <p class="text-sm">
+        CUTI: {{ r.CUTI.saldo }} hari (jatah {{ r.CUTI.jatah_tahunan }}) - PH: {{ r.PH.saldo }} hari
+        (hangus dekat {{ r.PH.hangus_dekat.length }})
+      </p>
       <div class="mt-2 flex flex-wrap items-center gap-2">
         <select v-model="adj[r.user_id]?.jenis" class="rounded-lg border border-[#e2ddd0] p-2 text-sm">
           <option value="CUTI">CUTI</option>
@@ -30,29 +33,23 @@
 </template>
 
 <script setup lang="ts">
-import { ApiError, pesanError } from '@laksamana/api';
+import { ApiError, pesanError, type MutasiItem, type SaldoRow } from '@laksamana/api';
 
 definePageMeta({ middleware: 'auth' });
-
-interface SaldoRow {
-  user_id: string;
-  nama: string;
-  cuti: number;
-  ph: number;
-  hangus_terdekat: string | null;
-}
 
 const api = useApi();
 const cari = ref('');
 const rows = ref<SaldoRow[]>([]);
 const adj = ref<Record<string, { jenis: string; delta: number | null; catatan: string }>>({});
-const riwayat = ref<Record<string, Array<{ id: string; tanggal: string; jenis: string; delta: number; catatan: string }>>>({});
+const riwayat = ref<Record<string, MutasiItem[]>>({});
 const error = ref<string | null>(null);
 
 async function muat() {
   error.value = null;
   try {
-    const q = cari.value ? `?cari=${encodeURIComponent(cari.value)}` : '';
+    // Server contract: GET /hris/balances?user=<id> (HR/heads; HR without a
+    // filter sees their own). No name search; names come back in the rows.
+    const q = cari.value.trim() ? `?user=${encodeURIComponent(cari.value.trim())}` : '';
     rows.value = await api.get<SaldoRow[]>(`/hris/balances${q}`);
     for (const r of rows.value) adj.value[r.user_id] ??= { jenis: 'CUTI', delta: null, catatan: '' };
   } catch (e) {
@@ -67,8 +64,10 @@ async function sesuaikan(userId: string) {
     return;
   }
   try {
-    await api.post('/hris/balances/adjust', { user_id: userId, jenis: a.jenis, delta: a.delta, catatan: a.catatan.trim() });
+    // Server contract: {user, jenis, delta, catatan}.
+    await api.post('/hris/balances/adjust', { user: userId, jenis: a.jenis, delta: a.delta, catatan: a.catatan.trim() });
     adj.value[userId] = { jenis: 'CUTI', delta: null, catatan: '' };
+    delete riwayat.value[userId];
     await muat();
   } catch (e) {
     alert(e instanceof ApiError ? pesanError(e.code) : 'Gagal.');
@@ -77,7 +76,10 @@ async function sesuaikan(userId: string) {
 
 async function mutasi(userId: string) {
   try {
-    riwayat.value[userId] = await api.get(`/hris/balances/${userId}/mutations`);
+    const res = await api.get<{ mutasi: MutasiItem[] }>(
+      `/hris/balances/mutations?user=${encodeURIComponent(userId)}`,
+    );
+    riwayat.value[userId] = res.mutasi;
   } catch (e) {
     alert(e instanceof ApiError ? pesanError(e.code) : 'Gagal.');
   }
