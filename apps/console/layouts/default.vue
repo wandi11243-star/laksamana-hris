@@ -22,10 +22,13 @@ const auth = useAuth();
 const menu = computed(() => {
   const base = [
     { to: '/antrean', label: 'Antrean Absen' },
+    { to: '/pengajuan', label: 'Pengajuan' },
     { to: '/rekap', label: 'Rekap Kehadiran' },
   ];
   if (auth.isHr.value) {
     base.push(
+      { to: '/kalender', label: 'Kalender' },
+      { to: '/saldo', label: 'Saldo' },
       { to: '/wajah', label: 'Wajah Terdaftar' },
       { to: '/lokasi', label: 'Lokasi Absen' },
       { to: '/pengaturan', label: 'Pengaturan' },
