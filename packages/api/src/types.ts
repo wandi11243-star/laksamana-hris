@@ -49,9 +49,10 @@ export interface PunchRequest {
   akurasi: number;
   descriptor: number[];
   model: string;
-  foto: Blob | File;
+  // Base64 JPEG (EXIF/GPS stripped on device), <= 5MB. Source of truth:
+  // laksamana-api/docs/api/hris.md "Punch body".
+  foto: string;
   alasan?: string;
-  mock_location?: boolean;
 }
 
 export interface PunchResponse {
@@ -65,6 +66,7 @@ export interface PunchResponse {
 export interface QueueItem extends PunchResponse {
   user_id: string;
   nama: string;
+  arah: ArahKetukan;
   divisi?: string;
   tanggal_kerja: string;
   waktu: string;

@@ -6,10 +6,6 @@
     "orientation": "portrait",
     "scheme": "laksamana-hris",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "backgroundColor": "#0f3d2e"
-    },
     "ios": {
       "bundleIdentifier": "id.laksamanamuda.hris",
       "supportsTablet": false,
@@ -18,7 +14,10 @@
         "NSLocationWhenInUseUsageDescription": "Lokasi dipakai untuk memastikan absen dilakukan di area kerja.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Izin lokasi selalu dipakai agar pengingat absen bisa muncul saat masuk atau keluar area kerja.",
         "NSLocationAlwaysUsageDescription": "Izin lokasi selalu dipakai agar pengingat absen bisa muncul saat masuk atau keluar area kerja.",
-        "UIBackgroundModes": ["location", "remote-notification"]
+        "UIBackgroundModes": [
+          "location",
+          "remote-notification"
+        ]
       }
     },
     "android": {
@@ -36,6 +35,12 @@
       "expo-router",
       "expo-secure-store",
       [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0f3d2e"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "Izin lokasi dipakai untuk verifikasi area absen dan pengingat masuk atau keluar area kerja.",
@@ -47,7 +52,6 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/notification-icon.png",
           "color": "#0f3d2e"
         }
       ],
@@ -56,7 +60,8 @@
         {
           "cameraPermissionText": "Kamera depan dipakai untuk verifikasi wajah saat absen."
         }
-      ]
+      ],
+      "expo-splash-screen"
     ],
     "extra": {
       "router": {},

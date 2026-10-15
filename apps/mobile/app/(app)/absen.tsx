@@ -1,43 +1,79 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, Alert, TextInput } from 'react-native';
-import { ApiError, humanAlasan, pesanError, type ArahKetukan, type PunchResponse } from '@laksamana/api';
+import type { Camera as KameraNative } from 'react-native-vision-camera';
+import type { Face } from 'react-native-vision-camera-face-detector';
+import {
+  ApiError,
+  humanAlasan,
+  pesanError,
+  type ArahKetukan,
+  type PunchResponse,
+  type TodayResponse,
+} from '@laksamana/api';
 import { api } from '../../src/lib/api';
 import { ambilPosisi, jarakMeter } from '../../src/lib/location';
-import { FACE_MODEL } from '../../src/lib/face';
+import { FACE_MODEL, assertDescriptor, embedFace } from '../../src/lib/face';
+import { cropWajah, siapkanFoto } from '../../src/lib/photo';
+import WajahCamera, { type Bingkai } from '../../src/ui/WajahCamera';
 import { useQuery } from '@tanstack/react-query';
-import type { TodayResponse } from '@laksamana/api';
 import { styles } from '../../src/ui/styles';
 
+// Punch flow: front camera + on-device face detection -> crop -> embed ->
+// GPS fix -> POST /hris/punches as JSON:
+// {arah, lat, lng, akurasi, descriptor: number[], model, foto: base64, alasan?}.
+// Result shows VALID / MENUNGGU (+ human queue reasons) / DITOLAK / duplikat.
 export default function Absen() {
   const [arah, setArah] = useState<ArahKetukan>('MASUK');
   const [alasan, setAlasan] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasil, setHasil] = useState<PunchResponse | null>(null);
+  const [wajah, setWajah] = useState<Face[]>([]);
+  const [lokasiPalsu, setLokasiPalsu] = useState(false);
+  const kameraRef = useRef<KameraNative | null>(null);
+  const bingkaiRef = useRef<Bingkai | null>(null);
 
   const today = useQuery({
     queryKey: ['today'],
     queryFn: () => api().get<TodayResponse>('/hris/me/today'),
   });
 
+  const satuWajah = wajah.length === 1;
+
   async function kirim() {
+    if (!kameraRef.current || !bingkaiRef.current || !satuWajah) return;
     setBusy(true);
     setHasil(null);
     try {
       const fix = await ambilPosisi();
-      // TODO(dev-build): capture + embed wajah di sini; foto kompres + hapus EXIF GPS.
-      const form = new FormData();
-      form.append('arah', arah);
-      form.append('lat', String(fix.lat));
-      form.append('lng', String(fix.lng));
-      form.append('akurasi', String(fix.akurasi));
-      form.append('model', FACE_MODEL);
-      form.append('descriptor', JSON.stringify([]));
-      if (alasan.trim()) form.append('alasan', alasan.trim());
-      if (fix.mock) form.append('mock_location', 'true');
-      const res = await api().post<PunchResponse>('/hris/punches', form);
+      setLokasiPalsu(fix.mock);
+      const foto = await kameraRef.current.takePhoto({ flash: 'off' });
+      const uri = foto.path.startsWith('file://') ? foto.path : `file://${foto.path}`;
+      const crop = await cropWajah(uri, wajah[0].bounds, {
+        width: bingkaiRef.current.lebar,
+        height: bingkaiRef.current.tinggi,
+      });
+      const descriptor = await embedFace(crop);
+      assertDescriptor(descriptor);
+      const fotoBase64 = await siapkanFoto(uri);
+      const res = await api().post<PunchResponse>('/hris/punches', {
+        arah,
+        lat: fix.lat,
+        lng: fix.lng,
+        akurasi: fix.akurasi,
+        descriptor,
+        model: FACE_MODEL,
+        foto: fotoBase64,
+        ...(alasan.trim() ? { alasan: alasan.trim() } : {}),
+      });
       setHasil(res);
     } catch (e) {
-      Alert.alert('Absen', e instanceof ApiError ? pesanError(e.code) : 'Gagal mengirim absen.');
+      const msg =
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : e instanceof Error
+            ? e.message
+            : 'Gagal mengirim absen.';
+      Alert.alert('Absen', msg);
     } finally {
       setBusy(false);
     }
@@ -59,31 +95,51 @@ export default function Absen() {
         ))}
       </View>
 
-      <View style={styles.card}>
-        <Text>Pratinjau kamera depan + info GPS muncul di sini.</Text>
-        {dekat ? (
-          <Text style={styles.subtitle}>
-            {dekat.nama}: {Math.round(dekat.jarak_m)} m (radius {dekat.radius_m} m)
-          </Text>
-        ) : null}
-      </View>
+      <WajahCamera
+        active={!busy}
+        kameraRef={kameraRef}
+        onDeteksi={(faces, bingkai) => {
+          setWajah(faces);
+          bingkaiRef.current = bingkai;
+        }}
+      />
+      <Text style={styles.subtitle}>
+        {satuWajah ? 'Wajah terdeteksi.' : 'Posisikan satu wajah di bingkai kamera.'}
+        {dekat ? ` ${dekat.nama}: ${Math.round(dekat.jarak_m)} m (radius ${dekat.radius_m} m)` : ''}
+      </Text>
+      {lokasiPalsu ? (
+        <Text style={styles.statusTolak}>Lokasi tampak tiruan (mock). Absen tetap dikirim sebagai sinyal.</Text>
+      ) : null}
 
-      <Text style={styles.label}>Catatan (opsional)</Text>
+      <Text style={styles.label}>Catatan (wajib bila di luar ketentuan)</Text>
       <TextInput style={styles.input} value={alasan} onChangeText={setAlasan} placeholder="Contoh: dinas luar" />
 
-      <Pressable style={styles.button} onPress={kirim} disabled={busy}>
+      <Pressable style={[styles.button, !satuWajah && { opacity: 0.5 }]} onPress={kirim} disabled={busy || !satuWajah}>
         {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Kirim absen</Text>}
       </Pressable>
 
       {hasil ? (
         <View style={styles.card}>
-          <Text style={hasil.status === 'VALID' ? styles.statusValid : styles.statusTunggu}>
-            {hasil.status === 'VALID' ? 'Absen tercatat' : 'Menunggu keputusan HR'}
+          <Text
+            style={
+              hasil.status === 'VALID'
+                ? styles.statusValid
+                : hasil.status === 'MENUNGGU'
+                  ? styles.statusTunggu
+                  : styles.statusTolak
+            }>
+            {hasil.status === 'VALID'
+              ? 'Absen tercatat'
+              : hasil.status === 'MENUNGGU'
+                ? 'Menunggu keputusan HR'
+                : 'Absen ditolak'}
           </Text>
           {hasil.alasan_antrean.length > 0 ? (
             <Text style={styles.subtitle}>Alasan: {humanAlasan(hasil.alasan_antrean)}</Text>
           ) : null}
-          {hasil.duplikat ? <Text style={styles.subtitle}>Sudah ada absen MASUK hari ini.</Text> : null}
+          {hasil.duplikat ? (
+            <Text style={styles.subtitle}>Sudah ada absen {arah} hari ini.</Text>
+          ) : null}
         </View>
       ) : null}
     </View>

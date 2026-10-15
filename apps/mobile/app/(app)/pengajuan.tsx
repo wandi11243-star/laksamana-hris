@@ -1,7 +1,7 @@
 import { View, Text, FlatList, Pressable, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, pesanError, type JenisPengajuan, type Pengajuan, type SaldoItem } from '@laksamana/api';
+import { ApiError, pesanError, type JenisPengajuan, type Pengajuan as PengajuanRow, type SaldoItem } from '@laksamana/api';
 import { api } from '../../src/lib/api';
 import { styles } from '../../src/ui/styles';
 
@@ -16,7 +16,7 @@ const STATUS_LABEL: Record<string, string> = {
 export default function Pengajuan() {
   const list = useQuery({
     queryKey: ['requests'],
-    queryFn: () => api().get<Pengajuan[]>('/hris/requests'),
+    queryFn: () => api().get<PengajuanRow[]>('/hris/requests'),
   });
   const [jenis, setJenis] = useState<JenisPengajuan>('CUTI');
   const [mulai, setMulai] = useState('');

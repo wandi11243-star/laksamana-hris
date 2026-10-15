@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "jsx": "react-native",
-    "allowUnmanagedExtensions": true,
+    "types": ["jest", "node"],
     "paths": {
       "@laksamana/api": ["../../packages/api/src/index.ts"]
     }

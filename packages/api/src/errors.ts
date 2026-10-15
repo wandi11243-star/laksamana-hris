@@ -6,6 +6,8 @@ const MESSAGES: Record<string, string> = {
   validation_failed: 'Periksa kembali isian formulir.',
   version_conflict: 'Data sudah diubah orang lain. Muat ulang lalu coba lagi.',
   version_required: 'Versi data wajib disertakan.',
+  already_enrolled: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
+  already_decided: 'Absen ini sudah diputus. Muat ulang untuk melihat status terbaru.',
   wajah_milik_orang_lain: 'Wajah ini cocok dengan karyawan lain. Hubungi HR.',
   wajah_sudah_terdaftar: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
   saldo_kurang: 'Saldo tidak cukup untuk pengajuan ini.',

@@ -1,14 +1,14 @@
 import { View, Text, FlatList, Pressable, TextInput, Alert } from 'react-native';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, pesanError, type Tiket } from '@laksamana/api';
+import { ApiError, pesanError, type Tiket as TiketRow } from '@laksamana/api';
 import { api } from '../../src/lib/api';
 import { styles } from '../../src/ui/styles';
 
 export default function Tiket() {
   const q = useQuery({
     queryKey: ['tiket'],
-    queryFn: () => api().get<Tiket[]>('/hris/coordination?lingkup=saya'),
+    queryFn: () => api().get<TiketRow[]>('/hris/coordination?lingkup=saya'),
   });
   const [judul, setJudul] = useState('');
   const [tujuan, setTujuan] = useState('');

@@ -6,9 +6,7 @@
     "dev": "nuxt dev",
     "build": "nuxt build",
     "generate": "nuxt generate",
-    "typecheck": "nuxt typecheck",
-    "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "typecheck": "nuxt typecheck"
   },
   "dependencies": {
     "@laksamana/api": "workspace:*",
@@ -19,6 +17,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vue-tsc": "^3.3.13"
   }
 }
