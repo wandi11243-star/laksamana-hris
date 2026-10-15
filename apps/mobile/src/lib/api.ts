@@ -3,7 +3,9 @@ import { createClient, type ApiClient } from '@laksamana/api';
 import { getToken } from './auth-store';
 
 function resolveBaseUrl(): string {
-  const fromEas = process.env.API_BASE_URL;
+  // Only EXPO_PUBLIC_* variables are inlined into the bundle; a plain
+  // API_BASE_URL from eas.json is undefined at runtime.
+  const fromEas = process.env.EXPO_PUBLIC_API_BASE_URL;
   if (fromEas) return fromEas;
   const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, unknown>;
   if (typeof extra.apiBaseUrl === 'string') return extra.apiBaseUrl;
