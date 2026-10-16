@@ -17,6 +17,12 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 
 const bantu = legacyCreateColumnHelper<QueueItem>();
 
+/** Face verdict per punch so HR never approves a stranger blind. */
+function teksWajah(item: QueueItem): string {
+  if (item.skor_wajah === null || item.skor_wajah === undefined) return 'Wajah: belum diperiksa';
+  return `Wajah: ${item.wajah_ok ? 'cocok' : 'tidak cocok'} (${item.skor_wajah.toFixed(4)})`;
+}
+
 function KartuAntrean({ item, putuskan }: { item: QueueItem; putuskan: (item: QueueItem) => void }) {
   return (
     <li className="rounded border border-garis bg-white p-3">
@@ -27,6 +33,7 @@ function KartuAntrean({ item, putuskan }: { item: QueueItem; putuskan: (item: Qu
       <p className="mt-1 text-xs text-bisik">
         {item.tanggal_kerja} · {item.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {item.jam} · {humanAlasan(item.alasan_antrean)}
       </p>
+      <p className="mt-1 text-xs text-bisik">{teksWajah(item)}</p>
       {item.alasan_kru !== '' && <p className="mt-1 text-sm">Catatan kru: {item.alasan_kru}</p>}
       <button
         type="button"
@@ -69,6 +76,7 @@ export function Antrean() {
       bantu.accessor('jam', { header: 'Jam' }),
       bantu.accessor('arah', { header: 'Arah', cell: (c) => (c.getValue() === 'MASUK' ? 'Masuk' : 'Pulang') }),
       bantu.accessor('alasan_antrean', { header: 'Alasan', cell: (c) => humanAlasan(c.getValue()) }),
+      bantu.display({ id: 'wajah', header: 'Wajah', cell: (c) => teksWajah(c.row.original) }),
       bantu.display({
         id: 'aksi',
         header: 'Aksi',
@@ -242,6 +250,7 @@ export function Antrean() {
                     {dipilih.nama} · {dipilih.tanggal_kerja} {dipilih.jam} · {humanAlasan(dipilih.alasan_antrean)}
                   </p>
                 )}
+                {dipilih && <p className="text-sm text-bisik">{teksWajah(dipilih)}</p>}
                 {dipilih?.ada_foto && (
                   <Button
                     onPress={() => {
