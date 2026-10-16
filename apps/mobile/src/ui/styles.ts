@@ -47,6 +47,19 @@ export const styles = {
     minHeight: 48,
   } as ViewStyle,
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 } as TextStyle,
+  // Single objects, not [button, {...}]: a child of <Link asChild> must not
+  // receive a style array (expo-router throws in development).
+  buttonOutline: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: palette.green,
+    padding: 14,
+    alignItems: 'center',
+    marginTop: 20,
+    minHeight: 48,
+  } as ViewStyle,
+  buttonOutlineText: { color: palette.green, fontWeight: '700', fontSize: 16 } as TextStyle,
   card: {
     backgroundColor: '#fff',
     borderWidth: 1,
