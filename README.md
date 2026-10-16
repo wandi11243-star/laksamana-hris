@@ -1,30 +1,54 @@
 # laksamana-hris
 
 Frontend HRIS Laksamana Muda, pengganti Talenta (langganan berakhir **Maret 2027**).
+Satu PWA React: layar kru (HP) + area Kelola (HR, desktop).
 Bahasa UI: **Indonesia**. Komentar kode: English.
+
+Keputusan terkunci: brief 16 Okt 2026; backend: `laksamana-api` ADR-0010.
 
 ## Struktur
 
 ```
-apps/web       (menyusul) satu PWA React: layar kru (HP) + area Kelola (HR, desktop)
+apps/web       PWA React (Vite): kru + Kelola + /dev/kalibrasi (HR)
+  src/halaman      Masuk, Beranda, Absen, DaftarWajah, Riwayat, Kalender,
+                   Pengajuan, Skor, Tiket, Profil, Onboarding, Kalibrasi
+  src/halaman/kelola  Dasbor, Antrean, Pengajuan, Tiket, Pengaturan, Wajah,
+                      Lokasi, Disiplin, Kalender, KPI, Onboarding, Penilaian,
+                      Rekap, Rekrutmen, Saldo, Skor, Uang makan
+  src/lib/wajah    Pipeline on-device YuNet + SFace int8 (onnxruntime-web)
+  public/models    Model ONNX (YuNet MIT, SFace Apache-2.0, lihat bawah)
 packages/api   Klien fetch + tipe TS (generate dari laksamana-api/docs/api/openapi.json)
-```
-
-App Expo (`apps/mobile`) dan console Nuxt (`apps/console`) sudah dihapus pada
-pivot 2026-10-16 (alasan: distribusi iOS lewat App Store terlalu berat). Kode
-lamanya tetap bisa dibaca di riwayat git, commit `68686fc`:
-
-```bash
-git show 68686fc:apps/mobile/src/lib/yunet.ts
-git ls-tree -r --name-only 68686fc apps/
 ```
 
 ## Perintah
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm gen:api        # regenerate tipe packages/api dari openapi.json backend
-pnpm typecheck
-pnpm lint
-pnpm test
+pnpm typecheck      # tsc semua workspace
+pnpm lint           # eslint --max-warnings 0
+pnpm test           # vitest semua workspace
+pnpm --filter web dev      # dev server (menyalin wasm ORT dulu)
+pnpm --filter web build    # build produksi (VITE_API_BASE_URL baked)
+pnpm --filter web preview  # pratinjau dist
 ```
+
+Build membaca `VITE_API_BASE_URL` (default `https://dev-api.laksamanamuda.id/api/v1`).
+
+## Deploy
+
+CI `.github/workflows/deploy-web.yml` (push `main`): install → build →
+image `ghcr.io/dwipapap/laksamana-hris:dev` (+ `:sha-<commit>`) → webhook
+Dokploy bila secret `DOKPLOY_WEBHOOK_URL` ada. Langkah manual (domain,
+DNS, CORS, registry): `apps/web/DEPLOY.md`.
+
+## Model wajah
+
+| Berkas | Sumber | Lisensi |
+|---|---|---|
+| `apps/web/public/models/face_detection_yunet_2026may.onnx` | opencv_zoo, via riwayat git | MIT |
+| `apps/web/public/models/face_recognition_sface_2021dec_int8.onnx` | opencv_zoo (LFS GitHub) | Apache-2.0 |
+
+sha256 + alasan pemilihan varian `int8` (bukan `int8bq`): `apps/web/README.md`.
+Fixture test wajah (bukan foto karyawan): potret domain-publik + satu CC BY-SA,
+dirinci di `apps/web/README.md`.
