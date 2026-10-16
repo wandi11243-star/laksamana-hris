@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+/* Design tokens (single source; brand later moves to cream + dark gold).
+ * Direction: brief 16 Okt 2026. White + dark gold #8B6914 for text, primary
+ * buttons and links (5.1:1, AA). #C9A961 decorative only, never text.
+ * Status colors differ from brand gold and all pass AA on white.
+ * Light mode only. Type: system stack, self-hosted by definition, so the
+ * app stays usable offline with no font CDN. */
+@theme {
+  --color-latar: #ffffff;
+  --color-tinta: #1f2937;
+  --color-bisik: #4b5563;
+  --color-garis: #e5e7eb;
+
+  --color-emas: #8b6914;
+  --color-emas-tua: #6f5410;
+  --color-aksen: #c9a961;
+
+  --color-valid: #166534;
+  --color-menunggu: #92400e;
+  --color-ditolak: #b91c1c;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+html {
+  background: var(--color-latar);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+a {
+  color: var(--color-emas);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-emas);
+  outline-offset: 2px;
+}
