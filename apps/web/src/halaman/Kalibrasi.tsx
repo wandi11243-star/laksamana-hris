@@ -111,7 +111,7 @@ export function Kalibrasi() {
       `Orang: ${orang}, sampel: ${sampel.length}`,
       `Waktu/jepretan: min ${Math.min(...ms)} ms, maks ${Math.max(...ms)} ms, rerata ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)} ms`,
     ];
-    if (orang < 5) baris.push('PERINGATAN: butuh 5-10 orang agar ambang bisa dipercaya.');
+    if (orang < 5) baris.push('Catatan: ambang lebih bisa dipercaya dengan 5-10 orang.');
     if (intra.length > 0 && inter.length > 0) {
       const p99 = persentil(intra, 99);
       const p1 = persentil(inter, 1);
@@ -121,9 +121,9 @@ export function Kalibrasi() {
       baris.push(`Intra p99: ${p99.toFixed(4)}, inter p1: ${p1.toFixed(4)}`);
       baris.push(`Usulan ambang: ${ambang.toFixed(4)} (titik tengah p99-intra dan p1-inter)`);
       baris.push(`Pada ambang itu: FAR ${(far * 100).toFixed(2)}%, FRR ${(frr * 100).toFixed(2)}%`);
-      if (p99 >= p1) baris.push('PERINGATAN: intra dan inter bertumpuk.');
+      if (p99 >= p1) baris.push('Catatan: sampel intra dan inter bertumpuk.');
     } else {
-      baris.push('Butuh sampel orang yang sama DAN berbeda.');
+      baris.push('Butuh sampel orang yang sama dan yang berbeda.');
     }
     setHasil(baris.join('\n'));
   };

@@ -63,6 +63,14 @@ export interface PunchItem {
   foto_url: string | null;
 }
 
+export interface Perhatian {
+  kode: string;
+  judul: string;
+  pesan: string;
+  layar: string;
+  tingkat: 'info' | 'penting';
+}
+
 export interface TodayResponse {
   siapa: { id: string; nama: string };
   tgl: string;
@@ -73,6 +81,7 @@ export interface TodayResponse {
   pulang: PunchItem | null;
   wajahTerdaftar: boolean;
   lokasi: LokasiAbsen[];
+  perhatian: Perhatian[];
   lingkup: string;
 }
 
@@ -262,4 +271,23 @@ export interface Tiket {
   proyek: string;
   detail: string;
   berubah: number | null;
+}
+
+export interface LangkahOnboarding {
+  kunci: string;
+  judul: string;
+  tenggat: string | null;
+  selesai: boolean;
+}
+
+export interface OnboardingSaya {
+  id: string;
+  user_id: string;
+  divisi: string;
+  mulai: string;
+  status: string;
+  langkah: LangkahOnboarding[];
+  maju: [number, number];
+  program_akademi_id: string | null;
+  program_judul: string | null;
 }

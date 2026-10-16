@@ -30,8 +30,12 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-a {
-  color: var(--color-emas);
+/* Unlayered author CSS beats Tailwind layered utilities, so the link
+   color lives in @layer base: utilities like text-white still win. */
+@layer base {
+  a {
+    color: var(--color-emas);
+  }
 }
 
 :focus-visible {
