@@ -10,7 +10,10 @@
 
 export const YUNET_INPUT = 320;
 export const YUNET_STRIDES = [8, 16, 32];
-export const YUNET_CONF_THRESHOLD = 0.9;
+// Detection bar: 0.6 (YuNet samples default to 0.5-0.6). 0.9 made enrolment
+// vs punch a lottery under slightly different light; the exactly-one-face
+// gate plus the embedding match stay the real security.
+export const YUNET_CONF_THRESHOLD = 0.6;
 export const YUNET_NMS_THRESHOLD = 0.3;
 export const YUNET_TOP_K = 5000;
 

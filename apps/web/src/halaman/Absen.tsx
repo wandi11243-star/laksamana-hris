@@ -14,6 +14,7 @@ export function Absen() {
   const [tahap, setTahap] = useState('');
   const [salah, setSalah] = useState('');
   const [hasil, setHasil] = useState<PunchResult | null>(null);
+  const [kameraSiap, setKameraSiap] = useState(false);
   const terkunci = terkunciAbsen();
 
   const kirim = async () => {
@@ -61,7 +62,9 @@ export function Absen() {
         ))}
       </fieldset>
 
-      <Kamera videoRef={videoRef} aktif={!sibuk} />
+      <Kamera videoRef={videoRef} aktif={!sibuk} onSiap={setKameraSiap} />
+
+      {!kameraSiap && <p role="status" className="text-sm text-bisik">Menyiapkan kamera…</p>}
 
       <label className="flex flex-col gap-1 text-sm font-medium">
         Catatan (bila di luar ketentuan)
@@ -80,7 +83,7 @@ export function Absen() {
       <button
         type="button"
         onClick={() => void kirim()}
-        disabled={sibuk}
+        disabled={sibuk || !kameraSiap}
         className="min-h-11 rounded bg-emas px-4 py-2 font-semibold text-white disabled:opacity-60"
       >
         {sibuk ? 'Mengirim…' : `Kirim absen ${arah === 'MASUK' ? 'masuk' : 'pulang'}`}

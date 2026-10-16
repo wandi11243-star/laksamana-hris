@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { klien, sesiMati } from '../lib/api';
-import { cosineDistance, embedDariPiksel, muatModel } from '../lib/wajah/wajah';
+import { cosineDistance, deteksiWajah, DETEKSI_LEBAR, embedDariPiksel, muatModel } from '../lib/wajah/wajah';
+import { resizeBilinear } from '../lib/wajah/piksel';
+import { YUNET_CONF_THRESHOLD, YUNET_INPUT } from '../lib/wajah/yunet';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
 
 // Dev-only calibration for sface-2021dec-int8 (HR only, never production):
@@ -29,7 +31,9 @@ export function Kalibrasi() {
   const [sibuk, setSibuk] = useState(false);
   const [salah, setSalah] = useState('');
   const [hasil, setHasil] = useState('');
+  const [uji, setUji] = useState('');
   const [modelSiap, setModelSiap] = useState(false);
+  const [kameraSiap, setKameraSiap] = useState(false);
 
   const today = useQuery({
     queryKey: ['today'],
@@ -128,8 +132,30 @@ export function Kalibrasi() {
     setHasil(baris.join('\n'));
   };
 
-  const unduh = () => {
-    const blob = new Blob([JSON.stringify(sampel)], { type: 'application/json' });
+  // Detection-only probe for calibrating the YuNet threshold: same
+  // downscale path as enrolment, but reports face count + raw scores
+  // instead of embedding. Faces below YUNET_CONF_THRESHOLD are dropped.
+  const ujiDeteksi = async () => {
+    const video = videoRef.current;
+    if (!video || !modelSiap) return;
+    setSibuk(true);
+    setUji('');
+    try {
+      const { piksel } = await jepret(video);
+      const lebar = Math.min(DETEKSI_LEBAR, piksel.width);
+      const kecil = resizeBilinear(piksel, lebar, Math.max(1, Math.round((piksel.height * lebar) / piksel.width)));
+      const kecil320 = resizeBilinear(kecil, YUNET_INPUT, YUNET_INPUT);
+      const daftar = await deteksiWajah(kecil320);
+      const skor = daftar.map((w) => w.score.toFixed(3)).join(', ');
+      setUji(`Wajah: ${daftar.length}${skor === '' ? '' : ` (skor: ${skor})`}. Ambang deteksi: ${YUNET_CONF_THRESHOLD}.`);
+    } catch (e) {
+      setUji(e instanceof Error ? e.message : 'Gagal uji deteksi.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const unduh = () => {    const blob = new Blob([JSON.stringify(sampel)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'sampel-kalibrasi.json';
@@ -144,15 +170,20 @@ export function Kalibrasi() {
         <p className="text-sm text-bisik">sface-2021dec-int8. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
       </div>
       {!modelSiap && <p role="status" className="text-sm text-bisik">Memuat model wajah…</p>}
-      <Kamera aktif={!sibuk} videoRef={videoRef} />
+      <Kamera aktif={!sibuk} videoRef={videoRef} onSiap={setKameraSiap} />
+      {!kameraSiap && <p role="status" className="text-sm text-bisik">Menyiapkan kamera…</p>}
       <label className="flex flex-col gap-1 text-sm font-medium">
         Nama orang
         <input value={nama} onChange={(e) => setNama(e.target.value)} className="min-h-11 rounded border border-garis bg-white px-3 font-normal" />
       </label>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
-      <button type="button" onClick={() => void ambil()} disabled={sibuk || !modelSiap} className="min-h-11 rounded bg-emas px-4 py-2 font-medium text-white disabled:opacity-60">
+      <button type="button" onClick={() => void ambil()} disabled={sibuk || !modelSiap || !kameraSiap} className="min-h-11 rounded bg-emas px-4 py-2 font-medium text-white disabled:opacity-60">
         {sibuk ? 'Memproses…' : 'Ambil foto'}
       </button>
+      <button type="button" onClick={() => void ujiDeteksi()} disabled={sibuk || !modelSiap || !kameraSiap} className="min-h-11 rounded border border-garis px-4 py-2 text-sm font-medium text-emas disabled:opacity-60">
+        {sibuk ? 'Memproses…' : 'Uji deteksi'}
+      </button>
+      {uji !== '' && <p role="status" className="rounded border border-garis bg-white p-3 text-sm">{uji}</p>}
       <p className="text-sm text-bisik">
         {Object.entries(perOrang).map(([o, n]) => `${o}: ${n}`).join(', ') || 'Belum ada sampel.'}
       </p>

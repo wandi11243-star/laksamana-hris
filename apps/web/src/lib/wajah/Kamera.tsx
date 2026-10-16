@@ -10,6 +10,11 @@ export interface HasilFoto {
 
 const FOTO_LEBAR = 720;
 
+// Warm-up after the stream starts: phone auto-exposure/white-balance needs
+// ~2s to settle, and play() can resolve before the first frame flows.
+// Capturing earlier yields a black frame that no detector can read.
+const PEMANASAN_MS = 2000;
+
 // Live-camera capture only (never <input type=file>): preview may mirror,
 // the captured frame never does. All tracks stop when the screen is left.
 export function Kamera({
@@ -47,8 +52,19 @@ export function Kamera({
         if (el) {
           el.srcObject = aliran;
           await el.play().catch(() => {});
-          setSiap(true);
-          onSiap?.(true);
+          // Wait for flowing frames (readyState >= HAVE_CURRENT_DATA) plus
+          // the exposure warm-up before declaring readiness. Callers gate
+          // their capture buttons on onSiap.
+          const mulai = Date.now();
+          while (!mati && dalamRef.current) {
+            const v = dalamRef.current;
+            if (v.readyState >= 2 && Date.now() - mulai >= PEMANASAN_MS) break;
+            await new Promise((tunggu) => window.setTimeout(tunggu, 200));
+          }
+          if (!mati && dalamRef.current) {
+            setSiap(true);
+            onSiap?.(true);
+          }
         }
       } catch {
         if (!mati) setSalah('Kamera tidak bisa dibuka. Beri izin kamera lalu coba lagi.');
@@ -96,6 +112,9 @@ export function ambilBingkai(video: HTMLVideoElement): HTMLCanvasElement {
 
 /** Frame to JPEG 720px quality 0.7 (canvas re-encode strips EXIF) + pixels. */
 export async function jepret(video: HTMLVideoElement): Promise<HasilFoto> {
+  if (video.readyState < 2 || video.videoWidth === 0) {
+    throw new Error('Kamera belum siap. Tunggu pratinjau tampil lalu coba lagi.');
+  }
   const bingkai = ambilBingkai(video);
   const piksel = pikselDariKanvas(bingkai);
   const skala = Math.min(1, FOTO_LEBAR / bingkai.width);

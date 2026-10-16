@@ -2,12 +2,16 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useEffect } from 'react';
 import { Absen } from './Absen';
 import { PenyediaAuth } from '../lib/auth';
 
 vi.mock('../lib/wajah/Kamera', () => ({
-  Kamera: (p: { videoRef?: { current: HTMLVideoElement | null } }) => {
+  Kamera: (p: { videoRef?: { current: HTMLVideoElement | null }; onSiap?: (siap: boolean) => void }) => {
     if (p.videoRef) p.videoRef.current = document.createElement('video');
+    useEffect(() => {
+      p.onSiap?.(true);
+    });
     return <div data-testid="kamera" />;
   },
   jepret: async () => ({
