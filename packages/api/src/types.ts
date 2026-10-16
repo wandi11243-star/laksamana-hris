@@ -291,3 +291,105 @@ export interface OnboardingSaya {
   program_akademi_id: string | null;
   program_judul: string | null;
 }
+
+export interface Pelanggaran {
+  id: string;
+  user_id: string;
+  nama: string;
+  tanggal: string;
+  jenis: string;
+  tingkat: string;
+  sp_ke: number;
+  keterangan: string;
+  status: string;
+  dibuat_oleh: string;
+  berubah: number;
+}
+
+export interface TarifMeal {
+  id: string;
+  divisi: string;
+  grade: string;
+  nominal: number;
+  berlaku_dari: string;
+  berubah: number;
+}
+
+export interface BarisMeal {
+  user_id: string;
+  nama: string;
+  divisi: string;
+  grade: string;
+  hari_hadir: number;
+  nominal: number;
+  total: number;
+  rincian: string[];
+}
+
+export interface RekapMeal {
+  bulan: string;
+  terkunci: boolean;
+  dikunci_oleh: string;
+  dikunci_at: number;
+  baris: BarisMeal[];
+  total: number;
+}
+
+export interface PermintaanTenaga {
+  id: string;
+  divisi: string;
+  posisi: string;
+  jumlah: number;
+  jenis: string;
+  alasan: string;
+  dibutuhkan_tgl: string | null;
+  kualifikasi: string;
+  status: string;
+  pemohon_id: string;
+  berubah: number;
+}
+
+export interface Lowongan {
+  id: string;
+  permintaan_id: string;
+  posisi: string;
+  kriteria: string;
+  status: string;
+  berubah: number;
+  pelamar: number;
+}
+
+export interface Pelamar {
+  id: string;
+  lowongan_id: string;
+  nama: string;
+  kontak: Record<string, string> | null;
+  ada_cv: boolean;
+  cv_nama: string | null;
+  tahap: TahapPelamar;
+  catatan: string;
+  draft_user_id: string | null;
+  hapus_setelah: string | null;
+  skrining: { skor: number | null; ringkasan: string | null; provider: string; model: string; waktu: number } | null;
+  berubah: number;
+}
+
+export interface SkorFormula {
+  versi: number;
+  berlaku_dari: string | null;
+  komponen: Record<string, number>;
+  berubah?: number;
+}
+
+export interface TemplateLangkah {
+  kunci: string;
+  judul: string;
+  tenggat_hari?: number;
+}
+
+export interface OnboardingTemplate {
+  id: string;
+  divisi: string;
+  langkah: TemplateLangkah[];
+  program_akademi_id: string | null;
+}
