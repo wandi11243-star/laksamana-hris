@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { pikselDariKanvas, type RgbImage } from './wajah';
+
+export interface HasilFoto {
+  /** JPEG 720px quality 0.7 with EXIF stripped by the canvas re-encode. */
+  blob: Blob;
+  /** Full-resolution RGB pixels for the face embedding. */
+  piksel: RgbImage;
+}
+
+const FOTO_LEBAR = 720;
+
+// Live-camera capture only (never <input type=file>): preview may mirror,
+// the captured frame never does. All tracks stop when the screen is left.
+export function Kamera({
+  aktif = true,
+  cermin = true,
+  videoRef,
+  onSiap,
+}: {
+  aktif?: boolean;
+  cermin?: boolean;
+  videoRef?: RefObject<HTMLVideoElement | null>;
+  onSiap?: (siap: boolean) => void;
+}) {
+  const dalamRef = useRef<HTMLVideoElement | null>(null);
+  const video = (el: HTMLVideoElement | null) => {
+    dalamRef.current = el;
+    if (videoRef) videoRef.current = el;
+  };
+  const trekRef = useRef<MediaStreamTrack[]>([]);
+  const [salah, setSalah] = useState('');
+  const [siap, setSiap] = useState(false);
+
+  useEffect(() => {
+    let mati = false;
+    if (!aktif) return () => {};
+    (async () => {
+      try {
+        const aliran = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        if (mati) {
+          aliran.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        trekRef.current = aliran.getTracks();
+        const el = dalamRef.current;
+        if (el) {
+          el.srcObject = aliran;
+          await el.play().catch(() => {});
+          setSiap(true);
+          onSiap?.(true);
+        }
+      } catch {
+        if (!mati) setSalah('Kamera tidak bisa dibuka. Beri izin kamera lalu coba lagi.');
+      }
+    })();
+    return () => {
+      mati = true;
+      trekRef.current.forEach((t) => t.stop());
+      trekRef.current = [];
+      const el = dalamRef.current;
+      if (el) el.srcObject = null;
+    };
+  }, [aktif, onSiap]);
+
+  return (
+    <div className="overflow-hidden rounded bg-black">
+      {salah !== '' ? (
+        <p role="alert" className="p-4 text-sm text-white">{salah}</p>
+      ) : (
+        <video
+          ref={video}
+          playsInline
+          muted
+          autoPlay
+          aria-label="Pratinjau kamera depan"
+          className={`aspect-[3/4] w-full object-cover ${cermin && siap ? '[transform:scaleX(-1)]' : ''}`}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Grab the live frame into an offscreen canvas (unmirrored). */
+export function ambilBingkai(video: HTMLVideoElement): HTMLCanvasElement {
+  const kanvas = document.createElement('canvas');
+  const w = video.videoWidth || 720;
+  const h = video.videoHeight || 960;
+  kanvas.width = w;
+  kanvas.height = h;
+  const ctx = kanvas.getContext('2d');
+  if (!ctx) throw new Error('Kanvas tidak bisa dibaca di peramban ini.');
+  ctx.drawImage(video, 0, 0, w, h);
+  return kanvas;
+}
+
+/** Frame to JPEG 720px quality 0.7 (canvas re-encode strips EXIF) + pixels. */
+export async function jepret(video: HTMLVideoElement): Promise<HasilFoto> {
+  const bingkai = ambilBingkai(video);
+  const piksel = pikselDariKanvas(bingkai);
+  const skala = Math.min(1, FOTO_LEBAR / bingkai.width);
+  const kecil = document.createElement('canvas');
+  kecil.width = Math.max(1, Math.round(bingkai.width * skala));
+  kecil.height = Math.max(1, Math.round(bingkai.height * skala));
+  kecil.getContext('2d')?.drawImage(bingkai, 0, 0, kecil.width, kecil.height);
+  const blob = await new Promise<Blob | null>((selesai) => kecil.toBlob(selesai, 'image/jpeg', 0.7));
+  if (!blob) throw new Error('Foto gagal dibuat. Coba lagi.');
+  if (blob.size > 5 * 1024 * 1024) throw new Error('Foto melebihi 5 MB. Coba lagi.');
+  return { blob, piksel };
+}

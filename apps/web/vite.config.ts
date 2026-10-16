@@ -7,6 +7,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 const apiBase = process.env.VITE_API_BASE_URL ?? 'https://dev-api.laksamanamuda.id/api/v1';
 
 export default defineConfig({
+  resolve: {
+    // Use the non-bundled ORT build: its wasm stays external and loads
+    // from self-hosted /ort/ (never CDN), never duplicated into assets/.
+    conditions: ['onnxruntime-web-use-extern-wasm'],
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -31,7 +36,10 @@ export default defineConfig({
       },
       workbox: {
         // App shell only. Punching works online only: never queue requests.
-        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        // Models + wasm are immutable and precached with the shell.
+        globPatterns: ['**/*.{js,css,html,png,svg,wasm,onnx,mjs}'],
+        // YuNet + SFace + ORT wasm total ~25 MB: above the 2 MB default.
+        maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
         navigateFallback: 'index.html',
       },
     }),

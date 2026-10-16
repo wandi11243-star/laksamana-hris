@@ -8,3 +8,5 @@ build/
 .env
 .env.*
 !.env.example
+# Generated at build time (self-hosted ORT wasm, never committed).
+apps/web/public/ort/
