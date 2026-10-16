@@ -1,4 +1,4 @@
-// Regenerates packages/api types from the backend openapi.json when B1 lands.
+// Regenerates packages/api types from the backend openapi.json.
 // Falls back to the checked-in manual stub (src/types.ts) when the backend
 // file is missing or openapi-typescript is not installed.
 import { existsSync } from 'node:fs';
@@ -14,21 +14,22 @@ const candidates = [
 const found = candidates.find((p) => existsSync(p));
 if (!found) {
   console.log(
-    '[gen:api] backend openapi.json belum ada (B1 belum merge). ' +
-      'Pakai stub manual src/types.ts. Dijalankan lagi setelah B1.',
+    '[gen:api] backend openapi.json belum ada. ' +
+      'Pakai stub manual src/types.ts.',
   );
   process.exit(0);
 }
 
 try {
-  const { default: openapiTS } = await import('openapi-typescript');
-  const out = await openapiTS(new URL(`file://${found}`), { version: 3 });
+  const mod = await import('openapi-typescript');
+  const openapiTS = mod.default ?? mod;
+  const ast = await openapiTS(new URL(`file://${found}`));
   const { writeFileSync } = await import('node:fs');
-  writeFileSync(resolve(here, '../src/generated.ts'), out);
+  writeFileSync(resolve(here, '../src/generated.ts'), mod.astToString(ast));
   console.log(`[gen:api] generated from ${found}`);
 } catch (err) {
   console.log(
     '[gen:api] openapi-typescript tidak tersedia (jalankan pnpm install dulu). ' +
-      `Stub src/types.ts tetap dipakai. (${String(err).slice(0, 120)})`,
+      `Stub src/types.ts tetap dipakai. (${String(err).slice(0, 200)})`,
   );
 }
