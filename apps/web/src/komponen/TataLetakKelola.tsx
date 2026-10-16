@@ -2,9 +2,18 @@ import { NavLink, Outlet } from 'react-router';
 
 // Kelola shell: desktop-first sidebar that collapses to a top bar on phones.
 // Antrean, pengajuan and tiket stay fully usable on phones; the rest is
-// readable there (brief 16 Okt 2026). PR3 ships only Dasbor; PR6 adds the
-// other entries next to it.
-const MENU = [{ ke: '/kelola', label: 'Dasbor' }];
+// readable there (brief 16 Okt 2026). PR6a ships the six below; PR6b adds
+// rekap, uang-makan, KPI, rekrutmen, saldo, skor, disiplin, penilaian,
+// kalender and onboarding.
+const MENU = [
+  { ke: '/kelola', label: 'Dasbor' },
+  { ke: '/kelola/antrean', label: 'Antrean' },
+  { ke: '/kelola/pengajuan', label: 'Pengajuan' },
+  { ke: '/kelola/tiket', label: 'Tiket' },
+  { ke: '/kelola/pengaturan', label: 'Pengaturan' },
+  { ke: '/kelola/wajah', label: 'Wajah' },
+  { ke: '/kelola/lokasi', label: 'Lokasi' },
+];
 
 export function TataLetakKelola() {
   return (

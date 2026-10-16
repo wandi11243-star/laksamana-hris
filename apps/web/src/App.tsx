@@ -3,7 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
 import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda } from './halaman/Beranda';
-import { SegeraHadir, TidakKetemu } from './halaman/SegeraHadir';
+import { TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
 import { DaftarWajah } from './halaman/DaftarWajah';
 import { Kalibrasi } from './halaman/Kalibrasi';
@@ -15,6 +15,13 @@ import { Profil } from './halaman/Profil';
 import { Riwayat } from './halaman/Riwayat';
 import { Skor } from './halaman/Skor';
 import { TiketLayar } from './halaman/Tiket';
+import { Antrean } from './halaman/kelola/Antrean';
+import { DasborKelola } from './halaman/kelola/Dasbor';
+import { Lokasi } from './halaman/kelola/Lokasi';
+import { Pengaturan } from './halaman/kelola/Pengaturan';
+import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
+import { TiketKelola } from './halaman/kelola/TiketKelola';
+import { Wajah } from './halaman/kelola/Wajah';
 import { Penjaga } from './halaman/Penjaga';
 import { PenyediaAuth } from './lib/auth';
 import { queryClient } from './lib/query';
@@ -43,7 +50,13 @@ export function App() {
                 <Route path="onboarding" element={<Onboarding />} />
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
-                <Route index element={<SegeraHadir judul="Kelola" />} />
+                <Route index element={<DasborKelola />} />
+                <Route path="antrean" element={<Antrean />} />
+                <Route path="pengajuan" element={<PengajuanKelola />} />
+                <Route path="tiket" element={<TiketKelola />} />
+                <Route path="pengaturan" element={<Pengaturan />} />
+                <Route path="wajah" element={<Wajah />} />
+                <Route path="lokasi" element={<Lokasi />} />
               </Route>
               <Route path="dev/kalibrasi" element={<Kalibrasi />} />
             </Route>
