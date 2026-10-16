@@ -6,9 +6,14 @@ import { useEffect } from 'react';
 import { Absen } from './Absen';
 import { PenyediaAuth } from '../lib/auth';
 
+// Records every `aktif` value Kamera ever receives: submitting must never
+// stop the stream (capture runs after the slow GPS fix).
+const { aktifTerekam } = vi.hoisted(() => ({ aktifTerekam: [] as boolean[] }));
+
 vi.mock('../lib/wajah/Kamera', () => ({
-  Kamera: (p: { videoRef?: { current: HTMLVideoElement | null }; onSiap?: (siap: boolean) => void }) => {
+  Kamera: (p: { videoRef?: { current: HTMLVideoElement | null }; aktif?: boolean; onSiap?: (siap: boolean) => void }) => {
     if (p.videoRef) p.videoRef.current = document.createElement('video');
+    aktifTerekam.push(p.aktif ?? true);
     useEffect(() => {
       p.onSiap?.(true);
     });
@@ -82,6 +87,16 @@ describe('Absen', () => {
     expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, model: 'sface-2021dec-int8' });
     expect(badan.descriptor).toHaveLength(128);
     expect(typeof badan.foto).toBe('string');
+  });
+
+  it('kamera tetap hidup selama pengiriman', async () => {
+    aktifTerekam.length = 0;
+    pasangMock();
+    tampil();
+    fireEvent.click(screen.getByRole('button', { name: /kirim absen masuk/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    expect(aktifTerekam.length).toBeGreaterThan(0);
+    expect(aktifTerekam.every((a) => a === true)).toBe(true);
   });
 
   it('ganti arah ke PULANG', () => {

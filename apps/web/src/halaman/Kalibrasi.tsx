@@ -170,7 +170,7 @@ export function Kalibrasi() {
         <p className="text-sm text-bisik">sface-2021dec-int8. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
       </div>
       {!modelSiap && <p role="status" className="text-sm text-bisik">Memuat model wajah…</p>}
-      <Kamera aktif={!sibuk} videoRef={videoRef} onSiap={setKameraSiap} />
+      <Kamera aktif videoRef={videoRef} onSiap={setKameraSiap} />
       {!kameraSiap && <p role="status" className="text-sm text-bisik">Menyiapkan kamera…</p>}
       <label className="flex flex-col gap-1 text-sm font-medium">
         Nama orang

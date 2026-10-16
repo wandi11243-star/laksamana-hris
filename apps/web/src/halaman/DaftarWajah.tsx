@@ -40,7 +40,7 @@ export function DaftarWajah() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-bold">Daftar wajah</h1>
-      <Kamera videoRef={videoRef} aktif={!sibuk} onSiap={setKameraSiap} />
+      <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
       {!kameraSiap && <p role="status" className="text-sm text-bisik">Menyiapkan kamera…</p>}
       <label className="flex cursor-pointer gap-2 rounded border border-garis bg-white p-3 text-sm">
         <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} className="mt-1 h-5 w-5 accent-[#8B6914]" />

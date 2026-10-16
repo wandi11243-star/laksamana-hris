@@ -62,7 +62,10 @@ export function Absen() {
         ))}
       </fieldset>
 
-      <Kamera videoRef={videoRef} aktif={!sibuk} onSiap={setKameraSiap} />
+      {/* The stream must stay alive for the whole submit: capture happens
+          after the (slow) GPS fix, so stopping on sibuk would kill the
+          stream before jepret runs. Tracks stop on unmount (leaving). */}
+      <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
 
       {!kameraSiap && <p role="status" className="text-sm text-bisik">Menyiapkan kamera…</p>}
 
