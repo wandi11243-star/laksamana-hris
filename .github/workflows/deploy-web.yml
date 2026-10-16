@@ -1,0 +1,52 @@
+# Build the web PWA, ship to GHCR, poke Dokploy. The app itself reads
+# VITE_API_BASE_URL at build time; nginx serves the static dist.
+name: deploy-web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/dwipapap/laksamana-hris
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+        env:
+          VITE_API_BASE_URL: ${{ vars.WEB_API_BASE_URL || 'https://dev-api.laksamanamuda.id/api/v1' }}
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/web
+          file: apps/web/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/dwipapap/laksamana-hris:dev
+            ghcr.io/dwipapap/laksamana-hris:sha-${{ github.sha }}
+      - name: Panggil webhook Dokploy
+        run: |
+          if [ -n "${{ secrets.DOKPLOY_WEBHOOK_URL }}" ]; then
+            curl -fsSL -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}"
+          else
+            echo "Dokploy belum disetel, image sudah di GHCR" >> "$GITHUB_STEP_SUMMARY"
+          fi
