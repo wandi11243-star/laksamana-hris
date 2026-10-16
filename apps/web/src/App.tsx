@@ -17,7 +17,17 @@ import { Skor } from './halaman/Skor';
 import { TiketLayar } from './halaman/Tiket';
 import { Antrean } from './halaman/kelola/Antrean';
 import { DasborKelola } from './halaman/kelola/Dasbor';
+import { Disiplin } from './halaman/kelola/Disiplin';
+import { KalenderKelola } from './halaman/kelola/KalenderKelola';
+import { Kpi } from './halaman/kelola/Kpi';
 import { Lokasi } from './halaman/kelola/Lokasi';
+import { OnboardingKelola } from './halaman/kelola/OnboardingKelola';
+import { Penilaian } from './halaman/kelola/Penilaian';
+import { Rekap } from './halaman/kelola/Rekap';
+import { Rekrutmen } from './halaman/kelola/Rekrutmen';
+import { Saldo } from './halaman/kelola/Saldo';
+import { SkorKelola } from './halaman/kelola/SkorKelola';
+import { UangMakan } from './halaman/kelola/UangMakan';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
@@ -57,6 +67,16 @@ export function App() {
                 <Route path="pengaturan" element={<Pengaturan />} />
                 <Route path="wajah" element={<Wajah />} />
                 <Route path="lokasi" element={<Lokasi />} />
+                <Route path="disiplin" element={<Disiplin />} />
+                <Route path="kalender" element={<KalenderKelola />} />
+                <Route path="kpi" element={<Kpi />} />
+                <Route path="onboarding" element={<OnboardingKelola />} />
+                <Route path="penilaian" element={<Penilaian />} />
+                <Route path="rekap" element={<Rekap />} />
+                <Route path="rekrutmen" element={<Rekrutmen />} />
+                <Route path="saldo" element={<Saldo />} />
+                <Route path="skor" element={<SkorKelola />} />
+                <Route path="uang-makan" element={<UangMakan />} />
               </Route>
               <Route path="dev/kalibrasi" element={<Kalibrasi />} />
             </Route>
