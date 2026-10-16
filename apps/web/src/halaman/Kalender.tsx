@@ -1,0 +1,51 @@
+import { pesanError, type KalenderHari } from '@laksamana/api';
+import { klien } from '../lib/api';
+import { useQueryAman } from '../lib/query-aman';
+import { StatusAsync } from '../komponen/StatusAsync';
+
+export function Kalender() {
+  const tahun = new Date().getFullYear();
+  const q = useQueryAman(['kalender', String(tahun)], () =>
+    klien.get<KalenderHari[]>(`/hris/calendar?dari=${tahun}-01-01&sampai=${tahun}-12-31`),
+  );
+
+  if (q.isPending || q.isError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-xl font-bold">Kalender libur</h1>
+        <StatusAsync
+          status={q.isPending ? 'memuat' : 'gagal'}
+          kosong={false}
+          salah={q.error ? pesanError((q.error as { code?: string }).code ?? '', 'Gagal memuat kalender.') : ''}
+          cobaLagi={() => q.refetch()}
+          offline={!navigator.onLine}
+        >{() => null}</StatusAsync>
+      </div>
+    );
+  }
+
+  if (q.data.length === 0) {
+    return (
+      <div className="flex flex-col gap-2">
+        <h1 className="text-xl font-bold">Kalender libur</h1>
+        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">
+          Belum ada hari libur tahun ini.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <h1 className="text-xl font-bold">Kalender libur</h1>
+      <ul className="flex flex-col gap-2">
+        {q.data.map((h) => (
+          <li key={h.id} className="rounded border border-garis bg-white p-3">
+            <p className="text-sm font-semibold">{h.tanggal} · {h.nama}</p>
+            <p className="text-xs text-bisik">{h.jenis === 'NASIONAL' ? 'Libur nasional' : 'Libur perusahaan'}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
