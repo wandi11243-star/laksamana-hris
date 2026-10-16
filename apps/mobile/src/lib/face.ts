@@ -1,5 +1,5 @@
 import { Asset } from 'expo-asset';
-import { InferenceSession, Tensor } from 'onnxruntime-react-native';
+import type { InferenceSession, Tensor } from 'onnxruntime-react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { decodeJpeg, resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './pixels';
 import {
@@ -46,6 +46,24 @@ export interface FaceCapture {
 
 // ---------------------------------------------------------------- sessions
 
+// ONNX Runtime is loaded on first use, not at import: its binding calls the
+// native module while the file is evaluated, so a build without the module
+// used to take every screen importing this file down with it.
+type Ort = typeof import('onnxruntime-react-native');
+let ort: Ort | null = null;
+
+function muatOrt(): Ort {
+  if (!ort) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred native load
+      ort = require('onnxruntime-react-native') as Ort;
+    } catch {
+      throw new Error('Modul pengenal wajah tidak tersedia di aplikasi ini. Pasang versi aplikasi terbaru.');
+    }
+  }
+  return ort;
+}
+
 let yunet: InferenceSession | null = null;
 let sface: InferenceSession | null = null;
 
@@ -63,19 +81,20 @@ async function modelPath(nama: string): Promise<string> {
 }
 
 async function sesiYunet(): Promise<InferenceSession> {
-  if (!yunet) yunet = await InferenceSession.create(await modelPath(YUNET_FILE));
+  if (!yunet) yunet = await muatOrt().InferenceSession.create(await modelPath(YUNET_FILE));
   return yunet;
 }
 
 async function sesiSface(): Promise<InferenceSession> {
-  if (!sface) sface = await InferenceSession.create(await modelPath(SFACE_FILE));
+  if (!sface) sface = await muatOrt().InferenceSession.create(await modelPath(SFACE_FILE));
   return sface;
 }
 
 // ---------------------------------------------------------------- pipeline
 
 function tensorNchw(data: Float32Array, n: number, c: number, h: number, w: number): Tensor {
-  return new Tensor('float32', data, [n, c, h, w]);
+  const { Tensor: OrtTensor } = muatOrt();
+  return new OrtTensor('float32', data, [n, c, h, w]);
 }
 
 /** Group YuNet outputs by stride: names cls/obj/bbox/kps *_8|16|32, else positional. */
