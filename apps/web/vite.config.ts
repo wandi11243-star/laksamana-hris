@@ -6,6 +6,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 // API origin is baked at build time (hosting decision, ADR-0010).
 const apiBase = process.env.VITE_API_BASE_URL ?? 'https://dev-api.laksamanamuda.id/api/v1';
 
+// Bump RUNTIME_CACHE_REV when /ort/* or /models/* bytes OR their serving
+// headers change. Workbox revisions are content-based, so a headers-only fix
+// (e.g. the .mjs MIME fix) would otherwise leave stale Responses carrying the
+// old Content-Type in existing clients' precache forever: same bytes, same
+// revision, service worker never updates.
+const RUNTIME_CACHE_REV = '2';
+
 export default defineConfig({
   resolve: {
     // Use the non-bundled ORT build: its wasm stays external and loads
@@ -41,6 +48,16 @@ export default defineConfig({
         // YuNet + SFace + ORT wasm total ~25 MB: above the 2 MB default.
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
         navigateFallback: 'index.html',
+        // Force a fresh download of the wasm runtime + models when their
+        // bytes or serving headers change (see RUNTIME_CACHE_REV above).
+        manifestTransforms: [
+          async (entries) => ({
+            manifest: entries.map((e) =>
+              // Workbox manifest URLs are relative (no leading slash).
+              /^(ort|models)\//.test(e.url) ? { ...e, revision: `${e.revision}-r${RUNTIME_CACHE_REV}` } : e,
+            ),
+          }),
+        ],
       },
     }),
   ],
