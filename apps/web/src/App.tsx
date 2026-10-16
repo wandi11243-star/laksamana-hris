@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
 import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda, SegeraHadir, TidakKetemu } from './halaman/Beranda';
+import { Kalibrasi } from './halaman/Kalibrasi';
 import { Masuk } from './halaman/Masuk';
 import { Penjaga } from './halaman/Penjaga';
 import { PenyediaAuth } from './lib/auth';
@@ -28,6 +29,7 @@ export function App() {
               <Route path="kelola" element={<TataLetakKelola />}>
                 <Route index element={<SegeraHadir judul="Kelola" />} />
               </Route>
+              <Route path="dev/kalibrasi" element={<Kalibrasi />} />
             </Route>
             <Route path="*" element={<TidakKetemu />} />
           </Routes>
