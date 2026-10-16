@@ -75,8 +75,8 @@ export default function Beranda() {
         </Pressable>
       </Link>
       <Link href="/(app)/daftar-wajah" asChild>
-        <Pressable style={[styles.button, { backgroundColor: '#fff', borderWidth: 1, borderColor: '#0f3d2e' }]}>
-          <Text style={[styles.buttonText, { color: '#0f3d2e' }]}>Daftar wajah</Text>
+        <Pressable style={styles.buttonOutline}>
+          <Text style={styles.buttonOutlineText}>Daftar wajah</Text>
         </Pressable>
       </Link>
       <SaldoStrip />
