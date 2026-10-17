@@ -1,0 +1,119 @@
+/* Bottom sheet visuals for LembarBawah (S1). Colors come from the app
+ * tokens; 768px and up the same sheet renders as a centered dialog. */
+
+.lembar-luar {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.4);
+}
+
+/* The persistent Clock In card (S2) never dims or blocks the map behind it:
+ * taps pass through everywhere except on the card itself. */
+.lembar-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+}
+
+@media (min-width: 768px) {
+  .lembar-dock {
+    left: max(16px, calc(50% - 14rem));
+    right: max(16px, calc(50% - 14rem));
+    bottom: 16px;
+    border-radius: 16px;
+  }
+}
+
+.lembar {
+  width: 100%;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  border-radius: 24px 24px 0 0;
+  padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 0.18);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lembar {
+    animation: lembar-naik 200ms ease-out;
+    transition: transform 180ms ease-out;
+  }
+}
+
+@keyframes lembar-naik {
+  from {
+    transform: translateY(24px);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+.lembar-kepala {
+  touch-action: none;
+  cursor: grab;
+  padding-top: 4px;
+}
+
+.lembar-gagang {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.lembar-gagang-statis {
+  cursor: grab;
+}
+
+.lembar-gagang-bilah {
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-hairline-strong);
+}
+
+.lembar-judul {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.lembar-isi {
+  padding-top: 12px;
+}
+
+@media (max-width: 767px) {
+  .lembar-penuh {
+    height: 82dvh;
+  }
+}
+
+@media (min-width: 768px) {
+  .lembar-luar {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .lembar {
+    border-radius: 16px;
+    width: min(28rem, calc(100vw - 48px));
+    max-height: 85dvh;
+  }
+}
