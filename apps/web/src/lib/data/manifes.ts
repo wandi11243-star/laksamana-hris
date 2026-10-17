@@ -26,7 +26,11 @@ export async function muatManifes(dep: DepData = depStandar()): Promise<ManifesD
   } catch (e) {
     const simpan = bacaJsonTersimpan(KUNCI_MANIFES, dep);
     if (simpan) return simpan;
-    if (!dep.daring()) throw new GalatData('offline', 'Tidak ada koneksi. Sambungkan internet untuk memuat data aplikasi.');
+    // A failed fetch is a connection problem even when the OS still
+    // reports itself online (captive portal, dead server, airplane Wi-Fi).
+    if (e instanceof TypeError || !dep.daring()) {
+      throw new GalatData('offline', 'Tidak ada koneksi. Sambungkan internet untuk memuat data aplikasi.');
+    }
     throw e instanceof Error ? e : new Error('Manifes data tidak bisa dimuat.');
   }
 }

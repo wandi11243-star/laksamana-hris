@@ -38,6 +38,17 @@ describe('muatManifes', () => {
     await expect(janji).rejects.toMatchObject({ jenis: 'offline' });
   });
 
+  it('fetch yang gagal total dianggap offline walau onLine true', async () => {
+    const dep = buatDep({
+      ambil: vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }) as unknown as typeof fetch,
+      daring: () => true,
+    });
+    const janji = muatManifes(dep);
+    await expect(janji).rejects.toMatchObject({ jenis: 'offline' });
+  });
+
   it('menolak manifes berbentuk salah', async () => {
     const dep = buatDep({ ambil: vi.fn(async () => new Response('{"rev":1}', { status: 200 })) as unknown as typeof fetch });
     await expect(muatManifes(dep)).rejects.toThrow();
