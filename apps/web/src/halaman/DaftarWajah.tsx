@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { CheckCircle } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { ApiError } from '../lib/api';
 import { fotoSatuPose, kirimPendaftaran, POSE_DAFTAR, type FotoPose } from '../lib/daftar';
@@ -81,22 +82,37 @@ export function DaftarWajah() {
   }
 
   const lengkap = foto.length === 3;
+  const salahArah = POSE_DAFTAR.some((p) => p.salahArah === salah);
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
       <ol aria-label="Kemajuan foto" className="flex gap-2">
-        {POSE_DAFTAR.map((p, i) => (
-          <li
-            key={p.pose}
-            aria-label={`${p.judul}${i < foto.length ? ', sudah diambil' : ''}`}
-            className={`h-2 flex-1 rounded-full ${i < foto.length ? 'bg-primary' : 'bg-hairline'}`}
-          />
-        ))}
+        {POSE_DAFTAR.map((p, i) => {
+          const selesai = i < foto.length;
+          return (
+            <li
+              key={p.pose}
+              aria-label={`${p.judul}${selesai ? ', sudah diambil' : ''}`}
+              className="relative h-2 flex-1 rounded-full bg-hairline"
+            >
+              <span aria-hidden className="pose-bilah-isi" style={{ transform: selesai ? 'scaleX(1)' : 'scaleX(0)' }} />
+              {selesai && (
+                <span aria-hidden className="pose-centang">
+                  <CheckCircle size={12} weight="fill" />
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ol>
       {!lengkap && (
         <>
-          <p role="status" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
+          <p
+            key={salahArah ? salah : pose.pose}
+            role="status"
+            className={`kartu-teal rounded-2xl p-3 text-sm font-medium text-ink${salahArah ? ' goyang-arah' : ' memuat-pudar'}`}
+          >
             {pose.judul}: {pose.arahan}
           </p>
           <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
@@ -110,7 +126,7 @@ export function DaftarWajah() {
           kecocokan ganda. Persetujuan ini tampil sekali.
         </span>
       </label>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
       {perluSiapkan && (
         <Link to="/siapkan" className="btn btn-sekunder w-full">
           Buka Siapkan aplikasi
@@ -121,14 +137,16 @@ export function DaftarWajah() {
           type="button"
           onClick={() => void ambil()}
           disabled={sibuk || !setuju || !kameraSiap}
-          className="btn btn-primer"
+          className="btn btn-primer gap-2"
         >
+          {sibuk && <span aria-hidden className="spinner" />}
           {sibuk ? 'Memproses…' : `Ambil ${pose.judul.toLowerCase()}`}
         </button>
       ) : (
         <div className="flex flex-col gap-2">
           <p role="status" className="text-sm text-steel">3 foto sudah diambil. Periksa persetujuan lalu daftarkan.</p>
-          <button type="button" onClick={() => void kirim()} disabled={sibuk || !setuju} className="btn btn-primer">
+          <button type="button" onClick={() => void kirim()} disabled={sibuk || !setuju} className="btn btn-primer gap-2">
+            {sibuk && <span aria-hidden className="spinner" />}
             {sibuk ? 'Mengirim…' : 'Daftarkan wajah saya'}
           </button>
         </div>

@@ -122,7 +122,7 @@ export function LengkapiWajah() {
       </p>
       <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
       {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
       {perluSiapkan && (
         <Link to="/siapkan" className="btn btn-sekunder w-full">
           Buka Siapkan aplikasi
@@ -132,8 +132,9 @@ export function LengkapiWajah() {
         type="button"
         onClick={() => void kirim()}
         disabled={sibuk || !kameraSiap}
-        className="btn btn-primer"
+        className="btn btn-primer gap-2"
       >
+        {sibuk && <span aria-hidden className="spinner" />}
         {sibuk ? 'Memproses…' : 'Tambah foto'}
       </button>
     </div>
