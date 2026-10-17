@@ -26,6 +26,11 @@ vi.mock('../lib/wajah/wajah', async (impor) => ({
   embedDariPiksel: async () => new Array(128).fill(0.2),
 }));
 
+vi.mock('../lib/data', async (impor) => ({
+  ...((await impor()) as object),
+  pemeriksaanCepat: async () => ({ siap: true, revAktif: null, pembaruan: false }),
+}));
+
 function tampil() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

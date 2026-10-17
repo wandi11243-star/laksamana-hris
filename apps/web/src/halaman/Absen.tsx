@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   humanAlasan,
   pesanError,
@@ -10,6 +10,8 @@ import {
 } from '@laksamana/api';
 import { ApiError, klien } from '../lib/api';
 import { cekWajah, kirimPayload, siapkanPayload, type PayloadAbsen } from '../lib/absen';
+import { pemeriksaanCepat } from '../lib/data';
+import { GalatMuatModel } from '../lib/wajah/wajah';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
@@ -157,6 +159,8 @@ export function Absen() {
   const [payload, setPayload] = useState<PayloadAbsen | null>(null);
   const [perluCatatanUlang, setPerluCatatanUlang] = useState(false);
   const [tanyaPulangAwal, setTanyaPulangAwal] = useState(false);
+  const [perluSiapkan, setPerluSiapkan] = useState(false);
+  const navigate = useNavigate();
   const terkunci = terkunciAbsen();
   const judul = arah === 'MASUK' ? 'Clock In' : 'Clock Out';
 
@@ -182,6 +186,19 @@ export function Absen() {
   useEffect(() => {
     if (langkah === 1 && !posisi && !mencariGps && gpsSalah === '') void ambilGps();
   });
+
+  // Step 2 needs the face data on device: recheck right before the
+  // camera opens (D11) and bounce to the download screen when missing.
+  useEffect(() => {
+    if (langkah !== 2) return;
+    let hidup = true;
+    void pemeriksaanCepat().then((k) => {
+      if (hidup && !k.siap) navigate('/siapkan', { replace: true });
+    });
+    return () => {
+      hidup = false;
+    };
+  }, [langkah, navigate]);
 
   const kembaliKeLokasi = (pesan: string) => {
     setPayload(null);
@@ -236,6 +253,9 @@ export function Absen() {
     } catch (e) {
       if (e instanceof FixBasiError) {
         kembaliKeLokasi('Lokasi sudah kedaluwarsa (lebih dari 60 detik). Ambil ulang lokasi.');
+      } else if (e instanceof GalatMuatModel) {
+        setPerluSiapkan(true);
+        setSalah(e.message);
       } else if (e instanceof ApiError && e.status === 422) {
         setPerluCatatanUlang(true);
         setSalah('Absen butuh catatan. Tulis catatan lalu kirim ulang (tanpa foto ulang).');
@@ -471,6 +491,11 @@ export function Absen() {
 
           {peringatanWajah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {perluSiapkan && (
+            <Link to="/siapkan" className="btn btn-sekunder w-full">
+              Buka Siapkan aplikasi
+            </Link>
+          )}
           {tahap !== '' && <p role="status" className="text-sm text-steel">{tahap}</p>}
 
           {perluCatatanUlang && payload ? (

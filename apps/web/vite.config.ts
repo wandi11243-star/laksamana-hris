@@ -6,13 +6,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 // API origin is baked at build time (hosting decision, ADR-0010).
 const apiBase = process.env.VITE_API_BASE_URL ?? 'https://dev-api.laksamanamuda.id/api/v1';
 
-// Bump RUNTIME_CACHE_REV when /ort/* or /models/* bytes OR their serving
-// headers change. Workbox revisions are content-based, so a headers-only fix
-// (e.g. the .mjs MIME fix) would otherwise leave stale Responses carrying the
-// old Content-Type in existing clients' precache forever: same bytes, same
-// revision, service worker never updates.
-const RUNTIME_CACHE_REV = '2';
-
+// The app shell below never contains /ort/* or /models/*: those files are
+// downloaded by the app itself into versioned hris-data-r* caches
+// (lib/data, D3) and served by public/sw-data.js. data-manifest.json is
+// network-only (same file). No revision override is needed: the manifest
+// rev changes exactly when the bytes change.
 export default defineConfig({
   resolve: {
     // Use the non-bundled ORT build: its wasm stays external and loads
@@ -43,21 +41,15 @@ export default defineConfig({
       },
       workbox: {
         // App shell only. Punching works online only: never queue requests.
-        // Models + wasm are immutable and precached with the shell.
-        globPatterns: ['**/*.{js,css,html,png,svg,wasm,onnx,mjs}'],
-        // YuNet + SFace + ORT wasm total ~25 MB: above the 2 MB default.
-        maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
+        // Models + wasm are NOT precached: the app downloads them with
+        // progress into hris-data-r* (see the comment above).
+        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globIgnores: ['ort/**', 'models/**'],
+        // Shell bundles stay small without the ~24 MB of models + wasm.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
-        // Force a fresh download of the wasm runtime + models when their
-        // bytes or serving headers change (see RUNTIME_CACHE_REV above).
-        manifestTransforms: [
-          async (entries) => ({
-            manifest: entries.map((e) =>
-              // Workbox manifest URLs are relative (no leading slash).
-              /^(ort|models)\//.test(e.url) ? { ...e, revision: `${e.revision}-r${RUNTIME_CACHE_REV}` } : e,
-            ),
-          }),
-        ],
+        // Data routes for /ort/*, /models/*, /data-manifest.json.
+        importScripts: ['sw-data.js'],
       },
     }),
   ],

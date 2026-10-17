@@ -1,4 +1,5 @@
 import type { InferenceSession, Tensor } from 'onnxruntime-web/wasm';
+import { muatManifes, namaCache } from '../data';
 import { decodeJpeg, resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './piksel';
 import {
   DESCRIPTOR_DIM,
@@ -32,6 +33,17 @@ export const DETEKSI_LEBAR = 640;
 
 const YUNET_URL = '/models/face_detection_yunet_2026may.onnx';
 const SFACE_URL = '/models/face_recognition_sface_2021dec_int8.onnx';
+const ORT_MJS_URL = '/ort/ort-wasm-simd-threaded.mjs';
+const ORT_WASM_URL = '/ort/ort-wasm-simd-threaded.wasm';
+
+// Every load failure points at the download screen (/siapkan), never at a
+// blind page reload: missing bytes are fixed by downloading, not retrying.
+export class GalatMuatModel extends Error {
+  constructor(pesan: string) {
+    super(pesan);
+    this.name = 'GalatMuatModel';
+  }
+}
 
 // ---------------------------------------------------------------- sessions
 
@@ -44,16 +56,57 @@ let ort: Ort | null = null;
 let yunet: InferenceSession | null = null;
 let sface: InferenceSession | null = null;
 
+function swMengendalikan(): boolean {
+  return typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+}
+
+// First-visit file source (D3): the waiting service worker does not control
+// the page yet, so URL loads would re-download. Read the verified bytes
+// straight from the versioned cache instead. Sizes are checked; hashes were
+// verified on write.
+async function bacaCacheLangsung(daftar: string[]): Promise<Map<string, ArrayBuffer> | null> {
+  try {
+    if (typeof caches === 'undefined') return null;
+    const m = await muatManifes();
+    const cache = await caches.open(namaCache(m.rev));
+    const hasil = new Map<string, ArrayBuffer>();
+    for (const url of daftar) {
+      const res = await cache.match(url);
+      if (!res) return null;
+      const buf = await res.arrayBuffer();
+      const baris = m.berkas.find((b) => b.url === url);
+      if (!baris || buf.byteLength !== baris.ukuran) return null;
+      hasil.set(url, buf);
+    }
+    return hasil;
+  } catch {
+    return null;
+  }
+}
+
 async function muatOrt(): Promise<Ort> {
   if (!ort) {
     try {
       ort = await import('onnxruntime-web/wasm');
     } catch {
-      throw new Error('Modul pengenal wajah gagal dimuat. Periksa koneksi lalu muat ulang halaman.');
+      throw new GalatMuatModel('Mesin pengenal wajah gagal dimuat. Buka layar Siapkan aplikasi untuk mengunduh datanya.');
     }
     ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = '/ort/';
     ort.env.logLevel = 'error';
+    if (swMengendalikan()) {
+      ort.env.wasm.wasmPaths = '/ort/';
+    } else {
+      const langsung = await bacaCacheLangsung([ORT_MJS_URL, ORT_WASM_URL]);
+      const mjs = langsung?.get(ORT_MJS_URL);
+      const wasm = langsung?.get(ORT_WASM_URL);
+      if (mjs && wasm) {
+        const mjsUrl = URL.createObjectURL(new Blob([mjs], { type: 'text/javascript' }));
+        ort.env.wasm.wasmPaths = { mjs: mjsUrl, wasm: mjsUrl };
+        ort.env.wasm.wasmBinary = wasm;
+      } else {
+        ort.env.wasm.wasmPaths = '/ort/';
+      }
+    }
   }
   return ort;
 }
@@ -62,9 +115,17 @@ async function sesiYunet(): Promise<InferenceSession> {
   if (!yunet) {
     const o = await muatOrt();
     try {
-      yunet = await o.InferenceSession.create(YUNET_URL, { executionProviders: ['wasm'] });
+      if (swMengendalikan()) {
+        yunet = await o.InferenceSession.create(YUNET_URL, { executionProviders: ['wasm'] });
+      } else {
+        const langsung = await bacaCacheLangsung([YUNET_URL]);
+        const buf = langsung?.get(YUNET_URL);
+        yunet = buf
+          ? await o.InferenceSession.create(buf, { executionProviders: ['wasm'] })
+          : await o.InferenceSession.create(YUNET_URL, { executionProviders: ['wasm'] });
+      }
     } catch {
-      throw new Error('Model deteksi wajah gagal dimuat. Periksa koneksi lalu muat ulang halaman.');
+      throw new GalatMuatModel('Model deteksi wajah gagal dimuat. Buka layar Siapkan aplikasi untuk mengunduh datanya.');
     }
   }
   return yunet;
@@ -74,9 +135,17 @@ async function sesiSface(): Promise<InferenceSession> {
   if (!sface) {
     const o = await muatOrt();
     try {
-      sface = await o.InferenceSession.create(SFACE_URL, { executionProviders: ['wasm'] });
+      if (swMengendalikan()) {
+        sface = await o.InferenceSession.create(SFACE_URL, { executionProviders: ['wasm'] });
+      } else {
+        const langsung = await bacaCacheLangsung([SFACE_URL]);
+        const buf = langsung?.get(SFACE_URL);
+        sface = buf
+          ? await o.InferenceSession.create(buf, { executionProviders: ['wasm'] })
+          : await o.InferenceSession.create(SFACE_URL, { executionProviders: ['wasm'] });
+      }
     } catch {
-      throw new Error('Model pengenal wajah gagal dimuat. Periksa koneksi lalu muat ulang halaman.');
+      throw new GalatMuatModel('Model pengenal wajah gagal dimuat. Buka layar Siapkan aplikasi untuk mengunduh datanya.');
     }
   }
   return sface;
