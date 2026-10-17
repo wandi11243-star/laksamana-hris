@@ -6,12 +6,13 @@ import {
   type LegacyColumnDef,
 } from '@tanstack/react-table/legacy';
 import { flexRender } from '@tanstack/react-table/flex-render';
-import { Button, Dialog, DialogTrigger, Heading, Modal } from 'react-aria-components';
-import { humanAlasan, humanCuriga, pesanError, type QueueItem } from '@laksamana/api';
+import { humanAlasan, humanCuriga, pesanError, type LokasiAbsen, type QueueItem } from '@laksamana/api';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { pratinjauTerlindungi } from '../../lib/unduh';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
+import { LembarBawah } from '../../komponen/LembarBawah';
+import { Peta } from '../../komponen/Peta';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
 
@@ -43,6 +44,41 @@ function TandaKetukan({ item }: { item: QueueItem }) {
       {item.pulang_awal === true && <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(item.kurang_menit ?? 0)})</span>}
       {curiga !== '' && <span className="lencana lencana-info whitespace-normal">Curiga: {curiga}</span>}
     </p>
+  );
+}
+
+// Nearest active site by straight-line distance (the server skips 0,0
+// placeholder sites the same way).
+function lokasiTerdekat(lat: number, lng: number, daftar: LokasiAbsen[]): LokasiAbsen | null {
+  const keRad = (d: number) => (d * Math.PI) / 180;
+  let hasil: { lokasi: LokasiAbsen; jarak: number } | null = null;
+  for (const l of daftar) {
+    if (!l.aktif || (l.lat === 0 && l.lng === 0)) continue;
+    const dLat = keRad(l.lat - lat);
+    const dLng = keRad(l.lng - lng);
+    const h =
+      Math.sin(dLat / 2) ** 2 + Math.cos(keRad(lat)) * Math.cos(keRad(l.lat)) * Math.sin(dLng / 2) ** 2;
+    const jarak = 2 * 6371000 * Math.asin(Math.sqrt(h));
+    if (!hasil || jarak < hasil.jarak) hasil = { lokasi: l, jarak };
+  }
+  return hasil?.lokasi ?? null;
+}
+
+// Small map for LUAR_AREA rows (P5): the punch point, its accuracy ring,
+// and the nearest site radius. Hidden when the punch carries no fix.
+function PetaAntrean({ item, daftar }: { item: QueueItem; daftar: LokasiAbsen[] | undefined }) {
+  const lat = item.lat ?? 0;
+  const lng = item.lng ?? 0;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+  const langsung = (daftar ?? []).find((l) => l.id === item.lokasi_id) ?? null;
+  const dekat = langsung ?? lokasiTerdekat(lat, lng, daftar ?? []);
+  return (
+    <Peta
+      saya={{ lat, lng, akurasi: item.akurasi_m ?? 0 }}
+      lingkaran={dekat ? [{ lat: dekat.lat, lng: dekat.lng, radius: dekat.radius, label: dekat.nama }] : []}
+      kelasTinggi="h-48"
+      label="Peta titik absen"
+    />
   );
 }
 
@@ -79,6 +115,10 @@ export function Antrean() {
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [foto, setFoto] = useState<{ url: string; nama: string } | null>(null);
+  const perluPeta = (dipilih?.alasan_antrean ?? []).includes('LUAR_AREA');
+  const lokasi = useQueryAman(['kelola-lokasi'], () => klien.get<LokasiAbsen[]>('/hris/locations'), {
+    enabled: perluPeta,
+  });
 
   const baris = useMemo(() => {
     const q = cari.trim().toLowerCase();
@@ -131,7 +171,7 @@ export function Antrean() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const putuskan = async (status: 'VALID' | 'DITOLAK', tutup: () => void) => {
+  const putuskan = async (status: 'VALID' | 'DITOLAK') => {
     if (!dipilih) return;
     if (status === 'DITOLAK' && nota.trim() === '') {
       setSalah('Penolakan wajib disertai nota.');
@@ -146,13 +186,11 @@ export function Antrean() {
         berubah: dipilih.berubah,
       });
       setDipilih(null);
-      tutup();
       void daftar.refetch();
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
         setSalah('Sudah diputus orang lain. Daftar dimuat ulang.');
         setDipilih(null);
-        tutup();
         void daftar.refetch();
         return;
       }
@@ -259,64 +297,55 @@ export function Antrean() {
         </>
       )}
 
-      <DialogTrigger
-        isOpen={dipilih !== null}
-        onOpenChange={(buka) => {
-          if (!buka) setDipilih(null);
-        }}
-      >
-        <div aria-hidden className="hidden" />
-        <Modal className="fixed inset-0 grid place-items-center bg-black/40 p-4">
-          <Dialog aria-label="Putuskan absen" className="kartu w-full max-w-md">
-            {({ close }) => (
-              <div className="flex flex-col gap-3">
-                <Heading className="text-lg font-medium tracking-tight text-ink">Putuskan absen</Heading>
-                {dipilih && (
-                  <p className="text-sm text-steel">
-                    {dipilih.nama} · {dipilih.tanggal_kerja} {dipilih.jam} · {humanAlasan(dipilih.alasan_antrean)}
-                  </p>
-                )}
-                {dipilih && <p className="text-sm text-steel">{teksWajah(dipilih)}</p>}
-                {dipilih && <TandaKetukan item={dipilih} />}
-                {dipilih?.ada_foto && (
-                  <Button
-                    onPress={() => {
-                      if (dipilih) void lihatFoto(dipilih);
-                    }}
-                    className="btn btn-sekunder w-full"
-                  >
-                    Lihat foto
-                  </Button>
-                )}
-                <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-                  Nota (wajib bila menolak)
-                  <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} className="input-teks" />
-                </label>
-                {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-                <div className="flex gap-2">
-                  <Button
-                    onPress={() => void putuskan('VALID', close)}
-                    isDisabled={sibuk}
-                    className="btn btn-primer flex-1 disabled:opacity-60"
-                  >
-                    Setujui
-                  </Button>
-                  <Button
-                    onPress={() => void putuskan('DITOLAK', close)}
-                    isDisabled={sibuk}
-                    className="btn btn-sekunder flex-1 disabled:opacity-60"
-                  >
-                    Tolak
-                  </Button>
-                </div>
-                <Button onPress={close} className="btn btn-sekunder w-full">
-                  Batal
-                </Button>
-              </div>
-            )}
-          </Dialog>
-        </Modal>
-      </DialogTrigger>
+      <LembarBawah terbuka={dipilih !== null} tutup={() => setDipilih(null)} judul="Putuskan absen">
+        <div className="flex flex-col gap-3">
+          {dipilih && (
+            <p className="text-sm text-steel">
+              {dipilih.nama} · {dipilih.tanggal_kerja} {dipilih.jam} · {humanAlasan(dipilih.alasan_antrean)}
+            </p>
+          )}
+          {dipilih && <p className="text-sm text-steel">{teksWajah(dipilih)}</p>}
+          {dipilih && <TandaKetukan item={dipilih} />}
+          {dipilih && perluPeta && <PetaAntrean item={dipilih} daftar={lokasi.data} />}
+          {dipilih?.ada_foto && (
+            <button
+              type="button"
+              onClick={() => {
+                if (dipilih) void lihatFoto(dipilih);
+              }}
+              className="btn btn-sekunder w-full"
+            >
+              Lihat foto
+            </button>
+          )}
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            Nota (wajib bila menolak)
+            <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} className="input-teks" />
+          </label>
+          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void putuskan('VALID')}
+              disabled={sibuk}
+              className="btn btn-primer flex-1 disabled:opacity-60"
+            >
+              Setujui
+            </button>
+            <button
+              type="button"
+              onClick={() => void putuskan('DITOLAK')}
+              disabled={sibuk}
+              className="btn btn-sekunder flex-1 disabled:opacity-60"
+            >
+              Tolak
+            </button>
+          </div>
+          <button type="button" onClick={() => setDipilih(null)} className="btn btn-sekunder w-full">
+            Batal
+          </button>
+        </div>
+      </LembarBawah>
 
       {foto && (
         <div role="dialog" aria-label={`Foto ${foto.nama}`} className="fixed inset-0 grid place-items-center bg-black/70 p-4" onClick={() => {

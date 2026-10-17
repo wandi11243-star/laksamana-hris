@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { pesanError, type KalibrasiResponse } from '@laksamana/api';
 import { StatusAsync } from '../komponen/StatusAsync';
-import { klien, sesiMati } from '../lib/api';
+import { ApiError, klien, sesiMati } from '../lib/api';
+import { useQueryAman } from '../lib/query-aman';
 import { cosineDistance, deteksiWajah, DETEKSI_LEBAR, embedDariPiksel, muatModel } from '../lib/wajah/wajah';
 import { resizeBilinear } from '../lib/wajah/piksel';
 import { YUNET_CONF_THRESHOLD, YUNET_INPUT } from '../lib/wajah/yunet';
@@ -34,6 +36,7 @@ export function Kalibrasi() {
   const [uji, setUji] = useState('');
   const [modelSiap, setModelSiap] = useState(false);
   const [kameraSiap, setKameraSiap] = useState(false);
+  const [p1Perangkat, setP1Perangkat] = useState<number | null>(null);
 
   const today = useQuery({
     queryKey: ['today'],
@@ -45,6 +48,11 @@ export function Kalibrasi() {
     queryFn: () => muatModel().then(() => setModelSiap(true)),
     staleTime: Infinity,
     retry: false,
+  });
+  // Server check-score percentiles (W6): same-person audit over 90 days.
+  // HR only; a 404 means an old server, and the panel hides itself.
+  const kal = useQueryAman(['kalibrasi-server'], () => klien.get<KalibrasiResponse>('/hris/faces/kalibrasi'), {
+    enabled: today.data?.lingkup === 'semua',
   });
 
   if (today.isPending) {
@@ -119,6 +127,7 @@ export function Kalibrasi() {
     if (intra.length > 0 && inter.length > 0) {
       const p99 = persentil(intra, 99);
       const p1 = persentil(inter, 1);
+      setP1Perangkat(p1);
       const ambang = (p99 + p1) / 2;
       const far = inter.filter((d) => d <= ambang).length / inter.length;
       const frr = intra.filter((d) => d > ambang).length / intra.length;
@@ -196,6 +205,35 @@ export function Kalibrasi() {
         </button>
       </div>
       {hasil !== '' && <pre className="whitespace-pre-wrap rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">{hasil}</pre>}
+      {kal.data && (
+        <section aria-label="Persentil cek wajah server" className="rounded-2xl border border-hairline-soft bg-canvas p-3">
+          <h2 className="text-sm font-semibold text-ink">Persentil cek wajah server (90 hari)</h2>
+          <ul className="mt-2 flex flex-col gap-2 text-sm">
+            {Object.entries(kal.data).map(([model, p]) => {
+              const usulan = p1Perangkat === null ? null : (p.p99 + p1Perangkat) / 2;
+              return (
+                <li key={model} className="border-t border-hairline-soft pt-2 first:border-t-0 first:pt-0">
+                  <p className="font-medium text-ink">{model} · n={p.n}</p>
+                  <p className="text-steel">p50 {p.p50} · p90 {p.p90} · p95 {p.p95} · p99 {p.p99}</p>
+                  {usulan !== null && (
+                    <p className="mt-1 font-medium text-ink">
+                      Ambang usulan: {usulan.toFixed(4)} (titik tengah p99 audit orang-sama dan p1 beda-orang perangkat)
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {p1Perangkat === null && (
+            <p className="mt-2 text-sm text-steel">Ambil sampel beda-orang di perangkat lalu hitung untuk melihat ambang usulan.</p>
+          )}
+        </section>
+      )}
+      {kal.isError && !(kal.error instanceof ApiError && kal.error.status === 404) && (
+        <p role="alert" className="text-sm font-medium text-coral-dark">
+          {pesanError((kal.error as { code?: string }).code ?? '', 'Persentil server gagal dimuat.')}
+        </p>
+      )}
     </div>
   );
 }

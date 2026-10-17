@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 import { DaftarWajah } from './DaftarWajah';
 import { PenyediaAuth } from '../lib/auth';
 
+const { arahAntre } = vi.hoisted(() => ({ arahAntre: [] as string[] }));
+
 vi.mock('../lib/wajah/Kamera', () => ({
   Kamera: (p: { videoRef?: { current: HTMLVideoElement | null }; onSiap?: (siap: boolean) => void }) => {
     if (p.videoRef) p.videoRef.current = document.createElement('video');
@@ -24,6 +26,10 @@ vi.mock('../lib/wajah/wajah', async (impor) => ({
   ...((await impor()) as object),
   muatModel: async () => {},
   embedDariPiksel: async () => new Array(128).fill(0.2),
+}));
+
+vi.mock('../lib/wajah/arah', () => ({
+  arahDariPiksel: async () => (arahAntre.length > 0 ? arahAntre.shift() : 'lurus'),
 }));
 
 vi.mock('../lib/data', async (impor) => ({
@@ -48,22 +54,41 @@ describe('DaftarWajah', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    arahAntre.length = 0;
   });
 
-  it('tombol mati sampai setuju, lalu kirim dengan consent', async () => {
+  it('tiga pose berturut-turut lalu kirim descriptors dan descriptor', async () => {
+    arahAntre.push('lurus', 'kiri', 'kanan');
     global.fetch = vi.fn(async () => new Response(JSON.stringify({ data: { ok: true } }), { status: 201 })) as never;
     tampil();
-    const tombol = screen.getByRole('button', { name: /daftarkan wajah/i });
-    expect(tombol.hasAttribute('disabled')).toBe(true);
+    const ambil1 = screen.getByRole('button', { name: /ambil foto 1 dari 3/i });
+    expect(ambil1.hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByRole('checkbox'));
-    expect(tombol.hasAttribute('disabled')).toBe(false);
-    fireEvent.click(tombol);
-    expect(await screen.findByText('Wajah terdaftar dan langsung aktif.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /ambil foto 1 dari 3/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ambil foto 2 dari 3/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ambil foto 3 dari 3/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /daftarkan wajah/i }));
+    expect(await screen.findByText('3 foto tersimpan dan langsung aktif.')).toBeTruthy();
     const panggil = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
     if (!panggil) throw new Error('fetch tak terpanggil.');
     expect(String(panggil[0])).toMatch(/\/hris\/faces\/me$/);
     const badan = JSON.parse(String(panggil[1]?.body ?? '{}'));
     expect(badan).toMatchObject({ model: 'sface-2021dec-int8', consent: true });
+    expect(badan.descriptors).toHaveLength(3);
     expect(badan.descriptor).toHaveLength(128);
+    expect(typeof badan.foto).toBe('string');
+  });
+
+  it('salah arah diminta ulang tanpa maju', async () => {
+    arahAntre.push('lurus', 'kanan', 'kiri');
+    global.fetch = vi.fn(async () => new Response(JSON.stringify({ data: { ok: true } }), { status: 201 })) as never;
+    tampil();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /ambil foto 1 dari 3/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ambil foto 2 dari 3/i }));
+    expect(await screen.findByText(/menoleh kiri/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /ambil foto 2 dari 3/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /ambil foto 2 dari 3/i }));
+    expect(await screen.findByRole('button', { name: /ambil foto 3 dari 3/i })).toBeTruthy();
   });
 });
