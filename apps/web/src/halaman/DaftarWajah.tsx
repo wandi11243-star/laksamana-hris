@@ -1,8 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { pesanError } from '@laksamana/api';
 import { ApiError } from '../lib/api';
 import { daftarWajah } from '../lib/daftar';
+import { pemeriksaanCepat } from '../lib/data';
 import { Kamera } from '../lib/wajah/Kamera';
+import { GalatMuatModel } from '../lib/wajah/wajah';
 
 export function DaftarWajah() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -11,14 +14,29 @@ export function DaftarWajah() {
   const [salah, setSalah] = useState('');
   const [selesai, setSelesai] = useState(false);
   const [kameraSiap, setKameraSiap] = useState(false);
+  const [perluSiapkan, setPerluSiapkan] = useState(false);
+  const navigate = useNavigate();
+
+  // Face data must be on device before the camera opens (D11).
+  useEffect(() => {
+    let hidup = true;
+    void pemeriksaanCepat().then((k) => {
+      if (hidup && !k.siap) navigate('/siapkan', { replace: true });
+    });
+    return () => {
+      hidup = false;
+    };
+  }, [navigate]);
 
   const kirim = async () => {
     setSibuk(true);
     setSalah('');
+    setPerluSiapkan(false);
     try {
       await daftarWajah(videoRef.current, setuju);
       setSelesai(true);
     } catch (e) {
+      if (e instanceof GalatMuatModel) setPerluSiapkan(true);
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mendaftar wajah.');
     } finally {
       setSibuk(false);
@@ -50,6 +68,11 @@ export function DaftarWajah() {
         </span>
       </label>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {perluSiapkan && (
+        <Link to="/siapkan" className="btn btn-sekunder w-full">
+          Buka Siapkan aplikasi
+        </Link>
+      )}
       <button
         type="button"
         onClick={() => void kirim()}

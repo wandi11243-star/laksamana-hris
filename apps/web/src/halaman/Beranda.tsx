@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type TodayResponse } from '@laksamana/api';
 import { klien } from '../lib/api';
+import { useDataAplikasi } from '../lib/data';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -29,6 +30,7 @@ const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-li
 
 export function Beranda() {
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const data = useDataAplikasi();
 
   if (q.isPending || q.isError) {
     return (
@@ -95,6 +97,16 @@ export function Beranda() {
           )}
         </div>
       </section>
+
+      {data.pembaruan && (
+        <section aria-label="Pembaruan data" className="kartu">
+          <p className="font-medium text-ink">Pembaruan data tersedia.</p>
+          <p className="mt-1 text-sm text-steel">Data lama tetap bisa dipakai.</p>
+          <Link to="/siapkan" className="btn btn-sekunder mt-3 w-full">
+            Buka Siapkan aplikasi
+          </Link>
+        </section>
+      )}
 
       <nav aria-label="Menu kru" className="grid grid-cols-4 gap-2">
         {menu.map((m, i) => (

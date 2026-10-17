@@ -5,8 +5,8 @@
   "type": "module",
   "description": "HRIS Laksamana Muda: satu PWA React (kru + Kelola).",
   "scripts": {
-    "dev": "node scripts/salin-ort.mjs && vite",
-    "build": "node scripts/salin-ort.mjs && vite build",
+    "dev": "node scripts/salin-ort.mjs && node scripts/manifes-data.mjs && vite",
+    "build": "node scripts/salin-ort.mjs && vite build && node scripts/manifes-data.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",

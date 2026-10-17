@@ -32,6 +32,11 @@ vi.mock('../lib/wajah/wajah', async (impor) => ({
   embedDariPiksel: async () => new Array(128).fill(0.1),
 }));
 
+vi.mock('../lib/data', async (impor) => ({
+  ...((await impor()) as object),
+  pemeriksaanCepat: async () => ({ siap: true, revAktif: null, pembaruan: false }),
+}));
+
 const punchValid = {
   duplikat: false,
   punch: {
