@@ -13,20 +13,37 @@
 }
 
 /* The persistent Clock In card (S2) never dims or blocks the map behind it:
- * taps pass through everywhere except on the card itself. */
+ * taps pass through everywhere except on the card itself. It rests on top
+ * of the crew bottom nav (--tinggi-nav, set by TataLetakKru), so the tabs
+ * stay visible and tappable; the nav already pads the safe area. */
 .lembar-dock {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--tinggi-nav, 0px);
   z-index: 30;
+}
+
+.lembar-dock.lembar {
+  max-height: calc(100dvh - var(--tinggi-nav, 0px) - 64px);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12);
+}
+
+@media (max-width: 767px) {
+  .lembar-dock.lembar {
+    padding-bottom: 16px;
+  }
+
+  .lembar-dock.lembar-penuh {
+    height: min(82dvh, calc(100dvh - var(--tinggi-nav, 0px) - 64px));
+  }
 }
 
 @media (min-width: 768px) {
   .lembar-dock {
     left: max(16px, calc(50% - 14rem));
     right: max(16px, calc(50% - 14rem));
-    bottom: 16px;
+    bottom: calc(var(--tinggi-nav, 0px) + 16px);
     border-radius: 16px;
   }
 }
