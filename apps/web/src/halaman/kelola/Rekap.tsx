@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type HrisSettings, type PunchesResponse } from '@laksamana/api';
+import { humanCuriga, type HrisSettings, type PunchesResponse } from '@laksamana/api';
 import { klien } from '../../lib/api';
 
 function keMenit(hhmm: string): number {
@@ -20,12 +20,15 @@ interface BarisRekap {
   nama: string;
   hadir: number;
   telat: number;
+  pulangAwal: number;
   menunggu: number;
   ditolak: number;
+  curiga: Set<string>;
 }
 
 // Attendance recap: client aggregation over the month's punches. Only
-// VALID counts as hadir; lateness uses shift start + toleransi setting.
+// VALID counts as hadir; lateness prefers the server's telat_menit and
+// falls back to shift start + toleransi on old servers.
 export function Rekap() {
   const { bulan: bulanAwal, dari: dariAwal, sampai: sampaiAwal } = bulanBerjalan();
   const [bulan, setBulan] = useState(bulanAwal);
@@ -48,9 +51,10 @@ export function Rekap() {
       for (const k of d.ketukan) {
         let b = peta.get(k.user_id);
         if (!b) {
-          b = { user_id: k.user_id, nama: k.nama, hadir: 0, telat: 0, menunggu: 0, ditolak: 0 };
+          b = { user_id: k.user_id, nama: k.nama, hadir: 0, telat: 0, pulangAwal: 0, menunggu: 0, ditolak: 0, curiga: new Set() };
           peta.set(k.user_id, b);
         }
+        for (const c of k.curiga ?? []) b.curiga.add(c);
         if (k.status === 'MENUNGGU') {
           b.menunggu++;
           continue;
@@ -59,8 +63,15 @@ export function Rekap() {
           b.ditolak++;
           continue;
         }
-        if (k.arah !== 'MASUK') continue;
+        if (k.arah !== 'MASUK') {
+          if (k.pulang_awal === true) b.pulangAwal++;
+          continue;
+        }
         b.hadir++;
+        if (k.telat_menit !== undefined && k.telat_menit !== null) {
+          if (k.telat_menit > 0) b.telat++;
+          continue;
+        }
         const mulai = keMenit(k.shift_mulai);
         if (mulai >= 0 && keMenit(k.jam) > mulai + toleransi) b.telat++;
       }
@@ -118,8 +129,10 @@ export function Rekap() {
                 <th className="px-3 py-2 font-semibold text-steel">Nama</th>
                 <th className="px-3 py-2 font-semibold text-steel">Hadir</th>
                 <th className="px-3 py-2 font-semibold text-steel">Telat</th>
+                <th className="px-3 py-2 font-semibold text-steel">Pulang awal</th>
                 <th className="px-3 py-2 font-semibold text-steel">Menunggu</th>
                 <th className="px-3 py-2 font-semibold text-steel">Ditolak</th>
+                <th className="px-3 py-2 font-semibold text-steel">Tanda curiga</th>
               </tr>
             </thead>
             <tbody>
@@ -128,8 +141,10 @@ export function Rekap() {
                   <td className="px-3 py-2">{b.nama}</td>
                   <td className="px-3 py-2">{b.hadir}</td>
                   <td className="px-3 py-2">{b.telat}</td>
+                  <td className="px-3 py-2">{b.pulangAwal}</td>
                   <td className="px-3 py-2">{b.menunggu}</td>
                   <td className="px-3 py-2">{b.ditolak}</td>
+                  <td className="px-3 py-2">{humanCuriga([...b.curiga]) || '–'}</td>
                 </tr>
               ))}
             </tbody>

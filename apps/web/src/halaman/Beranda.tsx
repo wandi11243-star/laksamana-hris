@@ -83,6 +83,11 @@ export function Beranda() {
           ) : (
             <p className="text-charcoal">Belum clock in hari ini.</p>
           )}
+          {t.masuk && t.bolehPulang != null && (
+            <p>
+              Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
+            </p>
+          )}
           {t.pulang && (
             <p>
               Clock out <span className="font-semibold">{t.pulang.jam}</span> <LencanaStatus status={t.pulang.status} />

@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-table/legacy';
 import { flexRender } from '@tanstack/react-table/flex-render';
 import { Button, Dialog, DialogTrigger, Heading, Modal } from 'react-aria-components';
-import { humanAlasan, pesanError, type QueueItem } from '@laksamana/api';
+import { humanAlasan, humanCuriga, pesanError, type QueueItem } from '@laksamana/api';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { pratinjauTerlindungi } from '../../lib/unduh';
@@ -23,6 +23,29 @@ function teksWajah(item: QueueItem): string {
   return `Wajah: ${item.wajah_ok ? 'cocok' : 'tidak cocok'} (${item.skor_wajah.toFixed(4)})`;
 }
 
+// "1 j 20 m" for 80, "8 j" for 480, "20 m" for 20.
+function formatKurang(menit: number): string {
+  const m = Math.max(0, Math.round(menit));
+  if (m < 60) return `${m} m`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r === 0 ? `${h} j` : `${h} j ${r} m`;
+}
+
+/** Lateness, early leave, and suspicion flags: text first, never color-only. */
+function TandaKetukan({ item }: { item: QueueItem }) {
+  const telat = Math.round(item.telat_menit ?? 0);
+  const curiga = humanCuriga(item.curiga);
+  if (telat <= 0 && item.pulang_awal !== true && curiga === '') return null;
+  return (
+    <p className="mt-1 flex flex-wrap gap-1">
+      {telat > 0 && <span className="lencana lencana-tunggu">Telat {telat} mnt</span>}
+      {item.pulang_awal === true && <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(item.kurang_menit ?? 0)})</span>}
+      {curiga !== '' && <span className="lencana lencana-info whitespace-normal">Curiga: {curiga}</span>}
+    </p>
+  );
+}
+
 function KartuAntrean({ item, putuskan }: { item: QueueItem; putuskan: (item: QueueItem) => void }) {
   return (
     <li className="kartu">
@@ -34,6 +57,7 @@ function KartuAntrean({ item, putuskan }: { item: QueueItem; putuskan: (item: Qu
         {item.tanggal_kerja} · {item.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {item.jam} · {humanAlasan(item.alasan_antrean)}
       </p>
       <p className="mt-1 text-xs text-steel">{teksWajah(item)}</p>
+      <TandaKetukan item={item} />
       {item.alasan_kru !== '' && <p className="mt-1 text-sm text-ink">Catatan kru: {item.alasan_kru}</p>}
       <button
         type="button"
@@ -76,6 +100,7 @@ export function Antrean() {
       bantu.accessor('jam', { header: 'Jam' }),
       bantu.accessor('arah', { header: 'Arah', cell: (c) => (c.getValue() === 'MASUK' ? 'Masuk' : 'Pulang') }),
       bantu.accessor('alasan_antrean', { header: 'Alasan', cell: (c) => humanAlasan(c.getValue()) }),
+      bantu.display({ id: 'tanda', header: 'Tanda', cell: (c) => <TandaKetukan item={c.row.original} /> }),
       bantu.display({ id: 'wajah', header: 'Wajah', cell: (c) => teksWajah(c.row.original) }),
       bantu.display({
         id: 'aksi',
@@ -171,6 +196,7 @@ export function Antrean() {
             { kunci: 'LUAR_SHIFT', label: 'Luar shift' },
             { kunci: 'WAJAH', label: 'Wajah' },
             { kunci: 'WAJAH_KOSONG', label: 'Wajah kosong' },
+            { kunci: 'TANPA_MASUK', label: 'Pulang tanpa masuk' },
           ]}
         />
       </div>
@@ -251,6 +277,7 @@ export function Antrean() {
                   </p>
                 )}
                 {dipilih && <p className="text-sm text-steel">{teksWajah(dipilih)}</p>}
+                {dipilih && <TandaKetukan item={dipilih} />}
                 {dipilih?.ada_foto && (
                   <Button
                     onPress={() => {

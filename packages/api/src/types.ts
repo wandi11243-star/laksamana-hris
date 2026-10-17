@@ -11,7 +11,8 @@ export type AlasanAntrean =
   | 'HARI_LIBUR'
   | 'LUAR_SHIFT'
   | 'WAJAH'
-  | 'WAJAH_KOSONG';
+  | 'WAJAH_KOSONG'
+  | 'TANPA_MASUK';
 
 export interface ShiftHari {
   kode: string;
@@ -61,6 +62,14 @@ export interface PunchItem {
   berubah: number;
   ada_foto: boolean;
   foto_url: string | null;
+  // A10-A26 fields: absent on old servers, so every reader must treat
+  // them as optional at runtime even though the shape lists them.
+  telat_menit?: number;
+  pulang_awal?: boolean;
+  kurang_menit?: number;
+  target_menit?: number | null;
+  durasi_menit?: number | null;
+  curiga?: string[];
 }
 
 export interface Perhatian {
@@ -69,6 +78,14 @@ export interface Perhatian {
   pesan: string;
   layar: string;
   tingkat: 'info' | 'penting';
+}
+
+/** Punch-screen thresholds from me/today (missing on old servers). */
+export interface AturanAbsen {
+  akurasiMaks?: number;
+  awalMenit?: number;
+  pulangLewatMenit?: number;
+  toleransiTelat?: number;
 }
 
 export interface TodayResponse {
@@ -83,6 +100,10 @@ export interface TodayResponse {
   lokasi: LokasiAbsen[];
   perhatian: Perhatian[];
   lingkup: string;
+  // A10-A26 fields: absent on old servers, always read with fallbacks.
+  aturan?: AturanAbsen;
+  targetMenit?: number | null;
+  bolehPulang?: string | null;
 }
 
 export interface PunchRequest {
@@ -102,6 +123,18 @@ export interface PunchResult {
   duplikat: boolean;
   punch: PunchItem;
   wajahTerdaftar: boolean;
+}
+
+/** POST /hris/faces/me/cek answers {terdaftar, cocok}: no score, no write. */
+export interface FaceCekResult {
+  terdaftar: boolean;
+  cocok: boolean;
+}
+
+/** durasiKerja setting: default minutes + per-person overrides by User id. */
+export interface DurasiKerja {
+  default?: number;
+  orang?: Record<string, number>;
 }
 
 export interface PunchesResponse {
