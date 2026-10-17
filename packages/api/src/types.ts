@@ -62,6 +62,11 @@ export interface PunchItem {
   berubah: number;
   ada_foto: boolean;
   foto_url: string | null;
+  // Punch coordinates for the HR queue mini map (P5). Absent on old
+  // servers, so readers hide the map when they are missing.
+  lat?: number;
+  lng?: number;
+  akurasi_m?: number;
   // A10-A26 fields: absent on old servers, so every reader must treat
   // them as optional at runtime even though the shape lists them.
   telat_menit?: number;
@@ -97,6 +102,9 @@ export interface TodayResponse {
   masuk: PunchItem | null;
   pulang: PunchItem | null;
   wajahTerdaftar: boolean;
+  // Stored descriptor count for the "Lengkapi wajah" card (W3). Missing on
+  // old servers, so readers fall back to hiding the card.
+  wajahJumlah?: number;
   lokasi: LokasiAbsen[];
   perhatian: Perhatian[];
   lingkup: string;
@@ -131,6 +139,31 @@ export interface FaceCekResult {
   cocok: boolean;
 }
 
+/** POST /hris/faces/me/tambah answers {user_id, jumlah_descriptor} (W3). */
+export interface FaceTambahResult {
+  user_id: string;
+  jumlah_descriptor: number;
+}
+
+/** One wajah_dicek audit row for HR (W5): score, verdict, model, no photo. */
+export interface CekLogItem {
+  waktu: number;
+  skor: number | null;
+  cocok: boolean;
+  model: string;
+}
+
+/** Per-model check-score percentiles over 90 days of wajah_dicek (W6). */
+export interface KalibrasiModel {
+  n: number;
+  p50: number;
+  p90: number;
+  p95: number;
+  p99: number;
+}
+
+export type KalibrasiResponse = Record<string, KalibrasiModel>;
+
 /** durasiKerja setting: default minutes + per-person overrides by User id. */
 export interface DurasiKerja {
   default?: number;
@@ -159,6 +192,10 @@ export interface FaceRow {
   dibuat_oleh: string;
   ada_foto: boolean;
   version: number;
+  // Served by new servers only (W5): photo count and failed checks in the
+  // last 7 days. Missing on old servers, so readers default to hiding them.
+  jumlah_descriptor?: number;
+  gagal_cek_7h?: number;
 }
 
 export type HrisSettings = Record<string, unknown>;
