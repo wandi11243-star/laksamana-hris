@@ -107,3 +107,11 @@ export async function manifesSemu(): Promise<ManifesData> {
 export function isiCache(dep: DepData, cache: string, url: string, byte: Uint8Array): Promise<void> {
   return dep.cache!.open(cache).then((c) => c.put(url, responsByte(byte)));
 }
+
+// A rev cache in the state lib/data leaves after a verified download:
+// both fixture files plus the completion marker.
+export async function isiLengkap(dep: DepData, rev: string): Promise<void> {
+  await isiCache(dep, 'hris-data-r' + rev, '/ort/m.mjs', new Uint8Array([1, 2, 3, 4]));
+  await isiCache(dep, 'hris-data-r' + rev, '/ort/m.wasm', new Uint8Array([5, 6, 7, 8, 9]));
+  await dep.cache!.open('hris-data-r' + rev).then((c) => c.put('/__lengkap', new Response('1')));
+}

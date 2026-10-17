@@ -1,20 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { cekCepat, verifikasiPenuh } from './verifikasi';
-import { buatDep, isiCache, manifesSemu } from './semu';
+import { buatDep, isiCache, isiLengkap, manifesSemu } from './semu';
 
 describe('cekCepat', () => {
-  it('siap bila semua berkas ada dan ukuran cocok', async () => {
+  it('siap bila semua berkas ada, ukuran cocok, dan cache bertanda lengkap', async () => {
+    const m = await manifesSemu();
+    const dep = buatDep();
+    await isiLengkap(dep, m.rev);
+    expect(await cekCepat(m, dep)).toEqual({ siap: true, hilang: [] });
+  });
+
+  it('gagal tanpa penanda lengkap walau semua berkas ada', async () => {
     const m = await manifesSemu();
     const dep = buatDep();
     await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.mjs', new Uint8Array([1, 2, 3, 4]));
     await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.wasm', new Uint8Array([5, 6, 7, 8, 9]));
-    expect(await cekCepat(m, dep)).toEqual({ siap: true, hilang: [] });
+    expect(await cekCepat(m, dep)).toEqual({ siap: false, hilang: ['/__lengkap'] });
   });
 
   it('gagal saat berkas hilang', async () => {
     const m = await manifesSemu();
     const dep = buatDep();
-    await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.mjs', new Uint8Array([1, 2, 3, 4]));
+    await isiLengkap(dep, m.rev);
+    await dep.cache!.open('hris-data-r' + m.rev).then((c) => c.delete('/ort/m.wasm'));
     const hasil = await cekCepat(m, dep);
     expect(hasil.siap).toBe(false);
     expect(hasil.hilang).toEqual(['/ort/m.wasm']);
@@ -23,8 +31,8 @@ describe('cekCepat', () => {
   it('gagal saat ukuran beda walau isi ada', async () => {
     const m = await manifesSemu();
     const dep = buatDep();
+    await isiLengkap(dep, m.rev);
     await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.mjs', new Uint8Array([1, 2]));
-    await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.wasm', new Uint8Array([5, 6, 7, 8, 9]));
     const hasil = await cekCepat(m, dep);
     expect(hasil.siap).toBe(false);
     expect(hasil.hilang).toEqual(['/ort/m.mjs']);
@@ -34,7 +42,7 @@ describe('cekCepat', () => {
     const m = await manifesSemu();
     expect(await cekCepat(m, buatDep({ cache: undefined }))).toEqual({
       siap: false,
-      hilang: ['/ort/m.mjs', '/ort/m.wasm'],
+      hilang: ['/__lengkap', '/ort/m.mjs', '/ort/m.wasm'],
     });
   });
 });

@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { KUNCI_MANIFES } from './dep';
 import { useDataAplikasi } from './hook';
-import { buatDep, buatSimpanSemu, isiCache, manifesSemu, responsByte } from './semu';
+import { buatDep, buatSimpanSemu, isiCache, isiLengkap, manifesSemu, responsByte } from './semu';
 
 describe('useDataAplikasi', () => {
   it('siap langsung bila cache lengkap', async () => {
@@ -71,8 +71,7 @@ describe('useDataAplikasi', () => {
     });
     const { simpanLolos } = await import('./manifes');
     simpanLolos(lama, dep);
-    await isiCache(dep, 'hris-data-r' + lama.rev, '/ort/m.mjs', new Uint8Array([1, 2, 3, 4]));
-    await isiCache(dep, 'hris-data-r' + lama.rev, '/ort/m.wasm', new Uint8Array([5, 6, 7, 8, 9]));
+    await isiLengkap(dep, lama.rev);
     const { result } = renderHook(() => useDataAplikasi(dep));
     await waitFor(() => expect(result.current.status).toBe('siap'));
     expect(result.current.pembaruan).toBe(true);

@@ -27,7 +27,48 @@ describe('salinDariWorkboxLama', () => {
   });
 });
 
+describe('salinDariWorkboxLama dari cache penyelamat SW', () => {
+  it('memakai hris-data-migrasi lalu menghapusnya', async () => {
+    const m = await manifesSemu();
+    const dep = buatDep();
+    // What sw-data.js leaves after rescuing the old precache at install.
+    await isiCache(dep, 'hris-data-migrasi', '/ort/m.mjs', new Uint8Array([1, 2, 3, 4]));
+    await isiCache(dep, 'hris-data-migrasi', '/ort/m.wasm', new Uint8Array([5, 6, 7, 8, 9]));
+    const hasil = await salinDariWorkboxLama(m, dep);
+    expect(hasil.disalin.sort()).toEqual(['/ort/m.mjs', '/ort/m.wasm']);
+    expect(await dep.cache!.has('hris-data-migrasi')).toBe(false);
+  });
+
+  it('menghapus cache penyelamat walau isinya rusak', async () => {
+    const m = await manifesSemu();
+    const dep = buatDep();
+    await isiCache(dep, 'hris-data-migrasi', '/ort/m.mjs', new Uint8Array([0, 0, 0, 0]));
+    const hasil = await salinDariWorkboxLama(m, dep);
+    expect(hasil.disalin).toEqual([]);
+    expect(await dep.cache!.has('hris-data-migrasi')).toBe(false);
+  });
+});
+
 describe('gantiVersi', () => {
+  it('menandai rev baru lengkap setelah lolos', async () => {
+    const m = await manifesSemu();
+    const dep = buatDep();
+    await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.mjs', new Uint8Array([1, 2, 3, 4]));
+    await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.wasm', new Uint8Array([5, 6, 7, 8, 9]));
+    await gantiVersi(m, dep);
+    const c = await dep.cache!.open('hris-data-r' + m.rev);
+    expect(await c.match('/__lengkap')).toBeDefined();
+  });
+
+  it('tidak menandai rev yang belum lengkap', async () => {
+    const m = await manifesSemu();
+    const dep = buatDep();
+    await isiCache(dep, 'hris-data-r' + m.rev, '/ort/m.mjs', new Uint8Array([1, 2, 3, 4]));
+    await expect(gantiVersi(m, dep)).rejects.toThrow();
+    const c = await dep.cache!.open('hris-data-r' + m.rev);
+    expect(await c.match('/__lengkap')).toBeUndefined();
+  });
+
   it('menghapus cache lama hanya setelah rev baru lolos penuh', async () => {
     const m = await manifesSemu();
     const dep = buatDep();
