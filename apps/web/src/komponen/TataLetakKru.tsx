@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Clock, FileText, House, ListBullets, User } from '@phosphor-icons/react';
 import { useAuth } from '../lib/auth';
 import { cekFitur, pesanFitur } from '../lib/fitur';
@@ -56,6 +56,22 @@ export function TataLetakKru() {
   const indeksAktif = TAB.findIndex((t) =>
     t.ke === '/' ? lokasi.pathname === '/' : lokasi.pathname === t.ke || lokasi.pathname.startsWith(`${t.ke}/`),
   );
+  // Docked sheets (Clock In card) sit on top of the bottom nav, never over
+  // it: publish the nav's live height, safe area included, as a CSS var.
+  const navRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const akar = document.documentElement;
+    const pasangTinggi = () => akar.style.setProperty('--tinggi-nav', `${nav.getBoundingClientRect().height}px`);
+    pasangTinggi();
+    const amati = typeof ResizeObserver === 'function' ? new ResizeObserver(pasangTinggi) : null;
+    amati?.observe(nav);
+    return () => {
+      amati?.disconnect();
+      akar.style.removeProperty('--tinggi-nav');
+    };
+  }, []);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-canvas">
@@ -112,7 +128,7 @@ export function TataLetakKru() {
         <Outlet />
       </main>
 
-      <nav aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
+      <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
         <div className="tab-bar mx-auto grid max-w-xl grid-cols-5 px-2 py-2">
           <span
             aria-hidden

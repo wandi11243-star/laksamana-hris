@@ -384,4 +384,24 @@ describe('Absen', () => {
       Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: undefined });
     }
   });
+  it('selesai clock in: drawer sukses dengan jam dan tombol Selesai', async () => {
+    pasangMock();
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByRole('heading', { name: 'Clock In berhasil' })).toBeTruthy();
+    expect(screen.getByTestId('hasil-absen').textContent).toMatch(/08:05 WIB/);
+    expect(screen.getByRole('button', { name: 'Selesai' })).toBeTruthy();
+  });
+
+  it('kirim gagal di server: drawer gagal, coba lagi kembali ke kamera', async () => {
+    pasangMock({ punches: [{ status: 500, code: 'server_error' }] });
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByRole('heading', { name: 'Clock In gagal' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Clock In gagal' })).toBeNull());
+    expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();
+  });
 });

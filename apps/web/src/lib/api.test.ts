@@ -10,6 +10,12 @@ describe('pesanError', () => {
     expect(pesanError('forbidden')).toMatch(/hak|berhak|akses/i);
     expect(humanAlasan(['LUAR_AREA', 'WAJAH'])).toMatch(/area/i);
   });
+
+  it('403 memakai alasan dari server bila ada', () => {
+    const server = 'Absen sendiri tidak bisa diputus sendiri; minta HR lain atau Kepala Divisi.';
+    expect(pesanError('forbidden', server)).toBe(server);
+    expect(pesanError('not_found', 'Ketukan tidak ada.')).toBe('Data tidak ditemukan.');
+  });
 });
 
 describe('client envelope', () => {
