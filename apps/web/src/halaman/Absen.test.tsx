@@ -284,6 +284,19 @@ describe('Absen', () => {
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
   });
 
+  it('di dalam area tampil hijau dan lanjutkan aktif', async () => {
+    pasangMock({
+      today: {
+        lokasi: [{ id: 'l1', nama: 'Outlet', lat: -6.2, lng: 106.8, radius: 120, aktif: true }],
+      },
+    });
+    tampil();
+    expect(await screen.findByText(/di dalam area/i)).toBeTruthy();
+    expect(await screen.findByTestId('peta')).toBeTruthy();
+    await keLangkahWajah();
+    expect(screen.getByTestId('kamera')).toBeTruthy();
+  });
+
   it('lokasi 0,0 dilewati', async () => {
     pasangMock({
       today: {

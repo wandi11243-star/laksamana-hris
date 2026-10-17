@@ -43,6 +43,7 @@ export function LembarBawah({
     yAkhir: number;
     tAkhir: number;
     v: number;
+    tangkap: boolean;
   } | null>(null);
   const tutupRef = useRef(tutup);
   tutupRef.current = tutup;
@@ -60,11 +61,8 @@ export function LembarBawah({
     const panel = panelRef.current;
     if (!panel) return;
     if (!bisaRef.current && !ganda) return;
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    } catch {
-      // Older browsers keep tracking without capture.
-    }
+    // Capture starts after a small move, never on press: grabbing the
+    // pointer at once would retarget the grabber button's own click.
     seret.current = {
       id: e.pointerId,
       y0: e.clientY,
@@ -73,6 +71,7 @@ export function LembarBawah({
       yAkhir: e.clientY,
       tAkhir: e.timeStamp,
       v: 0,
+      tangkap: false,
     };
     panel.style.transition = 'none';
   };
@@ -82,6 +81,14 @@ export function LembarBawah({
     const panel = panelRef.current;
     if (!s || !panel || e.pointerId !== s.id) return;
     const dy = e.clientY - s.y0;
+    if (!s.tangkap && Math.abs(dy) > 4) {
+      s.tangkap = true;
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Older browsers keep tracking without capture.
+      }
+    }
     const dt = e.timeStamp - s.tAkhir;
     if (dt > 0) s.v = (e.clientY - s.yAkhir) / dt;
     s.yAkhir = e.clientY;
