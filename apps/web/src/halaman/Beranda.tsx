@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { useState } from 'react';
 import {
   CalendarBlank,
   ChartBar,
@@ -17,6 +17,7 @@ import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { StripSaldo } from '../komponen/StripSaldo';
+import { TautanLayar } from '../komponen/TautanLayar';
 
 function labelShift(shift: TodayResponse['shift']): string {
   if (shift === false) return 'Jadwal tidak terbaca.';
@@ -28,9 +29,18 @@ function labelShift(shift: TodayResponse['shift']): string {
 // each destination keeps one recognizable color.
 const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-light'];
 
+// Tile stagger runs once per app load (module flag); later visits to Beranda
+// stay still. Dev StrictMode double-renders and skips it, production plays.
+let sudahSusul = false;
+
 export function Beranda() {
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const data = useDataAplikasi();
+  const [susul] = useState(() => {
+    if (sudahSusul) return false;
+    sudahSusul = true;
+    return true;
+  });
 
   if (q.isPending || q.isError) {
     return (
@@ -66,12 +76,12 @@ export function Beranda() {
         <p className="text-center text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
         <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>
         <div className="mt-4 flex gap-2" role="group" aria-label="Pilih clock in atau clock out">
-          <Link to="/absen?arah=masuk" className="btn btn-primer flex-1">
+          <TautanLayar ke="/absen?arah=masuk" className="btn btn-primer flex-1">
             Clock In
-          </Link>
-          <Link to="/absen?arah=pulang" className="btn btn-sekunder flex-1 border-primary">
+          </TautanLayar>
+          <TautanLayar ke="/absen?arah=pulang" className="btn btn-sekunder flex-1 border-primary">
             Clock Out
-          </Link>
+          </TautanLayar>
         </div>
         <div className="mt-4 flex flex-col gap-1 text-sm">
           {t.masuk ? (
@@ -102,9 +112,9 @@ export function Beranda() {
         <section aria-label="Lengkapi wajah" className="kartu">
           <p className="font-medium text-ink">Lengkapi wajah ({t.wajahJumlah} dari 3 foto).</p>
           <p className="mt-1 text-sm text-steel">Tambah 1 foto lagi agar absen tetap cocok saat rambut berubah.</p>
-          <Link to="/lengkapi-wajah" className="btn btn-primer mt-3 w-full">
+          <TautanLayar ke="/lengkapi-wajah" className="btn btn-primer mt-3 w-full">
             Tambah foto
-          </Link>
+          </TautanLayar>
         </section>
       )}
 
@@ -112,24 +122,25 @@ export function Beranda() {
         <section aria-label="Pembaruan data" className="kartu">
           <p className="font-medium text-ink">Pembaruan data tersedia.</p>
           <p className="mt-1 text-sm text-steel">Data lama tetap bisa dipakai.</p>
-          <Link to="/siapkan" className="btn btn-sekunder mt-3 w-full">
+          <TautanLayar ke="/siapkan" className="btn btn-sekunder mt-3 w-full">
             Buka Siapkan aplikasi
-          </Link>
+          </TautanLayar>
         </section>
       )}
 
       <nav aria-label="Menu kru" className="grid grid-cols-4 gap-2">
         {menu.map((m, i) => (
-          <Link
+          <TautanLayar
             key={m.ke + m.label}
-            to={m.ke}
-            className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-hairline-soft bg-canvas px-1 py-2 text-center"
+            ke={m.ke}
+            gaya={susul ? { animationDelay: `${Math.min(i * 25, 175)}ms` } : undefined}
+            className={`tile-tekan flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-hairline-soft bg-canvas px-1 py-2 text-center${susul ? ' tile-masuk' : ''}`}
           >
             <span className={`grid h-11 w-11 place-items-center rounded-full text-ink ${TINTA[i % TINTA.length]}`}>
               <m.Ikon size={22} weight="duotone" aria-hidden />
             </span>
             <span className="text-xs font-medium leading-tight text-ink">{m.label}</span>
-          </Link>
+          </TautanLayar>
         ))}
       </nav>
 
@@ -153,9 +164,9 @@ export function Beranda() {
       <StripSaldo />
 
       {t.lingkup !== 'sendiri' && (
-        <Link to="/kelola" className="btn btn-primer w-full">
+        <TautanLayar ke="/kelola" className="btn btn-primer w-full">
           Kelola
-        </Link>
+        </TautanLayar>
       )}
     </div>
   );

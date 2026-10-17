@@ -30,6 +30,8 @@ export interface PetaProps {
   onGeserJepit?: (lat: number, lng: number) => void;
   kelasTinggi?: string;
   label?: string;
+  /** Pulse ring on the "saya" marker while a fix is sought. */
+  denyut?: boolean;
 }
 
 class BatasPeta extends Component<{ children: ReactNode }, { gagal: boolean }> {

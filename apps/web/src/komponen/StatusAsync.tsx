@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MS_TUNDA_MEMUAT } from '../lib/gerak';
 
 // One async-state wrapper for every data screen: loading, empty, error
-// (with retry) and offline each get their own first-class view.
+// (with retry) and offline each get their own first-class view. Loading
+// waits 300ms first so fast responses never flash.
 export function StatusAsync({
   status,
   kosong,
@@ -17,6 +19,16 @@ export function StatusAsync({
   offline: boolean;
   children: () => ReactNode;
 }) {
+  const [tunda, setTunda] = useState(status === 'memuat');
+  useEffect(() => {
+    if (status !== 'memuat') {
+      setTunda(false);
+      return;
+    }
+    setTunda(true);
+    const t = window.setTimeout(() => setTunda(false), MS_TUNDA_MEMUAT);
+    return () => window.clearTimeout(t);
+  }, [status]);
   if (offline) {
     return (
       <div role="status" className="kartu">
@@ -33,15 +45,16 @@ export function StatusAsync({
     );
   }
   if (status === 'memuat') {
+    if (tunda) return null;
     return (
-      <div role="status" aria-live="polite" className="p-4 text-steel">
+      <div role="status" aria-live="polite" className="memuat-pudar p-4 text-steel">
         Memuat…
       </div>
     );
   }
   if (status === 'gagal') {
     return (
-      <div role="alert" className="kartu">
+      <div role="alert" className="kartu galat-masuk">
         <p className="font-medium text-ink">Gagal memuat.</p>
         <p className="mt-1 text-sm text-steel">{salah}</p>
         <button

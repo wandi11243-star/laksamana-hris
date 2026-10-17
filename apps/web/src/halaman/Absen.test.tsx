@@ -158,7 +158,7 @@ describe('Absen', () => {
   it('langkah 1 lokasi lalu langkah 2 kirim MASUK tercatat', async () => {
     pasangMock();
     tampil();
-    expect(await screen.findByText(/langkah 1 dari 2/i)).toBeTruthy();
+    expect(await screen.findByText((_, el) => el?.textContent === 'Langkah 1 dari 2')).toBeTruthy();
     expect(await screen.findByTestId('peta')).toBeTruthy();
     expect(await screen.findByText(/lokasi ditemukan/i)).toBeTruthy();
     await keLangkahWajah();
@@ -191,7 +191,7 @@ describe('Absen', () => {
     tiruan.mockReturnValue(nyata + 61_000);
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
     expect(await screen.findByText(/kedaluwarsa/i)).toBeTruthy();
-    expect(await screen.findByText(/langkah 1 dari 2/i)).toBeTruthy();
+    expect(await screen.findByText((_, el) => el?.textContent === 'Langkah 1 dari 2')).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
     // Returning to step 1 triggers a fresh acquisition.
     await waitFor(() => expect(gpsCalls.length).toBeGreaterThan(1));
@@ -336,5 +336,52 @@ describe('Absen', () => {
     expect(await screen.findByRole('heading', { name: /clock out/i })).toBeTruthy();
     await keLangkahWajah();
     expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();
+  });
+
+  it('hasil VALID: teks langsung di DOM dan bergetar pendek', async () => {
+    const getarMock = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: getarMock });
+    try {
+      pasangMock();
+      tampil();
+      await keLangkahWajah();
+      fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+      const kartu = await screen.findByTestId('hasil-absen');
+      expect(kartu.textContent).toMatch(/Absen tercatat/);
+      expect(kartu.textContent).toMatch(/08:05 WIB/);
+      expect(kartu.className).not.toMatch(/hasil-tenang/);
+      expect(getarMock).toHaveBeenCalledWith(15);
+    } finally {
+      Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: undefined });
+    }
+  });
+
+  it('hasil antrean: tiba tenang tanpa skala dan bergetar dua ketukan', async () => {
+    const getarMock = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: getarMock });
+    try {
+      pasangMock({
+        punches: [
+          {
+            duplikat: false,
+            punch: {
+              id: 'k2', arah: 'MASUK', jam: '08:05', status: 'MENUNGGU', alasan_antrean: ['luar_area'],
+              telat_menit: 0, pulang_awal: false, kurang_menit: 0, curiga: [],
+            },
+            wajahTerdaftar: true,
+          },
+        ],
+      });
+      tampil();
+      await keLangkahWajah();
+      fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'dinas luar' } });
+      fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+      const kartu = await screen.findByTestId('hasil-absen');
+      expect(kartu.textContent).toMatch(/Menunggu keputusan HR/);
+      expect(kartu.className).toMatch(/hasil-tenang/);
+      expect(getarMock).toHaveBeenCalledWith([12, 60, 12]);
+    } finally {
+      Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: undefined });
+    }
   });
 });

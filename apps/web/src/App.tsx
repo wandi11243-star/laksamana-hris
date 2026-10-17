@@ -39,6 +39,7 @@ import { Siapkan } from './halaman/Siapkan';
 import { PenyediaAuth } from './lib/auth';
 import { queryClient } from './lib/query';
 import './gaya/token.css';
+import './gaya/gerak.css';
 
 // Path routing, never hash: on iOS standalone a hash change can drop
 // camera permission.

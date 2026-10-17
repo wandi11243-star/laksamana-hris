@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { ArrowClockwise } from '@phosphor-icons/react';
 import {
   humanAlasan,
@@ -14,11 +14,13 @@ import { cekWajah, kirimPayload, siapkanPayload, type PayloadAbsen } from '../li
 import { pemeriksaanCepat } from '../lib/data';
 import { GalatMuatModel } from '../lib/wajah/wajah';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
+import { getar, hasilTenang, MS_KELUAR_LEMBAR, MS_TUNDA_LENCANA } from '../lib/gerak';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { Peta } from '../komponen/Peta';
 import { StatusAsync } from '../komponen/StatusAsync';
+import { TautanLayar } from '../komponen/TautanLayar';
 import { Kamera } from '../lib/wajah/Kamera';
 
 function arahAwal(cari: URLSearchParams): ArahKetukan {
@@ -148,6 +150,13 @@ export function Absen() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [arah, setArah] = useState<ArahKetukan>(() => arahAwal(cari));
   const [langkah, setLangkah] = useState<1 | 2>(1);
+  // Step choreography: the entering step animates in while the previous one
+  // plays its exit above it (inert, pointer-transparent), then unmounts.
+  // The entering step always mounts at once, so the camera never waits.
+  const [arahGerak, setArahGerak] = useState<'maju' | 'mundur'>('maju');
+  const [langkahKeluar, setLangkahKeluar] = useState<1 | 2 | null>(null);
+  const [pernahPindah, setPernahPindah] = useState(false);
+  const keluarTimer = useRef<number | null>(null);
   const [posisi, setPosisi] = useState<PosisiFix | null>(null);
   const [gpsSalah, setGpsSalah] = useState('');
   const [mencariGps, setMencariGps] = useState(false);
@@ -204,12 +213,25 @@ export function Absen() {
     };
   }, [langkah, navigate]);
 
+  useEffect(
+    () => () => {
+      if (keluarTimer.current !== null) window.clearTimeout(keluarTimer.current);
+    },
+    [],
+  );
+
+  // Haptic seal on the result moment: short tap for VALID, double tap for
+  // the queue. The text is already in the DOM; vibration only underlines it.
+  useEffect(() => {
+    if (hasil) getar(hasil.punch.status);
+  }, [hasil]);
+
   const kembaliKeLokasi = (pesan: string) => {
     setPayload(null);
     setPerluCatatanUlang(false);
     setPosisi(null);
     setGpsSalah('');
-    setLangkah(1);
+    pindah(1);
     setSalah(pesan);
   };
 
@@ -372,9 +394,9 @@ export function Absen() {
         <div role="status" className="kartu text-sm">
           <p className="font-medium text-ink">Daftarkan wajah dulu sebelum absen.</p>
           <p className="mt-1 text-steel">Absen memakai cek wajah, jadi layar ini dikunci sampai wajah terdaftar.</p>
-          <Link to="/daftar-wajah" className="btn btn-primer mt-3 w-full">
+          <TautanLayar ke="/daftar-wajah" className="btn btn-primer mt-3 w-full">
             Ke Daftar Wajah
-          </Link>
+          </TautanLayar>
         </div>
       </div>
     );
@@ -393,26 +415,251 @@ export function Absen() {
     void eksekusiKirim();
   };
 
+  const pindah = (baru: 1 | 2) => {
+    if (baru === langkah) return;
+    setArahGerak(baru === 2 ? 'maju' : 'mundur');
+    setLangkahKeluar(langkah);
+    setPernahPindah(true);
+    if (keluarTimer.current !== null) window.clearTimeout(keluarTimer.current);
+    keluarTimer.current = window.setTimeout(() => setLangkahKeluar(null), MS_KELUAR_LEMBAR + 60);
+    setLangkah(baru);
+  };
+
   const telatHasil = hasil && (hasil.punch.telat_menit ?? 0) > 0 ? Math.round(hasil.punch.telat_menit as number) : 0;
   const pulangAwalHasil = hasil?.punch.pulang_awal === true;
   const kurangHasil = Math.round(hasil?.punch.kurang_menit ?? 0);
+
+  const isiSatu = (
+    <>
+      <fieldset className="grid grid-cols-2 gap-2" aria-label="Arah absen">
+        {(['MASUK', 'PULANG'] as const).map((a) => (
+          <label key={a} className={`tab-pil cursor-pointer ${arah === a ? 'tab-pil-aktif' : ''}`}>
+            <input type="radio" name="arah" value={a} checked={arah === a} onChange={() => setArah(a)} className="sr-only" />
+            {a === 'MASUK' ? 'Clock In' : 'Clock Out'}
+          </label>
+        ))}
+      </fieldset>
+
+      <Peta
+        saya={posisi ? { lat: posisi.lat, lng: posisi.lng, akurasi: posisi.akurasi } : undefined}
+        denyut={mencariGps}
+        lingkaran={t.lokasi
+          .filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0))
+          .map((l) => ({ lat: l.lat, lng: l.lng, radius: l.radius, label: l.nama }))}
+        kelasTinggi="h-[46dvh]"
+        label="Peta lokasi absen"
+      />
+      <div aria-hidden className="h-[330px]" />
+
+      <LembarBawah
+        terbuka
+        tutup={() => {}}
+        judul="Lokasi absen"
+        bisaDitutup={false}
+        tinggi="ringkas-penuh"
+        kontenPenuh={
+          <div className="flex flex-col gap-2">
+            <ul className="flex flex-col text-sm">
+              {t.lokasi
+                .filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0))
+                .map((l) => {
+                  const jarak = posisi ? Math.round(jarakMeter(posisi.lat, posisi.lng, l.lat, l.lng)) : null;
+                  return (
+                    <li key={l.id} className="flex items-center justify-between gap-2 border-b border-hairline-soft py-1.5 text-ink">
+                      <span>{l.nama} · radius {l.radius} m</span>
+                      <span className="shrink-0 text-steel">{jarak === null ? 'jarak tak diketahui' : `${jarak} m`}</span>
+                    </li>
+                  );
+                })}
+            </ul>
+            {t.lokasi.filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0)).length === 0 && (
+              <p className="text-sm text-steel">Belum ada lokasi absen terdaftar.</p>
+            )}
+            <button type="button" onClick={() => pindah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
+              Lanjutkan
+            </button>
+          </div>
+        }
+      >
+        <div role="status" aria-live="polite" className="flex flex-col gap-2 text-sm">
+          {mencariGps && <p className="text-steel">Mencari lokasi terbaik (maks 15 detik)… pastikan GPS menyala.</p>}
+          {gpsSalah !== '' && (
+            <div className="flex flex-col gap-2">
+              <p className="font-medium text-coral-dark">{gpsSalah}</p>
+              <button type="button" onClick={() => void ambilGps()} disabled={mencariGps} className="btn btn-sekunder">
+                Coba lagi
+              </button>
+            </div>
+          )}
+          {posisi && area && (
+            <div className="flex flex-col gap-1">
+              <p className="font-medium text-ink">Lokasi ditemukan.</p>
+              <p className="text-steel">
+                {posisi.lat.toFixed(6)}, {posisi.lng.toFixed(6)} · akurasi ±{posisi.akurasi} m (batas ±{akurasiMaks} m)
+              </p>
+              <p className={area.dalam ? 'font-medium text-moss-dark' : 'font-medium text-coral-dark'}>
+                {area.label}
+              </p>
+              {area.akurasiBuruk && (
+                <p className="text-coral-dark">Akurasi buruk. Pindah ke tempat terbuka atau dekat jendela, lalu ambil ulang.</p>
+              )}
+            </div>
+          )}
+          <button type="button" onClick={() => pindah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
+            Lanjutkan
+          </button>
+          {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
+        </div>
+      </LembarBawah>
+    </>
+  );
+
+  const isiDua = (
+    <>
+      {/* The stream stays mounted for the whole step: capture runs after
+          submit, so unmounting on sibuk would kill it before jepret. */}
+      <div className="relative">
+        <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
+        <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="aspect-[3/4] h-[72%] rounded-[50%] border-2 border-dashed border-white/90" />
+          {hasil && <div key={hasil.punch.id} className="oval-cap" />}
+        </div>
+      </div>
+      <p className="text-center text-sm text-steel">Posisikan wajah di dalam bingkai.</p>
+
+      {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
+
+      {tebakan && (
+        <p role="note" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
+          Di luar ketentuan ({tebakan.label}). Catatan wajib diisi.
+        </p>
+      )}
+
+      <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        {catatanWajib ? `Catatan (wajib${tebakan ? `: ${tebakan.label}` : ''})` : 'Catatan (opsional)'}
+        <textarea
+          value={alasan}
+          onChange={(e) => setAlasan(e.target.value)}
+          rows={2}
+          placeholder="Contoh: dinas luar"
+          className="input-teks"
+        />
+      </label>
+
+      {peringatanWajah !== '' && <p key={peringatanWajah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
+      {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
+      {perluSiapkan && (
+        <TautanLayar ke="/siapkan" className="btn btn-sekunder w-full">
+          Buka Siapkan aplikasi
+        </TautanLayar>
+      )}
+      {tahap !== '' && <p role="status" className="memuat-pudar text-sm text-steel">{tahap}</p>}
+
+      {perluCatatanUlang && payload ? (
+        <button type="button" onClick={() => void kirimUlang()} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full gap-2">
+          {sibuk && <span aria-hidden className="spinner" />}
+          {sibuk ? 'Mengirim…' : 'Kirim ulang'}
+        </button>
+      ) : (
+        <button type="button" onClick={klikKirim} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full gap-2">
+          {sibuk && <span aria-hidden className="spinner" />}
+          {sibuk ? 'Mengirim…' : 'Kirim'}
+        </button>
+      )}
+      {gagalWajah >= 2 && payload && (
+        <button type="button" onClick={() => setTanyaAjukan(true)} disabled={sibuk} className="btn btn-sekunder w-full">
+          Ajukan ke atasan
+        </button>
+      )}
+
+      <LembarBawah terbuka={tanyaPulangAwal} tutup={() => setTanyaPulangAwal(false)} judul="Pulang lebih awal?">
+        {target !== null && t.bolehPulang != null && (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-steel">
+              Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Clock Out?
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  setTanyaPulangAwal(false);
+                  void eksekusiKirim();
+                }}
+                className="btn btn-primer flex-1"
+              >
+                Tetap Clock Out
+              </button>
+              <button type="button" onClick={() => setTanyaPulangAwal(false)} className="btn btn-sekunder flex-1">
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
+      </LembarBawah>
+
+      <LembarBawah terbuka={tanyaAjukan} tutup={() => setTanyaAjukan(false)} judul="Ajukan ke atasan">
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-steel">
+            Wajah tidak cocok, jadi absen masuk antrean HR. Catatan wajib diisi sebelum dikirim.
+          </p>
+          {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => void ajukanKeAtasan()}
+              disabled={sibuk}
+              className="btn btn-primer flex-1 gap-2 disabled:opacity-60"
+            >
+              {sibuk && <span aria-hidden className="spinner" />}
+              {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
+            </button>
+            <button type="button" onClick={() => setTanyaAjukan(false)} className="btn btn-sekunder flex-1">
+              Batal
+            </button>
+          </div>
+        </div>
+      </LembarBawah>
+
+      {hasil && (
+        <div role="status" data-testid="hasil-absen" className={`kartu hasil-kartu${hasilTenang(hasil.punch.status) ? ' hasil-tenang' : ''}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="hasil-lencana" style={{ animationDelay: `${MS_TUNDA_LENCANA}ms` }}>
+              <LencanaStatus status={hasil.punch.status} />
+            </span>
+            <span className="hasil-jam font-medium text-ink">{hasil.punch.jam} WIB</span>
+            {telatHasil > 0 && <span className="lencana lencana-tunggu">Telat {telatHasil} mnt</span>}
+            {pulangAwalHasil && <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(kurangHasil)})</span>}
+          </div>
+          {hasil.duplikat && <p className="mt-1 text-sm text-steel">Sudah tercatat sebelumnya.</p>}
+          {hasil.punch.alasan_antrean.length > 0 && (
+            <p className="mt-1 text-sm text-steel">Menunggu keputusan HR: {humanAlasan(hasil.punch.alasan_antrean)}.</p>
+          )}
+          {hasil.punch.status === 'VALID' && <p className="mt-1 text-sm text-ink">Absen tercatat.</p>}
+        </div>
+      )}
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-[32px] bg-primary px-6 pb-6 pt-4 text-on-primary">
         <div className="flex items-center gap-2">
           {langkah === 2 ? (
-            <button type="button" onClick={() => setLangkah(1)} aria-label="Kembali ke langkah lokasi" className="grid min-h-11 min-w-11 place-items-center rounded-full text-xl">
+            <button type="button" onClick={() => pindah(1)} aria-label="Kembali ke langkah lokasi" className="grid min-h-11 min-w-11 place-items-center rounded-full text-xl">
               ‹
             </button>
           ) : (
-            <Link to="/" aria-label="Kembali ke beranda" className="grid min-h-11 min-w-11 place-items-center rounded-full text-xl text-on-primary">
-              ‹
-            </Link>
+            <TautanLayar ke="/" arah="kiri" label="Kembali ke beranda" className="grid min-h-11 min-w-11 place-items-center rounded-full text-xl text-on-primary">
+              <span aria-hidden>‹</span>
+            </TautanLayar>
           )}
           <div className="flex-1 text-center">
             <h1 className="text-lg font-medium tracking-tight">{judul}</h1>
-            <p className="text-xs text-on-dark-muted">Langkah {langkah} dari 2</p>
+            <p className="text-xs text-on-dark-muted">
+              Langkah <span key={langkah} className="langkah-angka">{langkah}</span> dari 2
+            </p>
           </div>
           {langkah === 1 ? (
             <button
@@ -423,7 +670,7 @@ export function Absen() {
               title="Perbarui lokasi"
               className="grid min-h-11 min-w-11 place-items-center rounded-full text-on-primary disabled:opacity-60"
             >
-              <ArrowClockwise size={20} aria-hidden />
+              <ArrowClockwise size={20} aria-hidden className={mencariGps ? 'berputar' : undefined} />
             </button>
           ) : (
             <span aria-hidden className="min-w-11" />
@@ -433,209 +680,20 @@ export function Absen() {
       </div>
 
       {langkah === 1 && (
-        <>
-          <fieldset className="grid grid-cols-2 gap-2" aria-label="Arah absen">
-            {(['MASUK', 'PULANG'] as const).map((a) => (
-              <label key={a} className={`tab-pil cursor-pointer ${arah === a ? 'tab-pil-aktif' : ''}`}>
-                <input type="radio" name="arah" value={a} checked={arah === a} onChange={() => setArah(a)} className="sr-only" />
-                {a === 'MASUK' ? 'Clock In' : 'Clock Out'}
-              </label>
-            ))}
-          </fieldset>
-
-          <Peta
-            saya={posisi ? { lat: posisi.lat, lng: posisi.lng, akurasi: posisi.akurasi } : undefined}
-            lingkaran={t.lokasi
-              .filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0))
-              .map((l) => ({ lat: l.lat, lng: l.lng, radius: l.radius, label: l.nama }))}
-            kelasTinggi="h-[46dvh]"
-            label="Peta lokasi absen"
-          />
-          <div aria-hidden className="h-[330px]" />
-
-          <LembarBawah
-            terbuka
-            tutup={() => {}}
-            judul="Lokasi absen"
-            bisaDitutup={false}
-            tinggi="ringkas-penuh"
-            kontenPenuh={
-              <div className="flex flex-col gap-2">
-                <ul className="flex flex-col text-sm">
-                  {t.lokasi
-                    .filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0))
-                    .map((l) => {
-                      const jarak = posisi ? Math.round(jarakMeter(posisi.lat, posisi.lng, l.lat, l.lng)) : null;
-                      return (
-                        <li key={l.id} className="flex items-center justify-between gap-2 border-b border-hairline-soft py-1.5 text-ink">
-                          <span>{l.nama} · radius {l.radius} m</span>
-                          <span className="shrink-0 text-steel">{jarak === null ? 'jarak tak diketahui' : `${jarak} m`}</span>
-                        </li>
-                      );
-                    })}
-                </ul>
-                {t.lokasi.filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0)).length === 0 && (
-                  <p className="text-sm text-steel">Belum ada lokasi absen terdaftar.</p>
-                )}
-                <button type="button" onClick={() => setLangkah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
-                  Lanjutkan
-                </button>
-              </div>
-            }
-          >
-            <div role="status" aria-live="polite" className="flex flex-col gap-2 text-sm">
-              {mencariGps && <p className="text-steel">Mencari lokasi terbaik (maks 15 detik)… pastikan GPS menyala.</p>}
-              {gpsSalah !== '' && (
-                <div className="flex flex-col gap-2">
-                  <p className="font-medium text-coral-dark">{gpsSalah}</p>
-                  <button type="button" onClick={() => void ambilGps()} disabled={mencariGps} className="btn btn-sekunder">
-                    Coba lagi
-                  </button>
-                </div>
-              )}
-              {posisi && area && (
-                <div className="flex flex-col gap-1">
-                  <p className="font-medium text-ink">Lokasi ditemukan.</p>
-                  <p className="text-steel">
-                    {posisi.lat.toFixed(6)}, {posisi.lng.toFixed(6)} · akurasi ±{posisi.akurasi} m (batas ±{akurasiMaks} m)
-                  </p>
-                  <p className={area.dalam ? 'font-medium text-moss-dark' : 'font-medium text-coral-dark'}>
-                    {area.label}
-                  </p>
-                  {area.akurasiBuruk && (
-                    <p className="text-coral-dark">Akurasi buruk. Pindah ke tempat terbuka atau dekat jendela, lalu ambil ulang.</p>
-                  )}
-                </div>
-              )}
-              <button type="button" onClick={() => setLangkah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
-                Lanjutkan
-              </button>
-              {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-            </div>
-          </LembarBawah>
-        </>
+        <div className={pernahPindah ? `langkah-masuk-${arahGerak}` : undefined}>
+          {isiSatu}
+        </div>
+      )}
+      {langkahKeluar !== null && (
+        <div aria-hidden="true" inert={true} className={`langkah-keluar langkah-keluar-${arahGerak}`}>
+          {langkahKeluar === 1 ? isiSatu : isiDua}
+        </div>
       )}
 
       {langkah === 2 && (
-        <>
-          {/* The stream stays mounted for the whole step: capture runs after
-              submit, so unmounting on sibuk would kill it before jepret. */}
-          <div className="relative">
-            <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
-            <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="aspect-[3/4] h-[72%] rounded-[50%] border-2 border-dashed border-white/90" />
-            </div>
-          </div>
-          <p className="text-center text-sm text-steel">Posisikan wajah di dalam bingkai.</p>
-
-          {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
-
-          {tebakan && (
-            <p role="note" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
-              Di luar ketentuan ({tebakan.label}). Catatan wajib diisi.
-            </p>
-          )}
-
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            {catatanWajib ? `Catatan (wajib${tebakan ? `: ${tebakan.label}` : ''})` : 'Catatan (opsional)'}
-            <textarea
-              value={alasan}
-              onChange={(e) => setAlasan(e.target.value)}
-              rows={2}
-              placeholder="Contoh: dinas luar"
-              className="input-teks"
-            />
-          </label>
-
-          {peringatanWajah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-          {perluSiapkan && (
-            <Link to="/siapkan" className="btn btn-sekunder w-full">
-              Buka Siapkan aplikasi
-            </Link>
-          )}
-          {tahap !== '' && <p role="status" className="text-sm text-steel">{tahap}</p>}
-
-          {perluCatatanUlang && payload ? (
-            <button type="button" onClick={() => void kirimUlang()} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full">
-              {sibuk ? 'Mengirim…' : 'Kirim ulang'}
-            </button>
-          ) : (
-            <button type="button" onClick={klikKirim} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full">
-              {sibuk ? 'Mengirim…' : 'Kirim'}
-            </button>
-          )}
-          {gagalWajah >= 2 && payload && (
-            <button type="button" onClick={() => setTanyaAjukan(true)} disabled={sibuk} className="btn btn-sekunder w-full">
-              Ajukan ke atasan
-            </button>
-          )}
-
-          <LembarBawah terbuka={tanyaPulangAwal} tutup={() => setTanyaPulangAwal(false)} judul="Pulang lebih awal?">
-            {target !== null && t.bolehPulang != null && (
-              <div className="flex flex-col gap-3">
-                <p className="text-sm text-steel">
-                  Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Clock Out?
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    autoFocus
-                    onClick={() => {
-                      setTanyaPulangAwal(false);
-                      void eksekusiKirim();
-                    }}
-                    className="btn btn-primer flex-1"
-                  >
-                    Tetap Clock Out
-                  </button>
-                  <button type="button" onClick={() => setTanyaPulangAwal(false)} className="btn btn-sekunder flex-1">
-                    Batal
-                  </button>
-                </div>
-              </div>
-            )}
-          </LembarBawah>
-
-          <LembarBawah terbuka={tanyaAjukan} tutup={() => setTanyaAjukan(false)} judul="Ajukan ke atasan">
-            <div className="flex flex-col gap-3">
-              <p className="text-sm text-steel">
-                Wajah tidak cocok, jadi absen masuk antrean HR. Catatan wajib diisi sebelum dikirim.
-              </p>
-              {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={() => void ajukanKeAtasan()}
-                  disabled={sibuk}
-                  className="btn btn-primer flex-1 disabled:opacity-60"
-                >
-                  {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
-                </button>
-                <button type="button" onClick={() => setTanyaAjukan(false)} className="btn btn-sekunder flex-1">
-                  Batal
-                </button>
-              </div>
-            </div>
-          </LembarBawah>
-
-          {hasil && (
-            <div role="status" className="kartu">
-              <div className="flex flex-wrap items-center gap-2">
-                <LencanaStatus status={hasil.punch.status} />
-                <span className="font-medium text-ink">{hasil.punch.jam} WIB</span>
-                {telatHasil > 0 && <span className="lencana lencana-tunggu">Telat {telatHasil} mnt</span>}
-                {pulangAwalHasil && <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(kurangHasil)})</span>}
-              </div>
-              {hasil.duplikat && <p className="mt-1 text-sm text-steel">Sudah tercatat sebelumnya.</p>}
-              {hasil.punch.alasan_antrean.length > 0 && (
-                <p className="mt-1 text-sm text-steel">Menunggu keputusan HR: {humanAlasan(hasil.punch.alasan_antrean)}.</p>
-              )}
-              {hasil.punch.status === 'VALID' && <p className="mt-1 text-sm text-ink">Absen tercatat.</p>}
-            </div>
-          )}
-        </>
+        <div className={pernahPindah ? `langkah-masuk-${arahGerak}` : undefined}>
+          {isiDua}
+        </div>
       )}
     </div>
   );

@@ -19,8 +19,11 @@ export default function PetaIsi({
   onGeserJepit,
   kelasTinggi = 'h-64',
   label = 'Peta lokasi',
+  denyut = false,
 }: PetaProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const petaRef = useRef<L.Map | null>(null);
+  const denyutRef = useRef<L.Circle | null>(null);
   const [ubinRusak, setUbinRusak] = useState(false);
   const cb = useRef({ onKetuk, onGeserJepit });
   cb.current = { onKetuk, onGeserJepit };
@@ -77,10 +80,35 @@ export default function PetaIsi({
     }
 
     if (cb.current.onKetuk) peta.on('click', (e: L.LeafletMouseEvent) => cb.current.onKetuk?.(e.latlng.lat, e.latlng.lng));
+    petaRef.current = peta;
     return () => {
+      petaRef.current = null;
       peta.remove();
     };
   }, [kunci]);
+
+  // Seeking pulse: one extra ring on its own layer lifecycle, so toggling it
+  // never rebuilds the map or reloads tiles. A hidden tab paints no frames,
+  // which stops the loop by itself.
+  const denyutLat = saya?.lat;
+  const denyutLng = saya?.lng;
+  const denyutAkurasi = saya?.akurasi;
+  useEffect(() => {
+    denyutRef.current?.remove();
+    denyutRef.current = null;
+    const peta = petaRef.current;
+    if (!peta || !denyut || denyutLat === undefined || denyutLng === undefined) return;
+    const ring = L.circle([denyutLat, denyutLng], {
+      radius: Math.max(1, denyutAkurasi ?? 10),
+      className: 'peta-denyut',
+      interactive: false,
+    }).addTo(peta);
+    denyutRef.current = ring;
+    return () => {
+      ring.remove();
+      denyutRef.current = null;
+    };
+  }, [denyut, denyutLat, denyutLng, denyutAkurasi]);
 
   return (
     <div className={`peta-wadah ${kelasTinggi}`}>

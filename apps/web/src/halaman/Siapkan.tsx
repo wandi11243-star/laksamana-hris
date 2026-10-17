@@ -22,7 +22,7 @@ function statusTahap(label: string, data: ReturnType<typeof useDataAplikasi>): S
 
 function ikonTahap(s: StatusTahap) {
   if (s === 'selesai') return <CheckCircle size={20} weight="duotone" aria-hidden className="text-moss-dark" />;
-  if (s === 'berjalan') return <ArrowClockwise size={20} weight="duotone" aria-hidden className="text-ink" />;
+  if (s === 'berjalan') return <ArrowClockwise size={20} weight="duotone" aria-hidden className="berputar text-ink" />;
   return <Circle size={20} weight="duotone" aria-hidden className="text-stone" />;
 }
 
@@ -128,7 +128,7 @@ export function Siapkan() {
             aria-valuetext={`${formatMB(data.selesaiByte)} dari ${formatMB(data.totalByte)}`}
             className="h-3 overflow-hidden rounded-full bg-surface"
           >
-            <div className="h-full rounded-full bg-primary" style={{ width: `${persen}%` }} />
+            <div className="kemajuan-isi" style={{ transform: `scaleX(${persen / 100})` }} />
           </div>
           <p aria-hidden className="text-sm font-medium text-ink">
             {formatMB(data.selesaiByte)} dari {formatMB(data.totalByte)}
@@ -140,13 +140,13 @@ export function Siapkan() {
                 <li key={t} className="flex items-center gap-2 text-sm">
                   {ikonTahap(s)}
                   <span className="flex-1 font-medium text-ink">{t}</span>
-                  <span className="text-steel">{labelTahap(s)}</span>
+                  <span key={s} className="tahap-status text-steel">{labelTahap(s)}</span>
                 </li>
               );
             })}
           </ol>
           {data.status === 'gagal' && (
-            <p role="alert" className="text-sm font-medium text-coral-dark">
+            <p role="alert" className="galat-masuk text-sm font-medium text-coral-dark">
               {data.galat}
             </p>
           )}
@@ -154,8 +154,9 @@ export function Siapkan() {
             type="button"
             onClick={() => void (data.status === 'gagal' ? data.periksaUlang() : data.unduh())}
             disabled={terkunci || data.status === 'mengunduh'}
-            className="btn btn-primer w-full"
+            className="btn btn-primer w-full gap-2"
           >
+            {data.status === 'mengunduh' && <span aria-hidden className="spinner" />}
             {data.status === 'mengunduh' ? 'Mengunduh…' : data.status === 'gagal' ? 'Coba lagi' : 'Unduh sekarang'}
           </button>
         </section>
@@ -183,7 +184,12 @@ export function Siapkan() {
             </>
           ) : (
             <>
-              <p className="font-medium text-ink">Data siap.</p>
+              <p className="flex items-center gap-2 font-medium text-ink">
+                <span className="centang-masuk">
+                  <CheckCircle size={20} weight="duotone" aria-hidden className="text-moss-dark" />
+                </span>
+                Data siap.
+              </p>
               <p className="mt-1 text-steel">Pengenalan wajah bisa dipakai tanpa koneksi.</p>
               {tujuan ? (
                 <Link to={tujuan} className="btn btn-primer mt-3 w-full">
