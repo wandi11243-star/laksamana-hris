@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowClockwise } from '@phosphor-icons/react';
 import {
-  humanAlasan,
   pesanError,
   type ArahKetukan,
   type LokasiAbsen,
@@ -14,10 +14,10 @@ import { cekWajah, kirimPayload, siapkanPayload, type PayloadAbsen } from '../li
 import { pemeriksaanCepat } from '../lib/data';
 import { GalatMuatModel } from '../lib/wajah/wajah';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
-import { getar, hasilTenang, MS_KELUAR_LEMBAR, MS_TUNDA_LENCANA } from '../lib/gerak';
+import { getar, MS_KELUAR_LEMBAR } from '../lib/gerak';
 import { useQueryAman } from '../lib/query-aman';
-import { LencanaStatus } from '../komponen/LencanaStatus';
 import { LembarBawah } from '../komponen/LembarBawah';
+import { LembarHasilAbsen } from '../komponen/LembarHasilAbsen';
 import { Peta } from '../komponen/Peta';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { TautanLayar } from '../komponen/TautanLayar';
@@ -48,6 +48,14 @@ function lokasiTerdekat(pos: PosisiFix, daftar: LokasiAbsen[]): { lokasi: Lokasi
     if (!hasil || jarak < hasil.jarak) hasil = { lokasi, jarak };
   }
   return hasil;
+}
+
+// Result drawer line: the site the server matched, or how far outside.
+function labelLokasiHasil(p: PunchResult['punch'], daftar: LokasiAbsen[]): string {
+  const situs = daftar.find((l) => l.id === p.lokasi_id);
+  const jarak = Math.round(p.jarak_m ?? 0);
+  if (!situs) return daftar.length === 0 ? 'Belum ada lokasi terdaftar' : 'Di luar area';
+  return p.dalam_area ? `${situs.nama} · ${jarak} m` : `Di luar area · ${jarak} m dari ${situs.nama}`;
 }
 
 function labelShift(shift: TodayResponse['shift']): string {
@@ -165,6 +173,10 @@ export function Absen() {
   const [tahap, setTahap] = useState('');
   const [salah, setSalah] = useState('');
   const [hasil, setHasil] = useState<PunchResult | null>(null);
+  // A send that failed for no fixable reason (network, server): shown in the
+  // result drawer with a failure icon instead of a line under the camera.
+  const [gagalKirim, setGagalKirim] = useState('');
+  const qc = useQueryClient();
   const [kameraSiap, setKameraSiap] = useState(false);
   const [gagalWajah, setGagalWajah] = useState(0);
   const [peringatanWajah, setPeringatanWajah] = useState('');
@@ -223,8 +235,11 @@ export function Absen() {
   // Haptic seal on the result moment: short tap for VALID, double tap for
   // the queue. The text is already in the DOM; vibration only underlines it.
   useEffect(() => {
-    if (hasil) getar(hasil.punch.status);
-  }, [hasil]);
+    if (!hasil) return;
+    getar(hasil.punch.status);
+    // Beranda reads the same today query: refresh it so the new punch shows.
+    void qc.invalidateQueries({ queryKey: ['today'] });
+  }, [hasil, qc]);
 
   const kembaliKeLokasi = (pesan: string) => {
     setPayload(null);
@@ -239,6 +254,7 @@ export function Absen() {
     setSibuk(true);
     setSalah('');
     setHasil(null);
+    setGagalKirim('');
     setPeringatanWajah('');
     try {
       const data = q.data;
@@ -286,7 +302,7 @@ export function Absen() {
         setPerluCatatanUlang(true);
         setSalah('Absen butuh catatan. Tulis catatan lalu kirim ulang (tanpa foto ulang).');
       } else {
-        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+        setGagalKirim(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
       }
     } finally {
       setSibuk(false);
@@ -314,7 +330,7 @@ export function Absen() {
       } else if (e instanceof ApiError && e.status === 422) {
         setSalah('Server masih menolak. Perbaiki catatan lalu kirim ulang.');
       } else {
-        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+        setGagalKirim(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
       }
     } finally {
       setSibuk(false);
@@ -424,10 +440,6 @@ export function Absen() {
     keluarTimer.current = window.setTimeout(() => setLangkahKeluar(null), MS_KELUAR_LEMBAR + 60);
     setLangkah(baru);
   };
-
-  const telatHasil = hasil && (hasil.punch.telat_menit ?? 0) > 0 ? Math.round(hasil.punch.telat_menit as number) : 0;
-  const pulangAwalHasil = hasil?.punch.pulang_awal === true;
-  const kurangHasil = Math.round(hasil?.punch.kurang_menit ?? 0);
 
   const isiSatu = (
     <>
@@ -622,23 +634,15 @@ export function Absen() {
         </div>
       </LembarBawah>
 
-      {hasil && (
-        <div role="status" data-testid="hasil-absen" className={`kartu hasil-kartu${hasilTenang(hasil.punch.status) ? ' hasil-tenang' : ''}`}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="hasil-lencana" style={{ animationDelay: `${MS_TUNDA_LENCANA}ms` }}>
-              <LencanaStatus status={hasil.punch.status} />
-            </span>
-            <span className="hasil-jam font-medium text-ink">{hasil.punch.jam} WIB</span>
-            {telatHasil > 0 && <span className="lencana lencana-tunggu">Telat {telatHasil} mnt</span>}
-            {pulangAwalHasil && <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(kurangHasil)})</span>}
-          </div>
-          {hasil.duplikat && <p className="mt-1 text-sm text-steel">Sudah tercatat sebelumnya.</p>}
-          {hasil.punch.alasan_antrean.length > 0 && (
-            <p className="mt-1 text-sm text-steel">Menunggu keputusan HR: {humanAlasan(hasil.punch.alasan_antrean)}.</p>
-          )}
-          {hasil.punch.status === 'VALID' && <p className="mt-1 text-sm text-ink">Absen tercatat.</p>}
-        </div>
-      )}
+      <LembarHasilAbsen
+        arah={hasil?.punch.arah ?? arah}
+        hasil={hasil}
+        gagal={gagalKirim}
+        shift={labelShift(t.shift)}
+        lokasi={hasil ? labelLokasiHasil(hasil.punch, t.lokasi) : ''}
+        selesai={() => navigate('/', { replace: true })}
+        cobaLagi={() => setGagalKirim('')}
+      />
     </>
   );
 
