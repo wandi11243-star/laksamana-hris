@@ -34,8 +34,8 @@ export function Wajah() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Wajah terdaftar</h1>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Wajah terdaftar</h1>
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {daftar.isPending || daftar.isError ? (
         <StatusAsync
           status={daftar.isPending ? 'memuat' : 'gagal'}
@@ -45,22 +45,22 @@ export function Wajah() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">
+        <p role="status" className="kartu text-sm text-steel">
           Belum ada wajah terdaftar.
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((w) => (
-            <li key={w.user_id} className="rounded border border-garis bg-white p-3">
-              <p className="text-sm font-semibold">{w.nama}</p>
-              <p className="text-xs text-bisik">Model {w.model} · didaftar {w.consent_at}</p>
+            <li key={w.user_id} className="kartu">
+              <p className="text-sm font-semibold text-ink">{w.nama}</p>
+              <p className="text-xs text-steel">Model {w.model} · didaftar {w.consent_at}</p>
               <div className="mt-2 flex gap-2">
                 {w.ada_foto && (
-                  <button type="button" onClick={() => void lihatFoto(w)} className="min-h-11 flex-1 rounded border border-garis px-3 text-sm font-medium text-emas">
+                  <button type="button" onClick={() => void lihatFoto(w)} className="btn btn-sekunder flex-1">
                     Lihat foto
                   </button>
                 )}
-                <button type="button" onClick={() => void reset(w)} className="min-h-11 flex-1 rounded border border-garis px-3 text-sm font-medium text-ditolak">
+                <button type="button" onClick={() => void reset(w)} className="btn btn-sekunder flex-1 text-coral-dark">
                   Reset
                 </button>
               </div>

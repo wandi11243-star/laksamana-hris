@@ -20,7 +20,7 @@ export function Riwayat() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-xl font-bold">Riwayat</h1>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -35,8 +35,8 @@ export function Riwayat() {
   if (q.data.ketukan.length === 0) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-bold">Riwayat</h1>
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat</h1>
+        <p role="status" className="kartu text-sm text-steel">
           Belum ada absen bulan ini.
         </p>
       </div>
@@ -45,16 +45,16 @@ export function Riwayat() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-xl font-bold">Riwayat</h1>
-      <ul className="flex flex-col gap-2">
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat</h1>
+      <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
         {q.data.ketukan.map((k) => (
-          <li key={k.id} className="rounded border border-garis bg-white p-3">
+          <li key={k.id} className="py-3 first:pt-2 last:pb-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold">{k.tanggal_kerja} · {k.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {k.jam}</p>
+              <p className="text-sm font-semibold text-ink">{k.tanggal_kerja} · {k.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {k.jam}</p>
               <LencanaStatus status={k.status} />
             </div>
             {k.alasan_antrean.length > 0 && (
-              <p className="mt-1 text-xs text-bisik">{humanAlasan(k.alasan_antrean)}</p>
+              <p className="mt-1 text-xs text-steel">{humanAlasan(k.alasan_antrean)}</p>
             )}
           </li>
         ))}

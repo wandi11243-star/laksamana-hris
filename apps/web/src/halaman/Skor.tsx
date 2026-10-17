@@ -17,7 +17,7 @@ export function Skor() {
   if (skor.isPending || skor.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-xl font-bold">Skor</h1>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Skor</h1>
         <StatusAsync
           status={skor.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -34,29 +34,29 @@ export function Skor() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Skor {bulan}</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Skor {bulan}</h1>
       {saya ? (
-        <div className="rounded border border-garis bg-white p-4">
-          <p className="text-4xl font-bold text-emas">{saya.skor}</p>
-          <p className="text-sm text-bisik">Kelengkapan {saya.kelengkapan}%</p>
+        <div className="kartu">
+          <p className="text-4xl font-medium tracking-tight text-ink">{saya.skor}</p>
+          <p className="text-sm text-steel">Kelengkapan {saya.kelengkapan}%</p>
           <ul className="mt-3 flex flex-col gap-1">
             {Object.entries(saya.komponen).map(([nama, k]) => (
               <li key={nama} className="flex justify-between text-sm">
                 <span className="capitalize">{nama}</span>
-                <span className="text-bisik">{k.skor} (bobot {k.bobot})</span>
+                <span className="text-steel">{k.skor} (bobot {k.bobot})</span>
               </li>
             ))}
           </ul>
         </div>
       ) : (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">
+        <p role="status" className="kartu text-sm text-steel">
           {belumRank ? 'Data kurang untuk diranking bulan ini.' : 'Belum ada skor bulan lalu.'}
         </p>
       )}
 
       {kpi.data && (
-        <div className="rounded border border-garis bg-white p-4">
-          <p className="font-bold">KPI tim {kpi.data.divisi}: {kpi.data.skor ?? '–'}%</p>
+        <div className="kartu">
+          <p className="text-lg font-medium tracking-tight text-ink">KPI tim {kpi.data.divisi}: {kpi.data.skor ?? '–'}%</p>
           <ul className="mt-2 flex flex-col gap-1">
             {kpi.data.item.map((it) => (
               <li key={it.id} className="text-sm">

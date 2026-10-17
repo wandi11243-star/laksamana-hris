@@ -37,12 +37,12 @@ export function Masuk() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="grid h-11 w-11 place-items-center rounded bg-emas text-lg font-bold text-white">
+        <span aria-hidden className="grid h-11 w-11 place-items-center rounded-lg bg-brand-yellow text-lg font-semibold text-primary">
           LM
         </span>
         <div>
-          <h1 className="text-lg font-bold">HRIS Laksamana Muda</h1>
-          <p className="text-sm text-bisik">Masuk dengan nama dan PIN.</p>
+          <h1 className="text-[22px] font-medium tracking-tight text-ink">HRIS Laksamana Muda</h1>
+          <p className="text-sm text-steel">Masuk dengan nama dan PIN.</p>
         </div>
       </div>
       <form onSubmit={(e) => void kirim(e)} className="mt-6 flex flex-col gap-4">
@@ -52,7 +52,7 @@ export function Masuk() {
             value={login}
             onChange={(e) => setLogin(e.target.value)}
             autoComplete="username"
-            className="min-h-11 rounded border border-garis bg-white px-3 font-normal"
+            className="input-teks"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">
@@ -63,18 +63,18 @@ export function Masuk() {
             type="password"
             inputMode="numeric"
             autoComplete="current-password"
-            className="min-h-11 rounded border border-garis bg-white px-3 font-normal"
+            className="input-teks"
           />
         </label>
         {salah !== '' && (
-          <p role="alert" className="text-sm font-medium text-ditolak">
+          <p role="alert" className="text-sm font-medium text-coral-dark">
             {salah}
           </p>
         )}
         <button
           type="submit"
           disabled={sibuk}
-          className="min-h-11 rounded bg-emas px-4 py-2 font-medium text-white disabled:opacity-60"
+          className="btn btn-primer"
         >
           {sibuk ? 'Masuk…' : 'Masuk'}
         </button>

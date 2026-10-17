@@ -47,33 +47,33 @@ export function KalenderKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Kalender libur</h1>
-      <label className="flex max-w-48 flex-col gap-1 text-sm font-medium">
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
+      <label className="flex max-w-48 flex-col gap-1 text-sm font-medium text-ink">
         Tahun
-        <input type="number" value={tahun} onChange={(e) => setTahun(e.target.value)} className="min-h-11 rounded border border-garis bg-white px-3 font-normal" />
+        <input type="number" value={tahun} onChange={(e) => setTahun(e.target.value)} className="input-teks" />
       </label>
 
-      <section aria-label="Tambah hari libur" className="rounded border border-garis bg-white p-4">
-        <h2 className="font-bold">Tambah hari libur</h2>
+      <section aria-label="Tambah hari libur" className="kartu">
+        <h2 className="text-lg font-medium tracking-tight text-ink">Tambah hari libur</h2>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Tanggal
-            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="min-h-11 rounded border border-garis px-2 font-normal" />
+            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="input-teks" />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Nama
-            <input value={nama} onChange={(e) => setNama(e.target.value)} className="min-h-11 rounded border border-garis px-3 font-normal" />
+            <input value={nama} onChange={(e) => setNama(e.target.value)} className="input-teks" />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Jenis
-            <select value={jenis} onChange={(e) => setJenis(e.target.value)} className="min-h-11 rounded border border-garis bg-white px-2 font-normal">
+            <select value={jenis} onChange={(e) => setJenis(e.target.value)} className="input-teks">
               <option value="NASIONAL">Nasional</option>
               <option value="PERUSAHAAN">Perusahaan</option>
             </select>
           </label>
         </div>
-        {salah !== '' && <p role="alert" className="mt-2 text-sm font-medium text-ditolak">{salah}</p>}
-        <button type="button" onClick={() => void tambah()} disabled={sibuk} className="mt-3 min-h-11 rounded bg-emas px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+        {salah !== '' && <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">{salah}</p>}
+        <button type="button" onClick={() => void tambah()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
           {sibuk ? 'Menyimpan…' : 'Tambah hari libur'}
         </button>
       </section>
@@ -87,16 +87,16 @@ export function KalenderKelola() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">Belum ada hari libur tahun ini.</p>
+        <p role="status" className="kartu text-sm text-steel">Belum ada hari libur tahun ini.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((h) => (
-            <li key={h.id} className="flex items-center justify-between gap-2 rounded border border-garis bg-white p-3">
+            <li key={h.id} className="kartu flex items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold">{h.tanggal} · {h.nama}</p>
-                <p className="text-xs text-bisik">{h.jenis === 'NASIONAL' ? 'Libur nasional' : 'Libur perusahaan'}</p>
+                <p className="text-sm font-semibold text-ink">{h.tanggal} · {h.nama}</p>
+                <p className="text-xs text-steel">{h.jenis === 'NASIONAL' ? 'Libur nasional' : 'Libur perusahaan'}</p>
               </div>
-              <button type="button" onClick={() => void hapus(h.id)} aria-label={`Hapus ${h.nama}`} className="min-h-11 rounded border border-garis px-3 text-sm font-medium text-ditolak">
+              <button type="button" onClick={() => void hapus(h.id)} aria-label={`Hapus ${h.nama}`} className="btn btn-sekunder text-coral-dark">
                 Hapus
               </button>
             </li>

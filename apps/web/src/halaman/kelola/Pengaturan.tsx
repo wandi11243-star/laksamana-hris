@@ -25,7 +25,7 @@ export function Pengaturan() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-xl font-bold">Pengaturan</h1>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengaturan</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -72,7 +72,7 @@ export function Pengaturan() {
   };
 
   const bidang = (kunci: string, label: string, min: number, max: number) => (
-    <label className="flex flex-col gap-1 text-sm font-medium">
+    <label className="flex flex-col gap-1 text-sm font-medium text-ink">
       {label}
       <input
         type="number"
@@ -80,18 +80,18 @@ export function Pengaturan() {
         max={max}
         value={nilai(kunci, '')}
         onChange={(e) => setForm((f) => ({ ...f, [kunci]: e.target.value }))}
-        className="min-h-11 rounded border border-garis bg-white px-3 font-normal"
+        className="input-teks"
       />
     </label>
   );
 
   const saklar = (kunci: string, label: string) => (
-    <label className="flex cursor-pointer items-center gap-2 rounded border border-garis bg-white p-3 text-sm">
+    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink">
       <input
         type="checkbox"
         checked={nilaiCek(kunci)}
         onChange={(e) => setCekbox((c) => ({ ...c, [kunci]: e.target.checked }))}
-        className="h-5 w-5 accent-[#8B6914]"
+        className="h-5 w-5 accent-brand-yellow"
       />
       {label}
     </label>
@@ -99,14 +99,14 @@ export function Pengaturan() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Pengaturan</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengaturan</h1>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {bidang('awalMenit', 'Buka awal (menit)', 0, 720)}
         {bidang('akhirMenit', 'Tutup akhir (menit)', 0, 720)}
         {bidang('toleransiTelat', 'Toleransi telat (menit)', 0, 120)}
         {bidang('perhatianTelatMenit', 'Ingatkan belum masuk (menit)', 5, 240)}
         {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720)}
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           Ambang wajah cosine (0–1)
           <input
             type="number"
@@ -115,20 +115,20 @@ export function Pengaturan() {
             step={0.01}
             value={form.wajahAmbang ?? String(ambang?.ambang ?? 0.4)}
             onChange={(e) => setForm((f) => ({ ...f, wajahAmbang: e.target.value }))}
-            className="min-h-11 rounded border border-garis bg-white px-3 font-normal"
+            className="input-teks"
           />
         </label>
         {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift')}
         {saklar('wajahWajib', 'Wajah wajib untuk absen')}
       </div>
-      <p className="text-xs text-bisik">Angka saat ini: awal {angka(s.awalMenit, 60)}, akhir {angka(s.akhirMenit, 180)}.</p>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
-      {ok !== '' && <p role="status" className="text-sm font-medium text-valid">{ok}</p>}
+      <p className="text-xs text-steel">Angka saat ini: awal {angka(s.awalMenit, 60)}, akhir {angka(s.akhirMenit, 180)}.</p>
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       <button
         type="button"
         onClick={() => void simpan()}
         disabled={sibuk}
-        className="min-h-11 rounded bg-emas px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+        className="btn btn-primer disabled:opacity-60"
       >
         {sibuk ? 'Menyimpan…' : 'Simpan pengaturan'}
       </button>

@@ -65,8 +65,8 @@ export function Kalibrasi() {
   if (today.data.lingkup !== 'semua') {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-bold">Kalibrasi wajah</h1>
-        <p className="text-sm text-bisik">Halaman ini hanya untuk HR.</p>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalibrasi wajah</h1>
+        <p className="text-sm text-steel">Halaman ini hanya untuk HR.</p>
       </div>
     );
   }
@@ -166,36 +166,36 @@ export function Kalibrasi() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
       <div>
-        <h1 className="text-xl font-bold">Kalibrasi wajah (dev)</h1>
-        <p className="text-sm text-bisik">sface-2021dec-int8. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalibrasi wajah (dev)</h1>
+        <p className="text-sm text-steel">sface-2021dec-int8. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
       </div>
-      {!modelSiap && <p role="status" className="text-sm text-bisik">Memuat model wajah…</p>}
+      {!modelSiap && <p role="status" className="text-sm text-steel">Memuat model wajah…</p>}
       <Kamera aktif videoRef={videoRef} onSiap={setKameraSiap} />
-      {!kameraSiap && <p role="status" className="text-sm text-bisik">Menyiapkan kamera…</p>}
+      {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
       <label className="flex flex-col gap-1 text-sm font-medium">
         Nama orang
-        <input value={nama} onChange={(e) => setNama(e.target.value)} className="min-h-11 rounded border border-garis bg-white px-3 font-normal" />
+        <input value={nama} onChange={(e) => setNama(e.target.value)} className="input-teks" />
       </label>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
-      <button type="button" onClick={() => void ambil()} disabled={sibuk || !modelSiap || !kameraSiap} className="min-h-11 rounded bg-emas px-4 py-2 font-medium text-white disabled:opacity-60">
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      <button type="button" onClick={() => void ambil()} disabled={sibuk || !modelSiap || !kameraSiap} className="btn btn-primer">
         {sibuk ? 'Memproses…' : 'Ambil foto'}
       </button>
-      <button type="button" onClick={() => void ujiDeteksi()} disabled={sibuk || !modelSiap || !kameraSiap} className="min-h-11 rounded border border-garis px-4 py-2 text-sm font-medium text-emas disabled:opacity-60">
+      <button type="button" onClick={() => void ujiDeteksi()} disabled={sibuk || !modelSiap || !kameraSiap} className="btn btn-sekunder">
         {sibuk ? 'Memproses…' : 'Uji deteksi'}
       </button>
-      {uji !== '' && <p role="status" className="rounded border border-garis bg-white p-3 text-sm">{uji}</p>}
-      <p className="text-sm text-bisik">
+      {uji !== '' && <p role="status" className="rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">{uji}</p>}
+      <p className="text-sm text-steel">
         {Object.entries(perOrang).map(([o, n]) => `${o}: ${n}`).join(', ') || 'Belum ada sampel.'}
       </p>
       <div className="flex gap-2">
-        <button type="button" onClick={hitung} disabled={sampel.length < 2} className="min-h-11 flex-1 rounded border border-garis px-4 py-2 text-sm font-medium text-emas disabled:opacity-60">
+        <button type="button" onClick={hitung} disabled={sampel.length < 2} className="btn btn-sekunder flex-1">
           Hitung ambang
         </button>
-        <button type="button" onClick={unduh} disabled={sampel.length === 0} className="min-h-11 flex-1 rounded border border-garis px-4 py-2 text-sm font-medium text-emas disabled:opacity-60">
+        <button type="button" onClick={unduh} disabled={sampel.length === 0} className="btn btn-sekunder flex-1">
           Unduh JSON
         </button>
       </div>
-      {hasil !== '' && <pre className="whitespace-pre-wrap rounded border border-garis bg-white p-3 text-sm">{hasil}</pre>}
+      {hasil !== '' && <pre className="whitespace-pre-wrap rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">{hasil}</pre>}
     </div>
   );
 }

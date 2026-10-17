@@ -89,19 +89,17 @@ export function Pengajuan() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Pengajuan</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengajuan</h1>
       <StripSaldo />
 
-      <section aria-label="Buat pengajuan" className="rounded border border-garis bg-white p-4">
-        <h2 className="font-bold">Buat pengajuan</h2>
+      <section aria-label="Buat pengajuan" className="kartu">
+        <h2 className="text-lg font-medium tracking-tight text-ink">Buat pengajuan</h2>
         <div className="mt-3 flex flex-col gap-3">
           <fieldset className="flex gap-2" aria-label="Jenis">
             {JENIS.map((j) => (
               <label
                 key={j}
-                className={`grid min-h-11 flex-1 cursor-pointer place-items-center rounded border text-sm font-semibold ${
-                  jenis === j ? 'border-emas bg-emas text-white' : 'border-garis text-bisik'
-                }`}
+                className={`tab-pil flex-1 cursor-pointer ${jenis === j ? 'tab-pil-aktif' : ''}`}
               >
                 <input type="radio" name="jenis" value={j} checked={jenis === j} onChange={() => setJenis(j)} className="sr-only" />
                 {j === 'CUTI' ? 'Cuti' : j}
@@ -111,44 +109,44 @@ export function Pengajuan() {
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1 text-sm font-medium">
               Dari
-              <input type="date" value={dari} onChange={(e) => setDari(e.target.value)} className="min-h-11 rounded border border-garis px-2 font-normal" />
+              <input type="date" value={dari} onChange={(e) => setDari(e.target.value)} className="input-teks" />
             </label>
             <label className="flex flex-col gap-1 text-sm font-medium">
               Sampai
-              <input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} className="min-h-11 rounded border border-garis px-2 font-normal" />
+              <input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} className="input-teks" />
             </label>
           </div>
           <label className="flex flex-col gap-1 text-sm font-medium">
             Alasan
-            <textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} className="rounded border border-garis px-3 py-2 font-normal" />
+            <textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} className="input-teks" />
           </label>
           {jenis === 'IZIN' && (
             <div className="flex flex-col gap-2">
               {lampiran ? (
-                <p className="text-sm text-bisik">Bukti terpasang: {lampiran.nama} <button type="button" onClick={() => setLampiran(null)} className="font-medium text-emas">Ganti</button></p>
+                <p className="text-sm text-steel">Bukti terpasang: {lampiran.nama} <button type="button" onClick={() => setLampiran(null)} className="tautan">Ganti</button></p>
               ) : motoTerbuka ? (
                 <div className="flex flex-col gap-2">
                   <Kamera videoRef={videoRef} />
-                  <button type="button" onClick={() => void moto()} className="min-h-11 rounded border border-garis px-3 text-sm font-medium text-emas">
+                  <button type="button" onClick={() => void moto()} className="btn btn-sekunder">
                     Jepret bukti
                   </button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setMotoTerbuka(true)} className="min-h-11 rounded border border-garis px-3 text-sm font-medium text-emas">
+                <button type="button" onClick={() => setMotoTerbuka(true)} className="btn btn-sekunder">
                   Foto bukti
                 </button>
               )}
             </div>
           )}
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
-          <button type="button" onClick={() => void kirim()} disabled={sibuk} className="min-h-11 rounded bg-emas px-4 py-2 font-semibold text-white disabled:opacity-60">
+          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          <button type="button" onClick={() => void kirim()} disabled={sibuk} className="btn btn-primer">
             {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
           </button>
         </div>
       </section>
 
       <section aria-label="Daftar pengajuan" className="flex flex-col gap-2">
-        <h2 className="font-bold">Daftar pengajuan</h2>
+        <h2 className="text-lg font-medium tracking-tight text-ink">Daftar pengajuan</h2>
         {daftar.isPending || daftar.isError ? (
           <StatusAsync
             status={daftar.isPending ? 'memuat' : 'gagal'}
@@ -158,18 +156,18 @@ export function Pengajuan() {
             offline={!navigator.onLine}
           >{() => null}</StatusAsync>
         ) : daftar.data.length === 0 ? (
-          <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">Belum ada pengajuan.</p>
+          <p role="status" className="kartu text-sm text-steel">Belum ada pengajuan.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
             {daftar.data.map((p) => (
-              <li key={p.id} className="rounded border border-garis bg-white p-3">
+              <li key={p.id} className="py-3 first:pt-2 last:pb-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">{p.jenis} · {p.tgl_mulai}{p.tgl_selesai !== p.tgl_mulai ? `–${p.tgl_selesai}` : ''}</p>
+                  <p className="text-sm font-semibold text-ink">{p.jenis} · {p.tgl_mulai}{p.tgl_selesai !== p.tgl_mulai ? `–${p.tgl_selesai}` : ''}</p>
                   <LencanaStatus status={p.status} />
                 </div>
-                <p className="mt-1 text-xs text-bisik">{p.alasan}</p>
+                <p className="mt-1 text-xs text-steel">{p.alasan}</p>
                 {(p.status === 'MENUNGGU' || p.status === 'MENUNGGU_HRD') && (
-                  <button type="button" onClick={() => void batal(p.id)} className="mt-2 min-h-11 rounded border border-garis px-3 text-sm font-medium text-ditolak">
+                  <button type="button" onClick={() => void batal(p.id)} className="btn btn-sekunder mt-2 text-coral-dark">
                     Batalkan
                   </button>
                 )}

@@ -25,7 +25,7 @@ export function DasborKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Kelola</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Kelola</h1>
       {antrean.isError || pengajuan.isError ? (
         <StatusAsync
           status="gagal"
@@ -39,19 +39,19 @@ export function DasborKelola() {
         >{() => null}</StatusAsync>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded border border-garis bg-white p-3">
-            <p className="text-xs text-bisik">Antrean menunggu</p>
-            <p className="text-xl font-bold">{antrean.isPending ? '…' : nAntrean}</p>
+          <div className="kartu">
+            <p className="text-xs text-steel">Antrean menunggu</p>
+            <p className="text-xl font-semibold text-ink">{antrean.isPending ? '…' : nAntrean}</p>
           </div>
-          <div className="rounded border border-garis bg-white p-3">
-            <p className="text-xs text-bisik">Pengajuan menunggu</p>
-            <p className="text-xl font-bold">{pengajuan.isPending ? '…' : nPengajuan}</p>
+          <div className="kartu">
+            <p className="text-xs text-steel">Pengajuan menunggu</p>
+            <p className="text-xl font-semibold text-ink">{pengajuan.isPending ? '…' : nPengajuan}</p>
           </div>
         </div>
       )}
       <nav aria-label="Menu Kelola" className="grid grid-cols-1 gap-2 md:grid-cols-2">
         {MENU.map((m) => (
-          <Link key={m.ke} to={m.ke} className="grid min-h-11 place-items-center rounded border border-garis bg-white px-3 text-sm font-medium text-emas md:place-items-stretch md:p-4 md:text-left">
+          <Link key={m.ke} to={m.ke} className="flex min-h-11 items-center rounded-2xl border border-hairline-soft bg-canvas px-4 py-3 text-sm font-medium text-ink">
             {m.label}
           </Link>
         ))}

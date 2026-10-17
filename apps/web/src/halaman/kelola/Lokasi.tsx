@@ -60,41 +60,41 @@ export function Lokasi() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Lokasi absen</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Lokasi absen</h1>
 
-      <section aria-label="Tambah atau ubah lokasi" className="rounded border border-garis bg-white p-4">
-        <h2 className="font-bold">{form.id ? 'Ubah lokasi' : 'Tambah lokasi'}</h2>
+      <section aria-label="Tambah atau ubah lokasi" className="kartu">
+        <h2 className="text-lg font-medium tracking-tight text-ink">{form.id ? 'Ubah lokasi' : 'Tambah lokasi'}</h2>
         <div className="mt-3 flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Nama
-            <input value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} className="min-h-11 rounded border border-garis px-3 font-normal" />
+            <input value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} className="input-teks" />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
               Latitude
-              <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} inputMode="decimal" className="min-h-11 rounded border border-garis px-3 font-normal" />
+              <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} inputMode="decimal" className="input-teks" />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
               Longitude
-              <input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} inputMode="decimal" className="min-h-11 rounded border border-garis px-3 font-normal" />
+              <input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} inputMode="decimal" className="input-teks" />
             </label>
           </div>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Radius meter (30–2000)
-            <input type="number" min={30} max={2000} value={form.radius} onChange={(e) => setForm({ ...form, radius: e.target.value })} className="min-h-11 rounded border border-garis px-3 font-normal" />
+            <input type="number" min={30} max={2000} value={form.radius} onChange={(e) => setForm({ ...form, radius: e.target.value })} className="input-teks" />
           </label>
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.aktif} onChange={(e) => setForm({ ...form, aktif: e.target.checked })} className="h-5 w-5 accent-[#8B6914]" />
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+            <input type="checkbox" checked={form.aktif} onChange={(e) => setForm({ ...form, aktif: e.target.checked })} className="h-5 w-5 accent-brand-yellow" />
             Aktif
           </label>
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
-          {ok !== '' && <p role="status" className="text-sm font-medium text-valid">{ok}</p>}
+          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => void simpan()} disabled={sibuk} className="min-h-11 flex-1 rounded bg-emas px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="button" onClick={() => void simpan()} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
               {sibuk ? 'Menyimpan…' : 'Simpan lokasi'}
             </button>
             {form.id && (
-              <button type="button" onClick={() => setForm(AWAL)} className="min-h-11 rounded border border-garis px-3 text-sm font-medium">
+              <button type="button" onClick={() => setForm(AWAL)} className="btn btn-sekunder">
                 Batal
               </button>
             )}
@@ -111,17 +111,17 @@ export function Lokasi() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">Belum ada lokasi.</p>
+        <p role="status" className="kartu text-sm text-steel">Belum ada lokasi.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((l) => (
-            <li key={l.id} className="rounded border border-garis bg-white p-3">
+            <li key={l.id} className="kartu">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold">{l.nama}</p>
-                <span className="text-xs text-bisik">{l.aktif ? 'Aktif' : 'Nonaktif'}</span>
+                <p className="text-sm font-semibold text-ink">{l.nama}</p>
+                <span className="text-xs text-steel">{l.aktif ? 'Aktif' : 'Nonaktif'}</span>
               </div>
-              <p className="text-xs text-bisik">Radius {l.radius} m</p>
-              <button type="button" onClick={() => isi(l)} className="mt-2 min-h-11 w-full rounded border border-garis px-3 text-sm font-medium text-emas md:w-auto">
+              <p className="text-xs text-steel">Radius {l.radius} m</p>
+              <button type="button" onClick={() => isi(l)} className="btn btn-sekunder mt-2 w-full md:w-auto">
                 Ubah
               </button>
             </li>

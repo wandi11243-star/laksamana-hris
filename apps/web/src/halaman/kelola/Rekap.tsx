@@ -75,9 +75,9 @@ export function Rekap() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Rekap kehadiran</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Rekap kehadiran</h1>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           Bulan
           <input
             type="month"
@@ -92,44 +92,44 @@ export function Rekap() {
                 setSampai(`${b}-${String(akhir).padStart(2, '0')}`);
               }
             }}
-            className="min-h-11 rounded border border-garis bg-white px-2 font-normal"
+            className="input-teks"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           ID user (opsional)
-          <input value={user} onChange={(e) => setUser(e.target.value)} className="min-h-11 rounded border border-garis bg-white px-3 font-normal" />
+          <input value={user} onChange={(e) => setUser(e.target.value)} className="input-teks" />
         </label>
       </div>
-      <button type="button" onClick={() => void tarik()} disabled={jalan} className="min-h-11 max-w-md rounded bg-emas px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+      <button type="button" onClick={() => void tarik()} disabled={jalan} className="btn btn-primer max-w-md disabled:opacity-60">
         {jalan ? 'Menarik…' : 'Tarik rekap'}
       </button>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {baris === null ? (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">
+        <p role="status" className="kartu text-sm text-steel">
           Pilih bulan lalu tarik rekap. Hanya absen VALID yang dihitung hadir.
         </p>
       ) : baris.length === 0 ? (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">Tidak ada ketukan pada rentang ini.</p>
+        <p role="status" className="kartu text-sm text-steel">Tidak ada ketukan pada rentang ini.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+        <div className="overflow-x-auto rounded-lg border border-hairline bg-canvas">
+          <table className="w-full border-collapse text-sm text-ink">
             <thead>
-              <tr className="border-b border-garis text-left">
-                <th className="px-2 py-2 font-semibold">Nama</th>
-                <th className="px-2 py-2 font-semibold">Hadir</th>
-                <th className="px-2 py-2 font-semibold">Telat</th>
-                <th className="px-2 py-2 font-semibold">Menunggu</th>
-                <th className="px-2 py-2 font-semibold">Ditolak</th>
+              <tr className="border-b border-hairline-soft text-left">
+                <th className="px-3 py-2 font-semibold text-steel">Nama</th>
+                <th className="px-3 py-2 font-semibold text-steel">Hadir</th>
+                <th className="px-3 py-2 font-semibold text-steel">Telat</th>
+                <th className="px-3 py-2 font-semibold text-steel">Menunggu</th>
+                <th className="px-3 py-2 font-semibold text-steel">Ditolak</th>
               </tr>
             </thead>
             <tbody>
               {baris.map((b) => (
-                <tr key={b.user_id} className="border-b border-garis">
-                  <td className="px-2 py-2">{b.nama}</td>
-                  <td className="px-2 py-2">{b.hadir}</td>
-                  <td className="px-2 py-2">{b.telat}</td>
-                  <td className="px-2 py-2">{b.menunggu}</td>
-                  <td className="px-2 py-2">{b.ditolak}</td>
+                <tr key={b.user_id} className="border-b border-hairline-soft">
+                  <td className="px-3 py-2">{b.nama}</td>
+                  <td className="px-3 py-2">{b.hadir}</td>
+                  <td className="px-3 py-2">{b.telat}</td>
+                  <td className="px-3 py-2">{b.menunggu}</td>
+                  <td className="px-3 py-2">{b.ditolak}</td>
                 </tr>
               ))}
             </tbody>
@@ -137,7 +137,7 @@ export function Rekap() {
         </div>
       )}
       {!navigator.onLine && (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm">
+        <p role="status" className="kartu text-sm text-ink">
           Tidak ada koneksi internet. Rekap ditarik saat online.
         </p>
       )}

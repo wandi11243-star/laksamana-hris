@@ -52,26 +52,26 @@ export function Penilaian() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Penilaian atasan</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Penilaian atasan</h1>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           ID user
-          <input value={user} onChange={(e) => setUser(e.target.value)} className="min-h-11 rounded border border-garis bg-white px-3 font-normal" />
+          <input value={user} onChange={(e) => setUser(e.target.value)} className="input-teks" />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           Bulan
-          <input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} className="min-h-11 rounded border border-garis bg-white px-2 font-normal" />
+          <input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} className="input-teks" />
         </label>
       </div>
       <div className="flex flex-col gap-2">
         {namaAspek.map((nama, i) => (
           <div key={i} className="grid grid-cols-[1fr_130px] items-end gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
               Aspek {i + 1}
               <input
                 value={nama}
                 onChange={(e) => setNamaAspek((semua) => semua.map((a, j) => (j === i ? e.target.value : a)))}
-                className="min-h-11 rounded border border-garis bg-white px-3 font-normal"
+                className="input-teks"
               />
             </label>
             <Pilih
@@ -90,9 +90,9 @@ export function Penilaian() {
           </div>
         ))}
       </div>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
-      {ok !== '' && <p role="status" className="text-sm font-medium text-valid">{ok}</p>}
-      <button type="button" onClick={() => void kirim()} disabled={sibuk} className="min-h-11 rounded bg-emas px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
+      <button type="button" onClick={() => void kirim()} disabled={sibuk} className="btn btn-primer disabled:opacity-60">
         {sibuk ? 'Menyimpan…' : 'Simpan penilaian'}
       </button>
     </div>

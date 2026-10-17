@@ -1,13 +1,16 @@
 import type { StatusKetukan, StatusPengajuan } from '@laksamana/api';
 
-// Status badge: VALID green, MENUNGGU amber, DITOLAK red. Never brand gold.
+// Status pills use dark-on-tint pairs from the palette (AA-safe); labels
+// stay in Indonesian exactly as the crew knows them.
 export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengajuan | string }) {
   const kelas =
     status === 'VALID' || status === 'DISETUJUI'
-      ? 'bg-valid text-white'
-      : status === 'DITOLAK'
-        ? 'bg-ditolak text-white'
-        : 'bg-menunggu text-white';
+      ? 'lencana lencana-sukses'
+      : status === 'DITOLAK' || status === 'DIBATALKAN'
+        ? 'lencana lencana-tolak'
+        : status === 'MENUNGGU_HRD'
+          ? 'lencana lencana-info'
+          : 'lencana lencana-tunggu';
   const label =
     status === 'VALID'
       ? 'Tercatat'
@@ -22,5 +25,5 @@ export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengaj
               : status === 'DIBATALKAN'
                 ? 'Dibatalkan'
                 : status;
-  return <span className={`inline-block rounded px-2 py-0.5 text-xs font-semibold ${kelas}`}>{label}</span>;
+  return <span className={kelas}>{label}</span>;
 }

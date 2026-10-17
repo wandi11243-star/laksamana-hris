@@ -28,10 +28,10 @@ export function DaftarWajah() {
   if (selesai) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-bold">Daftar wajah</h1>
-        <div role="status" className="rounded border border-garis bg-white p-4 text-sm">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
+        <div role="status" className="kartu text-sm">
           <p className="font-medium">Wajah terdaftar dan langsung aktif.</p>
-          <p className="mt-1 text-bisik">Daftar ulang hanya bisa lewat HR.</p>
+          <p className="mt-1 text-steel">Daftar ulang hanya bisa lewat HR.</p>
         </div>
       </div>
     );
@@ -39,22 +39,22 @@ export function DaftarWajah() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Daftar wajah</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
       <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
-      {!kameraSiap && <p role="status" className="text-sm text-bisik">Menyiapkan kamera…</p>}
-      <label className="flex cursor-pointer gap-2 rounded border border-garis bg-white p-3 text-sm">
-        <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} className="mt-1 h-5 w-5 accent-[#8B6914]" />
+      {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
+      <label className="flex cursor-pointer gap-2 rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">
+        <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} className="mt-1 h-5 w-5 accent-brand-yellow" />
         <span>
           Saya setuju wajah saya disimpan untuk absen. Data hanya dibuka HR bila ada
           kecocokan ganda. Persetujuan ini tampil sekali.
         </span>
       </label>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       <button
         type="button"
         onClick={() => void kirim()}
         disabled={sibuk || !setuju || !kameraSiap}
-        className="min-h-11 rounded bg-emas px-4 py-2 font-semibold text-white disabled:opacity-60"
+        className="btn btn-primer"
       >
         {sibuk ? 'Memproses…' : 'Daftarkan wajah saya'}
       </button>

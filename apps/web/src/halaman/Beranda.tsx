@@ -1,4 +1,15 @@
 import { Link } from 'react-router';
+import {
+  CalendarBlank,
+  ChartBar,
+  Compass,
+  Clock,
+  FileText,
+  Fingerprint,
+  ListBullets,
+  Ticket,
+  User,
+} from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type TodayResponse } from '@laksamana/api';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
@@ -11,6 +22,10 @@ function labelShift(shift: TodayResponse['shift']): string {
   if (shift === null) return 'Tidak ada jadwal hari ini.';
   return `${shift.kode} ${shift.mulai}–${shift.selesai}`;
 }
+
+// Pastel icon chips echo the sticky-note palette; the rotation is fixed so
+// each destination keeps one recognizable color.
+const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-light'];
 
 export function Beranda() {
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
@@ -28,61 +43,80 @@ export function Beranda() {
   }
 
   const t = q.data;
+  // Every tile below points at a shipped crew route (R-24); the last tile
+  // offers face enrollment only while it is still missing.
+  const menu = [
+    { ke: '/absen', label: 'Presensi Online', Ikon: Clock },
+    { ke: '/riwayat', label: 'Daftar Kehadiran', Ikon: ListBullets },
+    { ke: '/pengajuan', label: 'Pengajuan', Ikon: FileText },
+    { ke: '/kalender', label: 'Kalender', Ikon: CalendarBlank },
+    { ke: '/skor', label: 'Skor', Ikon: ChartBar },
+    { ke: '/tiket', label: 'Tiket', Ikon: Ticket },
+    { ke: '/onboarding', label: 'Onboarding', Ikon: Compass },
+    t.wajahTerdaftar
+      ? { ke: '/profil', label: 'Akun Saya', Ikon: User }
+      : { ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded border border-garis bg-white p-4">
-        <p className="text-sm text-bisik">{t.tgl} · {t.jam} WIB</p>
-        <p className="mt-1 font-semibold">{labelShift(t.shift)}</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded bg-latar p-3">
-            <p className="text-xs text-bisik">Masuk</p>
-            {t.masuk ? (
-              <div className="mt-1 flex flex-col gap-1">
-                <span className="font-bold">{t.masuk.jam}</span>
-                <LencanaStatus status={t.masuk.status} />
-                {t.masuk.alasan_antrean.length > 0 && (
-                  <span className="text-xs text-bisik">{humanAlasan(t.masuk.alasan_antrean)}</span>
-                )}
-              </div>
-            ) : (
-              <p className="mt-1 text-sm text-bisik">Belum absen.</p>
-            )}
-          </div>
-          <div className="rounded bg-latar p-3">
-            <p className="text-xs text-bisik">Pulang</p>
-            {t.pulang ? (
-              <div className="mt-1 flex flex-col gap-1">
-                <span className="font-bold">{t.pulang.jam}</span>
-                <LencanaStatus status={t.pulang.status} />
-              </div>
-            ) : (
-              <p className="mt-1 text-sm text-bisik">Belum absen.</p>
-            )}
-          </div>
-        </div>
-        <div className="mt-3 flex gap-2">
-          <Link to="/absen" className="grid min-h-11 flex-1 place-items-center rounded bg-emas px-3 text-sm font-semibold text-white">
-            Absen sekarang
+      <section aria-label="Jadwal shift hari ini" className="kartu-kuning">
+        <p className="text-center text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
+        <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>
+        <div className="mt-4 flex gap-2" role="group" aria-label="Pilih clock in atau clock out">
+          <Link to="/absen?arah=masuk" className="btn btn-primer flex-1">
+            Clock In
           </Link>
-          {!t.wajahTerdaftar && (
-            <Link to="/daftar-wajah" className="grid min-h-11 flex-1 place-items-center rounded border border-garis px-3 text-sm font-medium text-emas">
-              Daftarkan wajah
-            </Link>
+          <Link to="/absen?arah=pulang" className="btn btn-sekunder flex-1 border-primary">
+            Clock Out
+          </Link>
+        </div>
+        <div className="mt-4 flex flex-col gap-1 text-sm">
+          {t.masuk ? (
+            <p>
+              Anda telah berhasil clock in pada pukul <span className="font-semibold">{t.masuk.jam}</span>{' '}
+              <LencanaStatus status={t.masuk.status} />
+              {t.masuk.alasan_antrean.length > 0 && (
+                <span className="text-charcoal"> ({humanAlasan(t.masuk.alasan_antrean)})</span>
+              )}
+            </p>
+          ) : (
+            <p className="text-charcoal">Belum clock in hari ini.</p>
+          )}
+          {t.pulang && (
+            <p>
+              Clock out <span className="font-semibold">{t.pulang.jam}</span> <LencanaStatus status={t.pulang.status} />
+            </p>
           )}
         </div>
-      </div>
+      </section>
+
+      <nav aria-label="Menu kru" className="grid grid-cols-4 gap-2">
+        {menu.map((m, i) => (
+          <Link
+            key={m.ke + m.label}
+            to={m.ke}
+            className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-hairline-soft bg-canvas px-1 py-2 text-center"
+          >
+            <span className={`grid h-11 w-11 place-items-center rounded-full text-ink ${TINTA[i % TINTA.length]}`}>
+              <m.Ikon size={22} weight="duotone" aria-hidden />
+            </span>
+            <span className="text-xs font-medium leading-tight text-ink">{m.label}</span>
+          </Link>
+        ))}
+      </nav>
 
       {t.perhatian.length > 0 && (
-        <section aria-label="Perlu perhatian" className="rounded border border-garis bg-white p-4">
-          <h2 className="font-bold">Perlu perhatian</h2>
-          <ul className="mt-2 flex flex-col gap-2">
+        <section aria-label="Pengumuman" className="kartu">
+          <h2 className="text-lg font-medium tracking-tight text-ink">Pengumuman</h2>
+          <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
             {t.perhatian.map((p) => (
-              <li key={p.kode} className="rounded bg-latar p-3">
-                <p className="text-sm font-semibold">
-                  {p.tingkat === 'penting' && <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full bg-ditolak" />}
+              <li key={p.kode} className="py-3 first:pt-1 last:pb-0">
+                <p className="text-sm font-medium text-ink">
+                  {p.tingkat === 'penting' && <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brand-coral" />}
                   {p.judul}
                 </p>
-                <p className="mt-0.5 text-sm text-bisik">{p.pesan}</p>
+                <p className="mt-0.5 text-sm text-steel">{p.pesan}</p>
               </li>
             ))}
           </ul>
@@ -91,25 +125,11 @@ export function Beranda() {
 
       <StripSaldo />
 
-      <nav aria-label="Lainnya" className="grid grid-cols-2 gap-2">
-        {[
-          { ke: '/riwayat', label: 'Riwayat' },
-          { ke: '/kalender', label: 'Kalender' },
-          { ke: '/pengajuan', label: 'Pengajuan' },
-          { ke: '/skor', label: 'Skor' },
-          { ke: '/tiket', label: 'Tiket' },
-          { ke: '/onboarding', label: 'Onboarding' },
-        ].map((m) => (
-          <Link key={m.ke} to={m.ke} className="grid min-h-11 place-items-center rounded border border-garis bg-white px-3 text-sm font-medium text-emas">
-            {m.label}
-          </Link>
-        ))}
-        {t.lingkup !== 'sendiri' && (
-          <Link to="/kelola" className="grid min-h-11 place-items-center rounded bg-emas px-3 text-sm font-semibold text-white">
-            Kelola
-          </Link>
-        )}
-      </nav>
+      {t.lingkup !== 'sendiri' && (
+        <Link to="/kelola" className="btn btn-primer w-full">
+          Kelola
+        </Link>
+      )}
     </div>
   );
 }

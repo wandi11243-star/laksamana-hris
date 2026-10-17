@@ -57,20 +57,20 @@ export function TiketKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Tiket</h1>
-      <section aria-label="Buat tiket" className="rounded border border-garis bg-white p-4">
-        <h2 className="font-bold">Buat tiket</h2>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Tiket</h1>
+      <section aria-label="Buat tiket" className="kartu">
+        <h2 className="text-lg font-medium tracking-tight text-ink">Buat tiket</h2>
         <div className="mt-3 flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Judul
-            <input value={judul} onChange={(e) => setJudul(e.target.value)} className="min-h-11 rounded border border-garis px-3 font-normal" />
+            <input value={judul} onChange={(e) => setJudul(e.target.value)} className="input-teks" />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Divisi tujuan
-            <input value={tujuan} onChange={(e) => setTujuan(e.target.value)} className="min-h-11 rounded border border-garis px-3 font-normal" />
+            <input value={tujuan} onChange={(e) => setTujuan(e.target.value)} className="input-teks" />
           </label>
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-ditolak">{salah}</p>}
-          <button type="button" onClick={() => void kirim()} disabled={sibuk} className="min-h-11 rounded bg-emas px-4 py-2 font-semibold text-white disabled:opacity-60">
+          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          <button type="button" onClick={() => void kirim()} disabled={sibuk} className="btn btn-primer disabled:opacity-60">
             {sibuk ? 'Mengirim…' : 'Kirim tiket'}
           </button>
         </div>
@@ -85,19 +85,19 @@ export function TiketKelola() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="rounded border border-garis bg-white p-4 text-sm text-bisik">Belum ada tiket.</p>
+        <p role="status" className="kartu text-sm text-steel">Belum ada tiket.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((t) => (
-            <li key={t.id} className="rounded border border-garis bg-white p-3">
-              <p className="text-sm font-semibold">{t.judul}</p>
-              <p className="text-xs text-bisik">{t.dariDivisi} ke {t.keDivisi} · {t.status}</p>
-              {t.detail !== '' && <p className="mt-1 text-sm">{t.detail}</p>}
+            <li key={t.id} className="kartu">
+              <p className="text-sm font-semibold text-ink">{t.judul}</p>
+              <p className="text-xs text-steel">{t.dariDivisi} ke {t.keDivisi} · {t.status}</p>
+              {t.detail !== '' && <p className="mt-1 text-sm text-ink">{t.detail}</p>}
               {BERIKUTNYA[t.status] && (
                 <button
                   type="button"
                   onClick={() => void maju(t)}
-                  className="mt-2 min-h-11 w-full rounded bg-emas px-3 text-sm font-semibold text-white md:w-auto"
+                  className="btn btn-primer mt-2 w-full md:w-auto"
                 >
                   Maju ke {BERIKUTNYA[t.status]}
                 </button>

@@ -37,19 +37,19 @@ export function StripSaldo() {
   const dekat = ph.hangus_dekat[0];
   return (
     <div className="grid grid-cols-2 gap-2" aria-label="Saldo cuti dan PH">
-      <div className="rounded border border-garis bg-white p-3">
-        <p className="text-xs text-bisik">PH tersisa</p>
-        <p className="text-xl font-bold">{ph.saldo} hari</p>
+      <div className="rounded-2xl border border-hairline-soft bg-canvas p-3">
+        <p className="text-xs text-steel">PH tersisa</p>
+        <p className="text-xl font-semibold text-ink">{ph.saldo} hari</p>
         {dekat && (
-          <p className="mt-1 text-xs text-bisik">
+          <p className="mt-1 text-xs text-steel">
             {dekat.sisa} hangus {dekat.kedaluwarsa ?? dekat.tanggal}
           </p>
         )}
       </div>
-      <div className="rounded border border-garis bg-white p-3">
-        <p className="text-xs text-bisik">Cuti tersisa</p>
-        <p className="text-xl font-bold">{cuti.saldo} hari</p>
-        <p className="mt-1 text-xs text-bisik">Jatah {cuti.jatah_tahunan} hari/tahun</p>
+      <div className="rounded-2xl border border-hairline-soft bg-canvas p-3">
+        <p className="text-xs text-steel">Cuti tersisa</p>
+        <p className="text-xl font-semibold text-ink">{cuti.saldo} hari</p>
+        <p className="mt-1 text-xs text-steel">Jatah {cuti.jatah_tahunan} hari/tahun</p>
       </div>
     </div>
   );
