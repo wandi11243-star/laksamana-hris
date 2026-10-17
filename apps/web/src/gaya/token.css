@@ -64,6 +64,18 @@
   --font-sans: 'Roobert PRO', 'Noto Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* Motion tokens (docs/rencana-animasi.md): every duration and curve in the
+ * app comes from here, never a bare number in components. */
+:root {
+  --gerak-cepat: 120ms;
+  --gerak-sedang: 220ms;
+  --gerak-layar: 320ms;
+  --gerak-fokus: 560ms;
+  --kurva-tiba: cubic-bezier(0.16, 1, 0.3, 1);
+  --kurva-pergi: cubic-bezier(0.4, 0, 1, 1);
+  --kurva-standar: cubic-bezier(0.2, 0, 0, 1);
+}
+
 html {
   background: var(--color-canvas);
   color: var(--color-ink);

@@ -1,0 +1,490 @@
+/* Motion layer (docs/rencana-animasi.md). Durations and curves come only
+ * from the --gerak-* / --kurva-* tokens in token.css. Everything spatial
+ * runs on transform/opacity; content is always visible without JS. */
+
+@keyframes gerak-naik {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gerak-turun-keluar {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+@keyframes gerak-naik-keluar {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes gerak-pudar {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Stamp-press for the punch time: 0.92 -> 1 over the focus moment. */
+@keyframes gerak-cap {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Face-frame seal: dashed ring turns solid, then shrinks and fades. */
+@keyframes gerak-oval {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+@keyframes gerak-goyang {
+  0%,
+  100% {
+    transform: none;
+  }
+
+  25% {
+    transform: translateX(-6px);
+  }
+
+  50% {
+    transform: translateX(6px);
+  }
+
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes gerak-denyut {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.4);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes gerak-putar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gerak-banner {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gerak-galat {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gerak-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gerak-lembar-naik {
+  from {
+    opacity: 0.6;
+    transform: translateY(48px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gerak-lembar-turun {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0.6;
+    transform: translateY(48px);
+  }
+}
+
+@keyframes gerak-redup-hilang {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* Press feedback: darken always, shrink only with motion allowed. */
+.btn:not(:disabled):active,
+.tile-tekan:active,
+.tab-tombol:active,
+.baris-tekan:active {
+  filter: brightness(0.96);
+  transition:
+    transform var(--gerak-cepat) var(--kurva-standar),
+    filter var(--gerak-cepat) var(--kurva-standar);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn:not(:disabled):active,
+  .tile-tekan:active,
+  .tab-tombol:active,
+  .baris-tekan:active {
+    transform: scale(0.97);
+  }
+}
+
+.btn,
+.tile-tekan,
+.tab-tombol {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* In-button spinner: fixed box so fluid-width buttons never shift. */
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 9999px;
+  border: 2px solid currentcolor;
+  border-top-color: transparent;
+  animation: gerak-putar 0.7s linear infinite;
+}
+
+/* Result moment (Absen): card rises, time stamps, badge follows 80ms. */
+.hasil-kartu {
+  animation: gerak-naik var(--gerak-layar) var(--kurva-tiba);
+}
+
+.hasil-jam {
+  display: inline-block;
+  animation: gerak-cap var(--gerak-fokus) var(--kurva-tiba);
+  transform-origin: left center;
+}
+
+.hasil-lencana {
+  display: inline-flex;
+  animation: gerak-naik var(--gerak-sedang) var(--kurva-tiba);
+  animation-fill-mode: backwards;
+}
+
+/* Queued punches arrive calmly: fade only, never a celebration. */
+.hasil-tenang .hasil-jam,
+.hasil-tenang .hasil-lencana {
+  animation: gerak-pudar 150ms ease-out;
+}
+
+.oval-cap {
+  aspect-ratio: 3 / 4;
+  height: 72%;
+  border-radius: 50%;
+  border: 3px solid var(--color-canvas);
+  animation: gerak-oval var(--gerak-fokus) var(--kurva-standar) forwards;
+}
+
+/* Step change (Absen): card sinks out, camera rises in; back reverses. */
+.langkah-masuk-maju {
+  animation: gerak-naik var(--gerak-layar) var(--kurva-tiba);
+}
+
+.langkah-masuk-mundur {
+  animation: gerak-banner var(--gerak-layar) var(--kurva-tiba);
+}
+
+.langkah-keluar {
+  pointer-events: none;
+}
+
+.langkah-keluar-maju {
+  animation: gerak-turun-keluar var(--gerak-sedang) var(--kurva-pergi) forwards;
+}
+
+.langkah-keluar-mundur {
+  animation: gerak-naik-keluar var(--gerak-sedang) var(--kurva-pergi) forwards;
+}
+
+.langkah-angka {
+  display: inline-block;
+  animation: gerak-pudar var(--gerak-sedang) ease-out;
+}
+
+/* Errors and warnings arrive with a small fade, never a shake. */
+.galat-masuk {
+  animation: gerak-galat var(--gerak-sedang) var(--kurva-standar);
+}
+
+/* Loading text after the anti-flash delay. */
+.memuat-pudar {
+  animation: gerak-pudar var(--gerak-sedang) ease-out;
+}
+
+/* Banners (install, update, in-app): one small slide on first mount. */
+.banner-masuk {
+  animation: gerak-banner var(--gerak-sedang) var(--kurva-standar);
+}
+
+/* Sliding tab pill: one element, transform only. */
+.tab-bar {
+  position: relative;
+}
+
+.pil-tab {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: calc((100% - 16px) / 5);
+  border-radius: 9999px;
+  background: var(--color-primary);
+  transition:
+    transform var(--gerak-sedang) var(--kurva-standar),
+    opacity var(--gerak-sedang) ease-out;
+}
+
+/* Beranda tiles: stagger only on first app open, total <= 200ms. */
+.tile-masuk {
+  animation: gerak-naik var(--gerak-sedang) var(--kurva-tiba) backwards;
+}
+
+/* Siapkan: scaleX progress, crossfading stage labels, one-time check. */
+.kemajuan-isi {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transform-origin: left center;
+  transition: transform var(--gerak-sedang) var(--kurva-standar);
+}
+
+.tahap-status {
+  display: inline-block;
+  animation: gerak-pudar var(--gerak-sedang) ease-out;
+}
+
+.centang-masuk {
+  display: inline-flex;
+  animation: gerak-pop var(--gerak-sedang) var(--kurva-tiba);
+}
+
+/* Daftar wajah: pose bars fill sideways, finished poses earn a check. */
+.pose-bilah-isi {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transform-origin: left center;
+  transition: transform var(--gerak-sedang) var(--kurva-standar);
+}
+
+.pose-centang {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-on-primary);
+  animation: gerak-pop var(--gerak-sedang) var(--kurva-tiba);
+}
+
+/* Wrong direction: small horizontal shake, <= 300ms. */
+.goyang-arah {
+  animation: gerak-goyang 280ms ease-in-out;
+}
+
+/* Spinning refresh while GPS is sought. */
+.berputar {
+  animation: gerak-putar 1s linear infinite;
+}
+
+/* Kelola: content crossfades 150ms, never slides. */
+.kelola-pudar {
+  animation: gerak-pudar 150ms ease-out;
+}
+
+/* Sheet exit states (LembarBawah adds these while delaying unmount):
+ * --gerak-sedang exit (~70% of the --gerak-layar entrance). */
+.lembar-keluar {
+  animation: gerak-lembar-turun var(--gerak-sedang) var(--kurva-pergi) forwards;
+}
+
+.lembar-luar-keluar {
+  animation: gerak-redup-hilang var(--gerak-sedang) ease-out forwards;
+}
+
+/* Directional view transitions (html[data-arah-pandangan], set by
+ * navigasiPandangan). Header and bottom nav hold still in own snapshots. */
+.kop-statis {
+  view-transition-name: kop-kru;
+}
+
+.nav-statis {
+  view-transition-name: nav-kru;
+}
+
+::view-transition-group(kop-kru),
+::view-transition-group(nav-kru) {
+  animation: none;
+}
+
+html[data-arah-pandangan='kanan']::view-transition-old(root) {
+  animation: gerak-turun-keluar var(--gerak-sedang) var(--kurva-pergi);
+}
+
+html[data-arah-pandangan='kanan']::view-transition-new(root) {
+  animation: gerak-naik var(--gerak-layar) var(--kurva-tiba);
+}
+
+html[data-arah-pandangan='kiri']::view-transition-old(root) {
+  animation: gerak-turun-keluar var(--gerak-sedang) var(--kurva-pergi);
+}
+
+html[data-arah-pandangan='kiri']::view-transition-new(root) {
+  animation: gerak-banner var(--gerak-layar) var(--kurva-tiba);
+}
+
+html[data-arah-pandangan='pudar']::view-transition-old(root),
+html[data-arah-pandangan='pudar']::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+
+/* Deliberate reduced-motion paths: spatial movement gone, state feedback
+ * (opacity, color, text) stays legible. Never * { animation: none }. */
+@media (prefers-reduced-motion: reduce) {
+  .hasil-kartu,
+  .hasil-lencana,
+  .hasil-tenang .hasil-jam,
+  .hasil-tenang .hasil-lencana,
+  .langkah-masuk-maju,
+  .langkah-masuk-mundur,
+  .langkah-angka,
+  .galat-masuk,
+  .memuat-pudar,
+  .banner-masuk,
+  .tile-masuk,
+  .tahap-status,
+  .kelola-pudar {
+    animation: gerak-pudar 150ms ease-out;
+  }
+
+  .hasil-jam {
+    animation: gerak-pudar 150ms ease-out;
+  }
+
+  .oval-cap {
+    animation: gerak-pudar 150ms ease-out forwards;
+  }
+
+  .pil-tab,
+  .kemajuan-isi,
+  .pose-bilah-isi,
+  .btn:not(:disabled):active,
+  .tile-tekan:active,
+  .tab-tombol:active,
+  .baris-tekan:active {
+    transition-duration: 1ms;
+  }
+
+  .pil-tab {
+    transition-property: opacity;
+  }
+
+  /* Wrong direction without motion: text color shift only. */
+  .goyang-arah {
+    animation: gerak-pudar 150ms ease-out;
+    color: var(--color-coral-dark);
+  }
+
+  /* Loops go static; the status text next to them carries the meaning. */
+  .spinner,
+  .berputar {
+    animation: none;
+  }
+
+  .centang-masuk,
+  .pose-centang {
+    animation: gerak-pudar 150ms ease-out;
+  }
+
+  .lembar-keluar,
+  .lembar-luar-keluar {
+    animation-duration: 1ms;
+  }
+
+  html[data-arah-pandangan]::view-transition-old(root),
+  html[data-arah-pandangan]::view-transition-new(root) {
+    animation: gerak-pudar 150ms ease-out;
+  }
+}

@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MS_PENGAMAN_LEMBAR } from '../lib/gerak';
 import { LembarBawah } from './LembarBawah';
 
 function tampil(props?: Partial<React.ComponentProps<typeof LembarBawah>>) {
@@ -15,6 +16,7 @@ function tampil(props?: Partial<React.ComponentProps<typeof LembarBawah>>) {
 describe('LembarBawah', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -84,5 +86,65 @@ describe('LembarBawah', () => {
     fireEvent.pointerUp(kepala, { pointerId: 1, clientY: 420 });
     expect(screen.queryByText('Isi penuh')).toBeNull();
     expect(tutup).not.toHaveBeenCalled();
+  });
+
+  it('keluar menunda unmount sampai pengaman bila tanpa animationend', () => {
+    vi.useFakeTimers();
+    const tutup = vi.fn();
+    const { rerender } = render(
+      <LembarBawah terbuka tutup={tutup} judul="Contoh">
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Contoh' })).toBeTruthy();
+    rerender(
+      <LembarBawah terbuka={false} tutup={tutup} judul="Contoh">
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Contoh' })).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(MS_PENGAMAN_LEMBAR);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('animationend menutup lebih cepat dari pengaman', () => {
+    vi.useFakeTimers();
+    const tutup = vi.fn();
+    const { rerender } = render(
+      <LembarBawah terbuka tutup={tutup} judul="Contoh">
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    rerender(
+      <LembarBawah terbuka={false} tutup={tutup} judul="Contoh">
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Contoh' });
+    expect(dialog.className).toMatch(/lembar-keluar/);
+    fireEvent(dialog, new Event('animationend', { bubbles: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('kartu terkunci yang dibuka lalu ditutup ikut animasi keluar', () => {
+    vi.useFakeTimers();
+    const tutup = vi.fn();
+    const { rerender } = render(
+      <LembarBawah terbuka tutup={tutup} judul="Contoh" bisaDitutup={false}>
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    rerender(
+      <LembarBawah terbuka={false} tutup={tutup} judul="Contoh" bisaDitutup={false}>
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    expect(screen.getByRole('region', { name: 'Contoh' })).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(MS_PENGAMAN_LEMBAR);
+    });
+    expect(screen.queryByRole('region')).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Dialog, DialogTrigger, Heading, Modal } from 'react-aria-components';
+import { bacaToken, kurangiGerak, MS_KELUAR_LEMBAR, MS_PENGAMAN_LEMBAR } from '../lib/gerak';
 import './LembarBawah.css';
 
 type ModeTinggi = 'ringkas' | 'penuh';
@@ -34,6 +35,7 @@ export function LembarBawah({
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<ModeTinggi>('ringkas');
+  const [menutup, setMenutup] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const seret = useRef<{
     id: number;
@@ -49,12 +51,79 @@ export function LembarBawah({
   tutupRef.current = tutup;
   const bisaRef = useRef(bisaDitutup);
   bisaRef.current = bisaDitutup;
+  const keluarRef = useRef<number | null>(null);
+  const terbukaLalu = useRef(terbuka);
 
   useEffect(() => {
     if (terbuka) setMode('ringkas');
   }, [terbuka]);
 
+  // Exit keeps the sheet mounted with the closing animation, then unmounts
+  // on animationend. The timeout is the backstop when no frame ever runs
+  // (jsdom, hidden tab, reduced motion without animation events).
+  useEffect(() => {
+    const lalu = terbukaLalu.current;
+    terbukaLalu.current = terbuka;
+    if (terbuka) {
+      setMenutup(false);
+      return;
+    }
+    if (!lalu) return;
+    setMenutup(true);
+    keluarRef.current = window.setTimeout(() => {
+      keluarRef.current = null;
+      setMenutup(false);
+    }, MS_PENGAMAN_LEMBAR);
+    return () => {
+      if (keluarRef.current !== null) {
+        window.clearTimeout(keluarRef.current);
+        keluarRef.current = null;
+      }
+    };
+  }, [terbuka]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!menutup || !panel) return;
+    const selesai = (e: AnimationEvent) => {
+      if (e.target !== panel) return;
+      if (keluarRef.current !== null) {
+        window.clearTimeout(keluarRef.current);
+        keluarRef.current = null;
+      }
+      setMenutup(false);
+    };
+    panel.addEventListener('animationend', selesai);
+    return () => panel.removeEventListener('animationend', selesai);
+  }, [menutup]);
+
+  useEffect(
+    () => () => {
+      if (keluarRef.current !== null) window.clearTimeout(keluarRef.current);
+    },
+    [],
+  );
+
   const ganda = tinggi === 'ringkas-penuh' && kontenPenuh !== undefined;
+
+  // Two heights (S2) move with FLIP: measure, switch content, play the
+  // height delta on the panel. Transform-only rules don't apply to this one
+  // measured one-shot; reduced motion skips it and the height just lands.
+  const animasiTinggi = (panel: HTMLDivElement | null, dari: number) => {
+    if (!panel || dari <= 0 || kurangiGerak() || typeof panel.animate !== 'function') return;
+    window.requestAnimationFrame(() => {
+      const ke = panel.getBoundingClientRect().height;
+      if (ke <= 0 || ke === dari) return;
+      try {
+        panel.animate([{ height: `${dari}px` }, { height: `${ke}px` }], {
+          duration: MS_KELUAR_LEMBAR,
+          easing: bacaToken('--kurva-standar', 'ease-out'),
+        });
+      } catch {
+        // WAAPI rejected: the new height is already in place.
+      }
+    });
+  };
 
   const mulai = (e: PointerReaksi<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -74,6 +143,7 @@ export function LembarBawah({
       tangkap: false,
     };
     panel.style.transition = 'none';
+    panel.style.willChange = 'transform';
   };
 
   const gerak = (e: PointerReaksi<HTMLDivElement>) => {
@@ -104,15 +174,18 @@ export function LembarBawah({
     seret.current = null;
     panel.style.transition = '';
     panel.style.transform = '';
+    panel.style.willChange = '';
     const dy = s.dy;
     const ambang = Math.max(48, s.tinggiPanel * 0.25);
     if (ganda) {
       if (dy <= -ambang || s.v <= -0.5) {
+        animasiTinggi(panel, s.tinggiPanel);
         setMode('penuh');
         return;
       }
       if (dy >= ambang || s.v >= 0.5) {
         if (mode === 'penuh') {
+          animasiTinggi(panel, s.tinggiPanel);
           setMode('ringkas');
           return;
         }
@@ -125,10 +198,13 @@ export function LembarBawah({
   };
 
   const ketukGagang = () => {
-    if (ganda) setMode((m) => (m === 'ringkas' ? 'penuh' : 'ringkas'));
+    if (ganda) {
+      animasiTinggi(panelRef.current, panelRef.current?.getBoundingClientRect().height ?? 0);
+      setMode((m) => (m === 'ringkas' ? 'penuh' : 'ringkas'));
+    }
   };
 
-  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}`;
+  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup ? ' lembar-keluar' : ''}`;
 
   const kepala = (
     <div
@@ -164,7 +240,7 @@ export function LembarBawah({
   const isi = <div className="lembar-isi">{ganda && mode === 'penuh' ? kontenPenuh : children}</div>;
 
   if (!bisaDitutup) {
-    if (!terbuka) return null;
+    if (!terbuka && !menutup) return null;
     return (
       <div ref={panelRef} role="region" aria-label={judul} className={`${kelasPanel} lembar-dock`}>
         {kepala}
@@ -175,13 +251,13 @@ export function LembarBawah({
 
   return (
     <DialogTrigger
-      isOpen={terbuka}
+      isOpen={terbuka || menutup}
       onOpenChange={(buka) => {
         if (!buka && bisaRef.current) tutupRef.current();
       }}
     >
       <div aria-hidden className="hidden" />
-      <Modal className="lembar-luar">
+      <Modal className={`lembar-luar${menutup ? ' lembar-luar-keluar' : ''}`}>
         <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
           {kepala}
           {isi}
