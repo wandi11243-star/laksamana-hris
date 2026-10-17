@@ -26,6 +26,10 @@ vi.mock('../lib/wajah/Kamera', () => ({
   }),
 }));
 
+vi.mock('../komponen/Peta', () => ({
+  Peta: () => <div data-testid="peta" />,
+}));
+
 vi.mock('../lib/wajah/wajah', async (impor) => ({
   ...((await impor()) as object),
   muatModel: async () => {},
@@ -155,6 +159,7 @@ describe('Absen', () => {
     pasangMock();
     tampil();
     expect(await screen.findByText(/langkah 1 dari 2/i)).toBeTruthy();
+    expect(await screen.findByTestId('peta')).toBeTruthy();
     expect(await screen.findByText(/lokasi ditemukan/i)).toBeTruthy();
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
@@ -192,7 +197,7 @@ describe('Absen', () => {
     await waitFor(() => expect(gpsCalls.length).toBeGreaterThan(1));
   });
 
-  it('cek wajah gagal 2x lalu bisa ajukan ke atasan', async () => {
+  it('cek wajah gagal 2x lalu bisa ajukan ke atasan lewat sheet', async () => {
     pasangMock({ cek: { terdaftar: true, cocok: false } });
     tampil();
     await keLangkahWajah();
@@ -200,12 +205,12 @@ describe('Absen', () => {
     expect(await screen.findByText(/wajah tidak cocok/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
-    const ajukan = await screen.findByRole('button', { name: /ajukan ke atasan/i });
-    expect(ajukan).toBeTruthy();
-    fireEvent.click(ajukan);
-    expect(await screen.findByText(/wajib memakai catatan/i)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /ajukan ke atasan/i }));
+    expect(await screen.findByRole('dialog', { name: /ajukan ke atasan/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
+    expect((await screen.findAllByText(/wajib memakai catatan/i)).length).toBeGreaterThan(0);
     fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'lampu redup' } });
-    fireEvent.click(ajukan);
+    fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     const panggil = panggilPunches();
     expect(panggil).toHaveLength(1);
@@ -254,7 +259,7 @@ describe('Absen', () => {
     tampil(['/absen?arah=pulang']);
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
-    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /pulang lebih awal/i })).toBeTruthy();
     expect(await screen.findByText(/boleh pulang 17:00/i)).toBeTruthy();
     expect(await screen.findByText(/belum 9 jam/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
@@ -277,6 +282,19 @@ describe('Absen', () => {
     fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'dinas luar' } });
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+  });
+
+  it('di dalam area tampil hijau dan lanjutkan aktif', async () => {
+    pasangMock({
+      today: {
+        lokasi: [{ id: 'l1', nama: 'Outlet', lat: -6.2, lng: 106.8, radius: 120, aktif: true }],
+      },
+    });
+    tampil();
+    expect(await screen.findByText(/di dalam area/i)).toBeTruthy();
+    expect(await screen.findByTestId('peta')).toBeTruthy();
+    await keLangkahWajah();
+    expect(screen.getByTestId('kamera')).toBeTruthy();
   });
 
   it('lokasi 0,0 dilewati', async () => {

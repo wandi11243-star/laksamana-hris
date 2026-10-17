@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ArrowClockwise } from '@phosphor-icons/react';
 import {
   humanAlasan,
   pesanError,
@@ -15,6 +16,8 @@ import { GalatMuatModel } from '../lib/wajah/wajah';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
+import { LembarBawah } from '../komponen/LembarBawah';
+import { Peta } from '../komponen/Peta';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { Kamera } from '../lib/wajah/Kamera';
 
@@ -159,6 +162,7 @@ export function Absen() {
   const [payload, setPayload] = useState<PayloadAbsen | null>(null);
   const [perluCatatanUlang, setPerluCatatanUlang] = useState(false);
   const [tanyaPulangAwal, setTanyaPulangAwal] = useState(false);
+  const [tanyaAjukan, setTanyaAjukan] = useState(false);
   const [perluSiapkan, setPerluSiapkan] = useState(false);
   const navigate = useNavigate();
   const terkunci = terkunciAbsen();
@@ -309,6 +313,7 @@ export function Absen() {
       setPerluCatatanUlang(false);
       setGagalWajah(0);
       setPeringatanWajah('');
+      setTanyaAjukan(false);
       setHasil(r);
     } catch (e) {
       if (e instanceof FixBasiError) {
@@ -409,7 +414,20 @@ export function Absen() {
             <h1 className="text-lg font-medium tracking-tight">{judul}</h1>
             <p className="text-xs text-on-dark-muted">Langkah {langkah} dari 2</p>
           </div>
-          <span aria-hidden className="min-w-11" />
+          {langkah === 1 ? (
+            <button
+              type="button"
+              onClick={() => void ambilGps()}
+              disabled={mencariGps}
+              aria-label="Perbarui lokasi"
+              title="Perbarui lokasi"
+              className="grid min-h-11 min-w-11 place-items-center rounded-full text-on-primary disabled:opacity-60"
+            >
+              <ArrowClockwise size={20} aria-hidden />
+            </button>
+          ) : (
+            <span aria-hidden className="min-w-11" />
+          )}
         </div>
         <p className="mt-3 rounded-full bg-on-primary px-4 py-2 text-center text-sm font-medium text-primary">{labelShift(t.shift)}</p>
       </div>
@@ -425,36 +443,76 @@ export function Absen() {
             ))}
           </fieldset>
 
-          <div role="status" aria-live="polite" className="kartu text-sm">
-            {mencariGps && <p className="text-steel">Mencari lokasi terbaik (maks 15 detik)… pastikan GPS menyala.</p>}
-            {gpsSalah !== '' && (
+          <Peta
+            saya={posisi ? { lat: posisi.lat, lng: posisi.lng, akurasi: posisi.akurasi } : undefined}
+            lingkaran={t.lokasi
+              .filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0))
+              .map((l) => ({ lat: l.lat, lng: l.lng, radius: l.radius, label: l.nama }))}
+            kelasTinggi="h-[46dvh]"
+            label="Peta lokasi absen"
+          />
+          <div aria-hidden className="h-[330px]" />
+
+          <LembarBawah
+            terbuka
+            tutup={() => {}}
+            judul="Lokasi absen"
+            bisaDitutup={false}
+            tinggi="ringkas-penuh"
+            kontenPenuh={
               <div className="flex flex-col gap-2">
-                <p className="font-medium text-coral-dark">{gpsSalah}</p>
-                <button type="button" onClick={() => void ambilGps()} disabled={mencariGps} className="btn btn-sekunder">
-                  Coba lagi
+                <ul className="flex flex-col text-sm">
+                  {t.lokasi
+                    .filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0))
+                    .map((l) => {
+                      const jarak = posisi ? Math.round(jarakMeter(posisi.lat, posisi.lng, l.lat, l.lng)) : null;
+                      return (
+                        <li key={l.id} className="flex items-center justify-between gap-2 border-b border-hairline-soft py-1.5 text-ink">
+                          <span>{l.nama} · radius {l.radius} m</span>
+                          <span className="shrink-0 text-steel">{jarak === null ? 'jarak tak diketahui' : `${jarak} m`}</span>
+                        </li>
+                      );
+                    })}
+                </ul>
+                {t.lokasi.filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0)).length === 0 && (
+                  <p className="text-sm text-steel">Belum ada lokasi absen terdaftar.</p>
+                )}
+                <button type="button" onClick={() => setLangkah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
+                  Lanjutkan
                 </button>
               </div>
-            )}
-            {posisi && area && (
-              <div className="flex flex-col gap-1">
-                <p className="font-medium text-ink">Lokasi ditemukan.</p>
-                <p className="text-steel">
-                  {posisi.lat.toFixed(6)}, {posisi.lng.toFixed(6)} · akurasi ±{posisi.akurasi} m (batas ±{akurasiMaks} m)
-                </p>
-                <p className={area.dalam ? 'font-medium text-moss-dark' : 'font-medium text-coral-dark'}>
-                  {area.label}
-                </p>
-                {area.akurasiBuruk && (
-                  <p className="text-coral-dark">Akurasi buruk. Pindah ke tempat terbuka atau dekat jendela, lalu ambil ulang.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <button type="button" onClick={() => setLangkah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
-            Lanjutkan
-          </button>
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+            }
+          >
+            <div role="status" aria-live="polite" className="flex flex-col gap-2 text-sm">
+              {mencariGps && <p className="text-steel">Mencari lokasi terbaik (maks 15 detik)… pastikan GPS menyala.</p>}
+              {gpsSalah !== '' && (
+                <div className="flex flex-col gap-2">
+                  <p className="font-medium text-coral-dark">{gpsSalah}</p>
+                  <button type="button" onClick={() => void ambilGps()} disabled={mencariGps} className="btn btn-sekunder">
+                    Coba lagi
+                  </button>
+                </div>
+              )}
+              {posisi && area && (
+                <div className="flex flex-col gap-1">
+                  <p className="font-medium text-ink">Lokasi ditemukan.</p>
+                  <p className="text-steel">
+                    {posisi.lat.toFixed(6)}, {posisi.lng.toFixed(6)} · akurasi ±{posisi.akurasi} m (batas ±{akurasiMaks} m)
+                  </p>
+                  <p className={area.dalam ? 'font-medium text-moss-dark' : 'font-medium text-coral-dark'}>
+                    {area.label}
+                  </p>
+                  {area.akurasiBuruk && (
+                    <p className="text-coral-dark">Akurasi buruk. Pindah ke tempat terbuka atau dekat jendela, lalu ambil ulang.</p>
+                  )}
+                </div>
+              )}
+              <button type="button" onClick={() => setLangkah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
+                Lanjutkan
+              </button>
+              {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+            </div>
+          </LembarBawah>
         </>
       )}
 
@@ -508,19 +566,18 @@ export function Absen() {
             </button>
           )}
           {gagalWajah >= 2 && payload && (
-            <button type="button" onClick={() => void ajukanKeAtasan()} disabled={sibuk} className="btn btn-sekunder w-full">
-              {sibuk ? 'Mengirim…' : 'Ajukan ke atasan'}
+            <button type="button" onClick={() => setTanyaAjukan(true)} disabled={sibuk} className="btn btn-sekunder w-full">
+              Ajukan ke atasan
             </button>
           )}
 
-          {tanyaPulangAwal && target !== null && t.bolehPulang != null && (
-            <div role="alertdialog" aria-modal="true" aria-label="Konfirmasi pulang awal" className="fixed inset-0 z-10 grid place-items-center bg-black/40 p-4">
-              <div className="kartu w-full max-w-md">
-                <p className="text-lg font-medium tracking-tight text-ink">Pulang lebih awal?</p>
-                <p className="mt-2 text-sm text-steel">
+          <LembarBawah terbuka={tanyaPulangAwal} tutup={() => setTanyaPulangAwal(false)} judul="Pulang lebih awal?">
+            {target !== null && t.bolehPulang != null && (
+              <div className="flex flex-col gap-3">
+                <p className="text-sm text-steel">
                   Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Clock Out?
                 </p>
-                <div className="mt-4 flex gap-2">
+                <div className="flex gap-2">
                   <button
                     type="button"
                     autoFocus
@@ -537,8 +594,31 @@ export function Absen() {
                   </button>
                 </div>
               </div>
+            )}
+          </LembarBawah>
+
+          <LembarBawah terbuka={tanyaAjukan} tutup={() => setTanyaAjukan(false)} judul="Ajukan ke atasan">
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-steel">
+                Wajah tidak cocok, jadi absen masuk antrean HR. Catatan wajib diisi sebelum dikirim.
+              </p>
+              {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => void ajukanKeAtasan()}
+                  disabled={sibuk}
+                  className="btn btn-primer flex-1 disabled:opacity-60"
+                >
+                  {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
+                </button>
+                <button type="button" onClick={() => setTanyaAjukan(false)} className="btn btn-sekunder flex-1">
+                  Batal
+                </button>
+              </div>
             </div>
-          )}
+          </LembarBawah>
 
           {hasil && (
             <div role="status" className="kartu">

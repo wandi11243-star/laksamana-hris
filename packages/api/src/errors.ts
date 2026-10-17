@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   already_enrolled: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
   already_decided: 'Absen ini sudah diputus. Muat ulang untuk melihat status terbaru.',
   wajah_milik_orang_lain: 'Wajah ini cocok dengan karyawan lain. Hubungi HR.',
+  wajah_tidak_cocok: 'Wajah tidak cocok dengan yang terdaftar. Minta HR mereset bila wajahmu berubah.',
+  wajah_lengkap: 'Wajah sudah lengkap (3 foto). Minta HR mereset bila wajahmu berubah.',
   wajah_sudah_terdaftar: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
   terlalu_sering: 'Terlalu sering, coba lagi beberapa menit.',
   saldo_kurang: 'Saldo tidak cukup untuk pengajuan ini.',

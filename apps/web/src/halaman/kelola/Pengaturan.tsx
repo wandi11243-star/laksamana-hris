@@ -118,7 +118,7 @@ export function Pengaturan() {
       tanpaShiftBoleh: nilaiCek('tanpaShiftBoleh'),
       wajahAmbang: {
         ...((s.wajahAmbang as Record<string, unknown> | undefined) ?? {}),
-        default: { metric: 'cosine', ambang: Number(form.wajahAmbang ?? ambang?.ambang ?? 0.4) },
+        default: { metric: 'cosine', ambang: Number(form.wajahAmbang ?? ambang?.ambang ?? 0.637) },
       },
     };
     try {
@@ -191,10 +191,13 @@ export function Pengaturan() {
               min={0.05}
               max={1}
               step={0.01}
-              value={form.wajahAmbang ?? String(ambang?.ambang ?? 0.4)}
+              value={form.wajahAmbang ?? String(ambang?.ambang ?? 0.637)}
               onChange={(e) => setForm((f) => ({ ...f, wajahAmbang: e.target.value }))}
               className="input-teks"
             />
+            <span className="text-xs font-normal text-steel">
+              Jarak 0–1. Lebih besar = lebih longgar (menerima wajah yang lebih berbeda). Acuan awal 0,637.
+            </span>
           </label>
           {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift')}
         </div>

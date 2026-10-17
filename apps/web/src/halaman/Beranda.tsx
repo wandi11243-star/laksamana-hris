@@ -98,6 +98,16 @@ export function Beranda() {
         </div>
       </section>
 
+      {t.wajahTerdaftar && (t.wajahJumlah ?? 0) >= 1 && (t.wajahJumlah ?? 0) < 3 && (
+        <section aria-label="Lengkapi wajah" className="kartu">
+          <p className="font-medium text-ink">Lengkapi wajah ({t.wajahJumlah} dari 3 foto).</p>
+          <p className="mt-1 text-sm text-steel">Tambah 1 foto lagi agar absen tetap cocok saat rambut berubah.</p>
+          <Link to="/lengkapi-wajah" className="btn btn-primer mt-3 w-full">
+            Tambah foto
+          </Link>
+        </section>
+      )}
+
       {data.pembaruan && (
         <section aria-label="Pembaruan data" className="kartu">
           <p className="font-medium text-ink">Pembaruan data tersedia.</p>
