@@ -9,8 +9,8 @@ import {
   type TodayResponse,
 } from '@laksamana/api';
 import { ApiError, klien } from '../lib/api';
-import { kirimAbsen } from '../lib/absen';
-import { ambilPosisi, terkunciAbsen, type Posisi } from '../lib/lokasi';
+import { cekWajah, kirimPayload, siapkanPayload, type PayloadAbsen } from '../lib/absen';
+import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -32,9 +32,11 @@ function jarakMeter(aLat: number, aLng: number, bLat: number, bLng: number): num
   return 2 * a * Math.asin(Math.sqrt(h));
 }
 
-function lokasiTerdekat(pos: Posisi, daftar: LokasiAbsen[]): { lokasi: LokasiAbsen; jarak: number } | null {
+// Placeholder 0,0 sites are skipped exactly like the server skips them.
+function lokasiTerdekat(pos: PosisiFix, daftar: LokasiAbsen[]): { lokasi: LokasiAbsen; jarak: number } | null {
   let hasil: { lokasi: LokasiAbsen; jarak: number } | null = null;
   for (const lokasi of daftar) {
+    if (lokasi.lat === 0 && lokasi.lng === 0) continue;
     const jarak = jarakMeter(pos.lat, pos.lng, lokasi.lat, lokasi.lng);
     if (!hasil || jarak < hasil.jarak) hasil = { lokasi, jarak };
   }
@@ -47,12 +49,101 @@ function labelShift(shift: TodayResponse['shift']): string {
   return `${shift.kode} · ${shift.mulai}–${shift.selesai}`;
 }
 
+function keMenit(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return -1;
+  return (h as number) * 60 + (m as number);
+}
+
+function menitKini(): number {
+  const k = new Date();
+  return k.getHours() * 60 + k.getMinutes();
+}
+
+// "9 jam" for 540, "8 jam 30 m" for 510: the real target, never a fixed 9.
+function formatTarget(totalMenit: number): string {
+  const h = Math.floor(totalMenit / 60);
+  const m = Math.round(totalMenit % 60);
+  return m === 0 ? `${h} jam` : `${h} jam ${m} m`;
+}
+
+// "1 j 20 m" for 80, "8 j" for 480, "20 m" for 20.
+function formatKurang(menit: number): string {
+  const m = Math.max(0, Math.round(menit));
+  if (m < 60) return `${m} m`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r === 0 ? `${h} j` : `${h} j ${r} m`;
+}
+
+interface StatusArea {
+  dalam: boolean;
+  akurasiBuruk: boolean;
+  label: string;
+}
+
+// Inside only when distance fits the radius AND accuracy fits the ceiling.
+function statusArea(pos: PosisiFix, dekat: { lokasi: LokasiAbsen; jarak: number } | null, akurasiMaks: number): StatusArea {
+  const akurasiBuruk = pos.akurasi < 1 || pos.akurasi > akurasiMaks;
+  if (!dekat) return { dalam: !akurasiBuruk, akurasiBuruk, label: 'Belum ada lokasi absen terdaftar.' };
+  const jarak = Math.round(dekat.jarak);
+  if (akurasiBuruk) {
+    return { dalam: false, akurasiBuruk, label: `${dekat.lokasi.nama} · ${jarak} m dari radius ${dekat.lokasi.radius} m (akurasi buruk)` };
+  }
+  const dalam = dekat.jarak <= dekat.lokasi.radius;
+  return {
+    dalam,
+    akurasiBuruk,
+    label: `${dekat.lokasi.nama} · ${jarak} m dari radius ${dekat.lokasi.radius} m${dalam ? ' (di dalam area)' : ' (di luar area, tetap bisa dikirim)'}`,
+  };
+}
+
+interface Tebakan {
+  label: string;
+}
+
+// The client's pre-send guess at "outside the rules" (A26): area and
+// accuracy, early clock in, missing MASUK, over-late clock out. The server
+// stays the source of truth; a 422 still asks for a note and resends.
+function tebakLuarKetentuan(
+  arah: ArahKetukan,
+  t: TodayResponse,
+  area: StatusArea,
+  akurasiMaks: number,
+  awalMenit: number,
+  pulangLewatMenit: number,
+): Tebakan | null {
+  if (!area.dalam) {
+    return { label: area.akurasiBuruk ? `akurasi lokasi buruk (batas ±${akurasiMaks} m)` : 'di luar area absen' };
+  }
+  const kini = menitKini();
+  if (arah === 'MASUK') {
+    if (t.shift === null) return { label: 'tidak ada jadwal shift hari ini' };
+    if (t.shift !== false) {
+      if (t.shift.libur !== 0) return { label: 'hari libur' };
+      const mulai = keMenit(t.shift.mulai);
+      if (mulai >= 0 && kini < mulai - awalMenit) {
+        return { label: `masuk lebih awal (shift ${t.shift.kode} mulai ${t.shift.mulai})` };
+      }
+      const selesai = keMenit(t.shift.selesai);
+      if (!t.shift.lintas_hari && selesai >= 0 && kini > selesai) return { label: 'di luar jam shift' };
+    }
+    return null;
+  }
+  if (!t.masuk) return { label: 'pulang tanpa absen masuk' };
+  if (t.targetMenit != null) {
+    const durasi = (Date.now() - t.masuk.waktu) / 60000;
+    if (durasi > t.targetMenit + pulangLewatMenit) return { label: 'pulang melewati batas' };
+  }
+  return null;
+}
+
 export function Absen() {
   const [cari] = useSearchParams();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [arah, setArah] = useState<ArahKetukan>(() => arahAwal(cari));
   const [langkah, setLangkah] = useState<1 | 2>(1);
-  const [posisi, setPosisi] = useState<Posisi | null>(null);
+  const [posisi, setPosisi] = useState<PosisiFix | null>(null);
   const [gpsSalah, setGpsSalah] = useState('');
   const [mencariGps, setMencariGps] = useState(false);
   const [alasan, setAlasan] = useState('');
@@ -61,6 +152,11 @@ export function Absen() {
   const [salah, setSalah] = useState('');
   const [hasil, setHasil] = useState<PunchResult | null>(null);
   const [kameraSiap, setKameraSiap] = useState(false);
+  const [gagalWajah, setGagalWajah] = useState(0);
+  const [peringatanWajah, setPeringatanWajah] = useState('');
+  const [payload, setPayload] = useState<PayloadAbsen | null>(null);
+  const [perluCatatanUlang, setPerluCatatanUlang] = useState(false);
+  const [tanyaPulangAwal, setTanyaPulangAwal] = useState(false);
   const terkunci = terkunciAbsen();
   const judul = arah === 'MASUK' ? 'Clock In' : 'Clock Out';
 
@@ -70,7 +166,7 @@ export function Absen() {
     setMencariGps(true);
     setGpsSalah('');
     try {
-      setPosisi(await ambilPosisi());
+      setPosisi(await ambilPosisiTerbaik());
     } catch (e) {
       setPosisi(null);
       setGpsSalah(e instanceof Error ? e.message : 'Lokasi tidak didapat.');
@@ -87,19 +183,124 @@ export function Absen() {
     if (langkah === 1 && !posisi && !mencariGps && gpsSalah === '') void ambilGps();
   });
 
-  const kirim = async () => {
+  const kembaliKeLokasi = (pesan: string) => {
+    setPayload(null);
+    setPerluCatatanUlang(false);
+    setPosisi(null);
+    setGpsSalah('');
+    setLangkah(1);
+    setSalah(pesan);
+  };
+
+  const eksekusiKirim = async () => {
     setSibuk(true);
     setSalah('');
     setHasil(null);
+    setPeringatanWajah('');
     try {
-      setTahap('Mengambil lokasi…');
-      const r = await kirimAbsen(videoRef.current, arah, alasan);
+      const data = q.data;
+      if (!posisi || !data) {
+        kembaliKeLokasi('Lokasi belum didapat. Ambil lokasi dulu.');
+        return;
+      }
+      const maks = data.aturan?.akurasiMaks ?? 100;
+      const awal = data.aturan?.awalMenit ?? 180;
+      const lewat = data.aturan?.pulangLewatMenit ?? 180;
+      const areaKirim = statusArea(posisi, lokasiTerdekat(posisi, data.lokasi), maks);
+      const tebakan = tebakLuarKetentuan(arah, data, areaKirim, maks, awal, lewat);
+      if (tebakan && alasan.trim() === '') {
+        setSalah(`Di luar ketentuan (${tebakan.label}). Tulis catatan dulu.`);
+        return;
+      }
+      setTahap('Memotret…');
+      const p = await siapkanPayload(videoRef.current, arah, alasan, posisi);
+      setPayload(p);
+      setTahap('Memeriksa wajah…');
+      const cek = await cekWajah(p.descriptor, p.model);
+      if (cek && !cek.cocok) {
+        const n = gagalWajah + 1;
+        setGagalWajah(n);
+        setPeringatanWajah(
+          n >= 2
+            ? 'Wajah tidak cocok. Foto ulang dengan pencahayaan lebih terang, atau ajukan ke atasan.'
+            : 'Wajah tidak cocok. Foto ulang dengan pencahayaan lebih terang.',
+        );
+        return;
+      }
+      setTahap('Mengirim…');
+      const r = await kirimPayload(p);
+      setPayload(null);
+      setPerluCatatanUlang(false);
+      setGagalWajah(0);
       setHasil(r);
     } catch (e) {
-      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+      if (e instanceof FixBasiError) {
+        kembaliKeLokasi('Lokasi sudah kedaluwarsa (lebih dari 60 detik). Ambil ulang lokasi.');
+      } else if (e instanceof ApiError && e.status === 422) {
+        setPerluCatatanUlang(true);
+        setSalah('Absen butuh catatan. Tulis catatan lalu kirim ulang (tanpa foto ulang).');
+      } else {
+        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+      }
     } finally {
       setSibuk(false);
       setTahap('');
+    }
+  };
+
+  const kirimUlang = async () => {
+    if (!payload) return;
+    if (alasan.trim() === '') {
+      setSalah('Tulis catatan dulu, lalu kirim ulang.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      const r = await kirimPayload({ ...payload, alasan: alasan.trim() });
+      setPayload(null);
+      setPerluCatatanUlang(false);
+      setGagalWajah(0);
+      setHasil(r);
+    } catch (e) {
+      if (e instanceof FixBasiError) {
+        kembaliKeLokasi('Lokasi sudah kedaluwarsa (lebih dari 60 detik). Ambil ulang lokasi.');
+      } else if (e instanceof ApiError && e.status === 422) {
+        setSalah('Server masih menolak. Perbaiki catatan lalu kirim ulang.');
+      } else {
+        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+      }
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const ajukanKeAtasan = async () => {
+    if (!payload) return;
+    if (alasan.trim() === '') {
+      setSalah('Pengajuan ke atasan wajib memakai catatan. Tulis catatan dulu.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      const r = await kirimPayload({ ...payload, alasan: alasan.trim() });
+      setPayload(null);
+      setPerluCatatanUlang(false);
+      setGagalWajah(0);
+      setPeringatanWajah('');
+      setHasil(r);
+    } catch (e) {
+      if (e instanceof FixBasiError) {
+        kembaliKeLokasi('Lokasi sudah kedaluwarsa (lebih dari 60 detik). Ambil ulang lokasi.');
+      } else if (e instanceof ApiError && e.status === 422) {
+        setPerluCatatanUlang(true);
+        setSalah('Absen butuh catatan. Perbaiki catatan lalu kirim ulang.');
+      } else {
+        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+      }
+    } finally {
+      setSibuk(false);
     }
   };
 
@@ -131,7 +332,45 @@ export function Absen() {
   }
 
   const t = q.data;
+  const akurasiMaks = t.aturan?.akurasiMaks ?? 100;
+  const awalMenit = t.aturan?.awalMenit ?? 180;
+  const pulangLewatMenit = t.aturan?.pulangLewatMenit ?? 180;
   const dekat = posisi ? lokasiTerdekat(posisi, t.lokasi) : null;
+  const area = posisi ? statusArea(posisi, dekat, akurasiMaks) : null;
+  const tebakan = posisi && area ? tebakLuarKetentuan(arah, t, area, akurasiMaks, awalMenit, pulangLewatMenit) : null;
+  const catatanWajib = tebakan !== null || perluCatatanUlang || gagalWajah >= 2;
+
+  if (!t.wajahTerdaftar) {
+    return (
+      <div className="flex flex-col gap-2">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Absen</h1>
+        <div role="status" className="kartu text-sm">
+          <p className="font-medium text-ink">Daftarkan wajah dulu sebelum absen.</p>
+          <p className="mt-1 text-steel">Absen memakai cek wajah, jadi layar ini dikunci sampai wajah terdaftar.</p>
+          <Link to="/daftar-wajah" className="btn btn-primer mt-3 w-full">
+            Ke Daftar Wajah
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const durasiMenit = t.masuk ? (Date.now() - t.masuk.waktu) / 60000 : null;
+  const target = t.targetMenit ?? null;
+  const pulangAwal = arah === 'PULANG' && durasiMenit !== null && target !== null && t.bolehPulang != null && durasiMenit < target;
+  const kurangMenit = pulangAwal && target !== null && durasiMenit !== null ? Math.max(0, Math.round(target - durasiMenit)) : 0;
+
+  const klikKirim = () => {
+    if (pulangAwal) {
+      setTanyaPulangAwal(true);
+      return;
+    }
+    void eksekusiKirim();
+  };
+
+  const telatHasil = hasil && (hasil.punch.telat_menit ?? 0) > 0 ? Math.round(hasil.punch.telat_menit as number) : 0;
+  const pulangAwalHasil = hasil?.punch.pulang_awal === true;
+  const kurangHasil = Math.round(hasil?.punch.kurang_menit ?? 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -167,7 +406,7 @@ export function Absen() {
           </fieldset>
 
           <div role="status" aria-live="polite" className="kartu text-sm">
-            {mencariGps && <p className="text-steel">Mencari lokasi… pastikan GPS menyala.</p>}
+            {mencariGps && <p className="text-steel">Mencari lokasi terbaik (maks 15 detik)… pastikan GPS menyala.</p>}
             {gpsSalah !== '' && (
               <div className="flex flex-col gap-2">
                 <p className="font-medium text-coral-dark">{gpsSalah}</p>
@@ -176,19 +415,17 @@ export function Absen() {
                 </button>
               </div>
             )}
-            {posisi && (
+            {posisi && area && (
               <div className="flex flex-col gap-1">
                 <p className="font-medium text-ink">Lokasi ditemukan.</p>
                 <p className="text-steel">
-                  {posisi.lat.toFixed(6)}, {posisi.lng.toFixed(6)} · akurasi ±{posisi.akurasi} m
+                  {posisi.lat.toFixed(6)}, {posisi.lng.toFixed(6)} · akurasi ±{posisi.akurasi} m (batas ±{akurasiMaks} m)
                 </p>
-                {dekat ? (
-                  <p className={Math.round(dekat.jarak) <= dekat.lokasi.radius ? 'font-medium text-moss-dark' : 'font-medium text-coral-dark'}>
-                    {dekat.lokasi.nama} · {Math.round(dekat.jarak)} m dari radius {dekat.lokasi.radius} m
-                    {Math.round(dekat.jarak) <= dekat.lokasi.radius ? ' (di dalam area)' : ' (di luar area, tetap bisa dikirim)'}
-                  </p>
-                ) : (
-                  <p className="text-steel">Belum ada lokasi absen terdaftar.</p>
+                <p className={area.dalam ? 'font-medium text-moss-dark' : 'font-medium text-coral-dark'}>
+                  {area.label}
+                </p>
+                {area.akurasiBuruk && (
+                  <p className="text-coral-dark">Akurasi buruk. Pindah ke tempat terbuka atau dekat jendela, lalu ambil ulang.</p>
                 )}
               </div>
             )}
@@ -197,6 +434,7 @@ export function Absen() {
           <button type="button" onClick={() => setLangkah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
             Lanjutkan
           </button>
+          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
         </>
       )}
 
@@ -214,8 +452,14 @@ export function Absen() {
 
           {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
 
+          {tebakan && (
+            <p role="note" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
+              Di luar ketentuan ({tebakan.label}). Catatan wajib diisi.
+            </p>
+          )}
+
           <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            Catatan (opsional)
+            {catatanWajib ? `Catatan (wajib${tebakan ? `: ${tebakan.label}` : ''})` : 'Catatan (opsional)'}
             <textarea
               value={alasan}
               onChange={(e) => setAlasan(e.target.value)}
@@ -225,18 +469,59 @@ export function Absen() {
             />
           </label>
 
+          {peringatanWajah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           {tahap !== '' && <p role="status" className="text-sm text-steel">{tahap}</p>}
 
-          <button type="button" onClick={() => void kirim()} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full">
-            {sibuk ? 'Mengirim…' : 'Kirim'}
-          </button>
+          {perluCatatanUlang && payload ? (
+            <button type="button" onClick={() => void kirimUlang()} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full">
+              {sibuk ? 'Mengirim…' : 'Kirim ulang'}
+            </button>
+          ) : (
+            <button type="button" onClick={klikKirim} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full">
+              {sibuk ? 'Mengirim…' : 'Kirim'}
+            </button>
+          )}
+          {gagalWajah >= 2 && payload && (
+            <button type="button" onClick={() => void ajukanKeAtasan()} disabled={sibuk} className="btn btn-sekunder w-full">
+              {sibuk ? 'Mengirim…' : 'Ajukan ke atasan'}
+            </button>
+          )}
+
+          {tanyaPulangAwal && target !== null && t.bolehPulang != null && (
+            <div role="alertdialog" aria-modal="true" aria-label="Konfirmasi pulang awal" className="fixed inset-0 z-10 grid place-items-center bg-black/40 p-4">
+              <div className="kartu w-full max-w-md">
+                <p className="text-lg font-medium tracking-tight text-ink">Pulang lebih awal?</p>
+                <p className="mt-2 text-sm text-steel">
+                  Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Clock Out?
+                </p>
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => {
+                      setTanyaPulangAwal(false);
+                      void eksekusiKirim();
+                    }}
+                    className="btn btn-primer flex-1"
+                  >
+                    Tetap Clock Out
+                  </button>
+                  <button type="button" onClick={() => setTanyaPulangAwal(false)} className="btn btn-sekunder flex-1">
+                    Batal
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {hasil && (
             <div role="status" className="kartu">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <LencanaStatus status={hasil.punch.status} />
                 <span className="font-medium text-ink">{hasil.punch.jam} WIB</span>
+                {telatHasil > 0 && <span className="lencana lencana-tunggu">Telat {telatHasil} mnt</span>}
+                {pulangAwalHasil && <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(kurangHasil)})</span>}
               </div>
               {hasil.duplikat && <p className="mt-1 text-sm text-steel">Sudah tercatat sebelumnya.</p>}
               {hasil.punch.alasan_antrean.length > 0 && (

@@ -1,6 +1,7 @@
-import type { ArahKetukan, PunchResult } from '@laksamana/api';
+import type { ArahKetukan, FaceCekResult, PunchResult } from '@laksamana/api';
+import { ApiError } from '@laksamana/api';
 import { klien } from './api';
-import { ambilPosisi, type Posisi } from './lokasi';
+import { FixBasiError, ambilPosisi, fixBasi, type PosisiFix } from './lokasi';
 import { jepret } from './wajah/Kamera';
 import { assertDescriptor, embedDariPiksel, muatModel, type RgbImage } from './wajah/wajah';
 
@@ -13,10 +14,25 @@ function blobKeBase64(blob: Blob): Promise<string> {
   });
 }
 
+/** One punch payload: built once from the step-1 fix, resendable as-is. */
+export interface PayloadAbsen {
+  arah: ArahKetukan;
+  lat: number;
+  lng: number;
+  akurasi: number;
+  descriptor: number[];
+  model: string;
+  foto: string;
+  alasan?: string;
+  /** Step-1 capture time (Date.now() ms); resends refuse a stale fix. */
+  diambilPada: number;
+}
+
 export interface DepAbsen {
-  posisi: () => Promise<Posisi>;
+  posisi: () => Promise<PosisiFix>;
   foto: (video: HTMLVideoElement) => Promise<{ base64: string; piksel: RgbImage }>;
   embed: (piksel: RgbImage) => Promise<number[]>;
+  cek: (body: { descriptor: number[]; model: string }) => Promise<FaceCekResult>;
   kirim: (body: Record<string, unknown>) => Promise<PunchResult>;
   model: () => string;
 }
@@ -31,11 +47,87 @@ export const depAsli: DepAbsen = {
     await muatModel();
     return embedDariPiksel(piksel);
   },
+  cek: (body) => klien.post<FaceCekResult>('/hris/faces/me/cek', body),
   kirim: (body) => klien.post<PunchResult>('/hris/punches', body),
   model: () => 'sface-2021dec-int8',
 };
 
-/** Full punch round-trip: GPS fix, live photo, on-device embedding, send. */
+/**
+ * Build the punch payload from a live photo plus the step-1 fix (A14).
+ * The fix must be at most 60 s old; older fixes throw FixBasiError so the
+ * screen returns to step 1 instead of silently taking a second GPS reading.
+ */
+export async function siapkanPayload(
+  video: HTMLVideoElement | null,
+  arah: ArahKetukan,
+  alasan: string,
+  fix: PosisiFix,
+  dep: DepAbsen = depAsli,
+): Promise<PayloadAbsen> {
+  if (!video) throw new Error('Kamera belum siap. Tunggu pratinjau tampil.');
+  if (!navigator.onLine) throw new Error('Tidak ada koneksi. Absen hanya bisa dikirim saat online.');
+  if (fixBasi(fix)) throw new FixBasiError();
+  const { base64, piksel } = await dep.foto(video);
+  const descriptor = await dep.embed(piksel);
+  assertDescriptor(descriptor);
+  const rinci = alasan.trim();
+  return {
+    arah,
+    lat: fix.lat,
+    lng: fix.lng,
+    akurasi: fix.akurasi,
+    descriptor,
+    model: dep.model(),
+    foto: base64,
+    diambilPada: fix.diambilPada,
+    ...(rinci === '' ? {} : { alasan: rinci }),
+  };
+}
+
+/**
+ * Pre-send face check (A19). Returns null on a 404 so the punch still goes
+ * through against an old API without the endpoint. 429 (terlalu_sering)
+ * and other failures propagate to the caller.
+ */
+export async function cekWajah(
+  descriptor: number[],
+  model: string,
+  dep: DepAbsen = depAsli,
+): Promise<FaceCekResult | null> {
+  try {
+    return await dep.cek({ descriptor, model });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Send an already-built payload; safe to call again with a note added. */
+export async function kirimPayload(
+  payload: PayloadAbsen,
+  dep: DepAbsen = depAsli,
+): Promise<PunchResult> {
+  if (!navigator.onLine) throw new Error('Tidak ada koneksi. Absen hanya bisa dikirim saat online.');
+  if (fixBasi(payload)) throw new FixBasiError();
+  // diambilPada stays on device; the server never sees it.
+  const body: Record<string, unknown> = {
+    arah: payload.arah,
+    lat: payload.lat,
+    lng: payload.lng,
+    akurasi: payload.akurasi,
+    descriptor: payload.descriptor,
+    model: payload.model,
+    foto: payload.foto,
+  };
+  if (payload.alasan !== undefined) body.alasan = payload.alasan;
+  return dep.kirim(body);
+}
+
+/**
+ * Full punch round-trip: GPS fix, live photo, on-device embedding, send.
+ * Kept for callers without a step-1 fix; the Absen screen uses the
+ * fix-first siapkanPayload + kirimPayload pair instead.
+ */
 export async function kirimAbsen(
   video: HTMLVideoElement | null,
   arah: ArahKetukan,
@@ -44,18 +136,7 @@ export async function kirimAbsen(
 ): Promise<PunchResult> {
   if (!video) throw new Error('Kamera belum siap. Tunggu pratinjau tampil.');
   if (!navigator.onLine) throw new Error('Tidak ada koneksi. Absen hanya bisa dikirim saat online.');
-  const pos = await dep.posisi();
-  const { base64, piksel } = await dep.foto(video);
-  const descriptor = await dep.embed(piksel);
-  assertDescriptor(descriptor);
-  return dep.kirim({
-    arah,
-    lat: pos.lat,
-    lng: pos.lng,
-    akurasi: pos.akurasi,
-    descriptor,
-    model: dep.model(),
-    foto: base64,
-    ...(alasan.trim() === '' ? {} : { alasan: alasan.trim() }),
-  });
+  const fix = await dep.posisi();
+  const payload = await siapkanPayload(video, arah, alasan, fix, dep);
+  return kirimPayload(payload, dep);
 }

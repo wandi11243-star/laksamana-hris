@@ -9,6 +9,7 @@ import { PenyediaAuth } from '../lib/auth';
 // Records every `aktif` value Kamera ever receives: submitting must never
 // stop the stream (capture runs after submit, on step 2).
 const { aktifTerekam } = vi.hoisted(() => ({ aktifTerekam: [] as boolean[] }));
+const { gpsCalls } = vi.hoisted(() => ({ gpsCalls: [] as string[] }));
 
 vi.mock('../lib/wajah/Kamera', () => ({
   Kamera: (p: { videoRef?: { current: HTMLVideoElement | null }; aktif?: boolean; onSiap?: (siap: boolean) => void }) => {
@@ -31,51 +32,92 @@ vi.mock('../lib/wajah/wajah', async (impor) => ({
   embedDariPiksel: async () => new Array(128).fill(0.1),
 }));
 
-const punch = {
+const punchValid = {
   duplikat: false,
   punch: {
     id: 'k1', arah: 'MASUK', jam: '08:05', status: 'VALID', alasan_antrean: [],
+    telat_menit: 0, pulang_awal: false, kurang_menit: 0, curiga: [],
   },
   wajahTerdaftar: true,
 };
 
-const today = {
+// All-day shift so wall-clock time never triggers a shift guess.
+const todayDasar = {
   siapa: { id: 'u1', nama: 'Kru' },
   tgl: 'Sab, 17 Okt 2026',
   waktuServer: 0,
   jam: '09:47',
-  shift: { kode: 'OFFICE', mulai: '10:00', selesai: '19:00', lintas_hari: false, sumber: 'jadwal', libur: 0 },
+  shift: { kode: 'OFFICE', mulai: '00:00', selesai: '23:59', lintas_hari: false, sumber: 'jadwal', libur: 0 },
   masuk: null,
   pulang: null,
   wajahTerdaftar: true,
   lokasi: [],
+  aturan: { akurasiMaks: 100, awalMenit: 180, pulangLewatMenit: 180, toleransiTelat: 5 },
+  targetMenit: null,
+  bolehPulang: null,
   perhatian: [],
   lingkup: 'sendiri',
 };
 
-function pasangMock() {
+interface MockOpsi {
+  today?: Record<string, unknown>;
+  cek?: Record<string, unknown> | { status: number; code: string };
+  punches?: Array<Record<string, unknown> | { status: number; code: string }>;
+}
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify({ data }), { status });
+}
+
+function galat(code: string, status: number): Response {
+  return new Response(JSON.stringify({ error: { code, message: code } }), { status });
+}
+
+function pasangMock(opsi: MockOpsi = {}) {
+  gpsCalls.length = 0;
+  const today = { ...todayDasar, ...(opsi.today ?? {}) };
+  const cek = opsi.cek ?? { terdaftar: true, cocok: true };
+  const antrePunches = [...(opsi.punches ?? [punchValid])];
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
-      getCurrentPosition: (ok: (p: unknown) => void) =>
-        ok({ coords: { latitude: -6.2, longitude: 106.8, accuracy: 10 } }),
+      getCurrentPosition: (ok: (p: unknown) => void) => {
+        gpsCalls.push('sekali');
+        ok({ coords: { latitude: -6.2, longitude: 106.8, accuracy: 10 } });
+      },
+      watchPosition: (ok: (p: unknown) => void) => {
+        gpsCalls.push('pantau');
+        ok({ coords: { latitude: -6.2, longitude: 106.8, accuracy: 10 } });
+        return 1;
+      },
+      clearWatch: () => {},
     },
   });
   global.fetch = vi.fn(async (url: string, _init?: RequestInit) => {
-    if (String(url).endsWith('/hris/me/today')) {
-      return new Response(JSON.stringify({ data: today }), { status: 200 });
+    if (String(url).endsWith('/hris/me/today')) return json(today);
+    if (String(url).endsWith('/hris/faces/me/cek')) {
+      if ('status' in (cek as object)) {
+        const c = cek as { status: number; code: string };
+        return galat(c.code, c.status);
+      }
+      return json(cek);
     }
     if (String(url).endsWith('/hris/punches')) {
-      return new Response(JSON.stringify({ data: punch }), { status: 201 });
+      const berikut = antrePunches.shift() ?? punchValid;
+      if ('status' in (berikut as object)) {
+        const b = berikut as { status: number; code: string };
+        return galat(b.code, b.status);
+      }
+      return json(berikut, 201);
     }
-    return new Response(JSON.stringify({ error: { code: 'unknown', message: 'x' } }), { status: 500 });
+    return galat('unknown', 500);
   }) as never;
 }
 
-function tampil() {
+function tampil(entri: string[] = ['/absen']) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={entri}>
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
           <Absen />
@@ -93,6 +135,10 @@ async function keLangkahWajah() {
   expect(await screen.findByTestId('kamera')).toBeTruthy();
 }
 
+function panggilPunches() {
+  return (global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter((c) => String(c[0]).endsWith('/hris/punches'));
+}
+
 describe('Absen', () => {
   afterEach(() => {
     cleanup();
@@ -108,15 +154,145 @@ describe('Absen', () => {
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
-    const panggil = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((c) =>
-      String(c[0]).endsWith('/hris/punches'),
-    );
-    if (!panggil) throw new Error('fetch punches tak terpanggil.');
-    expect(String(panggil[0])).toMatch(/\/hris\/punches$/);
-    const badan = JSON.parse(String(panggil[1]?.body ?? '{}'));
-    expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, model: 'sface-2021dec-int8' });
+    const panggil = panggilPunches();
+    expect(panggil).toHaveLength(1);
+    const badan = JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'));
+    expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, akurasi: 10, model: 'sface-2021dec-int8' });
     expect(badan.descriptor).toHaveLength(128);
     expect(typeof badan.foto).toBe('string');
+  });
+
+  it('fix dipakai ulang tanpa ambil GPS kedua', async () => {
+    pasangMock();
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    // One watch for step 1; sending reuses the fix, never re-reads GPS.
+    expect(gpsCalls).toEqual(['pantau']);
+  });
+
+  it('fix basi kembali ke langkah 1 dan ambil ulang', async () => {
+    pasangMock();
+    const nyata = Date.now();
+    const tiruan = vi.spyOn(Date, 'now').mockReturnValue(nyata);
+    tampil();
+    await keLangkahWajah();
+    tiruan.mockReturnValue(nyata + 61_000);
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText(/kedaluwarsa/i)).toBeTruthy();
+    expect(await screen.findByText(/langkah 1 dari 2/i)).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    // Returning to step 1 triggers a fresh acquisition.
+    await waitFor(() => expect(gpsCalls.length).toBeGreaterThan(1));
+  });
+
+  it('cek wajah gagal 2x lalu bisa ajukan ke atasan', async () => {
+    pasangMock({ cek: { terdaftar: true, cocok: false } });
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText(/wajah tidak cocok/i)).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    const ajukan = await screen.findByRole('button', { name: /ajukan ke atasan/i });
+    expect(ajukan).toBeTruthy();
+    fireEvent.click(ajukan);
+    expect(await screen.findByText(/wajib memakai catatan/i)).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'lampu redup' } });
+    fireEvent.click(ajukan);
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    const panggil = panggilPunches();
+    expect(panggil).toHaveLength(1);
+    expect(JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'))).toMatchObject({ alasan: 'lampu redup' });
+  });
+
+  it('cek wajah 404 dilewati untuk API lama', async () => {
+    pasangMock({ cek: { status: 404, code: 'not_found' } });
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(1);
+  });
+
+  it('422 minta catatan lalu kirim ulang payload yang sama', async () => {
+    pasangMock({ punches: [{ status: 422, code: 'validation_failed' }, punchValid] });
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    const ulang = await screen.findByRole('button', { name: /kirim ulang/i });
+    expect(await screen.findByText(/butuh catatan/i)).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'dinas luar kota' } });
+    fireEvent.click(ulang);
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    const panggil = panggilPunches();
+    expect(panggil).toHaveLength(2);
+    const pertama = JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'));
+    const kedua = JSON.parse(String(panggil[1]?.[1]?.body ?? '{}'));
+    expect(pertama.alasan).toBeUndefined();
+    expect(kedua.alasan).toBe('dinas luar kota');
+    for (const k of ['lat', 'lng', 'akurasi', 'model', 'foto'] as const) {
+      expect(kedua[k]).toEqual(pertama[k]);
+    }
+    expect(kedua.descriptor).toEqual(pertama.descriptor);
+  });
+
+  it('pulang awal memakai dialog dengan target sebenarnya', async () => {
+    pasangMock({
+      today: {
+        masuk: { id: 'm1', arah: 'MASUK', jam: '08:05', waktu: Date.now() - 3_600_000, status: 'VALID', alasan_antrean: [] },
+        targetMenit: 540,
+        bolehPulang: '17:00',
+      },
+    });
+    tampil(['/absen?arah=pulang']);
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    expect(await screen.findByText(/boleh pulang 17:00/i)).toBeTruthy();
+    expect(await screen.findByText(/belum 9 jam/i)).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /tetap clock out/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(1);
+  });
+
+  it('di luar area wajib catatan sebelum kirim', async () => {
+    pasangMock({
+      today: {
+        lokasi: [{ id: 'l1', nama: 'Outlet', lat: 10, lng: 10, radius: 120, aktif: true }],
+      },
+    });
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'dinas luar' } });
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+  });
+
+  it('lokasi 0,0 dilewati', async () => {
+    pasangMock({
+      today: {
+        lokasi: [{ id: 'l0', nama: 'Nol', lat: 0, lng: 0, radius: 120, aktif: true }],
+      },
+    });
+    tampil();
+    expect(await screen.findByText(/belum ada lokasi absen terdaftar/i)).toBeTruthy();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+  });
+
+  it('belum daftar wajah dikunci ke Daftar Wajah', async () => {
+    pasangMock({ today: { wajahTerdaftar: false } });
+    tampil();
+    expect(await screen.findByText(/daftarkan wajah dulu/i)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /ke daftar wajah/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^kirim$/i })).toBeNull();
   });
 
   it('kamera tetap hidup selama pengiriman', async () => {

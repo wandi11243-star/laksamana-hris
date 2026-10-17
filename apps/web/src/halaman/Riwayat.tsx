@@ -11,6 +11,15 @@ function bulanBerjalan(): { dari: string; sampai: string } {
   return { dari: `${ym}-01`, sampai: `${ym}-${String(akhir).padStart(2, '0')}` };
 }
 
+// "1 j 20 m" for 80, "8 j" for 480, "20 m" for 20.
+function formatKurang(menit: number): string {
+  const m = Math.max(0, Math.round(menit));
+  if (m < 60) return `${m} m`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r === 0 ? `${h} j` : `${h} j ${r} m`;
+}
+
 export function Riwayat() {
   const { dari, sampai } = bulanBerjalan();
   const q = useQueryAman(['riwayat', dari, sampai], () =>
@@ -53,6 +62,12 @@ export function Riwayat() {
               <p className="text-sm font-semibold text-ink">{k.tanggal_kerja} · {k.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {k.jam}</p>
               <LencanaStatus status={k.status} />
             </div>
+            {(k.telat_menit ?? 0) > 0 && (
+              <p className="mt-1"><span className="lencana lencana-tunggu">Telat {Math.round(k.telat_menit as number)} mnt</span></p>
+            )}
+            {k.pulang_awal === true && (
+              <p className="mt-1"><span className="lencana lencana-info">Pulang awal (kurang {formatKurang(k.kurang_menit ?? 0)})</span></p>
+            )}
             {k.alasan_antrean.length > 0 && (
               <p className="mt-1 text-xs text-steel">{humanAlasan(k.alasan_antrean)}</p>
             )}

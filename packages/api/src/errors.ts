@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   already_decided: 'Absen ini sudah diputus. Muat ulang untuk melihat status terbaru.',
   wajah_milik_orang_lain: 'Wajah ini cocok dengan karyawan lain. Hubungi HR.',
   wajah_sudah_terdaftar: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
+  terlalu_sering: 'Terlalu sering, coba lagi beberapa menit.',
   saldo_kurang: 'Saldo tidak cukup untuk pengajuan ini.',
   antrean_penuh: 'Masih ada antrean yang menunggu di periode ini.',
   forbidden: 'Anda tidak berhak melakukan aksi ini.',
@@ -22,6 +23,14 @@ const QUEUE_REASONS: Record<string, string> = {
   LUAR_SHIFT: 'di luar jam shift',
   WAJAH: 'kecocokan wajah rendah',
   WAJAH_KOSONG: 'data wajah belum terdaftar',
+  TANPA_MASUK: 'pulang tanpa absen masuk',
+};
+
+const CURIGA_LABEL: Record<string, string> = {
+  KOORDINAT_SAMA: 'Koordinat sama dengan absen sebelumnya',
+  TITIK_PUSAT: 'Tepat di titik pusat lokasi',
+  AKURASI_JANGGAL: 'Akurasi janggal',
+  KOORDINAT_KEMBAR: 'Koordinat sama dengan orang lain',
 };
 
 export function pesanError(code: string, fallback?: string): string {
@@ -31,4 +40,14 @@ export function pesanError(code: string, fallback?: string): string {
 export function humanAlasan(codes: string[]): string {
   if (codes.length === 0) return '';
   return codes.map((c) => QUEUE_REASONS[c] ?? c).join(', ');
+}
+
+// Server suspicion flags are never queue reasons; HR readers only.
+export function labelCuriga(kode: string): string {
+  return CURIGA_LABEL[kode] ?? kode;
+}
+
+export function humanCuriga(codes: string[] | undefined): string {
+  if (!codes || codes.length === 0) return '';
+  return codes.map(labelCuriga).join(', ');
 }
