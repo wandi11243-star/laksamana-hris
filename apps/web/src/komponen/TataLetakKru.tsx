@@ -1,8 +1,9 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useMemo } from 'react';
 import { Clock, FileText, House, ListBullets, User } from '@phosphor-icons/react';
 import { useAuth } from '../lib/auth';
 import { cekFitur, pesanFitur } from '../lib/fitur';
+import { arahAntarTab, navigasiPandangan } from '../lib/gerak';
 import { usePasang } from '../lib/pasang';
 import { perambanAplikasi } from '../lib/peramban';
 import { useVersiBaru } from '../lib/versi';
@@ -48,10 +49,17 @@ export function TataLetakKru() {
   const { ada, muat } = useVersiBaru();
   const masalahFitur = useMemo(() => pesanFitur(cekFitur()), []);
   const dalamAplikasi = useMemo(() => perambanAplikasi(), []);
+  const navigasi = useNavigate();
+  const lokasi = useLocation();
+  // Active tab by path: the sliding pill follows this index, and the
+  // transition direction comes from index order (right = from the right).
+  const indeksAktif = TAB.findIndex((t) =>
+    t.ke === '/' ? lokasi.pathname === '/' : lokasi.pathname === t.ke || lokasi.pathname.startsWith(`${t.ke}/`),
+  );
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-canvas">
-      <header className="flex items-center gap-3 border-b border-hairline bg-canvas px-4 py-3">
+      <header className="kop-statis flex items-center gap-3 border-b border-hairline bg-canvas px-4 py-3">
         <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-yellow text-sm font-semibold text-primary">
           {inisial(sesi?.nama ?? '')}
         </span>
@@ -65,14 +73,14 @@ export function TataLetakKru() {
       </header>
 
       {dalamAplikasi && (
-        <div role="alert" className="border-b border-hairline bg-canvas px-4 py-3 text-sm">
+        <div role="alert" className="banner-masuk border-b border-hairline bg-canvas px-4 py-3 text-sm">
           <p className="font-medium text-ink">Anda membuka dari aplikasi chat atau media sosial.</p>
           <p className="mt-1 text-steel">Kamera dan pemasangan bisa gagal di sini. Buka alamat ini di Chrome atau Safari.</p>
         </div>
       )}
 
       {masalahFitur.length > 0 && (
-        <div role="alert" className="border-b border-hairline bg-canvas px-4 py-3 text-sm text-ink">
+        <div role="alert" className="banner-masuk border-b border-hairline bg-canvas px-4 py-3 text-sm text-ink">
           {masalahFitur.map((m) => (
             <p key={m} className="mt-1 first:mt-0">{m}</p>
           ))}
@@ -80,7 +88,7 @@ export function TataLetakKru() {
       )}
 
       {!standalone && (
-        <div role="status" className="border-b border-hairline bg-canvas px-4 py-3 text-sm">
+        <div role="status" className="banner-masuk border-b border-hairline bg-canvas px-4 py-3 text-sm">
           <p className="font-medium text-ink">Pasang aplikasi ke Layar Utama untuk bisa absen.</p>
           <p className="mt-1 text-steel">iPhone: Bagikan lalu Tambah ke Layar Utama. Masuk dan lihat data tetap bisa tanpa pasang.</p>
           {bisaPasang && (
@@ -92,7 +100,7 @@ export function TataLetakKru() {
       )}
 
       {ada && (
-        <div role="status" className="border-b border-hairline bg-canvas px-4 py-3 text-sm">
+        <div role="status" className="banner-masuk border-b border-hairline bg-canvas px-4 py-3 text-sm">
           <p className="font-medium text-ink">Versi baru tersedia.</p>
           <button type="button" onClick={muat} className="btn btn-primer mt-2">
             Muat ulang
@@ -104,16 +112,30 @@ export function TataLetakKru() {
         <Outlet />
       </main>
 
-      <nav aria-label="Utama" className="fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 py-2">
-          {TAB.map((t) => (
+      <nav aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
+        <div className="tab-bar mx-auto grid max-w-xl grid-cols-5 px-2 py-2">
+          <span
+            aria-hidden
+            className="pil-tab"
+            style={{
+              transform: `translateX(${Math.max(indeksAktif, 0) * 100}%)`,
+              opacity: indeksAktif < 0 ? 0 : 1,
+            }}
+          />
+          {TAB.map((t, i) => (
             <NavLink
               key={t.ke}
               to={t.ke}
               end={t.ke === '/'}
+              viewTransition
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                navigasiPandangan(navigasi, t.ke, arahAntarTab(indeksAktif, i));
+              }}
               className={({ isActive }) =>
-                `flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium ${
-                  isActive ? 'bg-primary text-on-primary' : 'text-steel'
+                `tab-tombol relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium ${
+                  isActive ? 'text-on-primary' : 'text-steel'
                 }`
               }
             >

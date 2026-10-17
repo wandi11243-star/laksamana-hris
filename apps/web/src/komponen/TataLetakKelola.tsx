@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import {
   CalendarBlank,
   ChartBar,
@@ -43,11 +43,12 @@ const MENU = [
 ];
 
 export function TataLetakKelola() {
+  const lokasi = useLocation();
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col bg-canvas md:flex-row">
       <nav aria-label="Kelola" className="border-b border-hairline bg-canvas md:w-56 md:shrink-0 md:border-b-0 md:border-r">
         <div className="flex gap-1 overflow-x-auto px-2 py-2 md:flex-col md:overflow-visible">
-          <NavLink to="/" className="flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium text-steel">
+          <NavLink to="/" className="baris-tekan flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium text-steel">
             Kru
           </NavLink>
           {MENU.map((m) => (
@@ -56,7 +57,7 @@ export function TataLetakKelola() {
               to={m.ke}
               end={m.ke === '/kelola'}
               className={({ isActive }) =>
-                `flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium ${
+                `baris-tekan flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium ${
                   isActive ? 'bg-primary text-on-primary' : 'text-steel'
                 }`
               }
@@ -67,7 +68,8 @@ export function TataLetakKelola() {
           ))}
         </div>
       </nav>
-      <main className="flex-1 bg-surface px-4 py-4">
+      {/* Desktop-first area: content crossfades 150ms, never slides. */}
+      <main key={lokasi.pathname} className="kelola-pudar flex-1 bg-surface px-4 py-4">
         <Outlet />
       </main>
     </div>

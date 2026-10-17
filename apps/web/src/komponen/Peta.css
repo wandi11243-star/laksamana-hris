@@ -35,6 +35,24 @@
   stroke-width: 3;
 }
 
+/* GPS-seeking pulse: a ring that swells and fades on the marker. Hidden
+ * without motion (the dot itself still shows the fix); a hidden tab paints
+ * no frames so the loop stops on its own. */
+.peta-denyut {
+  fill: none;
+  stroke: var(--color-brand-blue);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gerak-denyut 1.8s var(--kurva-standar) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peta-denyut {
+    display: none;
+  }
+}
+
 .peta-akurasi {
   fill: var(--color-brand-blue);
   fill-opacity: 0.15;
