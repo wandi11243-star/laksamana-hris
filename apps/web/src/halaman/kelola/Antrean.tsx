@@ -6,6 +6,7 @@ import {
   type LegacyColumnDef,
 } from '@tanstack/react-table/legacy';
 import { flexRender } from '@tanstack/react-table/flex-render';
+import { Dialog, Modal } from 'react-aria-components';
 import { humanAlasan, humanCuriga, pesanError, type LokasiAbsen, type QueueItem } from '@laksamana/api';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -347,14 +348,31 @@ export function Antrean() {
         </div>
       </LembarBawah>
 
-      {foto && (
-        <div role="dialog" aria-label={`Foto ${foto.nama}`} className="fixed inset-0 grid place-items-center bg-black/70 p-4" onClick={() => {
+      {/* Its own modal, stacked above the decision sheet: a plain div sat
+          behind the sheet and outside its focus scope, so it was unreachable. */}
+      <Modal
+        isOpen={foto !== null}
+        isDismissable
+        onOpenChange={(buka) => {
+          if (buka || !foto) return;
           URL.revokeObjectURL(foto.url);
           setFoto(null);
-        }}>
-          <img src={foto.url} alt={`Foto absen ${foto.nama}`} className="max-h-full max-w-full rounded" />
-        </div>
-      )}
+        }}
+        className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"
+      >
+        <Dialog aria-label={foto ? `Foto ${foto.nama}` : 'Foto absen'} className="grid max-h-full max-w-full place-items-center gap-3 outline-none">
+          {({ close }) =>
+            foto && (
+              <>
+                <img src={foto.url} alt={`Foto absen ${foto.nama}`} className="max-h-[80dvh] max-w-full rounded" />
+                <button type="button" onClick={close} className="btn btn-sekunder bg-canvas">
+                  Tutup foto
+                </button>
+              </>
+            )
+          }
+        </Dialog>
+      </Modal>
     </div>
   );
 }

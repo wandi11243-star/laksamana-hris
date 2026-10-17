@@ -35,7 +35,12 @@ const CURIGA_LABEL: Record<string, string> = {
   KOORDINAT_KEMBAR: 'Koordinat sama dengan orang lain',
 };
 
+// A 403 carries the server's specific reason (own punch, other division,
+// HR only), so the caller's message wins over the generic text.
+const SERVER_FIRST = new Set(['forbidden']);
+
 export function pesanError(code: string, fallback?: string): string {
+  if (SERVER_FIRST.has(code) && fallback) return fallback;
   return MESSAGES[code] ?? fallback ?? 'Terjadi kesalahan. Coba lagi.';
 }
 
