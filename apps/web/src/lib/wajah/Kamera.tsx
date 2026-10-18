@@ -22,11 +22,13 @@ export function Kamera({
   cermin = true,
   videoRef,
   onSiap,
+  onGagal,
 }: {
   aktif?: boolean;
   cermin?: boolean;
   videoRef?: RefObject<HTMLVideoElement | null>;
   onSiap?: (siap: boolean) => void;
+  onGagal?: (pesan: string) => void;
 }) {
   const dalamRef = useRef<HTMLVideoElement | null>(null);
   const video = (el: HTMLVideoElement | null) => {
@@ -36,10 +38,13 @@ export function Kamera({
   const trekRef = useRef<MediaStreamTrack[]>([]);
   const [salah, setSalah] = useState('');
   const [siap, setSiap] = useState(false);
+  const [ulang, setUlang] = useState(0);
 
   useEffect(() => {
     let mati = false;
     if (!aktif) return () => {};
+    setSalah('');
+    setSiap(false);
     (async () => {
       try {
         const aliran = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
@@ -67,7 +72,12 @@ export function Kamera({
           }
         }
       } catch {
-        if (!mati) setSalah('Kamera tidak bisa dibuka. Beri izin kamera lalu coba lagi.');
+        if (!mati) {
+          const pesan = 'Kamera tidak bisa dibuka. Beri izin kamera lalu coba lagi.';
+          setSalah(pesan);
+          onSiap?.(false);
+          onGagal?.(pesan);
+        }
       }
     })();
     return () => {
@@ -77,12 +87,25 @@ export function Kamera({
       const el = dalamRef.current;
       if (el) el.srcObject = null;
     };
-  }, [aktif, onSiap]);
+  }, [aktif, onSiap, onGagal, ulang]);
 
   return (
     <div className="overflow-hidden rounded bg-black">
       {salah !== '' ? (
-        <p role="alert" className="p-4 text-sm text-white">{salah}</p>
+        <div className="flex flex-col gap-2 p-4">
+          <p role="alert" className="text-sm text-white">{salah}</p>
+          <p className="text-sm text-white/70">Ketuk gembok di address bar untuk membuka izin kamera.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSalah('');
+              setUlang((n) => n + 1);
+            }}
+            className="btn btn-sekunder w-full"
+          >
+            Coba lagi
+          </button>
+        </div>
       ) : (
         <video
           ref={video}

@@ -263,7 +263,7 @@ describe('Absen', () => {
     expect(await screen.findByText(/boleh pulang 17:00/i)).toBeTruthy();
     expect(await screen.findByText(/belum 9 jam/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: /tetap clock out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /tetap absen pulang/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     expect(panggilPunches()).toHaveLength(1);
   });
@@ -333,7 +333,7 @@ describe('Absen', () => {
     pasangMock();
     tampil();
     fireEvent.click(await screen.findByDisplayValue('PULANG'));
-    expect(await screen.findByRole('heading', { name: /clock out/i })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /absen pulang/i })).toBeTruthy();
     await keLangkahWajah();
     expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();
   });
@@ -384,24 +384,25 @@ describe('Absen', () => {
       Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: undefined });
     }
   });
-  it('selesai clock in: drawer sukses dengan jam dan tombol Selesai', async () => {
+  it('selesai absen masuk: drawer sukses dengan jam dan tombol Selesai', async () => {
     pasangMock();
     tampil();
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
-    expect(await screen.findByRole('heading', { name: 'Clock In berhasil' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Absen Masuk berhasil' })).toBeTruthy();
     expect(screen.getByTestId('hasil-absen').textContent).toMatch(/08:05 WIB/);
     expect(screen.getByRole('button', { name: 'Selesai' })).toBeTruthy();
   });
 
-  it('kirim gagal di server: drawer gagal, coba lagi kembali ke kamera', async () => {
+  it('kirim gagal di server: drawer gagal, kembali ke kamera', async () => {
     pasangMock({ punches: [{ status: 500, code: 'server_error' }] });
     tampil();
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
-    expect(await screen.findByRole('heading', { name: 'Clock In gagal' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Clock In gagal' })).toBeNull());
+    expect(await screen.findByRole('heading', { name: 'Absen Masuk gagal' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Kirim ulang' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Absen Masuk gagal' })).toBeNull());
     expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();
   });
 });

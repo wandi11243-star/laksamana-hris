@@ -12,7 +12,7 @@ const MESSAGES: Record<string, string> = {
   wajah_tidak_cocok: 'Wajah tidak cocok dengan yang terdaftar. Minta HR mereset bila wajahmu berubah.',
   wajah_lengkap: 'Wajah sudah lengkap (3 foto). Minta HR mereset bila wajahmu berubah.',
   wajah_sudah_terdaftar: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
-  terlalu_sering: 'Terlalu sering, coba lagi beberapa menit.',
+  terlalu_sering: 'Terlalu sering. Tunggu sebentar lalu coba lagi.',
   saldo_kurang: 'Saldo tidak cukup untuk pengajuan ini.',
   antrean_penuh: 'Masih ada antrean yang menunggu di periode ini.',
   forbidden: 'Anda tidak berhak melakukan aksi ini.',

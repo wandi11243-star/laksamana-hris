@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowClockwise } from '@phosphor-icons/react';
+import { ArrowClockwise, ArrowLeft } from '@phosphor-icons/react';
 import {
   pesanError,
   type ArahKetukan,
@@ -75,20 +75,20 @@ function menitKini(): number {
   return k.getHours() * 60 + k.getMinutes();
 }
 
-// "9 jam" for 540, "8 jam 30 m" for 510: the real target, never a fixed 9.
+// "9 jam" for 540, "8 jam 30 mnt" for 510: the real target, never a fixed 9.
 function formatTarget(totalMenit: number): string {
   const h = Math.floor(totalMenit / 60);
   const m = Math.round(totalMenit % 60);
-  return m === 0 ? `${h} jam` : `${h} jam ${m} m`;
+  return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
 }
 
-// "1 j 20 m" for 80, "8 j" for 480, "20 m" for 20.
+// "1 j 20 mnt" for 80, "8 j" for 480, "20 mnt" for 20.
 function formatKurang(menit: number): string {
   const m = Math.max(0, Math.round(menit));
-  if (m < 60) return `${m} m`;
+  if (m < 60) return `${m} mnt`;
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return r === 0 ? `${h} j` : `${h} j ${r} m`;
+  return r === 0 ? `${h} j` : `${h} j ${r} mnt`;
 }
 
 interface StatusArea {
@@ -187,7 +187,7 @@ export function Absen() {
   const [perluSiapkan, setPerluSiapkan] = useState(false);
   const navigate = useNavigate();
   const terkunci = terkunciAbsen();
-  const judul = arah === 'MASUK' ? 'Clock In' : 'Clock Out';
+  const judul = arah === 'MASUK' ? 'Absen Masuk' : 'Absen Pulang';
 
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
 
@@ -275,16 +275,30 @@ export function Absen() {
       const p = await siapkanPayload(videoRef.current, arah, alasan, posisi);
       setPayload(p);
       setTahap('Memeriksa wajah…');
-      const cek = await cekWajah(p.descriptor, p.model);
-      if (cek && !cek.cocok) {
-        const n = gagalWajah + 1;
-        setGagalWajah(n);
-        setPeringatanWajah(
-          n >= 2
-            ? 'Wajah tidak cocok. Foto ulang dengan pencahayaan lebih terang, atau ajukan ke atasan.'
-            : 'Wajah tidak cocok. Foto ulang dengan pencahayaan lebih terang.',
-        );
-        return;
+      try {
+        const cek = await cekWajah(p.descriptor, p.model);
+        if (cek && !cek.cocok) {
+          const n = gagalWajah + 1;
+          setGagalWajah(n);
+          setPeringatanWajah(
+            n >= 2
+              ? 'Wajah tidak cocok. Foto ulang dengan pencahayaan lebih terang, atau ajukan ke atasan.'
+              : 'Wajah tidak cocok. Foto ulang dengan pencahayaan lebih terang.',
+          );
+          return;
+        }
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 429 || e.code === 'terlalu_sering')) {
+          const tunggu = (e.details as { retryAfter?: unknown } | undefined)?.retryAfter;
+          const detik = typeof tunggu === 'number' && Number.isFinite(tunggu) ? Math.max(1, Math.round(tunggu)) : null;
+          setPeringatanWajah(
+            detik !== null
+              ? `Terlalu sering cek wajah. Tunggu ${detik} detik lalu kirim lagi.`
+              : 'Terlalu sering cek wajah. Tunggu sebentar lalu kirim lagi.',
+          );
+          return;
+        }
+        throw e;
       }
       setTahap('Mengirim…');
       const r = await kirimPayload(p);
@@ -447,7 +461,7 @@ export function Absen() {
         {(['MASUK', 'PULANG'] as const).map((a) => (
           <label key={a} className={`tab-pil cursor-pointer ${arah === a ? 'tab-pil-aktif' : ''}`}>
             <input type="radio" name="arah" value={a} checked={arah === a} onChange={() => setArah(a)} className="sr-only" />
-            {a === 'MASUK' ? 'Clock In' : 'Clock Out'}
+            {a === 'MASUK' ? 'Absen Masuk' : 'Absen Pulang'}
           </label>
         ))}
       </fieldset>
@@ -487,7 +501,7 @@ export function Absen() {
             {t.lokasi.filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0)).length === 0 && (
               <p className="text-sm text-steel">Belum ada lokasi absen terdaftar.</p>
             )}
-            <button type="button" onClick={() => pindah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
+            <button type="button" onClick={() => pindah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full" aria-label="Lanjutkan ke foto wajah">
               Lanjutkan
             </button>
           </div>
@@ -509,15 +523,21 @@ export function Absen() {
               <p className="text-steel">
                 {posisi.lat.toFixed(6)}, {posisi.lng.toFixed(6)} · akurasi ±{posisi.akurasi} m (batas ±{akurasiMaks} m)
               </p>
+              <p className="text-steel">
+                Diambil {Math.max(0, Math.round((Date.now() - posisi.diambilPada) / 1000))} dtk lalu, fix ≤60 dtk untuk dikirim.
+              </p>
               <p className={area.dalam ? 'font-medium text-moss-dark' : 'font-medium text-coral-dark'}>
                 {area.label}
               </p>
               {area.akurasiBuruk && (
                 <p className="text-coral-dark">Akurasi buruk. Pindah ke tempat terbuka atau dekat jendela, lalu ambil ulang.</p>
               )}
+              <button type="button" onClick={() => void ambilGps()} disabled={mencariGps} className="btn btn-sekunder w-full">
+                {mencariGps ? 'Mencari…' : 'Ambil ulang lokasi'}
+              </button>
             </div>
           )}
-          <button type="button" onClick={() => pindah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full">
+          <button type="button" onClick={() => pindah(2)} disabled={!posisi || mencariGps} className="btn btn-primer w-full" aria-label="Lanjutkan ke foto wajah">
             Lanjutkan
           </button>
           {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
@@ -587,10 +607,11 @@ export function Absen() {
       <LembarBawah terbuka={tanyaPulangAwal} tutup={() => setTanyaPulangAwal(false)} judul="Pulang lebih awal?">
         {target !== null && t.bolehPulang != null && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-steel">
-              Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Clock Out?
+            <p id="pulang-awal-rinci" className="text-sm text-steel">
+              Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Absen Pulang?
             </p>
-            <div className="flex gap-2">
+            <p className="text-sm text-steel">Pulang awal mengurangi nilai Ketepatan, tidak mengurangi uang makan.</p>
+            <div className="flex gap-2" aria-describedby="pulang-awal-rinci">
               <button
                 type="button"
                 autoFocus
@@ -600,7 +621,7 @@ export function Absen() {
                 }}
                 className="btn btn-primer flex-1"
               >
-                Tetap Clock Out
+                Tetap Absen Pulang
               </button>
               <button type="button" onClick={() => setTanyaPulangAwal(false)} className="btn btn-sekunder flex-1">
                 Batal
@@ -642,6 +663,9 @@ export function Absen() {
         lokasi={hasil ? labelLokasiHasil(hasil.punch, t.lokasi) : ''}
         selesai={() => navigate('/', { replace: true })}
         cobaLagi={() => setGagalKirim('')}
+        bisaKirimUlang={payload !== null && !hasil}
+        kirimUlangSibuk={sibuk}
+        onKirimUlang={() => void kirimUlang()}
       />
     </>
   );
@@ -651,8 +675,8 @@ export function Absen() {
       <div className="rounded-[32px] bg-primary px-6 pb-6 pt-4 text-on-primary">
         <div className="flex items-center gap-2">
           {langkah === 2 ? (
-            <button type="button" onClick={() => pindah(1)} aria-label="Kembali ke langkah lokasi" className="grid min-h-11 min-w-11 place-items-center rounded-full text-xl">
-              ‹
+            <button type="button" onClick={() => pindah(1)} aria-label="Kembali ke langkah lokasi" title="Kembali ke langkah lokasi" className="grid min-h-11 min-w-11 place-items-center rounded-full text-on-primary">
+              <ArrowLeft size={20} aria-hidden />
             </button>
           ) : (
             <TautanLayar ke="/" arah="kiri" label="Kembali ke beranda" className="grid min-h-11 min-w-11 place-items-center rounded-full text-xl text-on-primary">

@@ -4,13 +4,13 @@ import { hasilTenang, MS_TUNDA_LENCANA } from '../lib/gerak';
 import { LembarBawah } from './LembarBawah';
 import { LencanaStatus } from './LencanaStatus';
 
-// "1 j 20 m" for 80, "8 j" for 480, "20 m" for 20.
+// "1 j 20 mnt" for 80, "8 j" for 480, "20 mnt" for 20.
 function formatKurang(menit: number): string {
   const m = Math.max(0, Math.round(menit));
-  if (m < 60) return `${m} m`;
+  if (m < 60) return `${m} mnt`;
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return r === 0 ? `${h} j` : `${h} j ${r} m`;
+  return r === 0 ? `${h} j` : `${h} j ${r} mnt`;
 }
 
 // 2026-10-17 → "Sabtu, 17 Okt 2026", read as a calendar date (no TZ shift).
@@ -40,7 +40,7 @@ function IkonHasil({ nada }: { nada: Nada }) {
 }
 
 /**
- * The end of a Clock In/Out, as one drawer instead of Talenta's full page:
+ * The end of an Absen Masuk/Pulang, as one drawer instead of Talenta's full page:
  * a success or failure icon, the stamped time, and where to go next. A
  * sent punch closes to Beranda; a failed send closes back to the camera.
  */
@@ -52,6 +52,9 @@ export function LembarHasilAbsen({
   lokasi,
   selesai,
   cobaLagi,
+  bisaKirimUlang = false,
+  kirimUlangSibuk = false,
+  onKirimUlang,
 }: {
   arah: ArahKetukan;
   hasil: PunchResult | null;
@@ -60,8 +63,11 @@ export function LembarHasilAbsen({
   lokasi: string;
   selesai: () => void;
   cobaLagi: () => void;
+  bisaKirimUlang?: boolean;
+  kirimUlangSibuk?: boolean;
+  onKirimUlang?: () => void;
 }) {
-  const judulArah = arah === 'MASUK' ? 'Clock In' : 'Clock Out';
+  const judulArah = arah === 'MASUK' ? 'Absen Masuk' : 'Absen Pulang';
   const terbuka = hasil !== null || gagal !== '';
 
   if (!hasil) {
@@ -71,8 +77,13 @@ export function LembarHasilAbsen({
           <IkonHasil nada="gagal" />
           <p className="text-sm text-steel">{gagal}</p>
           <div className="flex flex-col gap-2">
-            <button type="button" autoFocus onClick={cobaLagi} className="btn btn-primer w-full">
-              Coba lagi
+            {bisaKirimUlang && onKirimUlang ? (
+              <button type="button" autoFocus onClick={onKirimUlang} disabled={kirimUlangSibuk} className="btn btn-primer w-full">
+                {kirimUlangSibuk ? 'Mengirim…' : 'Kirim ulang'}
+              </button>
+            ) : null}
+            <button type="button" autoFocus={!(bisaKirimUlang && onKirimUlang)} onClick={cobaLagi} className="btn btn-sekunder w-full">
+              Kembali
             </button>
             <button type="button" onClick={selesai} className="btn btn-sekunder w-full">
               Kembali ke beranda

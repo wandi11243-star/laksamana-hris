@@ -58,8 +58,8 @@ export function Beranda() {
   // Every tile below points at a shipped crew route (R-24); the last tile
   // offers face enrollment only while it is still missing.
   const menu = [
-    { ke: '/absen', label: 'Presensi Online', Ikon: Clock },
-    { ke: '/riwayat', label: 'Daftar Kehadiran', Ikon: ListBullets },
+    { ke: '/absen', label: 'Absen', Ikon: Clock },
+    { ke: '/riwayat', label: 'Riwayat', Ikon: ListBullets },
     { ke: '/pengajuan', label: 'Pengajuan', Ikon: FileText },
     { ke: '/kalender', label: 'Kalender', Ikon: CalendarBlank },
     { ke: '/skor', label: 'Skor', Ikon: ChartBar },
@@ -75,25 +75,25 @@ export function Beranda() {
       <section aria-label="Jadwal shift hari ini" className="kartu-kuning">
         <p className="text-center text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
         <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>
-        <div className="mt-4 flex gap-2" role="group" aria-label="Pilih clock in atau clock out">
+        <div className="mt-4 flex gap-2" role="group" aria-label="Pilih absen masuk atau absen pulang">
           <TautanLayar ke="/absen?arah=masuk" className="btn btn-primer flex-1">
-            Clock In
+            Absen Masuk
           </TautanLayar>
           <TautanLayar ke="/absen?arah=pulang" className="btn btn-sekunder flex-1 border-primary">
-            Clock Out
+            Absen Pulang
           </TautanLayar>
         </div>
         <div className="mt-4 flex flex-col gap-1 text-sm">
           {t.masuk ? (
             <p>
-              Anda telah berhasil clock in pada pukul <span className="font-semibold">{t.masuk.jam}</span>{' '}
+              Anda sudah absen masuk pukul <span className="font-semibold">{t.masuk.jam}</span>{' '}
               <LencanaStatus status={t.masuk.status} />
               {t.masuk.alasan_antrean.length > 0 && (
                 <span className="text-charcoal"> ({humanAlasan(t.masuk.alasan_antrean)})</span>
               )}
             </p>
           ) : (
-            <p className="text-charcoal">Belum clock in hari ini.</p>
+            <p className="text-charcoal">Belum absen masuk hari ini.</p>
           )}
           {t.masuk && t.bolehPulang != null && (
             <p>
@@ -102,7 +102,7 @@ export function Beranda() {
           )}
           {t.pulang && (
             <p>
-              Clock out <span className="font-semibold">{t.pulang.jam}</span> <LencanaStatus status={t.pulang.status} />
+              Absen pulang <span className="font-semibold">{t.pulang.jam}</span> <LencanaStatus status={t.pulang.status} />
             </p>
           )}
         </div>
