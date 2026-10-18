@@ -269,6 +269,59 @@ export interface KalenderHari {
   sumber: string;
 }
 
+// Monthly attendance log (GET /hris/riwayat?bulan=YYYY-MM): one row per
+// calendar day, server-assembled so the PWA needs no jadwal module grant.
+export type JenisHariLog =
+  | 'kerja'
+  | 'libur-umum'
+  | 'libur-jadwal'
+  | 'cuti'
+  | 'izin'
+  | 'off'
+  | 'absen'
+  | 'tanpa-jadwal'
+  | 'tak-diketahui'
+  | 'masa-depan';
+
+export interface RiwayatShift {
+  kode: string;
+  mulai: string;
+  selesai: string;
+  lintas_hari: boolean;
+  sumber: string;
+  libur: number;
+}
+
+export interface RiwayatHari {
+  tanggal: string;
+  jenis: JenisHariLog;
+  masuk: PunchItem | null;
+  pulang: PunchItem | null;
+  tanpaMasuk: boolean;
+  kalender: KalenderHari | null;
+  shift: RiwayatShift | null;
+}
+
+export interface RiwayatRingkasan {
+  terlambat: number;
+  pulang_awal: number;
+  absen: number;
+  tidak_clock_in: number;
+  hadir: number;
+  menunggu: number;
+  terjadwal: number;
+}
+
+export interface RiwayatResponse {
+  bulan: string;
+  dari: string;
+  sampai: string;
+  hari: RiwayatHari[];
+  ringkasan: RiwayatRingkasan;
+  rosterTakTerbaca: boolean;
+  lokasi: LokasiAbsen[];
+}
+
 // Payroll / score (B3 surface)
 export interface Periode {
   bulan: string;
