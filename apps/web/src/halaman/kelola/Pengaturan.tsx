@@ -205,7 +205,7 @@ export function Pengaturan() {
 
       <section aria-label="Target jam kerja" className="flex flex-col gap-3">
         <h2 className="text-lg font-medium tracking-tight text-ink">Target jam kerja</h2>
-        <p className="text-sm text-steel">Target dihitung dari jam clock in sampai clock out. Kru yang pulang sebelum target tetap tercatat, dengan tanda pulang awal.</p>
+        <p className="text-sm text-steel">Target dihitung dari jam absen masuk sampai absen pulang. Kru yang pulang sebelum target tetap tercatat, dengan tanda pulang awal.</p>
         <label className="flex max-w-md flex-col gap-1 text-sm font-medium text-ink">
           Durasi default (jam:menit)
           <input

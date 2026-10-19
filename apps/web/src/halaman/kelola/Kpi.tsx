@@ -38,7 +38,7 @@ export function Kpi() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">KPI tim</h1>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           Divisi
           <input value={divisi} onChange={(e) => setDivisi(e.target.value)} className="input-teks" />

@@ -119,7 +119,7 @@ function IsiFormLokasi({
         Nama
         <input value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} className="input-teks" />
       </label>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           Latitude
           <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} inputMode="decimal" className="input-teks" />
