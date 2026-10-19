@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const candidates = [
+  process.env.OPENAPI_SRC,
   resolve(here, '../../../../laksamana-api/docs/api/openapi.json'),
   resolve(here, '../openapi/hris.json'),
-];
+].filter(Boolean);
 
 const found = candidates.find((p) => existsSync(p));
 if (!found) {

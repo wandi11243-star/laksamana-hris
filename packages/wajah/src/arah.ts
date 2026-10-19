@@ -1,7 +1,4 @@
-import { deteksiWajah } from './wajah';
-import { resizeBilinear, type RgbImage } from './piksel';
-import { YUNET_INPUT } from './yunet';
-import type { Landmark5 } from './yunet';
+import type { Landmark5 } from './yunet.js';
 
 // Guided-pose enrolment (W2): lurus, then slightly left, then slightly
 // right. The direction comes from the 5 YuNet landmarks: where the nose
@@ -27,15 +24,4 @@ export function arahWajah(l: Landmark5): ArahPose {
   if (t < BATAS_KANAN) return 'kanan';
   if (t > BATAS_KIRI) return 'kiri';
   return 'lurus';
-}
-
-/** Detect exactly one face in the pixels and read its pose. */
-export async function arahDariPiksel(foto: RgbImage): Promise<ArahPose> {
-  const kecil = resizeBilinear(foto, YUNET_INPUT, YUNET_INPUT);
-  const wajah = await deteksiWajah(kecil);
-  if (wajah.length === 0) throw new Error('Tidak ada wajah terdeteksi. Hadap kamera di tempat terang.');
-  if (wajah.length > 1) throw new Error('Pastikan hanya satu wajah terlihat.');
-  const satu = wajah[0];
-  if (!satu) throw new Error('Tidak ada wajah terdeteksi. Hadap kamera di tempat terang.');
-  return arahWajah(satu.landmarks);
 }

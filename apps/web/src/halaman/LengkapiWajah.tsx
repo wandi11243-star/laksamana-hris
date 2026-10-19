@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { pesanError, type TodayResponse } from '@laksamana/api';
 import { ApiError, klien } from '../lib/api';
 import { lengkapiWajah } from '../lib/daftar';
-import { pemeriksaanCepat } from '../lib/data';
 import { useQueryAman } from '../lib/query-aman';
 import { Kamera } from '../lib/wajah/Kamera';
-import { GalatMuatModel } from '../lib/wajah/wajah';
 import { StatusAsync } from '../komponen/StatusAsync';
 
 // Self-service face completion (W3): one straight photo, checked against
@@ -19,30 +17,16 @@ export function LengkapiWajah() {
   const [takDidukung, setTakDidukung] = useState(false);
   const [jumlah, setJumlah] = useState<number | null>(null);
   const [kameraSiap, setKameraSiap] = useState(false);
-  const [perluSiapkan, setPerluSiapkan] = useState(false);
-  const navigate = useNavigate();
 
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
-
-  useEffect(() => {
-    let hidup = true;
-    void pemeriksaanCepat().then((k) => {
-      if (hidup && !k.siap) navigate('/siapkan', { replace: true });
-    });
-    return () => {
-      hidup = false;
-    };
-  }, [navigate]);
 
   const kirim = async () => {
     setSibuk(true);
     setSalah('');
-    setPerluSiapkan(false);
     try {
       const hasil = await lengkapiWajah(videoRef.current);
       setJumlah(hasil.jumlah_descriptor);
     } catch (e) {
-      if (e instanceof GalatMuatModel) setPerluSiapkan(true);
       if (e instanceof ApiError && e.status === 404) {
         setTakDidukung(true);
         return;
@@ -123,11 +107,6 @@ export function LengkapiWajah() {
       <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
       {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
       {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
-      {perluSiapkan && (
-        <Link to="/siapkan" className="btn btn-sekunder w-full">
-          Buka Siapkan aplikasi
-        </Link>
-      )}
       <button
         type="button"
         onClick={() => void kirim()}

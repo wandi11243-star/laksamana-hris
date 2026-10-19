@@ -1,12 +1,15 @@
 import type { FaceTambahResult } from '@laksamana/api';
+import type { ArahPose } from '@laksamana/wajah';
+import { assertDescriptor, FACE_MODEL } from '@laksamana/wajah';
 import { klien } from './api';
 import { jepret } from './wajah/Kamera';
-import { arahDariPiksel, type ArahPose } from './wajah/arah';
-import { assertDescriptor, embedDariPiksel, muatModel, type RgbImage } from './wajah/wajah';
+import { mintaSidik, type HasilSidik } from './sidik';
+import type { RgbImage } from './wajah/wajah';
 
 export interface FotoPose {
   descriptor: number[];
   base64: string;
+  buktiWajah: string;
 }
 
 export interface WajahSiap {
@@ -14,6 +17,7 @@ export interface WajahSiap {
   descriptor: number[];
   model: string;
   foto: string;
+  buktiWajah: string[];
   consent: boolean;
 }
 
@@ -42,8 +46,7 @@ export const POSE_DAFTAR: Array<{ pose: ArahPose; judul: string; arahan: string;
 
 export interface DepDaftar {
   foto: (video: HTMLVideoElement) => Promise<{ base64: string; piksel: RgbImage }>;
-  embed: (piksel: RgbImage) => Promise<number[]>;
-  arah: (piksel: RgbImage) => Promise<ArahPose>;
+  sidik: (foto: string) => Promise<HasilSidik>;
   kirim: (body: Record<string, unknown>) => Promise<unknown>;
   tambah: (body: Record<string, unknown>) => Promise<FaceTambahResult>;
   model: () => string;
@@ -60,17 +63,13 @@ export const depDaftarAsli: DepDaftar = {
     });
     return { base64, piksel };
   },
-  embed: async (piksel) => {
-    await muatModel();
-    return embedDariPiksel(piksel);
-  },
-  arah: arahDariPiksel,
+  sidik: (foto) => mintaSidik(foto, FACE_MODEL),
   kirim: (body) => klien.post('/hris/faces/me', body),
   tambah: (body) => klien.post<FaceTambahResult>('/hris/faces/me/tambah', body),
-  model: () => 'sface-2021dec-int8',
+  model: () => FACE_MODEL,
 };
 
-/** Capture one guided pose: live photo, embedding, direction check. */
+/** Capture one guided pose: live photo, server embedding, direction check. */
 export async function fotoSatuPose(
   video: HTMLVideoElement | null,
   pose: ArahPose,
@@ -78,18 +77,20 @@ export async function fotoSatuPose(
 ): Promise<FotoPose> {
   if (!video) throw new Error('Kamera belum siap. Tunggu pratinjau tampil.');
   if (!navigator.onLine) throw new Error('Tidak ada koneksi. Daftar wajah hanya bisa saat online.');
-  const { base64, piksel } = await dep.foto(video);
-  const [descriptor, terbaca] = await Promise.all([dep.embed(piksel), dep.arah(piksel)]);
-  assertDescriptor(descriptor);
-  if (terbaca !== pose) {
+  const { base64 } = await dep.foto(video);
+  const hasil = await dep.sidik(base64);
+  assertDescriptor(hasil.descriptor);
+  if (hasil.arah !== pose) {
     throw new Error(POSE_DAFTAR.find((p) => p.pose === pose)?.salahArah ?? 'Arah wajah belum tepat. Ambil ulang.');
   }
-  return { descriptor, base64 };
+  return { descriptor: hasil.descriptor, base64, buktiWajah: hasil.buktiWajah };
 }
 
 /**
  * Send the three guided descriptors. The straight descriptor and photo
- * ride along so an old server without multi-face support still enrols.
+ * ride along so an old server without multi-face support still enrols;
+ * the proof array (same order as descriptors) lets the new server match
+ * each descriptor to its photo (S6).
  */
 export async function kirimPendaftaran(
   foto: [FotoPose, FotoPose, FotoPose],
@@ -105,6 +106,7 @@ export async function kirimPendaftaran(
     descriptor: pertama.descriptor,
     model: dep.model(),
     foto: pertama.base64,
+    buktiWajah: foto.map((f) => f.buktiWajah),
     consent: true,
   };
   await dep.kirim({ ...body });
@@ -117,5 +119,5 @@ export async function lengkapiWajah(
   dep: DepDaftar = depDaftarAsli,
 ): Promise<FaceTambahResult> {
   const lurus = await fotoSatuPose(video, 'lurus', dep);
-  return dep.tambah({ descriptor: lurus.descriptor, model: dep.model() });
+  return dep.tambah({ descriptor: lurus.descriptor, model: dep.model(), buktiWajah: lurus.buktiWajah });
 }

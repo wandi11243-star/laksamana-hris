@@ -849,6 +849,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/pengguna": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roster id + name + division for HR pickers (HR + head) */
+        get: operations["getApiV1HrisPengguna"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/locations/{id}": {
         parameters: {
             query?: never;
@@ -5053,6 +5070,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     arah?: "MASUK" | "PULANG";
+                    /** @description Signed face proof (S3); a valid proof replaces the client descriptor. Missing while HRIS_FACE_BUKTI_WAJIB=true queues the punch. */
+                    buktiWajah?: string;
                 };
             };
         };
@@ -5326,7 +5345,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    /** @description Signed face proofs (S3), one per descriptor; the enrolment photo binds the first. Missing while HRIS_FACE_BUKTI_WAJIB=true is 422 bukti_wajah_tidak_valid. */
+                    buktiWajah?: string[];
+                };
             };
         };
         responses: {
@@ -5386,7 +5408,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    /** @description Signed face proof (S3); a valid proof replaces the client descriptor. Missing while HRIS_FACE_BUKTI_WAJIB=true is 422 bukti_wajah_tidak_valid. */
+                    buktiWajah?: string;
+                };
             };
         };
         responses: {
@@ -5649,6 +5674,44 @@ export interface operations {
             };
             /** @description Validation failed */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisPengguna: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (HR or head only) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8716,7 +8779,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    /** @description Signed face proof (S3); a valid proof replaces the client descriptor. Missing while HRIS_FACE_BUKTI_WAJIB=true is 422 bukti_wajah_tidak_valid. */
+                    buktiWajah?: string;
+                };
             };
         };
         responses: {

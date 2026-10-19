@@ -1,16 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useRef, useState } from 'react';
 import { CheckCircle } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { ApiError } from '../lib/api';
 import { fotoSatuPose, kirimPendaftaran, POSE_DAFTAR, type FotoPose } from '../lib/daftar';
-import { pemeriksaanCepat } from '../lib/data';
 import { Kamera } from '../lib/wajah/Kamera';
-import { GalatMuatModel } from '../lib/wajah/wajah';
 
 // Three guided photos (W2): straight, slightly left, slightly right. Each
-// capture checks its pose from the YuNet landmarks; a wrong direction asks
-// for a retake instead of advancing.
+// capture is embedded by the face service, which also reads its pose; a
+// wrong direction asks for a retake instead of advancing.
 export function DaftarWajah() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [setuju, setSetuju] = useState(false);
@@ -20,18 +17,6 @@ export function DaftarWajah() {
   const [salah, setSalah] = useState('');
   const [selesai, setSelesai] = useState(false);
   const [kameraSiap, setKameraSiap] = useState(false);
-  const [perluSiapkan, setPerluSiapkan] = useState(false);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    let hidup = true;
-    void pemeriksaanCepat().then((k) => {
-      if (hidup && !k.siap) navigate('/siapkan', { replace: true });
-    });
-    return () => {
-      hidup = false;
-    };
-  }, [navigate]);
 
   const pose = POSE_DAFTAR[poseKe] ?? POSE_DAFTAR[0];
   if (!pose) throw new Error('Daftar pose kosong.');
@@ -39,14 +24,12 @@ export function DaftarWajah() {
   const ambil = async () => {
     setSibuk(true);
     setSalah('');
-    setPerluSiapkan(false);
     try {
       const satu = await fotoSatuPose(videoRef.current, pose.pose);
       const baru = [...foto, satu];
       setFoto(baru);
       setPoseKe(baru.length);
     } catch (e) {
-      if (e instanceof GalatMuatModel) setPerluSiapkan(true);
       setSalah(e instanceof Error ? e.message : 'Gagal mengambil foto.');
     } finally {
       setSibuk(false);
@@ -56,13 +39,11 @@ export function DaftarWajah() {
   const kirim = async () => {
     setSibuk(true);
     setSalah('');
-    setPerluSiapkan(false);
     try {
       const tiga = foto as [FotoPose, FotoPose, FotoPose];
       await kirimPendaftaran(tiga, setuju);
       setSelesai(true);
     } catch (e) {
-      if (e instanceof GalatMuatModel) setPerluSiapkan(true);
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mendaftar wajah.');
     } finally {
       setSibuk(false);
@@ -127,11 +108,6 @@ export function DaftarWajah() {
         </span>
       </label>
       {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
-      {perluSiapkan && (
-        <Link to="/siapkan" className="btn btn-sekunder w-full">
-          Buka Siapkan aplikasi
-        </Link>
-      )}
       {!lengkap ? (
         <button
           type="button"

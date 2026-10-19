@@ -10,9 +10,8 @@ import {
   type TodayResponse,
 } from '@laksamana/api';
 import { ApiError, klien } from '../lib/api';
-import { cekWajah, kirimPayload, siapkanPayload, type PayloadAbsen } from '../lib/absen';
-import { pemeriksaanCepat } from '../lib/data';
-import { GalatMuatModel } from '../lib/wajah/wajah';
+import { cekWajah, kirimPayload, siapkanPayload, PESAN_LAYANAN_MATI, type PayloadAbsen } from '../lib/absen';
+import { GalatSidik } from '../lib/sidik';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { getar, MS_KELUAR_LEMBAR } from '../lib/gerak';
 import { useQueryAman } from '../lib/query-aman';
@@ -184,7 +183,6 @@ export function Absen() {
   const [perluCatatanUlang, setPerluCatatanUlang] = useState(false);
   const [tanyaPulangAwal, setTanyaPulangAwal] = useState(false);
   const [tanyaAjukan, setTanyaAjukan] = useState(false);
-  const [perluSiapkan, setPerluSiapkan] = useState(false);
   const navigate = useNavigate();
   const terkunci = terkunciAbsen();
   const judul = arah === 'MASUK' ? 'Absen Masuk' : 'Absen Pulang';
@@ -211,19 +209,6 @@ export function Absen() {
   useEffect(() => {
     if (langkah === 1 && !posisi && !mencariGps && gpsSalah === '') void ambilGps();
   });
-
-  // Step 2 needs the face data on device: recheck right before the
-  // camera opens (D11) and bounce to the download screen when missing.
-  useEffect(() => {
-    if (langkah !== 2) return;
-    let hidup = true;
-    void pemeriksaanCepat().then((k) => {
-      if (hidup && !k.siap) navigate('/siapkan', { replace: true });
-    });
-    return () => {
-      hidup = false;
-    };
-  }, [langkah, navigate]);
 
   useEffect(
     () => () => {
@@ -274,9 +259,16 @@ export function Absen() {
       setTahap('Memotret…');
       const p = await siapkanPayload(videoRef.current, arah, alasan, posisi);
       setPayload(p);
+      if (p.tanpaWajah) {
+        // S7: the face service is unreachable. The photo stays in the
+        // payload; a note is mandatory before it can be sent.
+        setPerluCatatanUlang(true);
+        setSalah(PESAN_LAYANAN_MATI);
+        return;
+      }
       setTahap('Memeriksa wajah…');
       try {
-        const cek = await cekWajah(p.descriptor, p.model);
+        const cek = await cekWajah(p.descriptor, p.model, p.buktiWajah);
         if (cek && !cek.cocok) {
           const n = gagalWajah + 1;
           setGagalWajah(n);
@@ -309,8 +301,7 @@ export function Absen() {
     } catch (e) {
       if (e instanceof FixBasiError) {
         kembaliKeLokasi('Lokasi sudah kedaluwarsa (lebih dari 60 detik). Ambil ulang lokasi.');
-      } else if (e instanceof GalatMuatModel) {
-        setPerluSiapkan(true);
+      } else if (e instanceof GalatSidik) {
         setSalah(e.message);
       } else if (e instanceof ApiError && e.status === 422) {
         setPerluCatatanUlang(true);
@@ -580,11 +571,6 @@ export function Absen() {
 
       {peringatanWajah !== '' && <p key={peringatanWajah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
       {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
-      {perluSiapkan && (
-        <TautanLayar ke="/siapkan" className="btn btn-sekunder w-full">
-          Buka Siapkan aplikasi
-        </TautanLayar>
-      )}
       {tahap !== '' && <p role="status" className="memuat-pudar text-sm text-steel">{tahap}</p>}
 
       {perluCatatanUlang && payload ? (

@@ -5,8 +5,7 @@ import { StatusAsync } from '../komponen/StatusAsync';
 import { ApiError, klien, sesiMati } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { cosineDistance, deteksiWajah, DETEKSI_LEBAR, embedDariPiksel, muatModel } from '../lib/wajah/wajah';
-import { resizeBilinear } from '../lib/wajah/piksel';
-import { YUNET_CONF_THRESHOLD, YUNET_INPUT } from '../lib/wajah/yunet';
+import { resizeBilinear, YUNET_CONF_THRESHOLD, YUNET_INPUT } from '@laksamana/wajah';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
 
 // Dev-only calibration for sface-2021dec-int8 (HR only, never production):

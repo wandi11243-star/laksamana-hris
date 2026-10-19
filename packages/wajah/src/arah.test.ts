@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { arahWajah, type ArahPose } from './arah';
-import type { Landmark5 } from './yunet';
+import { arahWajah, type ArahPose } from './arah.js';
+import type { Landmark5 } from './yunet.js';
 
 // Eyes at x=100 (right) and x=200 (left); only the nose x moves.
 function landmark(hidungX: number): Landmark5 {

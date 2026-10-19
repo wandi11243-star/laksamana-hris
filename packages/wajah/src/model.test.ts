@@ -15,13 +15,13 @@ import { fileURLToPath } from 'node:url';
 import { InferenceSession, Tensor } from 'onnxruntime-node';
 import { decode } from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
-import { cosineDistance } from './matematika';
-import { resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './piksel';
-import { YUNET_INPUT, decodeAll } from './yunet';
-import { SFACE_SIZE, estimateSimilarity, l2Normalize, warpCrop } from './sface';
-import { DETEKSI_LEBAR, kelompokYunet } from './wajah';
+import { cosineDistance } from './matematika.js';
+import { resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './piksel.js';
+import { YUNET_INPUT, decodeAll } from './yunet.js';
+import { SFACE_SIZE, estimateSimilarity, l2Normalize, warpCrop } from './sface.js';
+import { DETEKSI_LEBAR, kelompokYunet } from './pipeline.js';
 
-const MODEL = resolve(dirname(fileURLToPath(import.meta.url)), '../../../public/models');
+const MODEL = resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/public/models');
 const FIKS = resolve(dirname(fileURLToPath(import.meta.url)), './__fixtures__');
 
 let yunet: InferenceSession | null = null;

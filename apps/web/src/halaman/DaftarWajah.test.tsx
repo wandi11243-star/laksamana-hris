@@ -22,19 +22,21 @@ vi.mock('../lib/wajah/Kamera', () => ({
   }),
 }));
 
-vi.mock('../lib/wajah/wajah', async (impor) => ({
-  ...((await impor()) as object),
-  muatModel: async () => {},
-  embedDariPiksel: async () => new Array(128).fill(0.2),
-}));
-
-vi.mock('../lib/wajah/arah', () => ({
-  arahDariPiksel: async () => (arahAntre.length > 0 ? arahAntre.shift() : 'lurus'),
-}));
-
-vi.mock('../lib/data', async (impor) => ({
-  ...((await impor()) as object),
-  pemeriksaanCepat: async () => ({ siap: true, revAktif: null, pembaruan: false }),
+vi.mock('../lib/sidik', () => ({
+  GalatSidik: class extends Error {
+    jenis: string;
+    kode: string;
+    constructor(jenis: string, kode: string, pesan: string) {
+      super(pesan);
+      this.jenis = jenis;
+      this.kode = kode;
+    }
+  },
+  mintaSidik: async () => ({
+    descriptor: new Array(128).fill(0.2),
+    arah: arahAntre.length > 0 ? arahAntre.shift() : 'lurus',
+    buktiWajah: 'bukti-x',
+  }),
 }));
 
 function tampil() {
@@ -76,7 +78,9 @@ describe('DaftarWajah', () => {
     expect(badan).toMatchObject({ model: 'sface-2021dec-int8', consent: true });
     expect(badan.descriptors).toHaveLength(3);
     expect(badan.descriptor).toHaveLength(128);
+    expect(badan.buktiWajah).toHaveLength(3);
     expect(typeof badan.foto).toBe('string');
+    expect(screen.queryByRole('link', { name: /siapkan/i })).toBeNull();
   });
 
   it('salah arah diminta ulang tanpa maju', async () => {

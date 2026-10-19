@@ -20,19 +20,8 @@ vi.mock('../lib/wajah/Kamera', () => ({
   }),
 }));
 
-vi.mock('../lib/wajah/wajah', async (impor) => ({
-  ...((await impor()) as object),
-  muatModel: async () => {},
-  embedDariPiksel: async () => new Array(128).fill(0.2),
-}));
-
-vi.mock('../lib/wajah/arah', () => ({
-  arahDariPiksel: async () => 'lurus',
-}));
-
-vi.mock('../lib/data', async (impor) => ({
-  ...((await impor()) as object),
-  pemeriksaanCepat: async () => ({ siap: true, revAktif: null, pembaruan: false }),
+vi.mock('../lib/sidik', () => ({
+  mintaSidik: async () => ({ descriptor: new Array(128).fill(0.2), arah: 'lurus', buktiWajah: 'bukti-x' }),
 }));
 
 const today = {
@@ -92,6 +81,13 @@ describe('LengkapiWajah', () => {
     tampil({ user_id: 'u1', jumlah_descriptor: 3 });
     fireEvent.click(await screen.findByRole('button', { name: /tambah foto/i }));
     expect(await screen.findByText(/wajah lengkap \(3 dari 3 foto\)/i)).toBeTruthy();
+    const panggil = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((c) =>
+      String(c[0]).endsWith('/hris/faces/me/tambah'),
+    );
+    const badan = JSON.parse(String(panggil?.[1]?.body ?? '{}'));
+    expect(badan.descriptor).toHaveLength(128);
+    expect(badan.buktiWajah).toBe('bukti-x');
+    expect(screen.queryByRole('link', { name: /siapkan/i })).toBeNull();
   });
 
   it('404 menampilkan layar tak didukung', async () => {

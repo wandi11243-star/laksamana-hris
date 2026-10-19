@@ -34,7 +34,6 @@ import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
 import { Wajah } from './halaman/kelola/Wajah';
 import { Penjaga } from './halaman/Penjaga';
-import { PenjagaData } from './halaman/PenjagaData';
 import { Siapkan } from './halaman/Siapkan';
 import { PenyediaAuth } from './lib/auth';
 import { queryClient } from './lib/query';
@@ -52,20 +51,18 @@ export function App() {
             <Route path="/masuk" element={<Masuk />} />
             <Route element={<Penjaga />}>
               <Route path="siapkan" element={<Siapkan />} />
-              <Route element={<PenjagaData />}>
-                <Route element={<TataLetakKru />}>
-                  <Route index element={<Beranda />} />
-                  <Route path="absen" element={<Absen />} />
-                  <Route path="daftar-wajah" element={<DaftarWajah />} />
-                  <Route path="lengkapi-wajah" element={<LengkapiWajah />} />
-                  <Route path="riwayat" element={<Riwayat />} />
-                  <Route path="kalender" element={<Kalender />} />
-                  <Route path="pengajuan" element={<Pengajuan />} />
-                  <Route path="skor" element={<Skor />} />
-                  <Route path="tiket" element={<TiketLayar />} />
-                  <Route path="profil" element={<Profil />} />
-                  <Route path="onboarding" element={<Onboarding />} />
-                </Route>
+              <Route element={<TataLetakKru />}>
+                <Route index element={<Beranda />} />
+                <Route path="absen" element={<Absen />} />
+                <Route path="daftar-wajah" element={<DaftarWajah />} />
+                <Route path="lengkapi-wajah" element={<LengkapiWajah />} />
+                <Route path="riwayat" element={<Riwayat />} />
+                <Route path="kalender" element={<Kalender />} />
+                <Route path="pengajuan" element={<Pengajuan />} />
+                <Route path="skor" element={<Skor />} />
+                <Route path="tiket" element={<TiketLayar />} />
+                <Route path="profil" element={<Profil />} />
+                <Route path="onboarding" element={<Onboarding />} />
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
                 <Route index element={<DasborKelola />} />

@@ -4,10 +4,10 @@ import {
   cosineDistance,
   DESCRIPTOR_DIM,
   euclideanDistance,
-} from './matematika';
-import { decodeJpeg, resizeBilinear, toBgrNchw, toRgbNchw } from './piksel';
-import { decodeLevel, nms, YUNET_STRIDES } from './yunet';
-import { ALIGN_TEMPLATE, estimateSimilarity, l2Normalize, svd2, warpCrop } from './sface';
+} from './matematika.js';
+import { decodeJpeg, resizeBilinear, toBgrNchw, toRgbNchw } from './piksel.js';
+import { decodeLevel, nms, YUNET_STRIDES } from './yunet.js';
+import { ALIGN_TEMPLATE, estimateSimilarity, l2Normalize, svd2, warpCrop } from './sface.js';
 
 describe('jarak wajah', () => {
   it('cosine: vektor sama berjarak 0, beda ortogonal berjarak 1', () => {

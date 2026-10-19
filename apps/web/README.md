@@ -26,6 +26,11 @@ Build membaca `VITE_API_BASE_URL` (default `https://dev-api.laksamanamuda.id/api
 
 ## Model wajah
 
+Model dipakai dua sisi dari kode pipeline yang sama (`packages/wajah`):
+HP (on-device, hanya `/dev/kalibrasi`) lewat `onnxruntime-web`, dan
+layanan `apps/wajah` lewat `onnxruntime-node`. Alur kru (absen, daftar)
+menghitung di layanan: HP tidak lagi mengunduh data ini (S8).
+
 | Berkas | Sumber | Lisensi | sha256 |
 |---|---|---|---|
 | `public/models/face_detection_yunet_2026may.onnx` | opencv_zoo (`face_detection_yunet`), commit `68686fc` laksamana-hris | MIT | `ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0` |

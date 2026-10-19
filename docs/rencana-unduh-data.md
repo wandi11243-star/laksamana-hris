@@ -1,5 +1,13 @@
 # Rencana: unduh data aplikasi (model wajah + mesin ORT) — D1–D12
 
+> Catatan S8 (`docs/rencana-wajah-server.md`): alur kru tidak lagi memakai
+> unduhan ini. D1 (layar wajib Siapkan), D2 (gate rute kru), dan D4 (isi
+> layar unduh) digantikan: pengenal wajah dihitung layanan VPS, HP hanya
+> mengunggah foto. Dokumen di bawah berlaku untuk `/dev/kalibrasi` dan
+> sebagai cadangan bila owner kembali ke on-device; bersih-bersih
+> (`lib/data`, `sw-data.js`, `/siapkan`, model di `public/`) di PR
+> terpisah.
+
 Hasil sesi planning 2026-10-17 dengan owner. Lanjutan dari
 [rencana-absensi-lokasi.md](rencana-absensi-lokasi.md). Hanya `laksamana-hris`;
 API tidak berubah.

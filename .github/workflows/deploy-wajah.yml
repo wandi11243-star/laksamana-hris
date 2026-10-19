@@ -1,0 +1,52 @@
+# Build the face service, ship to GHCR, poke Dokploy. The web PWA calls
+# it same-origin at /face/* (Traefik splits the path); no API involved.
+name: deploy-wajah
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/dwipapap/laksamana-hris-wajah
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @laksamana/wajah build
+      - run: pnpm --filter wajah build
+      - run: pnpm --filter wajah test
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/wajah/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/dwipapap/laksamana-hris-wajah:dev
+            ghcr.io/dwipapap/laksamana-hris-wajah:sha-${{ github.sha }}
+      - name: Panggil webhook Dokploy
+        run: |
+          if [ -n "${{ secrets.DOKPLOY_WAJAH_WEBHOOK_URL }}" ]; then
+            curl -fsSL -X POST "${{ secrets.DOKPLOY_WAJAH_WEBHOOK_URL }}"
+          else
+            echo "Webhook Dokploy wajah belum disetel, image sudah di GHCR" >> "$GITHUB_STEP_SUMMARY"
+          fi

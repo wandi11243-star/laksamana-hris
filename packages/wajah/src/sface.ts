@@ -1,4 +1,4 @@
-import type { RgbImage } from './piksel';
+import type { RgbImage } from './piksel.js';
 
 // SFace recognition on ONNX Runtime (opencv_zoo, Apache-2.0).
 //
