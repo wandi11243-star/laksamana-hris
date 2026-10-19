@@ -88,8 +88,7 @@ describe('LembarBawah', () => {
     expect(tutup).not.toHaveBeenCalled();
   });
 
-  it('keluar menunda unmount sampai pengaman bila tanpa animationend', () => {
-    vi.useFakeTimers();
+  it('tutup meng-unmount tanpa animasi ganda (exit milik RAC)', () => {
     const tutup = vi.fn();
     const { rerender } = render(
       <LembarBawah terbuka tutup={tutup} judul="Contoh">
@@ -102,29 +101,8 @@ describe('LembarBawah', () => {
         <p>Isi ringkas</p>
       </LembarBawah>,
     );
-    expect(screen.getByRole('dialog', { name: 'Contoh' })).toBeTruthy();
-    act(() => {
-      vi.advanceTimersByTime(MS_PENGAMAN_LEMBAR);
-    });
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('animationend menutup lebih cepat dari pengaman', () => {
-    vi.useFakeTimers();
-    const tutup = vi.fn();
-    const { rerender } = render(
-      <LembarBawah terbuka tutup={tutup} judul="Contoh">
-        <p>Isi ringkas</p>
-      </LembarBawah>,
-    );
-    rerender(
-      <LembarBawah terbuka={false} tutup={tutup} judul="Contoh">
-        <p>Isi ringkas</p>
-      </LembarBawah>,
-    );
-    const dialog = screen.getByRole('dialog', { name: 'Contoh' });
-    expect(dialog.className).toMatch(/lembar-keluar/);
-    fireEvent(dialog, new Event('animationend', { bubbles: true }));
+    // jsdom tanpa frame CSS: RAC langsung unmount, tanpa kelas keluar
+    // yang menunda dan tanpa entrance yang terputar ulang.
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

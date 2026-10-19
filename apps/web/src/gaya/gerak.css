@@ -374,14 +374,22 @@
   animation: gerak-pudar 150ms ease-out;
 }
 
-/* Sheet exit states (LembarBawah adds these while delaying unmount):
- * --gerak-sedang exit (~70% of the --gerak-layar entrance). */
+/* Sheet exit states (the docked card adds lembar-keluar while delaying
+ * unmount): --gerak-sedang exit (~70% of the --gerak-layar entrance). */
 .lembar-keluar {
   animation: gerak-lembar-turun var(--gerak-sedang) var(--kurva-pergi) forwards;
 }
 
-.lembar-luar-keluar {
+/* Modal sheets: RAC holds the overlay mounted while exiting and sets
+ * data-exiting, which plays the slide-down exactly once before RAC
+ * unmounts. Do NOT toggle these classes from React on close: removing
+ * them restarted the entrance while RAC still held the node. */
+.lembar-luar[data-exiting] {
   animation: gerak-redup-hilang var(--gerak-sedang) ease-out forwards;
+}
+
+.lembar-luar[data-exiting] .lembar {
+  animation: gerak-lembar-turun var(--gerak-sedang) var(--kurva-pergi) forwards;
 }
 
 /* Directional view transitions (html[data-arah-pandangan], set by
@@ -479,7 +487,8 @@ html[data-arah-pandangan='pudar']::view-transition-new(root) {
   }
 
   .lembar-keluar,
-  .lembar-luar-keluar {
+  .lembar-luar[data-exiting],
+  .lembar-luar[data-exiting] .lembar {
     animation-duration: 1ms;
   }
 

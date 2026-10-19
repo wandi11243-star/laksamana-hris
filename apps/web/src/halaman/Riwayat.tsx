@@ -487,7 +487,7 @@ export function Riwayat() {
         </ul>
       )}
 
-      <LembarBawah terbuka={detail !== null} tutup={() => setPilih(null)} judul={detail ? formatHari(detail.tanggal) : 'Detail'}>
+      <LembarBawah terbuka={detail !== null} tutup={() => setPilih(null)} tutupLuar judul={detail ? formatHari(detail.tanggal) : 'Detail'}>
         {detail && (
           <div className="flex flex-col gap-3">
             {detail.kalender && (

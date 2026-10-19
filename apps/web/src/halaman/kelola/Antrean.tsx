@@ -313,7 +313,7 @@ export function Antrean() {
         </>
       )}
 
-      <LembarBawah terbuka={dipilih !== null} tutup={() => { if (!sibuk) setDipilih(null); }} judul="Putuskan absen">
+      <LembarBawah terbuka={dipilih !== null} tutup={() => { if (!sibuk) setDipilih(null); }} tutupLuar judul="Putuskan absen">
         <div className="flex flex-col gap-3">
           {dipilih && (
             <p className="text-sm text-steel">

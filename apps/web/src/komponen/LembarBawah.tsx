@@ -22,6 +22,7 @@ export function LembarBawah({
   tutup,
   judul,
   bisaDitutup = true,
+  tutupLuar = false,
   tinggi = 'isi',
   kontenPenuh,
   children,
@@ -30,6 +31,8 @@ export function LembarBawah({
   tutup: () => void;
   judul: string;
   bisaDitutup?: boolean;
+  /** Klik di luar sheet ikut menutup (default terkunci, mis. alur absensi). */
+  tutupLuar?: boolean;
   tinggi?: 'isi' | 'ringkas-penuh';
   kontenPenuh?: ReactNode;
   children: ReactNode;
@@ -58,10 +61,16 @@ export function LembarBawah({
     if (terbuka) setMode('ringkas');
   }, [terbuka]);
 
-  // Exit keeps the sheet mounted with the closing animation, then unmounts
-  // on animationend. The timeout is the backstop when no frame ever runs
-  // (jsdom, hidden tab, reduced motion without animation events).
+  // Exit keeps the docked card mounted with the closing animation, then
+  // unmounts on animationend. The timeout is the backstop when no frame
+  // ever runs (jsdom, hidden tab, reduced motion without animation events).
+  // Modal sheets skip all of this: RAC holds the overlay mounted while
+  // exiting (data-exiting drives the slide-down in CSS) and unmounts once.
+  // Keeping our own exit classes there too replayed the entrance on close:
+  // removing them at unmount restarted gerak-lembar-naik while RAC still
+  // held the node, so the sheet slid down, up again, then vanished.
   useEffect(() => {
+    if (bisaDitutup) return;
     const lalu = terbukaLalu.current;
     terbukaLalu.current = terbuka;
     if (terbuka) {
@@ -80,9 +89,10 @@ export function LembarBawah({
         keluarRef.current = null;
       }
     };
-  }, [terbuka]);
+  }, [terbuka, bisaDitutup]);
 
   useEffect(() => {
+    if (bisaDitutup) return;
     const panel = panelRef.current;
     if (!menutup || !panel) return;
     const selesai = (e: AnimationEvent) => {
@@ -204,7 +214,7 @@ export function LembarBawah({
     }
   };
 
-  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup ? ' lembar-keluar' : ''}`;
+  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}`;
 
   const kepala = (
     <div
@@ -251,13 +261,13 @@ export function LembarBawah({
 
   return (
     <DialogTrigger
-      isOpen={terbuka || menutup}
+      isOpen={terbuka}
       onOpenChange={(buka) => {
         if (!buka && bisaRef.current) tutupRef.current();
       }}
     >
       <div aria-hidden className="hidden" />
-      <Modal className={`lembar-luar${menutup ? ' lembar-luar-keluar' : ''}`}>
+      <Modal isDismissable={tutupLuar} className="lembar-luar">
         <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
           {kepala}
           {isi}
