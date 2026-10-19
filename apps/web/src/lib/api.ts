@@ -12,11 +12,31 @@ export const klien = createClient({
 export interface Sesi {
   id: string;
   nama: string;
+  email?: string;
+  noHp?: string;
+  no_hp?: string;
+  talentaId?: string;
+}
+
+interface LoginUser {
+  id?: unknown;
+  name?: unknown;
+  nama?: unknown;
+  email?: unknown;
+  noHp?: unknown;
+  no_hp?: unknown;
+  talentaId?: unknown;
+  talenta_id?: unknown;
 }
 
 interface LoginData {
   token: string;
-  user?: { id?: unknown; name?: unknown; nama?: unknown };
+  email?: unknown;
+  noHp?: unknown;
+  no_hp?: unknown;
+  talentaId?: unknown;
+  talenta_id?: unknown;
+  user?: LoginUser;
 }
 
 /** POST /auth/login {login, pin}; stores the Bearer token. Throws ApiError. */
@@ -26,7 +46,18 @@ export async function masuk(login: string, pin: string): Promise<Sesi> {
   localStorage.setItem(TOKEN_KEY, data.token);
   const u = data.user ?? {};
   const nama = String(u.name ?? u.nama ?? login);
-  return { id: String(u.id ?? login), nama };
+  // Backend lama tidak mengirim kontak: fallback '' agar UI tampil '—' tanpa throw.
+  const email = String(u.email ?? data.email ?? '');
+  const noHp = String(u.noHp ?? u.no_hp ?? data.noHp ?? data.no_hp ?? '');
+  const talenta = u.talentaId ?? u.talenta_id ?? data.talentaId ?? data.talenta_id;
+  return {
+    id: String(u.id ?? login),
+    nama,
+    email,
+    noHp,
+    no_hp: noHp,
+    ...(talenta === undefined || talenta === null || talenta === '' ? {} : { talentaId: String(talenta) }),
+  };
 }
 
 export async function keluar(): Promise<void> {

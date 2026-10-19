@@ -10,11 +10,16 @@ interface Auth {
 const Konteks = createContext<Auth | null>(null);
 
 const NAMA_KEY = 'hris_nama';
+const EMAIL_KEY = 'hris_email';
+const NOHP_KEY = 'hris_nohp';
 
 function sesiAwal(): Sesi | null {
   const token = localStorage.getItem('hris_token');
   const nama = localStorage.getItem(NAMA_KEY);
-  return token && nama ? { id: nama, nama } : null;
+  if (!token || !nama) return null;
+  const email = localStorage.getItem(EMAIL_KEY) ?? '';
+  const noHp = localStorage.getItem(NOHP_KEY) ?? '';
+  return { id: nama, nama, email, noHp, no_hp: noHp };
 }
 
 export function PenyediaAuth({ children }: { children: React.ReactNode }) {
@@ -23,12 +28,16 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
   const masuk = useCallback(async (login: string, pin: string) => {
     const s = await apiMasuk(login.trim(), pin);
     localStorage.setItem(NAMA_KEY, s.nama);
+    localStorage.setItem(EMAIL_KEY, s.email ?? '');
+    localStorage.setItem(NOHP_KEY, s.noHp ?? s.no_hp ?? '');
     setSesi(s);
   }, []);
 
   const keluar = useCallback(async () => {
     await apiKeluar();
     localStorage.removeItem(NAMA_KEY);
+    localStorage.removeItem(EMAIL_KEY);
+    localStorage.removeItem(NOHP_KEY);
     setSesi(null);
   }, []);
 
