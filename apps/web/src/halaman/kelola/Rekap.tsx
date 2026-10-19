@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { humanCuriga, type HrisSettings, type PunchesResponse } from '@laksamana/api';
 import { klien } from '../../lib/api';
+import { PilihPengguna } from '../../komponen/PilihPengguna';
 
 function keMenit(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
@@ -106,10 +107,7 @@ export function Rekap() {
             className="input-teks"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-          ID user (opsional)
-          <input value={user} onChange={(e) => setUser(e.target.value)} className="input-teks" />
-        </label>
+        <PilihPengguna nilai={user} ubah={setUser} label="Orang" semuaLabel="Semua kru" />
       </div>
       <button type="button" onClick={() => void tarik()} disabled={jalan} className="btn btn-primer max-w-md disabled:opacity-60">
         {jalan ? 'Menarik…' : 'Tarik rekap'}

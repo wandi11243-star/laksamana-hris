@@ -1,13 +1,8 @@
 import { useState } from 'react';
 import {
-  CalendarBlank,
-  ChartBar,
-  Compass,
   Clock,
-  FileText,
   Fingerprint,
   ListBullets,
-  Ticket,
   User,
 } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type TodayResponse } from '@laksamana/api';
@@ -57,14 +52,11 @@ export function Beranda() {
   const t = q.data;
   // Every tile below points at a shipped crew route (R-24); the last tile
   // offers face enrollment only while it is still missing.
+  // Only mature crew features are tiled for now (absensi first); the
+  // hidden routes still resolve directly for testing.
   const menu = [
     { ke: '/absen', label: 'Absen', Ikon: Clock },
     { ke: '/riwayat', label: 'Riwayat', Ikon: ListBullets },
-    { ke: '/pengajuan', label: 'Pengajuan', Ikon: FileText },
-    { ke: '/kalender', label: 'Kalender', Ikon: CalendarBlank },
-    { ke: '/skor', label: 'Skor', Ikon: ChartBar },
-    { ke: '/tiket', label: 'Tiket', Ikon: Ticket },
-    { ke: '/onboarding', label: 'Onboarding', Ikon: Compass },
     t.wajahTerdaftar
       ? { ke: '/profil', label: 'Akun Saya', Ikon: User }
       : { ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint },
@@ -128,7 +120,7 @@ export function Beranda() {
         </section>
       )}
 
-      <nav aria-label="Menu kru" className="grid grid-cols-4 gap-2">
+      <nav aria-label="Menu kru" className="grid grid-cols-3 gap-2">
         {menu.map((m, i) => (
           <TautanLayar
             key={m.ke + m.label}

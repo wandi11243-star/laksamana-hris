@@ -3,6 +3,7 @@ import { pesanError, type Pelanggaran } from '@laksamana/api';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { PilihPengguna } from '../../komponen/PilihPengguna';
 
 function bulanIni(): string {
   const k = new Date();
@@ -23,15 +24,15 @@ export function Disiplin() {
   const [sibuk, setSibuk] = useState(false);
 
   const simpan = async () => {
-    if (user.trim() === '' || tanggal === '') {
-      setSalah('Isi id user dan tanggal.');
+    if (user === '' || tanggal === '') {
+      setSalah('Pilih orang dan tanggal.');
       return;
     }
     setSibuk(true);
     setSalah('');
     try {
       await klien.post('/hris/pelanggaran', {
-        user: user.trim(), tanggal, tingkat, keterangan: keterangan.trim(),
+        user, tanggal, tingkat, keterangan: keterangan.trim(),
       });
       setUser('');
       setTanggal('');
@@ -65,10 +66,7 @@ export function Disiplin() {
       <section aria-label="Catat pelanggaran" className="kartu">
         <h2 className="text-lg font-medium tracking-tight text-ink">Catat pelanggaran</h2>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            ID user
-            <input value={user} onChange={(e) => setUser(e.target.value)} placeholder="u-dwipa" className="input-teks" />
-          </label>
+          <PilihPengguna nilai={user} ubah={setUser} label="Orang" />
           <label className="flex flex-col gap-1 text-sm font-medium text-ink">
             Tanggal
             <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="input-teks" />

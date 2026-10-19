@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { pesanError } from '@laksamana/api';
 import { ApiError, klien } from '../../lib/api';
 import { Pilih } from '../../komponen/Pilih';
+import { PilihPengguna } from '../../komponen/PilihPengguna';
 
 const ASPEK_AWAL = ['Kerja sama', 'Inisiatif', 'Disiplin', 'Kualitas'];
 
@@ -18,8 +19,8 @@ export function Penilaian() {
   const [sibuk, setSibuk] = useState(false);
 
   const kirim = async () => {
-    if (user.trim() === '') {
-      setSalah('Isi id user yang dinilai.');
+    if (user === '') {
+      setSalah('Pilih orang yang dinilai.');
       return;
     }
     const aspek: Record<string, number> = {};
@@ -41,7 +42,7 @@ export function Penilaian() {
     setSalah('');
     setOk('');
     try {
-      await klien.post('/hris/penilaian', { user: user.trim(), bulan, aspek });
+      await klien.post('/hris/penilaian', { user, bulan, aspek });
       setOk('Penilaian tersimpan.');
     } catch (e) {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan penilaian.');
@@ -54,10 +55,7 @@ export function Penilaian() {
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Penilaian atasan</h1>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-          ID user
-          <input value={user} onChange={(e) => setUser(e.target.value)} className="input-teks" />
-        </label>
+        <PilihPengguna nilai={user} ubah={setUser} label="Orang yang dinilai" />
         <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           Bulan
           <input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} className="input-teks" />

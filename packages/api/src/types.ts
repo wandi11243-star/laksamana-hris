@@ -336,6 +336,7 @@ export interface SkorKomponen {
 
 export interface PeopleScore {
   user_id: string;
+  nama: string;
   bulan: string;
   formula_versi: number;
   komponen: Record<string, SkorKomponen>;
@@ -502,6 +503,24 @@ export interface SkorFormula {
   berlaku_dari: string | null;
   komponen: Record<string, number>;
   berubah?: number;
+}
+
+// GET /hris/pengguna: roster id + name + division for HR pickers.
+export interface PenggunaItem {
+  id: string;
+  nama: string;
+  divisi: string;
+}
+
+export interface PenggunaResponse {
+  pengguna: PenggunaItem[];
+}
+
+// GET /hris/skor answers one object per month, never a bare list.
+export interface SkorListResponse {
+  bulan: string;
+  formula: SkorFormula;
+  skor: PeopleScore[];
 }
 
 export interface TemplateLangkah {
