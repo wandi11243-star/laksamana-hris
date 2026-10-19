@@ -10,6 +10,7 @@ import { PenyediaAuth } from '../lib/auth';
 // stop the stream (capture runs after submit, on step 2).
 const { aktifTerekam } = vi.hoisted(() => ({ aktifTerekam: [] as boolean[] }));
 const { gpsCalls } = vi.hoisted(() => ({ gpsCalls: [] as string[] }));
+const { sidikAntre } = vi.hoisted(() => ({ sidikAntre: [] as Array<Record<string, unknown> | Error> }));
 
 vi.mock('../lib/wajah/Kamera', () => ({
   Kamera: (p: { videoRef?: { current: HTMLVideoElement | null }; aktif?: boolean; onSiap?: (siap: boolean) => void }) => {
@@ -30,15 +31,28 @@ vi.mock('../komponen/Peta', () => ({
   Peta: () => <div data-testid="peta" />,
 }));
 
-vi.mock('../lib/wajah/wajah', async (impor) => ({
-  ...((await impor()) as object),
-  muatModel: async () => {},
-  embedDariPiksel: async () => new Array(128).fill(0.1),
-}));
-
-vi.mock('../lib/data', async (impor) => ({
-  ...((await impor()) as object),
-  pemeriksaanCepat: async () => ({ siap: true, revAktif: null, pembaruan: false }),
+vi.mock('../lib/sidik', () => ({
+  GalatSidik: class GalatSidik extends Error {
+    jenis: string;
+    kode: string;
+    constructor(jenis: string, kode: string, pesan: string) {
+      super(pesan);
+      this.name = 'GalatSidik';
+      this.jenis = jenis;
+      this.kode = kode;
+    }
+  },
+  mintaSidik: async () => {
+    const berikut = sidikAntre.shift();
+    if (berikut instanceof Error) throw berikut;
+    return (
+      (berikut as { descriptor: number[]; arah: string; buktiWajah: string } | undefined) ?? {
+        descriptor: new Array(128).fill(0.1),
+        arah: 'lurus',
+        buktiWajah: 'bukti-x',
+      }
+    );
+  },
 }));
 
 const punchValid = {
@@ -153,6 +167,7 @@ describe('Absen', () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    sidikAntre.length = 0;
   });
 
   it('langkah 1 lokasi lalu langkah 2 kirim MASUK tercatat', async () => {
@@ -169,6 +184,43 @@ describe('Absen', () => {
     const badan = JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'));
     expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, akurasi: 10, model: 'sface-2021dec-int8' });
     expect(badan.descriptor).toHaveLength(128);
+    expect(badan.buktiWajah).toBe('bukti-x');
+    expect(typeof badan.foto).toBe('string');
+  });
+
+  it('rute kru tidak mengarah ke /siapkan', async () => {
+    pasangMock();
+    tampil();
+    await keLangkahWajah();
+    expect(screen.queryByRole('link', { name: /buka siapkan aplikasi/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+  });
+
+  it('layanan mati: pesan persis, alasan wajib, kirim tanpa descriptor', async () => {
+    pasangMock();
+    const { GalatSidik } = await import('../lib/sidik');
+    sidikAntre.push(new GalatSidik('layanan_mati', 'layanan_mati', 'mati'));
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(
+      await screen.findByText('Pengenal wajah sedang tidak bisa dihubungi. Absen tetap bisa diajukan dengan alasan.'),
+    ).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    fireEvent.click(await screen.findByRole('button', { name: /kirim ulang/i }));
+    expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'lampu mati' } });
+    fireEvent.click(screen.getByRole('button', { name: /kirim ulang/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    const panggil = panggilPunches();
+    expect(panggil).toHaveLength(1);
+    const badan = JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'));
+    expect(badan.descriptor).toBeUndefined();
+    expect(badan.model).toBeUndefined();
+    expect(badan.buktiWajah).toBeUndefined();
+    expect(badan.alasan).toBe('lampu mati');
     expect(typeof badan.foto).toBe('string');
   });
 

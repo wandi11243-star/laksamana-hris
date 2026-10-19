@@ -6,6 +6,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 // API origin is baked at build time (hosting decision, ADR-0010).
 const apiBase = process.env.VITE_API_BASE_URL ?? 'https://dev-api.laksamanamuda.id/api/v1';
 
+// Face-service origin: same-origin /face/v1 in production (Traefik routes
+// the path to the service container, S9), overridable for local dev.
+const faceBase = process.env.VITE_FACE_BASE_URL ?? '/face/v1';
+
 // The app shell below never contains /ort/* or /models/*: those files are
 // downloaded by the app itself into versioned hris-data-r* caches
 // (lib/data, D3) and served by public/sw-data.js. data-manifest.json is
@@ -55,6 +59,13 @@ export default defineConfig({
   ],
   define: {
     __API_BASE_URL__: JSON.stringify(apiBase),
+    __FACE_BASE_URL__: JSON.stringify(faceBase),
+  },
+  server: {
+    // Local dev: the face service runs on 8080 (apps/wajah).
+    proxy: {
+      '/face': { target: 'http://127.0.0.1:8080', changeOrigin: false },
+    },
   },
   test: {
     environment: 'jsdom',

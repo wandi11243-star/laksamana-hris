@@ -7,7 +7,6 @@ import {
 } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type TodayResponse } from '@laksamana/api';
 import { klien } from '../lib/api';
-import { useDataAplikasi } from '../lib/data';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -30,7 +29,6 @@ let sudahSusul = false;
 
 export function Beranda() {
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
-  const data = useDataAplikasi();
   const [susul] = useState(() => {
     if (sudahSusul) return false;
     sudahSusul = true;
@@ -106,16 +104,6 @@ export function Beranda() {
           <p className="mt-1 text-sm text-steel">Tambah 1 foto lagi agar absen tetap cocok saat rambut berubah.</p>
           <TautanLayar ke="/lengkapi-wajah" className="btn btn-primer mt-3 w-full">
             Tambah foto
-          </TautanLayar>
-        </section>
-      )}
-
-      {data.pembaruan && (
-        <section aria-label="Pembaruan data" className="kartu">
-          <p className="font-medium text-ink">Pembaruan data tersedia.</p>
-          <p className="mt-1 text-sm text-steel">Data lama tetap bisa dipakai.</p>
-          <TautanLayar ke="/siapkan" className="btn btn-sekunder mt-3 w-full">
-            Buka Siapkan aplikasi
           </TautanLayar>
         </section>
       )}

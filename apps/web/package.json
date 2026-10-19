@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@laksamana/api": "workspace:*",
+    "@laksamana/wajah": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-query": "5.104.1",
     "@tanstack/react-table": "9.2.4",
@@ -39,7 +40,6 @@
     "eslint": "10.12.0",
     "globals": "17.13.0",
     "jsdom": "30.1.1",
-    "onnxruntime-node": "1.30.0",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.0",

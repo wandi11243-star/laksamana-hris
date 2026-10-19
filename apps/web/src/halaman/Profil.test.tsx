@@ -1,36 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Profil } from './Profil';
 import { PenyediaAuth } from '../lib/auth';
-import type { DataAplikasi } from '../lib/data';
-
-const keadaan = vi.hoisted(() => ({ data: {} as DataAplikasi }));
-
-vi.mock('../lib/data', async (impor) => ({
-  ...((await impor()) as object),
-  useDataAplikasi: () => keadaan.data,
-}));
-
-function dataDasar(isi: Partial<DataAplikasi>): DataAplikasi {
-  return {
-    status: 'siap',
-    manifes: null,
-    rev: 'r1',
-    revAktif: 'r1',
-    pembaruan: false,
-    totalByte: 24_390_949,
-    selesaiByte: 24_390_949,
-    urlAktif: '',
-    selesaiBerkas: [],
-    galat: '',
-    jenisGalat: null,
-    peringatanRuang: '',
-    unduh: async () => {},
-    periksaUlang: async () => {},
-    ...isi,
-  };
-}
 
 function tampil() {
   localStorage.setItem('hris_token', 't');
@@ -50,18 +22,11 @@ describe('Profil', () => {
     localStorage.clear();
   });
 
-  it('menampilkan ukuran dari manifes dan tombol periksa', async () => {
-    const periksaUlang = vi.fn(async () => {});
-    keadaan.data = dataDasar({ periksaUlang });
+  it('tanpa baris data aplikasi: hanya sesi dan tombol keluar', () => {
     tampil();
-    await waitFor(() => expect(screen.getByText(/data aplikasi: siap · 24,4 mb/i)).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: /periksa & unduh ulang/i }));
-    expect(periksaUlang).toHaveBeenCalledTimes(1);
-  });
-
-  it('tanpa tombol hapus', () => {
-    keadaan.data = dataDasar({});
-    tampil();
-    expect(screen.queryByRole('button', { name: /hapus/i })).toBeNull();
+    expect(screen.getByRole('heading', { name: /profil/i })).toBeTruthy();
+    expect(screen.queryByText(/data aplikasi/i)).toBeNull();
+    expect(screen.queryByRole('link', { name: /siapkan/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /keluar/i })).toBeTruthy();
   });
 });

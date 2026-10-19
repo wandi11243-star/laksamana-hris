@@ -124,6 +124,8 @@ export interface PunchRequest {
   // Base64 JPEG (EXIF/GPS stripped on device), <= 5MB.
   foto: string;
   alasan?: string;
+  // Signed face proof (S3); a valid proof replaces the client descriptor.
+  buktiWajah?: string;
 }
 
 /** POST /hris/punches answers {duplikat, punch, wajahTerdaftar}. */
