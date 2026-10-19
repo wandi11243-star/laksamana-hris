@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getCoreRowModel,
   legacyCreateColumnHelper,
@@ -25,13 +25,13 @@ function teksWajah(item: QueueItem): string {
   return `Wajah: ${item.wajah_ok ? 'cocok' : 'tidak cocok'} (${item.skor_wajah.toFixed(4)})`;
 }
 
-// "1 j 20 m" for 80, "8 j" for 480, "20 m" for 20.
+// "1 j 20 mnt" for 80, "8 j" for 480, "20 mnt" for 20.
 function formatKurang(menit: number): string {
   const m = Math.max(0, Math.round(menit));
-  if (m < 60) return `${m} m`;
+  if (m < 60) return `${m} mnt`;
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return r === 0 ? `${h} j` : `${h} j ${r} m`;
+  return r === 0 ? `${h} j` : `${h} j ${r} mnt`;
 }
 
 /** Lateness, early leave, and suspicion flags: text first, never color-only. */
@@ -115,11 +115,21 @@ export function Antrean() {
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [tersimpan, setTersimpan] = useState('');
+  const tersimpanTimer = useRef<number | null>(null);
   const [foto, setFoto] = useState<{ url: string; nama: string } | null>(null);
   const perluPeta = (dipilih?.alasan_antrean ?? []).includes('LUAR_AREA');
   const lokasi = useQueryAman(['kelola-lokasi'], () => klien.get<LokasiAbsen[]>('/hris/locations'), {
     enabled: perluPeta,
   });
+
+  // The saved banner clears itself; the timer dies with the screen.
+  useEffect(
+    () => () => {
+      if (tersimpanTimer.current !== null) window.clearTimeout(tersimpanTimer.current);
+    },
+    [],
+  );
 
   const baris = useMemo(() => {
     const q = cari.trim().toLowerCase();
@@ -180,6 +190,7 @@ export function Antrean() {
     }
     setSibuk(true);
     setSalah('');
+    setTersimpan('');
     try {
       await klien.post(`/hris/punches/${dipilih.id}/decision`, {
         status,
@@ -187,6 +198,9 @@ export function Antrean() {
         berubah: dipilih.berubah,
       });
       setDipilih(null);
+      setTersimpan(`${dipilih.nama} · ${dipilih.tanggal_kerja} ${dipilih.jam} ${status === 'VALID' ? 'disetujui' : 'ditolak'}.`);
+      if (tersimpanTimer.current !== null) window.clearTimeout(tersimpanTimer.current);
+      tersimpanTimer.current = window.setTimeout(() => setTersimpan(''), 5000);
       void daftar.refetch();
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
@@ -241,6 +255,7 @@ export function Antrean() {
       </div>
 
       {salah !== '' && !dipilih && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {tersimpan !== '' && <p role="status" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">{tersimpan}</p>}
 
       {daftar.isPending || daftar.isError ? (
         <StatusAsync
@@ -298,7 +313,7 @@ export function Antrean() {
         </>
       )}
 
-      <LembarBawah terbuka={dipilih !== null} tutup={() => setDipilih(null)} judul="Putuskan absen">
+      <LembarBawah terbuka={dipilih !== null} tutup={() => { if (!sibuk) setDipilih(null); }} judul="Putuskan absen">
         <div className="flex flex-col gap-3">
           {dipilih && (
             <p className="text-sm text-steel">
@@ -324,25 +339,28 @@ export function Antrean() {
             <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} className="input-teks" />
           </label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {sibuk && <p role="status" className="memuat-pudar text-sm text-steel">Menyimpan keputusan…</p>}
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => void putuskan('VALID')}
               disabled={sibuk}
-              className="btn btn-primer flex-1 disabled:opacity-60"
+              className="btn btn-primer flex-1 gap-2 disabled:opacity-60"
             >
-              Setujui
+              {sibuk && <span aria-hidden className="spinner" />}
+              {sibuk ? 'Menyimpan…' : 'Setujui'}
             </button>
             <button
               type="button"
               onClick={() => void putuskan('DITOLAK')}
               disabled={sibuk}
-              className="btn btn-sekunder flex-1 disabled:opacity-60"
+              className="btn btn-sekunder flex-1 gap-2 disabled:opacity-60"
             >
-              Tolak
+              {sibuk && <span aria-hidden className="spinner" />}
+              {sibuk ? 'Menyimpan…' : 'Tolak'}
             </button>
           </div>
-          <button type="button" onClick={() => setDipilih(null)} className="btn btn-sekunder w-full">
+          <button type="button" onClick={() => setDipilih(null)} disabled={sibuk} className="btn btn-sekunder w-full disabled:opacity-60">
             Batal
           </button>
         </div>
