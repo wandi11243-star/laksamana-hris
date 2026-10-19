@@ -27,8 +27,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       manifest: {
-        name: 'HRIS Laksamana Muda',
-        short_name: 'HRIS',
+        name: 'Laksamana HRIS',
+        short_name: 'Laksamana',
         description: 'Absen, pengajuan, dan skor kru Laksamana Muda.',
         lang: 'id',
         start_url: '/',

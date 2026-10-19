@@ -41,7 +41,7 @@ export function Masuk() {
           LM
         </span>
         <div>
-          <h1 className="text-[22px] font-medium tracking-tight text-ink">HRIS Laksamana Muda</h1>
+          <h1 className="text-[22px] font-medium tracking-tight text-ink">Laksamana HRIS</h1>
           <p className="text-sm text-steel">Masuk dengan nama dan PIN.</p>
         </div>
       </div>

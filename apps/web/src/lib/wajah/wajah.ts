@@ -85,7 +85,7 @@ async function muatOrt(): Promise<Ort> {
     try {
       ort = await import('onnxruntime-web/wasm');
     } catch {
-      throw new GalatMuatModel('Mesin pengenal wajah gagal dimuat. Buka layar Siapkan aplikasi untuk mengunduh datanya.');
+      throw new GalatMuatModel('Mesin pengenal wajah gagal dimuat. Buka layar Unduh data untuk mengunduh datanya.');
     }
     ort.env.wasm.numThreads = 1;
     ort.env.logLevel = 'error';
@@ -121,7 +121,7 @@ async function sesiYunet(): Promise<InferenceSession> {
           : await o.InferenceSession.create(YUNET_URL, { executionProviders: ['wasm'] });
       }
     } catch {
-      throw new GalatMuatModel('Model deteksi wajah gagal dimuat. Buka layar Siapkan aplikasi untuk mengunduh datanya.');
+      throw new GalatMuatModel('Model deteksi wajah gagal dimuat. Buka layar Unduh data untuk mengunduh datanya.');
     }
   }
   return yunet;
@@ -141,7 +141,7 @@ async function sesiSface(): Promise<InferenceSession> {
           : await o.InferenceSession.create(SFACE_URL, { executionProviders: ['wasm'] });
       }
     } catch {
-      throw new GalatMuatModel('Model pengenal wajah gagal dimuat. Buka layar Siapkan aplikasi untuk mengunduh datanya.');
+      throw new GalatMuatModel('Model pengenal wajah gagal dimuat. Buka layar Unduh data untuk mengunduh datanya.');
     }
   }
   return sface;
