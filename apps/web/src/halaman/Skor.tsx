@@ -1,4 +1,4 @@
-import { pesanError, type KpiDivisi, type PeopleScore } from '@laksamana/api';
+import { pesanError, type KpiDivisi, type PeopleScore, type SkorListResponse } from '@laksamana/api';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -11,7 +11,7 @@ function bulanLalu(): string {
 
 export function Skor() {
   const bulan = bulanLalu();
-  const skor = useQueryAman(['skor', bulan], () => klien.get<PeopleScore[]>(`/hris/skor?bulan=${bulan}`));
+  const skor = useQueryAman(['skor', bulan], () => klien.get<SkorListResponse>(`/hris/skor?bulan=${bulan}`));
   const kpi = useQueryAman(['kpi', bulan], () => klien.get<KpiDivisi>(`/hris/kpi?bulan=${bulan}`));
 
   if (skor.isPending || skor.isError) {
@@ -29,8 +29,9 @@ export function Skor() {
     );
   }
 
-  const saya = skor.data.find((s) => s.diranking) ?? null;
-  const belumRank = skor.data.length > 0 && !saya;
+  const daftarSkor: PeopleScore[] = Array.isArray(skor.data) ? skor.data : (skor.data?.skor ?? []);
+  const saya = daftarSkor.find((s) => s.diranking) ?? null;
+  const belumRank = daftarSkor.length > 0 && !saya;
 
   return (
     <div className="flex flex-col gap-4">

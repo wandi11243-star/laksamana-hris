@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { pesanError, type PeopleScore, type SkorFormula } from '@laksamana/api';
+import { pesanError, type PeopleScore, type SkorFormula, type SkorListResponse } from '@laksamana/api';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -13,13 +13,18 @@ function bulanBerjalan(): string {
 // formula. Locked months are immutable server-side.
 export function SkorKelola() {
   const [bulan, setBulan] = useState(bulanBerjalan());
-  const daftar = useQueryAman(['kelola-skor', bulan], () => klien.get<PeopleScore[]>(`/hris/skor?bulan=${bulan}`));
+  const daftar = useQueryAman(['kelola-skor', bulan], () => klien.get<SkorListResponse>(`/hris/skor?bulan=${bulan}`));
   const formula = useQueryAman(['kelola-formula'], () => klien.get<SkorFormula>('/hris/skor/formula'));
   const [bobot, setBobot] = useState<Record<string, string>>({});
   const [berlaku, setBerlaku] = useState('');
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [hitungJalan, setHitungJalan] = useState(false);
+
+  // The list endpoint answers one object per month, never a bare list;
+  // the array check keeps very old servers rendering instead of crashing.
+  const daftarSkor: PeopleScore[] = Array.isArray(daftar.data) ? daftar.data : (daftar.data?.skor ?? []);
 
   const simpanFormula = async () => {
     if (berlaku === '') {
@@ -44,6 +49,21 @@ export function SkorKelola() {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan formula.');
     } finally {
       setSibuk(false);
+    }
+  };
+
+  const hitung = async () => {
+    setHitungJalan(true);
+    setSalah('');
+    setOk('');
+    try {
+      await klien.post('/hris/skor/hitung', { bulan });
+      setOk(`Skor ${bulan} dihitung.`);
+      void daftar.refetch();
+    } catch (e) {
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menghitung skor.');
+    } finally {
+      setHitungJalan(false);
     }
   };
 
@@ -78,14 +98,14 @@ export function SkorKelola() {
           cobaLagi={() => daftar.refetch()}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
-      ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada skor bulan ini.</p>
+      ) : daftarSkor.length === 0 ? (
+        <p role="status" className="kartu text-sm text-steel">Belum ada skor bulan ini. Hitung dulu lewat tombol di bawah.</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {(daftar.data ?? []).map((s) => (
+          {daftarSkor.map((s) => (
             <li key={s.user_id} className="kartu">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-ink">{s.user_id}: {s.skor}</p>
+                <p className="text-sm font-semibold text-ink">{s.nama || s.user_id}: {s.skor}</p>
                 <span className="text-xs text-steel">{s.diranking ? `lengkap ${s.kelengkapan}%` : 'tak diranking'}{s.terkunci ? ' · terkunci' : ''}</span>
               </div>
               <p className="mt-1 text-xs text-steel">
@@ -96,9 +116,15 @@ export function SkorKelola() {
         </ul>
       )}
 
-      <button type="button" onClick={() => void kunci()} className="btn btn-sekunder w-full text-coral-dark">
-        Kunci bulan {bulan} permanen
-      </button>
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={() => void hitung()} disabled={hitungJalan} className="btn btn-primer w-full gap-2 disabled:opacity-60">
+          {hitungJalan && <span aria-hidden className="spinner" />}
+          {hitungJalan ? 'Menghitung…' : `Hitung skor ${bulan}`}
+        </button>
+        <button type="button" onClick={() => void kunci()} className="btn btn-sekunder w-full text-coral-dark">
+          Kunci bulan {bulan} permanen
+        </button>
+      </div>
 
       <section aria-label="Formula" className="kartu">
         <h2 className="text-lg font-medium tracking-tight text-ink">Formula (versi {formula.data?.versi ?? '…'})</h2>
