@@ -30,6 +30,8 @@ import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
 import { Karyawan } from './halaman/kelola/Karyawan';
+import { Divisi } from './halaman/kelola/Divisi';
+import { Jabatan } from './halaman/kelola/Jabatan';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
@@ -87,8 +89,8 @@ export function App() {
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<Karyawan />} />
                 <Route path="struktur" element={<SegeraHadir judul="Struktur Organisasi" />} />
-                <Route path="divisi" element={<SegeraHadir judul="Divisi" />} />
-                <Route path="jabatan" element={<SegeraHadir judul="Jabatan" />} />
+                <Route path="divisi" element={<Divisi />} />
+                <Route path="jabatan" element={<Jabatan />} />
                 <Route path="roster" element={<SegeraHadir judul="Roster" />} />
                 <Route path="shift" element={<SegeraHadir judul="Shift" />} />
               </Route>

@@ -356,6 +356,8 @@ export function Karyawan() {
   };
 
   const galatTulis = (e: unknown, baku: string, aksi409: () => void) => {
+    // masih_punya_bawahan carries the handover list; version conflicts ask
+    // for a reload; other 409s already explain their blocker.
     if (e instanceof ApiError && (e.status === 409 || e.code === 'conflict')) {
       const det = (e.details ?? {}) as { bawahan?: Array<{ user_id: string; nama: string }> };
       if (Array.isArray(det.bawahan) && det.bawahan.length > 0) {
@@ -363,9 +365,11 @@ export function Karyawan() {
         setSalah(e.message);
         return;
       }
-      setSalah(`${e.message} Muat ulang lalu coba lagi.`);
-      aksi409();
-      return;
+      if (e.code === 'conflict') {
+        setSalah(`${e.message} Muat ulang lalu coba lagi.`);
+        aksi409();
+        return;
+      }
     }
     setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : baku);
   };
