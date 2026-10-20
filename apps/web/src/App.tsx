@@ -3,7 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
 import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda } from './halaman/Beranda';
-import { SegeraHadir, TidakKetemu } from './halaman/SegeraHadir';
+import { TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
 import { DaftarWajah } from './halaman/DaftarWajah';
 import { LengkapiWajah } from './halaman/LengkapiWajah';
@@ -34,6 +34,7 @@ import { Divisi } from './halaman/kelola/Divisi';
 import { Jabatan } from './halaman/kelola/Jabatan';
 import { Struktur } from './halaman/kelola/Struktur';
 import { Shift } from './halaman/kelola/Shift';
+import { Roster } from './halaman/kelola/Roster';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
@@ -94,7 +95,7 @@ export function App() {
                 <Route path="struktur" element={<Struktur />} />
                 <Route path="divisi" element={<Divisi />} />
                 <Route path="jabatan" element={<Jabatan />} />
-                <Route path="roster" element={<SegeraHadir judul="Roster" />} />
+                <Route path="roster" element={<Roster />} />
                 <Route path="shift" element={<Shift />} />
               </Route>
               <Route path="dev/kalibrasi" element={<Kalibrasi />} />
