@@ -537,3 +537,212 @@ export interface OnboardingTemplate {
   langkah: TemplateLangkah[];
   program_akademi_id: string | null;
 }
+
+// ADR-0012 (E + J): karyawan, org chart, divisi, jabatan, shift, roster.
+// Field names mirror the backend shapes exactly:
+// HrisKaryawanService::shape/detail, HrisDivisiService::shape,
+// HrisJabatanService::shape/shapeLevel, HrisShiftService::shape,
+// HrisRosterService::bulan/rekap/aturan/jadwalSaya.
+
+export type StatusKerja = 'PROBATION' | 'KONTRAK' | 'TETAP' | 'MAGANG';
+export type AlasanKeluar = 'RESIGN' | 'KONTRAK_HABIS' | 'PHK' | 'LAINNYA';
+
+export interface KaryawanDivisiRingkas {
+  id: number;
+  kode: string;
+  nama: string;
+  jenis: string;
+}
+
+export interface KaryawanJabatanRingkas {
+  id: number;
+  nama: string;
+  level: string | null;
+  level_urutan: number;
+}
+
+export interface KaryawanAtasanRingkas {
+  user_id: string;
+  nama: string;
+  otomatis: boolean;
+}
+
+export interface Karyawan {
+  user_id: string;
+  nama: string;
+  aktif: boolean;
+  tim: string;
+  divisi: KaryawanDivisiRingkas | null;
+  divisi_impor: string | null;
+  jabatan: KaryawanJabatanRingkas | null;
+  jabatan_impor: string | null;
+  atasan_user_id: string | null;
+  shift_bawaan: string | null;
+  atasan: KaryawanAtasanRingkas | null;
+  status_kerja: StatusKerja | string;
+  tanggal_gabung: string | null;
+  akhir_percobaan: string | null;
+  akhir_kontrak: string | null;
+  tanggal_keluar: string | null;
+  alasan_keluar: AlasanKeluar | string | null;
+  catatan_keluar: string | null;
+  berubah: number;
+  // Personal data: Pengelola only, absent for Kepala Divisi reads.
+  nik?: string | null;
+  jenis_kelamin?: string | null;
+  tanggal_lahir?: string | null;
+  alamat?: string | null;
+  kontak_darurat_nama?: string | null;
+  kontak_darurat_hp?: string | null;
+  no_hp?: string;
+  email?: string;
+}
+
+export interface RiwayatKaryawan {
+  kolom: string;
+  dari: string | null;
+  ke: string | null;
+  berlaku_dari: string;
+  catatan: string | null;
+  oleh: string;
+}
+
+export interface KaryawanDetail extends Karyawan {
+  bawahan: Array<{ user_id: string; nama: string }>;
+  riwayat: RiwayatKaryawan[];
+}
+
+export interface CalonKaryawan {
+  user_id: string;
+  nama: string;
+  tim: string;
+}
+
+export interface NodeStruktur {
+  user_id: string;
+  nama: string;
+  jabatan: string | null;
+  level_urutan: number;
+  divisi_id: number | null;
+  divisi: string | null;
+  atasan_user_id: string | null;
+  atasan_otomatis: boolean;
+}
+
+export interface KepalaDivisi {
+  user_id: string;
+  nama: string;
+}
+
+export interface Divisi {
+  id: number;
+  kode: string;
+  nama: string;
+  jenis: string;
+  urutan: number;
+  aktif: boolean;
+  anggota: number;
+  kepala: KepalaDivisi[];
+  berubah: number;
+}
+
+export interface LevelJabatan {
+  id: number;
+  nama: string;
+  urutan: number;
+  aktif: boolean;
+  berubah: number;
+}
+
+export interface Jabatan {
+  id: number;
+  nama: string;
+  level_id: number | null;
+  level: string | null;
+  level_urutan: number;
+  divisi_id: number | null;
+  urutan: number;
+  aktif: boolean;
+  dipakai: number;
+  berubah: number;
+}
+
+export interface JabatanResponse {
+  level: LevelJabatan[];
+  jabatan: Jabatan[];
+}
+
+export interface BlokShift {
+  mulai: string;
+  selesai: string;
+}
+
+export interface Shift {
+  kode: string;
+  nama: string;
+  warna: string;
+  mulai: string;
+  selesai: string;
+  blok: BlokShift[];
+  libur: boolean;
+  divisi: string[];
+  aktif: boolean;
+  urutan: number;
+  terkunci: boolean;
+}
+
+export interface RosterKru {
+  user_id: string;
+  nama: string;
+  jabatan: string | null;
+}
+
+export interface RosterSel {
+  u: string;
+  d: string;
+  t: string;
+  m: string;
+  s: string;
+  n: string;
+}
+
+export interface RosterAturan {
+  maksBeruntun: number;
+  jedaMin: number;
+}
+
+export interface RosterBulan {
+  bulan: string;
+  divisi: string;
+  hari: string[];
+  kru: RosterKru[];
+  sel: RosterSel[];
+  shift: Shift[];
+  aturan: RosterAturan;
+  bolehDivisi: string[] | null;
+}
+
+export interface RekapRosterKru extends RosterKru {
+  per_shift: Record<string, number>;
+  hari_kerja: number;
+  hari_libur: number;
+  kosong: number;
+}
+
+export interface RekapRoster {
+  bulan: string;
+  divisi: string;
+  shift: Shift[];
+  kru: RekapRosterKru[];
+}
+
+export interface JadwalSayaItem {
+  tanggal: string;
+  kode: string;
+  nama: string;
+  warna: string;
+  mulai: string;
+  selesai: string;
+  blok: BlokShift[];
+  libur: boolean;
+}
