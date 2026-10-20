@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Karyawan } from './Karyawan';
@@ -87,11 +88,13 @@ function pasangMock(opsi: MockOpsi = {}) {
 function tampil() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <Karyawan />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <Karyawan />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
