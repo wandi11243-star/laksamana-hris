@@ -6,11 +6,22 @@ import {
   pesanError,
   type ArahKetukan,
   type LokasiAbsen,
+  type PunchItem,
   type PunchResult,
   type TodayResponse,
 } from '@laksamana/api';
 import { ApiError, klien } from '../lib/api';
-import { cekWajah, kirimPayload, siapkanPayload, PESAN_LAYANAN_MATI, type PayloadAbsen } from '../lib/absen';
+import {
+  blokKerja,
+  cekWajah,
+  jamBlok,
+  kirimPayload,
+  pasanganBlok,
+  siapkanPayload,
+  PESAN_LAYANAN_MATI,
+  type PasanganBlok,
+  type PayloadAbsen,
+} from '../lib/absen';
 import { GalatSidik } from '../lib/sidik';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { getar, MS_KELUAR_LEMBAR } from '../lib/gerak';
@@ -57,9 +68,14 @@ function labelLokasiHasil(p: PunchResult['punch'], daftar: LokasiAbsen[]): strin
   return p.dalam_area ? `${situs.nama} · ${jarak} m` : `Di luar area · ${jarak} m dari ${situs.nama}`;
 }
 
-function labelShift(shift: TodayResponse['shift']): string {
+function labelShift(shift: TodayResponse['shift'], blok = 0): string {
   if (shift === false) return 'Jadwal tidak terbaca.';
   if (shift === null) return 'Tidak ada jadwal hari ini.';
+  const daftar = shift.blok ?? [];
+  if (blok > 0 && daftar.length >= 2) {
+    const jam = jamBlok(shift, blok);
+    if (jam != null) return `${shift.kode} · Blok ${blok} · ${jam.mulai}–${jam.selesai}`;
+  }
   return `${shift.kode} · ${shift.mulai}–${shift.selesai}`;
 }
 
@@ -118,7 +134,9 @@ interface Tebakan {
 
 // The client's pre-send guess at "outside the rules" (A26): area and
 // accuracy, early clock in, missing MASUK, over-late clock out. The server
-// stays the source of truth; a 422 still asks for a note and resends.
+// stays the source of truth; a 422 still asks for a note and resends. On a
+// block shift the guess reads the active block's own hours and MASUK (J4),
+// never the whole-day span.
 function tebakLuarKetentuan(
   arah: ArahKetukan,
   t: TodayResponse,
@@ -126,6 +144,8 @@ function tebakLuarKetentuan(
   akurasiMaks: number,
   awalMenit: number,
   pulangLewatMenit: number,
+  jam: { mulai: string; selesai: string } | null,
+  masuk: PunchItem | null,
 ): Tebakan | null {
   if (!area.dalam) {
     return { label: area.akurasiBuruk ? `akurasi lokasi buruk (batas ±${akurasiMaks} m)` : 'di luar area absen' };
@@ -133,23 +153,38 @@ function tebakLuarKetentuan(
   const kini = menitKini();
   if (arah === 'MASUK') {
     if (t.shift === null) return { label: 'tidak ada jadwal shift hari ini' };
-    if (t.shift !== false) {
+    if (t.shift !== false && jam != null) {
       if (t.shift.libur !== 0) return { label: 'hari libur' };
-      const mulai = keMenit(t.shift.mulai);
+      const mulai = keMenit(jam.mulai);
       if (mulai >= 0 && kini < mulai - awalMenit) {
-        return { label: `masuk lebih awal (shift ${t.shift.kode} mulai ${t.shift.mulai})` };
+        return { label: `masuk lebih awal (shift ${t.shift.kode} mulai ${jam.mulai})` };
       }
-      const selesai = keMenit(t.shift.selesai);
+      const selesai = keMenit(jam.selesai);
       if (!t.shift.lintas_hari && selesai >= 0 && kini > selesai) return { label: 'di luar jam shift' };
     }
     return null;
   }
-  if (!t.masuk) return { label: 'pulang tanpa absen masuk' };
+  if (!masuk) return { label: 'pulang tanpa absen masuk' };
   if (t.targetMenit != null) {
-    const durasi = (Date.now() - t.masuk.waktu) / 60000;
+    const durasi = (Date.now() - masuk.waktu) / 60000;
     if (durasi > t.targetMenit + pulangLewatMenit) return { label: 'pulang melewati batas' };
   }
   return null;
+}
+
+// Which block the screen acts on, its pair, and the MASUK that belongs to
+// it. The fallback to t.masuk keeps plain shifts (and old servers without
+// ketukanHariIni) exactly as before.
+function konteksBlok(t: TodayResponse): {
+  kerja: { blok: number; selesai: boolean };
+  pasangan: PasanganBlok;
+  masuk: PunchItem | null;
+} {
+  const ketukan = t.ketukanHariIni ?? [];
+  const kerja = blokKerja(t.shift, t.blokAktif ?? 1, ketukan);
+  const pasangan = pasanganBlok(ketukan, kerja.blok);
+  const aktif = t.blokAktif ?? 1;
+  return { kerja, pasangan, masuk: pasangan.masuk ?? (kerja.blok === aktif ? t.masuk : null) };
 }
 
 export function Absen() {
@@ -240,7 +275,12 @@ export function Absen() {
     if (!areaHitung.dalam || areaHitung.akurasiBuruk) return;
     const awalHitung = data.aturan?.awalMenit ?? 180;
     const lewatHitung = data.aturan?.pulangLewatMenit ?? 180;
-    if (tebakLuarKetentuan(arah, data, areaHitung, maksHitung, awalHitung, lewatHitung)) return;
+    const konteks = konteksBlok(data);
+    const tebakan = tebakLuarKetentuan(
+      arah, data, areaHitung, maksHitung, awalHitung, lewatHitung,
+      jamBlok(data.shift, konteks.kerja.blok), konteks.masuk,
+    );
+    if (tebakan) return;
     const kunci = `${posisi.lat},${posisi.lng},${posisi.diambilPada},${arah}`;
     if (autoLanjut.current === kunci) return;
     autoLanjut.current = kunci;
@@ -288,7 +328,11 @@ export function Absen() {
       const awal = data.aturan?.awalMenit ?? 180;
       const lewat = data.aturan?.pulangLewatMenit ?? 180;
       const areaKirim = statusArea(posisi, lokasiTerdekat(posisi, data.lokasi), maks);
-      const tebakan = tebakLuarKetentuan(arah, data, areaKirim, maks, awal, lewat);
+      const konteks = konteksBlok(data);
+      const tebakan = tebakLuarKetentuan(
+        arah, data, areaKirim, maks, awal, lewat,
+        jamBlok(data.shift, konteks.kerja.blok), konteks.masuk,
+      );
       if (tebakan && alasan.trim() === '') {
         setSalah(`Di luar ketentuan (${tebakan.label}). Tulis catatan dulu.`);
         return;
@@ -442,7 +486,22 @@ export function Absen() {
   const pulangLewatMenit = t.aturan?.pulangLewatMenit ?? 180;
   const dekat = posisi ? lokasiTerdekat(posisi, t.lokasi) : null;
   const area = posisi ? statusArea(posisi, dekat, akurasiMaks) : null;
-  const tebakan = posisi && area ? tebakLuarKetentuan(arah, t, area, akurasiMaks, awalMenit, pulangLewatMenit) : null;
+  const konteks = konteksBlok(t);
+  const jamKerja = jamBlok(t.shift, konteks.kerja.blok);
+  const jumlahBlok = t.shift !== false && t.shift !== null ? (t.shift.blok?.length ?? 0) : 0;
+  const labelBlok = jumlahBlok >= 2 ? konteks.kerja.blok : 0;
+  const pesanBlok = jumlahBlok < 2
+    ? ''
+    : konteks.kerja.selesai
+      ? 'Semua blok shift hari ini sudah selesai.'
+      : konteks.pasangan.masuk != null && konteks.pasangan.pulang == null
+        ? `Blok ${konteks.kerja.blok} sedang berjalan.`
+        : konteks.kerja.blok > 1
+          ? `Blok ${konteks.kerja.blok - 1} selesai. Absen masuk untuk blok ${konteks.kerja.blok}.`
+          : '';
+  const tebakan = posisi && area
+    ? tebakLuarKetentuan(arah, t, area, akurasiMaks, awalMenit, pulangLewatMenit, jamKerja, konteks.masuk)
+    : null;
   const catatanWajib = tebakan !== null || perluCatatanUlang || gagalWajah >= 2;
 
   if (!t.wajahTerdaftar) {
@@ -460,7 +519,7 @@ export function Absen() {
     );
   }
 
-  const durasiMenit = t.masuk ? (Date.now() - t.masuk.waktu) / 60000 : null;
+  const durasiMenit = konteks.masuk ? (Date.now() - konteks.masuk.waktu) / 60000 : null;
   const target = t.targetMenit ?? null;
   const pulangAwal = arah === 'PULANG' && durasiMenit !== null && target !== null && t.bolehPulang != null && durasiMenit < target;
   const kurangMenit = pulangAwal && target !== null && durasiMenit !== null ? Math.max(0, Math.round(target - durasiMenit)) : 0;
@@ -685,7 +744,7 @@ export function Absen() {
         arah={hasil?.punch.arah ?? arah}
         hasil={hasil}
         gagal={gagalKirim}
-        shift={labelShift(t.shift)}
+        shift={labelShift(t.shift, hasil?.punch.blok ?? labelBlok)}
         lokasi={hasil ? labelLokasiHasil(hasil.punch, t.lokasi) : ''}
         selesai={() => navigate('/', { replace: true })}
         cobaLagi={() => setGagalKirim('')}
@@ -730,7 +789,8 @@ export function Absen() {
             <span aria-hidden className="min-w-11" />
           )}
         </div>
-        <p className="mt-3 rounded-full bg-on-primary px-4 py-2 text-center text-sm font-medium text-primary">{labelShift(t.shift)}</p>
+        <p className="mt-3 rounded-full bg-on-primary px-4 py-2 text-center text-sm font-medium text-primary">{labelShift(t.shift, labelBlok)}</p>
+        {pesanBlok !== '' && <p className="mt-2 text-center text-xs text-on-dark-muted">{pesanBlok}</p>}
       </div>
 
       {langkah === 1 && (

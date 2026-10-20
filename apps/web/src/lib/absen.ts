@@ -1,4 +1,4 @@
-import type { ArahKetukan, FaceCekResult, PunchResult } from '@laksamana/api';
+import type { ArahKetukan, FaceCekResult, PunchItem, PunchResult, TodayResponse } from '@laksamana/api';
 import { ApiError } from '@laksamana/api';
 import { assertDescriptor, FACE_MODEL } from '@laksamana/wajah';
 import { klien } from './api';
@@ -6,6 +6,78 @@ import { FixBasiError, ambilPosisi, fixBasi, type PosisiFix } from './lokasi';
 import { jepret } from './wajah/Kamera';
 import { GalatSidik, mintaSidik, type HasilSidik } from './sidik';
 import type { RgbImage } from './wajah/wajah';
+
+// ---------------------------------------------------------------- blocks (J4)
+//
+// A SPLIT shift has two blocks and the crew leaves in between. The server
+// names the active block; these helpers keep the phone's own read of the day
+// (which block to punch, which block a punch belongs to) from drifting away
+// from that contract.
+
+export interface JamBlok {
+  mulai: string;
+  selesai: string;
+}
+
+/** The shift's full hours for a plain shift, or the block's own hours. */
+export function jamBlok(shift: TodayResponse['shift'], blok: number): JamBlok | null {
+  if (shift === false || shift === null) return null;
+  const daftar = shift.blok ?? [];
+  if (daftar.length < 2) return { mulai: shift.mulai, selesai: shift.selesai };
+  const b = daftar[Math.min(Math.max(blok, 1), daftar.length) - 1];
+  return b == null ? null : { mulai: b.mulai, selesai: b.selesai };
+}
+
+export interface PasanganBlok {
+  masuk: PunchItem | null;
+  pulang: PunchItem | null;
+}
+
+function ketukanBlok(ketukan: PunchItem[], blok: number): PunchItem[] {
+  return ketukan.filter((k) => (k.blok ?? 1) === blok && k.status !== 'DITOLAK');
+}
+
+/** Latest MASUK and PULANG of one block; DITOLAK rows never count (P2). */
+export function pasanganBlok(ketukan: PunchItem[], blok: number): PasanganBlok {
+  const daftar = ketukanBlok(ketukan, blok);
+  const ambil = (arah: ArahKetukan): PunchItem | null =>
+    daftar.filter((k) => k.arah === arah).sort((a, b) => b.waktu - a.waktu)[0] ?? null;
+  return { masuk: ambil('MASUK'), pulang: ambil('PULANG') };
+}
+
+/**
+ * The block to act on now. The server's active block wins while it is open
+ * or untouched; once its PULANG lands, the screen moves to the next block so
+ * the crew clocks in again instead of treating the day as finished.
+ */
+export function blokKerja(
+  shift: TodayResponse['shift'],
+  blokAktif: number,
+  ketukan: PunchItem[],
+): { blok: number; selesai: boolean } {
+  const jumlah = shift === false || shift === null ? 0 : (shift.blok?.length ?? 0);
+  if (jumlah < 2) return { blok: 1, selesai: false };
+  let blok = Math.min(Math.max(blokAktif, 1), jumlah);
+  while (blok < jumlah) {
+    const p = pasanganBlok(ketukan, blok);
+    if (p.masuk == null || p.pulang == null) return { blok, selesai: false };
+    blok += 1;
+  }
+  const akhir = pasanganBlok(ketukan, jumlah);
+  return { blok: jumlah, selesai: akhir.masuk != null && akhir.pulang != null };
+}
+
+/**
+ * True when a later block already has its MASUK while this block never got
+ * its PULANG: the server flags the same case as info.pulang_terlewat.
+ */
+export function pulangTerlewat(ketukan: PunchItem[], blok: number): boolean {
+  const ini = ketukanBlok(ketukan, blok);
+  if (ini.some((k) => k.arah === 'MASUK') && !ini.some((k) => k.arah === 'PULANG')) {
+    return ketukan.some((k) => k.status !== 'DITOLAK' && (k.blok ?? 1) > blok && k.arah === 'MASUK');
+  }
+  return false;
+}
 
 function blobKeBase64(blob: Blob): Promise<string> {
   return new Promise((selesai, gagal) => {

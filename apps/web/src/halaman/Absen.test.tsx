@@ -463,4 +463,60 @@ describe('Absen', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Absen Masuk gagal' })).toBeNull());
     expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();
   });
+
+  it('shift biasa tidak menampilkan blok', async () => {
+    pasangMock();
+    tampil();
+    expect(await screen.findByText('OFFICE · 00:00–23:59')).toBeTruthy();
+    expect(screen.queryByText(/^Blok \d/)).toBeNull();
+  });
+
+  it('shift berblok: pulang blok 1 membuat layar menunggu blok 2', async () => {
+    const kini = Date.now();
+    pasangMock({
+      today: {
+        shift: {
+          kode: 'SPLIT', mulai: '12:00', selesai: '23:59', lintas_hari: false, sumber: 'jadwal', libur: 0,
+          blok: [{ mulai: '00:00', selesai: '12:00' }, { mulai: '12:00', selesai: '23:59' }],
+        },
+        blokAktif: 1,
+        ketukanHariIni: [
+          { id: 'm1', arah: 'MASUK', blok: 1, jam: '00:05', waktu: kini - 7 * 3_600_000, status: 'VALID', alasan_antrean: [] },
+          { id: 'p1', arah: 'PULANG', blok: 1, jam: '12:01', waktu: kini - 3_600_000, status: 'VALID', alasan_antrean: [] },
+        ],
+        aturan: { akurasiMaks: 100, awalMenit: 720, pulangLewatMenit: 180, toleransiTelat: 5 },
+      },
+    });
+    tampil();
+    expect(await screen.findByText('SPLIT · Blok 2 · 12:00–23:59')).toBeTruthy();
+    expect(await screen.findByText('Blok 1 selesai. Absen masuk untuk blok 2.')).toBeTruthy();
+    expect(screen.queryByText('Semua blok shift hari ini sudah selesai.')).toBeNull();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    const panggil = panggilPunches();
+    expect(panggil).toHaveLength(1);
+    expect(JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'))).toMatchObject({ arah: 'MASUK' });
+  });
+
+  it('shift berblok: semua blok selesai ditandai, bukan disangka belum mulai', async () => {
+    const kini = Date.now();
+    pasangMock({
+      today: {
+        shift: {
+          kode: 'SPLIT', mulai: '12:00', selesai: '23:59', lintas_hari: false, sumber: 'jadwal', libur: 0,
+          blok: [{ mulai: '00:00', selesai: '12:00' }, { mulai: '12:00', selesai: '23:59' }],
+        },
+        blokAktif: 2,
+        ketukanHariIni: [
+          { id: 'm1', arah: 'MASUK', blok: 1, jam: '00:05', waktu: kini - 8 * 3_600_000, status: 'VALID', alasan_antrean: [] },
+          { id: 'p1', arah: 'PULANG', blok: 1, jam: '12:01', waktu: kini - 4 * 3_600_000, status: 'VALID', alasan_antrean: [] },
+          { id: 'm2', arah: 'MASUK', blok: 2, jam: '12:10', waktu: kini - 3 * 3_600_000, status: 'VALID', alasan_antrean: [] },
+          { id: 'p2', arah: 'PULANG', blok: 2, jam: '23:01', waktu: kini - 3_600_000, status: 'VALID', alasan_antrean: [] },
+        ],
+      },
+    });
+    tampil();
+    expect(await screen.findByText('Semua blok shift hari ini sudah selesai.')).toBeTruthy();
+  });
 });

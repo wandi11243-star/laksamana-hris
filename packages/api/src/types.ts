@@ -21,6 +21,8 @@ export interface ShiftHari {
   lintas_hari: boolean;
   sumber: string;
   libur: number;
+  // Block shift hours (J4). Absent on old servers and on plain shifts.
+  blok?: BlokShift[];
 }
 
 export interface LokasiAbsen {
@@ -51,6 +53,8 @@ export interface PunchItem {
   lintas_hari: boolean;
   shift_sumber: string;
   dalam_shift: boolean;
+  // 1-based block on a SPLIT shift (J4). Absent on old servers.
+  blok?: number;
   skor_wajah: number | null;
   wajah_ok: boolean;
   status: StatusKetukan;
@@ -101,6 +105,10 @@ export interface TodayResponse {
   shift: ShiftHari | null | false;
   masuk: PunchItem | null;
   pulang: PunchItem | null;
+  // A block shift's current block and every punch of the day (J4). Absent
+  // on old servers, so readers fall back to plain-shift behaviour.
+  blokAktif?: number;
+  ketukanHariIni?: PunchItem[];
   wajahTerdaftar: boolean;
   // Stored descriptor count for the "Lengkapi wajah" card (W3). Missing on
   // old servers, so readers fall back to hiding the card.
@@ -292,6 +300,7 @@ export interface RiwayatShift {
   lintas_hari: boolean;
   sumber: string;
   libur: number;
+  blok?: BlokShift[];
 }
 
 export interface RiwayatHari {
