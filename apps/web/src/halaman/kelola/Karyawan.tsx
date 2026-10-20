@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import {
   pesanError,
   type CalonKaryawan,
@@ -294,6 +295,10 @@ function BarisData({ label, nilai }: { label: string; nilai: string }) {
 }
 
 export function Karyawan() {
+  // Deep link from the org chart (/kelola/karyawan/:userId) selects the
+  // person directly; the plain route starts on the list.
+  const { userId } = useParams();
+  const navigasi = useNavigate();
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const bolehTulis = today.data?.lingkup === 'semua';
   const [status, setStatus] = useState<StatusFilter>('aktif');
@@ -301,8 +306,10 @@ export function Karyawan() {
   const [cari, setCari] = useState('');
   const [q, setQ] = useState('');
   const [pilih, setPilih] = useState('');
-  const [lembar, setLembar] = useState<'tambah' | 'jadikan' | 'ubah' | 'keluar' | null>(null);
-  const [calonId, setCalonId] = useState('');
+  useEffect(() => {
+    if (userId !== undefined && userId !== '') setPilih(userId);
+  }, [userId]);
+  const [lembar, setLembar] = useState<'tambah' | 'jadikan' | 'ubah' | 'keluar' | null>(null);  const [calonId, setCalonId] = useState('');
   const [berlakuDari, setBerlakuDari] = useState('');
   const [catatan, setCatatan] = useState('');
   const [tglKeluar, setTglKeluar] = useState('');
@@ -608,7 +615,7 @@ export function Karyawan() {
         </>
       ) : (
         <div className="flex flex-col gap-4">
-          <button type="button" onClick={() => { setPilih(''); setSalah(''); setOk(''); }} className="tautan self-start text-sm">
+          <button type="button" onClick={() => { setPilih(''); navigasi('/kelola/karyawan'); setSalah(''); setOk(''); }} className="tautan self-start text-sm">
             Kembali ke daftar
           </button>
           {detail.isPending || detail.isError ? (
@@ -685,7 +692,7 @@ export function Karyawan() {
                   <ul className="mt-2 flex flex-col gap-1">
                     {d.bawahan.map((b) => (
                       <li key={b.user_id}>
-                        <button type="button" onClick={() => { setPilih(b.user_id); setSalah(''); setOk(''); }} className="tautan text-sm">
+                        <button type="button" onClick={() => { setPilih(b.user_id); navigasi(`/kelola/karyawan/${b.user_id}`); setSalah(''); setOk(''); }} className="tautan text-sm">
                           {b.nama}
                         </button>
                       </li>
@@ -822,7 +829,7 @@ export function Karyawan() {
                     <li key={b.user_id}>
                       <button
                         type="button"
-                        onClick={() => { tutup(); setPilih(b.user_id); }}
+                        onClick={() => { tutup(); setPilih(b.user_id); navigasi(`/kelola/karyawan/${b.user_id}`); }}
                         className="tautan text-sm"
                       >
                         {b.nama}

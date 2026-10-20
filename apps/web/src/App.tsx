@@ -32,6 +32,7 @@ import { UangMakan } from './halaman/kelola/UangMakan';
 import { Karyawan } from './halaman/kelola/Karyawan';
 import { Divisi } from './halaman/kelola/Divisi';
 import { Jabatan } from './halaman/kelola/Jabatan';
+import { Struktur } from './halaman/kelola/Struktur';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
@@ -88,7 +89,8 @@ export function App() {
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<Karyawan />} />
-                <Route path="struktur" element={<SegeraHadir judul="Struktur Organisasi" />} />
+                <Route path="karyawan/:userId" element={<Karyawan />} />
+                <Route path="struktur" element={<Struktur />} />
                 <Route path="divisi" element={<Divisi />} />
                 <Route path="jabatan" element={<Jabatan />} />
                 <Route path="roster" element={<SegeraHadir judul="Roster" />} />
