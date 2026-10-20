@@ -164,6 +164,9 @@ export function Absen() {
   const [langkahKeluar, setLangkahKeluar] = useState<1 | 2 | null>(null);
   const [pernahPindah, setPernahPindah] = useState(false);
   const keluarTimer = useRef<number | null>(null);
+  // Last GPS fix that already triggered strict auto-advance. The key changes
+  // with every fresh fix, so manual back navigation never loops.
+  const autoLanjut = useRef<string | null>(null);
   const [posisi, setPosisi] = useState<PosisiFix | null>(null);
   const [gpsSalah, setGpsSalah] = useState('');
   const [mencariGps, setMencariGps] = useState(false);
@@ -189,6 +192,16 @@ export function Absen() {
 
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
 
+  const pindah = (baru: 1 | 2) => {
+    if (baru === langkah) return;
+    setArahGerak(baru === 2 ? 'maju' : 'mundur');
+    setLangkahKeluar(langkah);
+    setPernahPindah(true);
+    if (keluarTimer.current !== null) window.clearTimeout(keluarTimer.current);
+    keluarTimer.current = window.setTimeout(() => setLangkahKeluar(null), MS_KELUAR_LEMBAR + 60);
+    setLangkah(baru);
+  };
+
   const ambilGps = async () => {
     setMencariGps(true);
     setGpsSalah('');
@@ -208,6 +221,30 @@ export function Absen() {
   // sets gpsSalah, so at most one request is ever in flight.
   useEffect(() => {
     if (langkah === 1 && !posisi && !mencariGps && gpsSalah === '') void ambilGps();
+  });
+
+  // Strict auto-advance: tap absen -> location fix -> straight to the photo
+  // step, only when inside the radius with good accuracy and no note needed.
+  // Empty or placeholder (0,0) site lists never auto-advance, so the info
+  // screen stays visible. Offline also stays manual.
+  useEffect(() => {
+    if (langkah !== 1 || !posisi || mencariGps || !q.data) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const data = q.data;
+    const terdaftar = data.lokasi.filter((l) => l.aktif && !(l.lat === 0 && l.lng === 0));
+    if (terdaftar.length === 0) return;
+    const dekatHitung = lokasiTerdekat(posisi, data.lokasi);
+    if (!dekatHitung) return;
+    const maksHitung = data.aturan?.akurasiMaks ?? 100;
+    const areaHitung = statusArea(posisi, dekatHitung, maksHitung);
+    if (!areaHitung.dalam || areaHitung.akurasiBuruk) return;
+    const awalHitung = data.aturan?.awalMenit ?? 180;
+    const lewatHitung = data.aturan?.pulangLewatMenit ?? 180;
+    if (tebakLuarKetentuan(arah, data, areaHitung, maksHitung, awalHitung, lewatHitung)) return;
+    const kunci = `${posisi.lat},${posisi.lng},${posisi.diambilPada},${arah}`;
+    if (autoLanjut.current === kunci) return;
+    autoLanjut.current = kunci;
+    pindah(2);
   });
 
   useEffect(
@@ -436,16 +473,6 @@ export function Absen() {
     void eksekusiKirim();
   };
 
-  const pindah = (baru: 1 | 2) => {
-    if (baru === langkah) return;
-    setArahGerak(baru === 2 ? 'maju' : 'mundur');
-    setLangkahKeluar(langkah);
-    setPernahPindah(true);
-    if (keluarTimer.current !== null) window.clearTimeout(keluarTimer.current);
-    keluarTimer.current = window.setTimeout(() => setLangkahKeluar(null), MS_KELUAR_LEMBAR + 60);
-    setLangkah(baru);
-  };
-
   const isiSatu = (
     <>
       <fieldset className="grid grid-cols-2 gap-2" aria-label="Arah absen">
@@ -552,43 +579,56 @@ export function Absen() {
 
       {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
 
-      {tebakan && (
-        <p role="note" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
-          Di luar ketentuan ({tebakan.label}). Catatan wajib diisi.
-        </p>
-      )}
+      {/* Spacer: the note + send bar below is fixed, so the last in-flow
+          content needs room to scroll above it. */}
+      <div aria-hidden className="h-[300px]" />
 
-      <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-        {catatanWajib ? `Catatan (wajib${tebakan ? `: ${tebakan.label}` : ''})` : 'Catatan (opsional)'}
-        <textarea
-          value={alasan}
-          onChange={(e) => setAlasan(e.target.value)}
-          rows={2}
-          placeholder="Contoh: dinas luar"
-          className="input-teks"
-        />
-      </label>
+      {/* Fixed note + send bar above the crew bottom nav (--tinggi-nav).
+          Same offset pattern as .lembar-dock; drawers (z-40) stay above it. */}
+      <div className="fixed inset-x-0 bottom-[var(--tinggi-nav,0px)] z-30">
+        <div className="mx-auto w-full max-w-xl border-t border-hairline bg-canvas/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+          <div className="flex max-h-[42dvh] flex-col gap-2 overflow-y-auto">
+            {tebakan && (
+              <p role="note" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
+                Di luar ketentuan ({tebakan.label}). Catatan wajib diisi.
+              </p>
+            )}
 
-      {peringatanWajah !== '' && <p key={peringatanWajah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
-      {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
-      {tahap !== '' && <p role="status" className="memuat-pudar text-sm text-steel">{tahap}</p>}
+            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              {catatanWajib ? `Catatan (wajib${tebakan ? `: ${tebakan.label}` : ''})` : 'Catatan (opsional)'}
+              <textarea
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+                onFocus={(e) => e.target.scrollIntoView({ block: 'nearest' })}
+                rows={2}
+                placeholder="Contoh: dinas luar"
+                className="input-teks"
+              />
+            </label>
 
-      {perluCatatanUlang && payload ? (
-        <button type="button" onClick={() => void kirimUlang()} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full gap-2">
-          {sibuk && <span aria-hidden className="spinner" />}
-          {sibuk ? 'Mengirim…' : 'Kirim ulang'}
-        </button>
-      ) : (
-        <button type="button" onClick={klikKirim} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full gap-2">
-          {sibuk && <span aria-hidden className="spinner" />}
-          {sibuk ? 'Mengirim…' : 'Kirim'}
-        </button>
-      )}
-      {gagalWajah >= 2 && payload && (
-        <button type="button" onClick={() => setTanyaAjukan(true)} disabled={sibuk} className="btn btn-sekunder w-full">
-          Ajukan ke atasan
-        </button>
-      )}
+            {peringatanWajah !== '' && <p key={peringatanWajah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
+            {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
+            {tahap !== '' && <p role="status" className="memuat-pudar text-sm text-steel">{tahap}</p>}
+
+            {perluCatatanUlang && payload ? (
+              <button type="button" onClick={() => void kirimUlang()} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full gap-2">
+                {sibuk && <span aria-hidden className="spinner" />}
+                {sibuk ? 'Mengirim…' : 'Kirim ulang'}
+              </button>
+            ) : (
+              <button type="button" onClick={klikKirim} disabled={sibuk || !kameraSiap} className="btn btn-primer w-full gap-2">
+                {sibuk && <span aria-hidden className="spinner" />}
+                {sibuk ? 'Mengirim…' : 'Kirim'}
+              </button>
+            )}
+            {gagalWajah >= 2 && payload && (
+              <button type="button" onClick={() => setTanyaAjukan(true)} disabled={sibuk} className="btn btn-sekunder w-full">
+                Ajukan ke atasan
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
 
       <LembarBawah terbuka={tanyaPulangAwal} tutup={() => setTanyaPulangAwal(false)} judul="Pulang lebih awal?">
         {target !== null && t.bolehPulang != null && (

@@ -1,12 +1,9 @@
 import { useState } from 'react';
+import { BellRinging, Clock, Fingerprint, MapPin, Plus, Target, Trash, Users } from '@phosphor-icons/react';
 import { pesanError, type DurasiKerja, type FaceRow, type HrisSettings } from '@laksamana/api';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
-
-function angka(v: unknown, jauh: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : jauh;
-}
 
 function cek(v: unknown): boolean {
   return v === true;
@@ -145,9 +142,12 @@ export function Pengaturan() {
     }
   };
 
-  const bidang = (kunci: string, label: string, min: number, max: number) => (
+  const bidang = (kunci: string, label: string, min: number, max: number, deskripsi?: string, badge?: string) => (
     <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-      {label}
+      <span className="flex flex-wrap items-center gap-2">
+        {label}
+        {badge && <span className="lencana lencana-tunggu">{badge}</span>}
+      </span>
       <input
         type="number"
         min={min}
@@ -156,56 +156,55 @@ export function Pengaturan() {
         onChange={(e) => setForm((f) => ({ ...f, [kunci]: e.target.value }))}
         className="input-teks"
       />
+      {deskripsi && <span className="text-xs font-normal text-steel">{deskripsi}</span>}
     </label>
   );
 
-  const saklar = (kunci: string, label: string) => (
-    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink">
+  const saklar = (kunci: string, label: string, deskripsi?: string) => (
+    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink">
       <input
         type="checkbox"
         checked={nilaiCek(kunci)}
         onChange={(e) => setCekbox((c) => ({ ...c, [kunci]: e.target.checked }))}
-        className="h-5 w-5 accent-brand-yellow"
+        className="mt-0.5 h-5 w-5 shrink-0 accent-brand-yellow"
       />
-      {label}
+      <span className="flex flex-col gap-0.5">
+        <span className="font-medium">{label}</span>
+        {deskripsi && <span className="text-xs font-normal text-steel">{deskripsi}</span>}
+      </span>
     </label>
   );
 
+  const kepalaKartu = (Ikon: typeof Clock, judul: string, deskripsi: string, chip: string) => (
+    <div className="flex items-center gap-2">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink ${chip}`}>
+        <Ikon size={20} weight="duotone" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-lg font-medium tracking-tight text-ink">{judul}</h2>
+        <p className="text-sm text-steel">{deskripsi}</p>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex max-w-3xl flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengaturan</h1>
-      <section aria-label="Batas absen" className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Batas absen</h2>
+      <p className="text-sm text-steel">Aturan absen, lokasi, wajah, pengingat, dan target jam kerja. Berlaku untuk semua kru setelah disimpan.</p>
+
+      <section aria-label="Jendela absen masuk" className="kartu flex flex-col gap-3">
+        {kepalaKartu(Clock, 'Jendela absen masuk', 'Kapan kru boleh menekan Absen Masuk.', 'bg-yellow-light')}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {bidang('awalMenit', 'Buka awal (menit)', 0, 720)}
-          {bidang('akhirMenit', 'Tutup akhir (menit)', 0, 720)}
-          {bidang('toleransiTelat', 'Toleransi telat (menit)', 0, 120)}
-          {bidang('akurasiMaks', 'Batas akurasi GPS (meter)', 10, 1000)}
-          {bidang('pulangLewatMenit', 'Tenggang pulang lewat (menit)', 0, 720)}
-          {bidang('perhatianTelatMenit', 'Ingatkan belum masuk (menit)', 5, 240)}
-          {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720)}
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-            Ambang wajah cosine (0–1)
-            <input
-              type="number"
-              min={0.05}
-              max={1}
-              step={0.01}
-              value={form.wajahAmbang ?? String(ambang?.ambang ?? 0.637)}
-              onChange={(e) => setForm((f) => ({ ...f, wajahAmbang: e.target.value }))}
-              className="input-teks"
-            />
-            <span className="text-xs font-normal text-steel">
-              Jarak 0–1. Lebih besar = lebih longgar (menerima wajah yang lebih berbeda). Acuan awal 0,637.
-            </span>
-          </label>
-          {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift')}
+          {bidang('awalMenit', 'Buka awal (menit)', 0, 720, 'Absen masuk dibuka sekian menit sebelum shift mulai. Contoh 180 = boleh masuk 3 jam lebih awal.')}
+          {bidang('akhirMenit', 'Tutup akhir (menit)', 0, 720, 'Tidak lagi dipakai untuk absen masuk. Dipertahankan agar server lama tetap kompatibel.', 'Legacy')}
+          {bidang('toleransiTelat', 'Toleransi telat (menit)', 0, 120, 'Lewat sekian menit dari jam mulai tetap tercatat, tapi ditandai telat.')}
+          {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift', 'Bila mati, absen tanpa jadwal masuk antrean persetujuan HR.')}
         </div>
       </section>
 
-      <section aria-label="Target jam kerja" className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Target jam kerja</h2>
-        <p className="text-sm text-steel">Target dihitung dari jam absen masuk sampai absen pulang. Kru yang pulang sebelum target tetap tercatat, dengan tanda pulang awal.</p>
+      <section aria-label="Pulang dan durasi kerja" className="kartu flex flex-col gap-3">
+        {kepalaKartu(Target, 'Pulang dan durasi kerja', 'Kapan absen pulang dihitung cukup lama.', 'bg-teal-light')}
+        {bidang('pulangLewatMenit', 'Tenggang pulang lewat (menit)', 0, 720, 'Pulang lebih lama dari target + sekian menit dicatat di luar shift.')}
         <label className="flex max-w-md flex-col gap-1 text-sm font-medium text-ink">
           Durasi default (jam:menit)
           <input
@@ -215,9 +214,15 @@ export function Pengaturan() {
             inputMode="numeric"
             className="input-teks"
           />
+          <span className="text-xs font-normal text-steel">Target jam dari Masuk sampai Pulang bila jadwal dan aturan per orang tidak ada. Urutan: Jadwal, lalu Per orang, lalu Default ini.</span>
         </label>
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium text-ink">Durasi per orang</h3>
+          <div className="flex items-center gap-2">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-canvas text-steel">
+              <Users size={18} weight="duotone" aria-hidden />
+            </span>
+            <h3 className="text-sm font-medium text-ink">Durasi per orang</h3>
+          </div>
           {Object.keys(orangAktif).length === 0 ? (
             <p role="status" className="text-sm text-steel">Belum ada durasi khusus. Semua kru memakai durasi default.</p>
           ) : (
@@ -225,7 +230,8 @@ export function Pengaturan() {
               {Object.entries(orangAktif).map(([id, menit]) => (
                 <li key={id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm text-ink">
                   <span>{namaOrang(id)} · {menitKeJamMenit(menit)}</span>
-                  <button type="button" onClick={() => hapusOrang(id)} aria-label={`Hapus durasi ${namaOrang(id)}`} className="btn btn-sekunder px-4 py-2">
+                  <button type="button" onClick={() => hapusOrang(id)} aria-label={`Hapus durasi ${namaOrang(id)}`} className="btn btn-sekunder gap-1 px-4 py-2">
+                    <Trash size={16} weight="duotone" aria-hidden />
                     Hapus
                   </button>
                 </li>
@@ -246,7 +252,8 @@ export function Pengaturan() {
               Durasi
               <input value={orangDurasi} onChange={(e) => setOrangDurasi(e.target.value)} placeholder="9:00" inputMode="numeric" className="input-teks" aria-label="Durasi orang" />
             </label>
-            <button type="button" onClick={tambahOrang} className="btn btn-sekunder self-end">
+            <button type="button" onClick={tambahOrang} className="btn btn-sekunder gap-1 self-end">
+              <Plus size={16} weight="duotone" aria-hidden />
               Tambah
             </button>
           </div>
@@ -254,16 +261,45 @@ export function Pengaturan() {
         </div>
       </section>
 
-      <p className="text-xs text-steel">
-        Angka saat ini: awal {angka(s.awalMenit, 180)}, akurasi {angka(s.akurasiMaks, 100)}, lewat {angka(s.pulangLewatMenit, 180)}, durasi {menitKeJamMenit(durasi.default ?? 540)}.
-      </p>
+      <section aria-label="Lokasi dan GPS" className="kartu flex flex-col gap-3">
+        {kepalaKartu(MapPin, 'Lokasi dan GPS', 'Di mana absen dianggap di dalam area.', 'bg-coral-light')}
+        {bidang('akurasiMaks', 'Batas akurasi GPS (meter)', 10, 1000, 'Tolak titik GPS bila akurasinya lebih besar dari angka ini. Kecil = ketat. Acuan 100.')}
+      </section>
+
+      <section aria-label="Wajah" className="kartu flex flex-col gap-3">
+        {kepalaKartu(Fingerprint, 'Wajah', 'Seberapa mirip wajah agar diterima sistem.', 'bg-rose-light')}
+        <label className="flex max-w-md flex-col gap-1 text-sm font-medium text-ink">
+          Ambang wajah (0–1)
+          <input
+            type="number"
+            min={0.05}
+            max={1}
+            step={0.01}
+            value={form.wajahAmbang ?? String(ambang?.ambang ?? 0.637)}
+            onChange={(e) => setForm((f) => ({ ...f, wajahAmbang: e.target.value }))}
+            className="input-teks"
+          />
+          <span className="text-xs font-normal text-steel">
+            Naikkan bila wajah asli sering ditolak, turunkan bila orang lain lolos. Acuan awal 0,637.
+          </span>
+        </label>
+      </section>
+
+      <section aria-label="Pengingat" className="kartu flex flex-col gap-3">
+        {kepalaKartu(BellRinging, 'Pengingat', 'Kapan HR diingatkan soal kru yang belum absen.', 'bg-yellow-light')}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {bidang('perhatianTelatMenit', 'Ingatkan belum masuk (menit)', 5, 240, 'Ingatkan bila kru belum Absen Masuk sekian menit setelah jam mulai.')}
+          {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720, 'Ingatkan bila kru belum Absen Pulang sekian menit setelah boleh pulang.')}
+        </div>
+      </section>
+
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       <button
         type="button"
         onClick={() => void simpan()}
         disabled={sibuk}
-        className="btn btn-primer disabled:opacity-60"
+        className="btn btn-primer self-start px-8 disabled:opacity-60"
       >
         {sibuk ? 'Menyimpan…' : 'Simpan pengaturan'}
       </button>

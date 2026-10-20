@@ -150,12 +150,18 @@ function tampil(entri: string[] = ['/absen']) {
   );
 }
 
-// Step 1 auto-fixes GPS; Lanjutkan unlocks once the fix lands.
+// Step 1 fixes GPS; manual Lanjutkan unlocks once the fix lands, but a strict
+// inside-radius fix auto-advances to the photo step, so tolerate both.
 async function keLangkahWajah() {
-  const lanjut = await screen.findByRole('button', { name: /lanjutkan/i });
-  await waitFor(() => expect(lanjut).toBeEnabled());
-  fireEvent.click(lanjut);
-  expect(await screen.findByTestId('kamera')).toBeTruthy();
+  const kamera = await Promise.race([
+    screen.findByTestId('kamera'),
+    screen.findByRole('button', { name: /lanjutkan/i }).then(async (lanjut) => {
+      await waitFor(() => expect(lanjut).toBeEnabled());
+      fireEvent.click(lanjut);
+      return screen.findByTestId('kamera');
+    }),
+  ]);
+  expect(kamera).toBeTruthy();
 }
 
 function panggilPunches() {
