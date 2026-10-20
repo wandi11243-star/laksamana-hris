@@ -29,6 +29,7 @@ import { Rekrutmen } from './halaman/kelola/Rekrutmen';
 import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
+import { Karyawan } from './halaman/kelola/Karyawan';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
@@ -84,7 +85,7 @@ export function App() {
                 <Route path="uang-makan" element={<UangMakan />} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}
-                <Route path="karyawan" element={<SegeraHadir judul="Karyawan" />} />
+                <Route path="karyawan" element={<Karyawan />} />
                 <Route path="struktur" element={<SegeraHadir judul="Struktur Organisasi" />} />
                 <Route path="divisi" element={<SegeraHadir judul="Divisi" />} />
                 <Route path="jabatan" element={<SegeraHadir judul="Jabatan" />} />
