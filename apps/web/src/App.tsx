@@ -3,7 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
 import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda } from './halaman/Beranda';
-import { TidakKetemu } from './halaman/SegeraHadir';
+import { SegeraHadir, TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
 import { DaftarWajah } from './halaman/DaftarWajah';
 import { LengkapiWajah } from './halaman/LengkapiWajah';
@@ -82,6 +82,14 @@ export function App() {
                 <Route path="saldo" element={<Saldo />} />
                 <Route path="skor" element={<SkorKelola />} />
                 <Route path="uang-makan" element={<UangMakan />} />
+                {/* ADR-0012 placeholders (issue #23): replaced by issues
+                    #24–#28 with the real screens. */}
+                <Route path="karyawan" element={<SegeraHadir judul="Karyawan" />} />
+                <Route path="struktur" element={<SegeraHadir judul="Struktur Organisasi" />} />
+                <Route path="divisi" element={<SegeraHadir judul="Divisi" />} />
+                <Route path="jabatan" element={<SegeraHadir judul="Jabatan" />} />
+                <Route path="roster" element={<SegeraHadir judul="Roster" />} />
+                <Route path="shift" element={<SegeraHadir judul="Shift" />} />
               </Route>
               <Route path="dev/kalibrasi" element={<Kalibrasi />} />
             </Route>
