@@ -4,6 +4,7 @@ import {
   ApiError,
   humanAlasan,
   pesanError,
+  type BlokShift,
   type KalenderHari,
   type LokasiAbsen,
   type PunchItem,
@@ -12,6 +13,7 @@ import {
   type TodayResponse,
 } from '@laksamana/api';
 import { klien } from '../lib/api';
+import { pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { LembarBawah } from '../komponen/LembarBawah';
@@ -25,6 +27,7 @@ interface ShiftBaris {
   m: string;
   s: string;
   libur: number;
+  blok?: BlokShift[];
 }
 
 interface ShiftsResponse {
@@ -137,6 +140,24 @@ function labelLokasi(k: PunchItem | null, peta: Map<string, string>): string {
   return 'Kantor';
 }
 
+// One block's pair for a day (J4). A SPLIT day has two of these; a plain day
+// has one, so the renderer only switches to per-block when the roster says
+// the shift has blocks.
+interface BlokLog {
+  blok: number;
+  masuk: PunchItem | null;
+  pulang: PunchItem | null;
+  terlewat: boolean;
+}
+
+function blokHariDari(ketukan: PunchItem[]): BlokLog[] {
+  const nomor = [...new Set(ketukan.map((k) => k.blok ?? 1))].sort((a, b) => a - b);
+  return nomor.map((blok) => {
+    const p = pasanganBlok(ketukan, blok);
+    return { blok, masuk: p.masuk, pulang: p.pulang, terlewat: pulangTerlewat(ketukan, blok) };
+  });
+}
+
 // Audit photo preview inside the detail sheet (Bearer fetch, never cached).
 function FotoKetukan({ punch, judul }: { punch: PunchItem; judul: string }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -186,6 +207,28 @@ function FotoKetukan({ punch, judul }: { punch: PunchItem; judul: string }) {
   );
 }
 
+// One punch card inside the day detail. `judul` names the block on a SPLIT
+// day ("Blok 1 · Absen masuk") and stays "Absen masuk" on a plain day.
+function BagianKetukan({ k, judul, petaLokasi }: { k: PunchItem; judul: string; petaLokasi: Map<string, string> }) {
+  return (
+    <section aria-label={judul} className="flex flex-col gap-2 rounded-2xl bg-surface p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-ink">
+          {judul} · {k.jam} WIB
+        </p>
+        <LencanaStatus status={k.status} />
+      </div>
+      <p className="text-sm text-steel">Lokasi: {labelLokasi(k, petaLokasi)}{k.jarak_m !== undefined ? ` · ${Math.round(k.jarak_m)} m` : ''}.</p>
+      {(k.telat_menit ?? 0) > 0 && <p><span className="lencana lencana-tunggu">Telat {Math.round(k.telat_menit as number)} mnt</span></p>}
+      {k.pulang_awal === true && <p><span className="lencana lencana-info">Pulang awal (kurang {formatKurang(k.kurang_menit ?? 0)})</span></p>}
+      {k.alasan_antrean.length > 0 && <p className="text-sm text-steel">Menunggu: {humanAlasan(k.alasan_antrean)}.</p>}
+      {k.alasan_kru !== '' && <p className="text-sm text-steel">Catatan: {k.alasan_kru}.</p>}
+      {k.nota !== '' && <p className="text-sm text-steel">Nota HR: {k.nota}.</p>}
+      <FotoKetukan punch={k} judul={k.arah === 'MASUK' ? 'Lihat foto masuk' : 'Lihat foto pulang'} />
+    </section>
+  );
+}
+
 export function Riwayat() {
   const maks = bulanKini();
   const [bulan, setBulan] = useState(maks);
@@ -212,7 +255,6 @@ export function Riwayat() {
 
   const punches = useQueryAman(['riwayat', dari, sampai], () =>
     klien.get<PunchesResponse>(`/hris/punches?from=${dari}&to=${sampai}`),
-    { enabled: mundur },
   );
   const kalender = useQueryAman(['riwayat-kalender', dari, sampai], () =>
     klien.get<KalenderHari[]>(`/hris/calendar?dari=${dari}&sampai=${sampai}`),
@@ -232,6 +274,22 @@ export function Riwayat() {
     for (const l of pakaiServer?.lokasi ?? lokasi.data ?? []) peta.set(l.id, l.nama);
     return peta;
   }, [pakaiServer, lokasi.data]);
+
+  // Every punch of the month, grouped per day and block. The server's
+  // riwayat item keeps only the latest pair, so this is the only source that
+  // still knows block 1 after block 2 started (J4).
+  const petaBlok = useMemo(() => {
+    const perHari = new Map<string, PunchItem[]>();
+    for (const k of punches.data?.ketukan ?? []) {
+      if (k.status === 'DITOLAK') continue;
+      const daftar = perHari.get(k.tanggal_kerja) ?? [];
+      daftar.push(k);
+      perHari.set(k.tanggal_kerja, daftar);
+    }
+    const peta = new Map<string, BlokLog[]>();
+    for (const [tgl, daftar] of perHari) peta.set(tgl, blokHariDari(daftar));
+    return peta;
+  }, [punches.data]);
 
   const hariKlien = useMemo<HariLog[]>(() => {
     if (!punches.data) return [];
@@ -283,7 +341,7 @@ export function Riwayat() {
       pulang: h.pulang,
       kalender: h.kalender,
       shift: h.shift
-        ? { u: '', d: h.tanggal, t: h.shift.kode, m: h.shift.mulai, s: h.shift.selesai, libur: h.shift.libur }
+        ? { u: '', d: h.tanggal, t: h.shift.kode, m: h.shift.mulai, s: h.shift.selesai, libur: h.shift.libur, blok: h.shift.blok }
         : null,
       tanpaMasuk: h.tanpaMasuk,
     }));
@@ -361,6 +419,8 @@ export function Riwayat() {
   }
 
   const detail = hari.find((h) => h.tanggal === pilih) ?? null;
+  const detailBlok = detail ? (petaBlok.get(detail.tanggal) ?? []) : [];
+  const detailPakaiBlok = detail != null && ((detail.shift?.blok?.length ?? 0) >= 2 || detailBlok.length >= 2);
 
   return (
     <div className="flex flex-col gap-3">
@@ -439,9 +499,14 @@ export function Riwayat() {
       ) : (
         <ul aria-label="Log harian" className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
           {hari.map((h) => {
+            const blokHari = petaBlok.get(h.tanggal) ?? [];
+            const pakaiBlok = (h.shift?.blok?.length ?? 0) >= 2 || blokHari.length >= 2;
             const telat = h.masuk?.status === 'VALID' && (h.masuk.telat_menit ?? 0) > 0;
             const awal = h.pulang?.status === 'VALID' && h.pulang.pulang_awal === true;
-            const menunggu = h.masuk?.status === 'MENUNGGU' || h.pulang?.status === 'MENUNGGU';
+            const menunggu =
+              h.masuk?.status === 'MENUNGGU' ||
+              h.pulang?.status === 'MENUNGGU' ||
+              blokHari.some((b) => b.masuk?.status === 'MENUNGGU' || b.pulang?.status === 'MENUNGGU');
             const libur = h.jenis === 'libur-umum' || h.jenis === 'libur-jadwal';
             const barisKedua =
               h.jenis === 'kerja'
@@ -461,21 +526,47 @@ export function Riwayat() {
                             : h.jenis === 'masa-depan'
                               ? 'Belum tiba'
                               : 'Tanpa jadwal';
+            const labelBaris =
+              pakaiBlok && blokHari.length > 0
+                ? `${formatHari(h.tanggal)}, ${blokHari
+                    .map(
+                      (b) =>
+                        `blok ${b.blok} masuk ${b.masuk?.jam ?? 'tidak ada'} pulang ${b.pulang?.jam ?? 'tidak ada'}${b.terlewat ? ' pulang terlewat' : ''}`,
+                    )
+                    .join(', ')}`
+                : `${formatHari(h.tanggal)}, ${barisKedua}, masuk ${h.masuk?.jam ?? 'tidak ada'}, pulang ${h.pulang?.jam ?? 'tidak ada'}`;
             return (
               <li key={h.tanggal} className="py-3 first:pt-2 last:pb-2">
                 <button
                   type="button"
                   onClick={() => setPilih(h.tanggal)}
-                  aria-label={`${formatHari(h.tanggal)}, ${barisKedua}, masuk ${h.masuk?.jam ?? 'tidak ada'}, pulang ${h.pulang?.jam ?? 'tidak ada'}`}
+                  aria-label={labelBaris}
                   className="flex w-full items-center gap-3 text-left"
                 >
                   <span className="min-w-0 flex-1">
                     <span className={`block text-sm font-semibold ${libur ? 'text-coral-dark' : 'text-ink'}`}>{formatHari(h.tanggal)}</span>
-                    <span className={`mt-1 grid grid-cols-[1fr_auto_auto] items-baseline gap-3 text-sm ${libur ? 'text-coral-dark' : 'text-steel'}`}>
-                      <span className="truncate uppercase">{barisKedua}</span>
-                      <span className={`font-medium tabular-nums ${telat ? 'text-coral-dark' : 'text-ink'}`}>{h.masuk?.jam ?? '-'}</span>
-                      <span className={`font-medium tabular-nums ${awal ? 'text-coral-dark' : h.pulang ? 'text-ink' : 'text-steel'}`}>{h.pulang?.jam ?? '-'}</span>
-                    </span>
+                    {pakaiBlok && blokHari.length > 0 ? (
+                      <span className={`mt-1 flex flex-col gap-0.5 text-sm ${libur ? 'text-coral-dark' : 'text-steel'}`}>
+                        {blokHari.map((b) => {
+                          const telatBlok = b.masuk?.status === 'VALID' && (b.masuk.telat_menit ?? 0) > 0;
+                          return (
+                            <span key={b.blok} className="flex flex-wrap items-baseline gap-x-2">
+                              <span className="w-12 shrink-0 uppercase">Blok {b.blok}</span>
+                              <span className={`font-medium tabular-nums ${telatBlok ? 'text-coral-dark' : 'text-ink'}`}>{b.masuk?.jam ?? '-'}</span>
+                              <span aria-hidden>–</span>
+                              <span className={`font-medium tabular-nums ${b.pulang ? 'text-ink' : 'text-steel'}`}>{b.pulang?.jam ?? '-'}</span>
+                              {b.terlewat && <span className="lencana lencana-tunggu">Pulang terlewat</span>}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    ) : (
+                      <span className={`mt-1 grid grid-cols-[1fr_auto_auto] items-baseline gap-3 text-sm ${libur ? 'text-coral-dark' : 'text-steel'}`}>
+                        <span className="truncate uppercase">{barisKedua}</span>
+                        <span className={`font-medium tabular-nums ${telat ? 'text-coral-dark' : 'text-ink'}`}>{h.masuk?.jam ?? '-'}</span>
+                        <span className={`font-medium tabular-nums ${awal ? 'text-coral-dark' : h.pulang ? 'text-ink' : 'text-steel'}`}>{h.pulang?.jam ?? '-'}</span>
+                      </span>
+                    )}
                     {menunggu && <span className="lencana lencana-tunggu mt-1">Menunggu putusan</span>}
                     {h.tanpaMasuk && <span className="lencana lencana-tunggu mt-1">Pulang tanpa absen masuk</span>}
                   </span>
@@ -498,29 +589,33 @@ export function Riwayat() {
                 Shift: {detail.shift.t} {detail.shift.m}–{detail.shift.s}{detail.shift.libur === 1 ? ' (libur)' : ''}.
               </p>
             )}
-            {(['masuk', 'pulang'] as const).map((arah) => {
-              const k = arah === 'masuk' ? detail.masuk : detail.pulang;
-              if (!k) return null;
-              return (
-                <section key={arah} aria-label={arah === 'masuk' ? 'Absen masuk' : 'Absen pulang'} className="flex flex-col gap-2 rounded-2xl bg-surface p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-ink">
-                      {arah === 'masuk' ? 'Absen masuk' : 'Absen pulang'} · {k.jam} WIB
-                    </p>
-                    <LencanaStatus status={k.status} />
+            {detailPakaiBlok ? (
+              <>
+                {detailBlok.map((b) => (
+                  <div key={b.blok} className="flex flex-col gap-2">
+                    {b.masuk ? (
+                      <BagianKetukan k={b.masuk} judul={`Blok ${b.blok} · Absen masuk`} petaLokasi={petaLokasi} />
+                    ) : (
+                      <p className="text-sm text-steel">Blok {b.blok} belum ada absen masuk.</p>
+                    )}
+                    {b.pulang && <BagianKetukan k={b.pulang} judul={`Blok ${b.blok} · Absen pulang`} petaLokasi={petaLokasi} />}
+                    {b.terlewat && (
+                      <p className="text-sm font-medium text-coral-dark">
+                        Pulang blok {b.blok} terlewat: absen masuk blok berikutnya sudah tercatat.
+                      </p>
+                    )}
                   </div>
-                  <p className="text-sm text-steel">Lokasi: {labelLokasi(k, petaLokasi)}{k.jarak_m !== undefined ? ` · ${Math.round(k.jarak_m)} m` : ''}.</p>
-                  {(k.telat_menit ?? 0) > 0 && <p><span className="lencana lencana-tunggu">Telat {Math.round(k.telat_menit as number)} mnt</span></p>}
-                  {k.pulang_awal === true && <p><span className="lencana lencana-info">Pulang awal (kurang {formatKurang(k.kurang_menit ?? 0)})</span></p>}
-                  {k.alasan_antrean.length > 0 && <p className="text-sm text-steel">Menunggu: {humanAlasan(k.alasan_antrean)}.</p>}
-                  {k.alasan_kru !== '' && <p className="text-sm text-steel">Catatan: {k.alasan_kru}.</p>}
-                  {k.nota !== '' && <p className="text-sm text-steel">Nota HR: {k.nota}.</p>}
-                  <FotoKetukan punch={k} judul={arah === 'masuk' ? 'Lihat foto masuk' : 'Lihat foto pulang'} />
-                </section>
-              );
-            })}
-            {!detail.masuk && !detail.pulang && (
-              <p className="text-sm text-steel">Tidak ada ketukan hari ini.</p>
+                ))}
+                {detailBlok.length === 0 && <p className="text-sm text-steel">Tidak ada ketukan hari ini.</p>}
+              </>
+            ) : (
+              <>
+                {detail.masuk && <BagianKetukan k={detail.masuk} judul="Absen masuk" petaLokasi={petaLokasi} />}
+                {detail.pulang && <BagianKetukan k={detail.pulang} judul="Absen pulang" petaLokasi={petaLokasi} />}
+                {!detail.masuk && !detail.pulang && (
+                  <p className="text-sm text-steel">Tidak ada ketukan hari ini.</p>
+                )}
+              </>
             )}
           </div>
         )}
