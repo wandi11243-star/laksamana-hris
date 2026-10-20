@@ -33,6 +33,7 @@ import { Karyawan } from './halaman/kelola/Karyawan';
 import { Divisi } from './halaman/kelola/Divisi';
 import { Jabatan } from './halaman/kelola/Jabatan';
 import { Struktur } from './halaman/kelola/Struktur';
+import { Shift } from './halaman/kelola/Shift';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
@@ -94,7 +95,7 @@ export function App() {
                 <Route path="divisi" element={<Divisi />} />
                 <Route path="jabatan" element={<Jabatan />} />
                 <Route path="roster" element={<SegeraHadir judul="Roster" />} />
-                <Route path="shift" element={<SegeraHadir judul="Shift" />} />
+                <Route path="shift" element={<Shift />} />
               </Route>
               <Route path="dev/kalibrasi" element={<Kalibrasi />} />
             </Route>
