@@ -4,6 +4,7 @@ import { pesanError, type DurasiKerja, type FaceRow, type HrisSettings } from '@
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { AturanRoster } from './Roster';
 
 function cek(v: unknown): boolean {
   return v === true;
@@ -292,6 +293,8 @@ export function Pengaturan() {
           {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720, 'Ingatkan bila kru belum Absen Pulang sekian menit setelah boleh pulang.')}
         </div>
       </section>
+
+      <AturanRoster />
 
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}

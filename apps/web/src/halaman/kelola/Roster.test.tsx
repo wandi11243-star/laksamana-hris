@@ -1,0 +1,182 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bagiMinggu, kunciSel, petaBaseline, susunBatch } from './roster-batch';
+import { AturanRoster, Roster } from './Roster';
+import { PenyediaAuth } from '../../lib/auth';
+
+// ADR-0012 issue #28: staged edits diff into one PUT (clearing an empty
+// cell sends nothing), the phone pager slices the month into weeks, and the
+// grid save shows the non-blocking warnings.
+describe('susunBatch dan bagiMinggu', () => {
+  it('isi, ubah, dan hapus terdiferensiasi dengan benar', () => {
+    const baseline = petaBaseline([
+      { u: 'u1', d: '2026-10-01', t: 'PAGI', m: '', s: '', n: '' },
+      { u: 'u1', d: '2026-10-02', t: 'PAGI', m: '', s: '', n: '' },
+    ]);
+    const batch = susunBatch(baseline, new Map([
+      [kunciSel('u1', '2026-10-01'), { t: 'PAGI', m: '', s: '', n: '' }],
+      [kunciSel('u1', '2026-10-02'), { t: 'SIANG', m: '', s: '', n: 'lembur' }],
+      [kunciSel('u1', '2026-10-03'), { t: 'PAGI', m: '', s: '', n: '' }],
+      [kunciSel('u1', '2026-10-04'), null],
+    ]));
+    expect(batch.isi).toEqual([
+      { u: 'u1', d: '2026-10-02', t: 'SIANG', m: '', s: '', n: 'lembur' },
+      { u: 'u1', d: '2026-10-03', t: 'PAGI', m: '', s: '', n: '' },
+    ]);
+    expect(batch.hapus).toEqual([]);
+  });
+
+  it('hapus sel yang ada terkirim', () => {
+    const baseline = petaBaseline([{ u: 'u1', d: '2026-10-01', t: 'PAGI', m: '', s: '', n: '' }]);
+    const batch = susunBatch(baseline, new Map([[kunciSel('u1', '2026-10-01'), null]]));
+    expect(batch).toEqual({ isi: [], hapus: [{ u: 'u1', d: '2026-10-01' }] });
+  });
+
+  it('minggu memotong 7 hari dari tanggal 1', () => {
+    const hari = Array.from({ length: 10 }, (_, i) => `2026-10-${String(i + 1).padStart(2, '0')}`);
+    const minggu = bagiMinggu(hari);
+    expect(minggu).toHaveLength(2);
+    expect(minggu[0]).toHaveLength(7);
+    expect(minggu[1]).toEqual(['2026-10-08', '2026-10-09', '2026-10-10']);
+  });
+});
+
+const shiftOffice = {
+  kode: 'OFFICE', nama: 'Office', warna: '#8B6914', mulai: '08:00', selesai: '17:00',
+  blok: [], libur: false, divisi: [], aktif: true, urutan: 10, terkunci: false,
+};
+const shiftSplit = {
+  kode: 'SPLIT1', nama: 'Split 1', warna: '#4262ff', mulai: '11:00', selesai: '23:00',
+  blok: [{ mulai: '11:00', selesai: '15:00' }, { mulai: '18:00', selesai: '23:00' }],
+  libur: false, divisi: ['DAPUR'], aktif: true, urutan: 20, terkunci: false,
+};
+const gridRespon = {
+  bulan: '2026-10',
+  divisi: 'DAPUR',
+  hari: Array.from({ length: 10 }, (_, i) => `2026-10-${String(i + 1).padStart(2, '0')}`),
+  kru: [
+    { user_id: 'u1', nama: 'Andi', jabatan: 'Koki' },
+    { user_id: 'u2', nama: 'Budi', jabatan: null },
+  ],
+  sel: [{ u: 'u1', d: '2026-10-01', t: 'OFFICE', m: '', s: '', n: 'Cuti' }],
+  shift: [shiftOffice, shiftSplit],
+  aturan: { maksBeruntun: 6, jedaMin: 10 },
+  bolehDivisi: null,
+};
+const rekapRespon = {
+  bulan: '2026-10',
+  divisi: 'DAPUR',
+  shift: [shiftOffice, shiftSplit],
+  kru: [{ user_id: 'u1', nama: 'Andi', jabatan: 'Koki', per_shift: { OFFICE: 3 }, hari_kerja: 3, hari_libur: 0, kosong: 7 }],
+};
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify({ data }), { status });
+}
+
+function galat(code: string, message: string, status: number): Response {
+  return new Response(JSON.stringify({ error: { code, message } }), { status });
+}
+
+function pasangMock(put?: unknown) {
+  global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const u = String(url);
+    if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', perhatian: [] });
+    if (u.includes('/hris/roster/rekap')) return json(rekapRespon);
+    if (u.includes('/hris/roster/aturan')) {
+      if (init?.method === 'PUT') return json({ maksBeruntun: 5, jedaMin: 10 });
+      return json({ maksBeruntun: 6, jedaMin: 10 });
+    }
+    if (u.includes('/hris/roster') && init?.method === 'PUT') {
+      return json(put ?? { isi: 0, hapus: 0, peringatan: [] });
+    }
+    if (u.includes('/hris/roster')) return json(gridRespon);
+    if (u.includes('/hris/kelola/divisi')) {
+      return json([
+        { id: 3, kode: 'DAPUR', nama: 'Dapur', jenis: 'shift', urutan: 10, aktif: true, anggota: 2, kepala: [], berubah: 1 },
+      ]);
+    }
+    return galat('unknown', 'unknown', 500);
+  }) as never;
+}
+
+function tampil(el: React.ReactElement) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          {el}
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+function panggil(method: string, akhir: string) {
+  return (global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(
+    (c) => (c[1] as RequestInit | undefined)?.method === method && String(c[0]).includes(akhir),
+  );
+}
+
+describe('Roster', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('isi sel lalu simpan batch menampilkan peringatan', async () => {
+    pasangMock({ isi: 1, hapus: 0, peringatan: ['Andi: 8 hari masuk beruntun tanpa libur (batas 6).'] });
+    tampil(<Roster />);
+    // Request-owned cell keeps its note visible as-is.
+    expect(await screen.findByText('Cuti')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: kosong' }));
+    fireEvent.change(await screen.findByLabelText('Shift'), { target: { value: 'SPLIT1' } });
+    // Block shifts take master hours: time fields lock.
+    expect(screen.getByLabelText('Jam mulai (opsional)')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tampung sel' }));
+    expect(await screen.findByText('1 sel belum disimpan.')).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Simpan 1 perubahan' }))[0]!);
+    await waitFor(() => expect(panggil('PUT', '/hris/roster')).toHaveLength(1));
+    const badan = JSON.parse(String(panggil('PUT', '/hris/roster')[0]?.[1]?.body ?? '{}'));
+    expect(badan.isi).toEqual([{ u: 'u1', d: '2026-10-02', t: 'SPLIT1', m: '', s: '', n: '' }]);
+    expect(badan.hapus).toEqual([]);
+    expect(await screen.findByText('Tersimpan: 1 isi, 0 hapus.')).toBeTruthy();
+    expect(await screen.findByText('Andi: 8 hari masuk beruntun tanpa libur (batas 6).')).toBeTruthy();
+  });
+
+  it('pager minggu menggeser kolom tampil', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await waitFor(() => expect(screen.getByText('Andi')).toBeTruthy());
+    expect(screen.getByText('Tgl 1–7')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Minggu depan' }));
+    expect(await screen.findByText('Tgl 8–10')).toBeTruthy();
+  });
+
+  it('tab rekap menampilkan hitungan per shift', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await waitFor(() => expect(screen.getByText('Andi')).toBeTruthy());
+    fireEvent.click(screen.getByRole('tab', { name: 'Rekap' }));
+    const tabel = await screen.findByRole('table');
+    const sel = within(tabel).getAllByText('3');
+    expect(sel).toHaveLength(2);
+    expect(within(tabel).getByText('7')).toBeTruthy();
+  });
+
+  it('aturan roster tersimpan dari Pengaturan', async () => {
+    pasangMock();
+    tampil(<AturanRoster />);
+    expect(await screen.findByLabelText('Maksimal hari masuk beruntun')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Maksimal hari masuk beruntun'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan aturan roster' }));
+    await waitFor(() => expect(panggil('PUT', '/hris/roster/aturan')).toHaveLength(1));
+    const badan = JSON.parse(String(panggil('PUT', '/hris/roster/aturan')[0]?.[1]?.body ?? '{}'));
+    expect(badan).toEqual({ maksBeruntun: 5, jedaMin: 10 });
+    expect(await screen.findByText('Aturan roster tersimpan.')).toBeTruthy();
+  });
+});
