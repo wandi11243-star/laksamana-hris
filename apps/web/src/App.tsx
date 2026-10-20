@@ -6,6 +6,7 @@ import { Beranda } from './halaman/Beranda';
 import { TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
 import { DaftarWajah } from './halaman/DaftarWajah';
+import { Jadwal } from './halaman/Jadwal';
 import { LengkapiWajah } from './halaman/LengkapiWajah';
 import { Kalibrasi } from './halaman/Kalibrasi';
 import { Kalender } from './halaman/Kalender';
@@ -63,6 +64,7 @@ export function App() {
                 <Route path="daftar-wajah" element={<DaftarWajah />} />
                 <Route path="lengkapi-wajah" element={<LengkapiWajah />} />
                 <Route path="riwayat" element={<Riwayat />} />
+                <Route path="jadwal" element={<Jadwal />} />
                 <Route path="kalender" element={<Kalender />} />
                 <Route path="pengajuan" element={<Pengajuan />} />
                 <Route path="skor" element={<Skor />} />
