@@ -10,7 +10,7 @@ Keputusan terkunci: brief 16 Okt 2026; backend: `laksamana-api` ADR-0010.
 
 ```
 apps/web       PWA React (Vite): kru + Kelola + /dev/kalibrasi (HR)
-  src/halaman      Masuk, Beranda, Absen, DaftarWajah, Riwayat, Kalender,
+  src/halaman      Masuk, Beranda, Absen, DaftarWajah, Riwayat, Jadwal, Kalender,
                    Pengajuan, Skor, Tiket, Profil, Onboarding, Kalibrasi
   src/halaman/kelola  Dasbor, Antrean, Pengajuan, Tiket, Pengaturan, Wajah,
                       Lokasi, Disiplin, Kalender, KPI, Onboarding, Penilaian,

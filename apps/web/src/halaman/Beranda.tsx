@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import {
+  CalendarDots,
   Clock,
   Fingerprint,
   ListBullets,
   User,
 } from '@phosphor-icons/react';
-import { humanAlasan, pesanError, type TodayResponse } from '@laksamana/api';
+import { humanAlasan, pesanError, type JadwalSayaItem, type TodayResponse } from '@laksamana/api';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { StripSaldo } from '../komponen/StripSaldo';
 import { TautanLayar } from '../komponen/TautanLayar';
+import { geserHari, ringkasShift, tanggalKini } from './jadwal';
 
 function labelShift(shift: TodayResponse['shift']): string {
   if (shift === false) return 'Jadwal tidak terbaca.';
@@ -29,6 +31,21 @@ let sudahSusul = false;
 
 export function Beranda() {
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  // Tomorrow's cell comes from the same "Jadwal Saya" contract; a failure
+  // here only hides one line, it never blocks the punch card.
+  const kini = tanggalKini();
+  const besok = geserHari(kini, 1);
+  const jadwal = useQueryAman(['jadwal-ringkas', kini, besok], () =>
+    klien.get<JadwalSayaItem[]>(`/hris/me/jadwal?dari=${kini}&sampai=${besok}`),
+  );
+  const itemBesok = jadwal.data?.find((j) => j.tanggal === besok);
+  const teksBesok = !jadwal.isSuccess
+    ? ''
+    : itemBesok == null
+      ? 'Besok belum dijadwalkan.'
+      : itemBesok.libur
+        ? 'Besok libur.'
+        : `Besok ${ringkasShift(itemBesok)}`;
   const [susul] = useState(() => {
     if (sudahSusul) return false;
     sudahSusul = true;
@@ -54,6 +71,7 @@ export function Beranda() {
   // hidden routes still resolve directly for testing.
   const menu = [
     { ke: '/absen', label: 'Absen', Ikon: Clock },
+    { ke: '/jadwal', label: 'Jadwal', Ikon: CalendarDots },
     { ke: '/riwayat', label: 'Riwayat', Ikon: ListBullets },
     t.wajahTerdaftar
       ? { ke: '/profil', label: 'Akun Saya', Ikon: User }
@@ -65,6 +83,7 @@ export function Beranda() {
       <section aria-label="Jadwal shift hari ini" className="kartu-kuning">
         <p className="text-center text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
         <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>
+        {teksBesok !== '' && <p className="mt-1 text-center text-sm">{teksBesok}</p>}
         <div className="mt-4 flex gap-2" role="group" aria-label="Pilih absen masuk atau absen pulang">
           <TautanLayar ke="/absen?arah=masuk" className="btn btn-primer flex-1">
             Absen Masuk
@@ -108,7 +127,7 @@ export function Beranda() {
         </section>
       )}
 
-      <nav aria-label="Menu kru" className="grid grid-cols-3 gap-2">
+      <nav aria-label="Menu kru" className="grid grid-cols-2 gap-2">
         {menu.map((m, i) => (
           <TautanLayar
             key={m.ke + m.label}
