@@ -519,7 +519,7 @@ export function Karyawan() {
               <select value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)} className="input-teks">
                 <option value="">Semua divisi</option>
                 {(divisi.data ?? []).map((dv) => (
-                  <option key={dv.id} value={dv.kode}>{dv.nama}</option>
+                  <option key={dv.id} value={String(dv.id)}>{dv.nama}</option>
                 ))}
               </select>
             </label>
