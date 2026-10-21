@@ -107,12 +107,16 @@ export function PengajuanKelola() {
 
   const kartu = (p: Pengajuan) => (
     <li key={p.id} className={cardVariants()}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">{p.nama} · {p.jenis}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-ink">{p.nama}</p>
+          <p className="mt-0.5 truncate text-xs text-steel">{p.jenis}</p>
+        </div>
         <LencanaStatus status={p.status} />
       </div>
-      <p className="mt-1 text-xs text-steel">{p.tgl_mulai}–{p.tgl_selesai} · {p.alasan}</p>
-      <div className="mt-2 flex gap-2">
+      <p className="mt-2 text-xs text-steel">{p.tgl_mulai}–{p.tgl_selesai}</p>
+      {p.alasan !== '' && <p className="mt-1 text-sm text-ink">{p.alasan}</p>}
+      <div className="mt-3 flex gap-2">
         {p.ada_lampiran && (
           <Button variant="outline" onClick={() => void unduh(p)} className="flex-1">
             Unduh bukti

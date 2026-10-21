@@ -130,6 +130,7 @@ export function Pengaturan() {
     try {
       await klien.put('/hris/settings', { data: { ...lama, ...baru } });
       setForm({});
+      setCekbox({});
       setOrang(null);
       setOk('Pengaturan tersimpan.');
       void q.refetch();
@@ -138,6 +139,7 @@ export function Pengaturan() {
         try {
           await klien.put('/hris/settings', { data: lama });
           setForm({});
+          setCekbox({});
           setOk('Pengaturan tersimpan (server lama: akurasi, pulang lewat, dan durasi tidak tersimpan).');
           void q.refetch();
           return;
@@ -150,6 +152,11 @@ export function Pengaturan() {
       setSibuk(false);
     }
   };
+
+  // Unsaved-change state drives the sticky save bar: any pending edit in
+  // the draft fields, switches, or the per-person duration list counts.
+  const adaPerubahan =
+    Object.keys(form).length > 0 || Object.keys(cekbox).length > 0 || orang !== null;
 
   const bidang = (kunci: string, label: string, min: number, max: number, deskripsi?: string, badge?: string) => (
     <Label>
@@ -193,117 +200,173 @@ export function Pengaturan() {
     </div>
   );
 
+  // Section index: one line of anchors at the top so a long page stays
+  // navigable without scrolling blind. Anchors are plain #hash links.
+  const SEKSI = [
+    { hash: 'jendela-masuk', label: 'Jendela masuk' },
+    { hash: 'pulang-durasi', label: 'Pulang & durasi' },
+    { hash: 'lokasi', label: 'Lokasi' },
+    { hash: 'wajah', label: 'Wajah' },
+    { hash: 'pengingat', label: 'Pengingat' },
+    { hash: 'roster', label: 'Roster' },
+  ];
+
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengaturan</h1>
-      <p className="text-sm text-steel">Aturan absen, lokasi, wajah, pengingat, dan target jam kerja. Berlaku untuk semua kru setelah disimpan.</p>
+    <div className="flex max-w-3xl flex-col gap-4 xl:max-w-none">
+      <div>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengaturan</h1>
+        <p className="mt-1 text-sm text-steel">
+          Aturan absen, lokasi, wajah, pengingat, dan target jam kerja. Berlaku untuk semua kru setelah disimpan.
+        </p>
+      </div>
 
-      <section aria-label="Jendela absen masuk" className={cn(cardVariants(), 'flex flex-col gap-3')}>
-        {kepalaKartu(Clock, 'Jendela absen masuk', 'Kapan kru boleh menekan Absen Masuk.', 'bg-yellow-light')}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {bidang('awalMenit', 'Buka awal (menit)', 0, 720, 'Absen masuk dibuka sekian menit sebelum shift mulai. Contoh 180 = boleh masuk 3 jam lebih awal.')}
-          {bidang('akhirMenit', 'Tutup akhir (menit)', 0, 720, 'Tidak lagi dipakai untuk absen masuk. Dipertahankan agar server lama tetap kompatibel.', 'Legacy')}
-          {bidang('toleransiTelat', 'Toleransi telat (menit)', 0, 120, 'Lewat sekian menit dari jam mulai tetap tercatat, tapi ditandai telat.')}
-          {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift', 'Bila mati, absen tanpa jadwal masuk antrean persetujuan HR.')}
-        </div>
-      </section>
+      <nav aria-label="Seksi pengaturan" className="flex flex-wrap gap-2">
+        {SEKSI.map((s2) => (
+          <a
+            key={s2.hash}
+            href={`#${s2.hash}`}
+            className="baris-tekan flex min-h-11 items-center rounded-full border border-hairline bg-canvas px-3 text-sm font-medium text-steel"
+          >
+            {s2.label}
+          </a>
+        ))}
+      </nav>
 
-      <section aria-label="Pulang dan durasi kerja" className={cn(cardVariants(), 'flex flex-col gap-3')}>
-        {kepalaKartu(Target, 'Pulang dan durasi kerja', 'Kapan absen pulang dihitung cukup lama.', 'bg-teal-light')}
-        {bidang('pulangLewatMenit', 'Tenggang pulang lewat (menit)', 0, 720, 'Pulang lebih lama dari target + sekian menit dicatat di luar shift.')}
-        <Label className="max-w-md">
-          Durasi default (jam:menit)
-          <Input
-            value={form.durasiDefault ?? menitKeJamMenit(durasi.default ?? 540)}
-            onChange={(e) => setForm((f) => ({ ...f, durasiDefault: e.target.value }))}
-            placeholder="9:00"
-            inputMode="numeric"
-          />
-          <span className="text-xs font-normal text-steel">Target jam dari Masuk sampai Pulang bila jadwal dan aturan per orang tidak ada. Urutan: Jadwal, lalu Per orang, lalu Default ini.</span>
-        </Label>
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-canvas text-steel">
-              <Users size={18} weight="duotone" aria-hidden />
-            </span>
-            <h3 className="text-sm font-medium text-ink">Durasi per orang</h3>
-          </div>
-          {Object.keys(orangAktif).length === 0 ? (
-            <p role="status" className="text-sm text-steel">Belum ada durasi khusus. Semua kru memakai durasi default.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {Object.entries(orangAktif).map(([id, menit]) => (
-                <li key={id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm text-ink">
-                  <span>{namaOrang(id)} · {menitKeJamMenit(menit)}</span>
-                  <Button variant="outline" size="sm" onClick={() => hapusOrang(id)} aria-label={`Hapus durasi ${namaOrang(id)}`} className="gap-1">
-                    <Trash size={16} weight="duotone" aria-hidden />
-                    Hapus
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_140px_auto]">
-            <Label>
-              Orang
-              <NativeSelect value={orangPilih} onChange={(e) => setOrangPilih(e.target.value)} aria-label="Pilih orang">
-                <option value="">Pilih orang</option>
-                {opsiOrang.map((o) => (
-                  <option key={o.kunci} value={o.kunci}>{o.label}</option>
-                ))}
-              </NativeSelect>
+      {/* Wide screens: two columns grouped by content weight, long forms
+          left, short cards right, so the full-width shell is not one
+          narrow strip beside dead space. Single column below xl. */}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <div className="flex max-w-3xl flex-col gap-4 xl:max-w-none">
+          <section id="jendela-masuk" aria-label="Jendela absen masuk" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
+            {kepalaKartu(Clock, 'Jendela absen masuk', 'Kapan kru boleh menekan Absen Masuk.', 'bg-yellow-light')}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {bidang('awalMenit', 'Buka awal (menit)', 0, 720, 'Absen masuk dibuka sekian menit sebelum shift mulai. Contoh 180 = boleh masuk 3 jam lebih awal.')}
+              {bidang('akhirMenit', 'Tutup akhir (menit)', 0, 720, 'Tidak lagi dipakai untuk absen masuk. Dipertahankan agar server lama tetap kompatibel.', 'Legacy')}
+              {bidang('toleransiTelat', 'Toleransi telat (menit)', 0, 120, 'Lewat sekian menit dari jam mulai tetap tercatat, tapi ditandai telat.')}
+              {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift', 'Bila mati, absen tanpa jadwal masuk antrean persetujuan HR.')}
+            </div>
+          </section>
+
+          <section id="pulang-durasi" aria-label="Pulang dan durasi kerja" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
+            {kepalaKartu(Target, 'Pulang dan durasi kerja', 'Kapan absen pulang dihitung cukup lama.', 'bg-teal-light')}
+            {bidang('pulangLewatMenit', 'Tenggang pulang lewat (menit)', 0, 720, 'Pulang lebih lama dari target + sekian menit dicatat di luar shift.')}
+            <Label className="max-w-md">
+              Durasi default (jam:menit)
+              <Input
+                value={form.durasiDefault ?? menitKeJamMenit(durasi.default ?? 540)}
+                onChange={(e) => setForm((f) => ({ ...f, durasiDefault: e.target.value }))}
+                placeholder="9:00"
+                inputMode="numeric"
+              />
+              <span className="text-xs font-normal text-steel">Target jam dari Masuk sampai Pulang bila jadwal dan aturan per orang tidak ada. Urutan: Jadwal, lalu Per orang, lalu Default ini.</span>
             </Label>
-            <Label>
-              Durasi
-              <Input value={orangDurasi} onChange={(e) => setOrangDurasi(e.target.value)} placeholder="9:00" inputMode="numeric" aria-label="Durasi orang" />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-canvas text-steel">
+                  <Users size={18} weight="duotone" aria-hidden />
+                </span>
+                <h3 className="text-sm font-medium text-ink">Durasi per orang</h3>
+              </div>
+              {Object.keys(orangAktif).length === 0 ? (
+                <p role="status" className="text-sm text-steel">Belum ada durasi khusus. Semua kru memakai durasi default.</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {Object.entries(orangAktif).map(([id, menit]) => (
+                    <li key={id} className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm text-ink">
+                      <span>{namaOrang(id)} · {menitKeJamMenit(menit)}</span>
+                      <Button variant="outline" size="sm" onClick={() => hapusOrang(id)} aria-label={`Hapus durasi ${namaOrang(id)}`} className="gap-1">
+                        <Trash size={16} weight="duotone" aria-hidden />
+                        Hapus
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_140px_auto]">
+                <Label>
+                  Orang
+                  <NativeSelect value={orangPilih} onChange={(e) => setOrangPilih(e.target.value)} aria-label="Pilih orang">
+                    <option value="">Pilih orang</option>
+                    {opsiOrang.map((o) => (
+                      <option key={o.kunci} value={o.kunci}>{o.label}</option>
+                    ))}
+                  </NativeSelect>
+                </Label>
+                <Label>
+                  Durasi
+                  <Input value={orangDurasi} onChange={(e) => setOrangDurasi(e.target.value)} placeholder="9:00" inputMode="numeric" aria-label="Durasi orang" />
+                </Label>
+                <Button variant="outline" onClick={tambahOrang} className="gap-1 self-end">
+                  <Plus size={16} weight="duotone" aria-hidden />
+                  Tambah
+                </Button>
+              </div>
+              {wajah.isError && <p className="text-xs text-steel">Daftar orang tidak termuat, isi manual tetap tersimpan.</p>}
+            </div>
+          </section>
+        </div>
+
+        <div className="flex max-w-3xl flex-col gap-4 xl:max-w-none">
+          <section id="lokasi" aria-label="Lokasi dan GPS" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
+            {kepalaKartu(MapPin, 'Lokasi dan GPS', 'Di mana absen dianggap di dalam area.', 'bg-coral-light')}
+            {bidang('akurasiMaks', 'Batas akurasi GPS (meter)', 10, 1000, 'Tolak titik GPS bila akurasinya lebih besar dari angka ini. Kecil = ketat. Acuan 100.')}
+          </section>
+
+          <section id="wajah" aria-label="Wajah" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
+            {kepalaKartu(Fingerprint, 'Wajah', 'Seberapa mirip wajah agar diterima sistem.', 'bg-rose-light')}
+            <Label className="max-w-md xl:max-w-none">
+              Ambang wajah (0–1)
+              <Input
+                type="number"
+                min={0.05}
+                max={1}
+                step={0.01}
+                value={form.wajahAmbang ?? String(ambang?.ambang ?? 0.637)}
+                onChange={(e) => setForm((f) => ({ ...f, wajahAmbang: e.target.value }))}
+              />
+              <span className="text-xs font-normal text-steel">
+                Naikkan bila wajah asli sering ditolak, turunkan bila orang lain lolos. Acuan awal 0,637.
+              </span>
             </Label>
-            <Button variant="outline" onClick={tambahOrang} className="gap-1 self-end">
-              <Plus size={16} weight="duotone" aria-hidden />
-              Tambah
-            </Button>
+          </section>
+
+          <section id="pengingat" aria-label="Pengingat" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
+            {kepalaKartu(BellRinging, 'Pengingat', 'Kapan HR diingatkan soal kru yang belum absen.', 'bg-yellow-light')}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {bidang('perhatianTelatMenit', 'Ingatkan belum masuk (menit)', 5, 240, 'Ingatkan bila kru belum Absen Masuk sekian menit setelah jam mulai.')}
+              {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720, 'Ingatkan bila kru belum Absen Pulang sekian menit setelah boleh pulang.')}
+            </div>
+          </section>
+
+          <div id="roster" className="scroll-mt-4">
+            <AturanRoster />
           </div>
-          {wajah.isError && <p className="text-xs text-steel">Daftar orang tidak termuat, isi manual tetap tersimpan.</p>}
         </div>
-      </section>
-
-      <section aria-label="Lokasi dan GPS" className={cn(cardVariants(), 'flex flex-col gap-3')}>
-        {kepalaKartu(MapPin, 'Lokasi dan GPS', 'Di mana absen dianggap di dalam area.', 'bg-coral-light')}
-        {bidang('akurasiMaks', 'Batas akurasi GPS (meter)', 10, 1000, 'Tolak titik GPS bila akurasinya lebih besar dari angka ini. Kecil = ketat. Acuan 100.')}
-      </section>
-
-      <section aria-label="Wajah" className={cn(cardVariants(), 'flex flex-col gap-3')}>
-        {kepalaKartu(Fingerprint, 'Wajah', 'Seberapa mirip wajah agar diterima sistem.', 'bg-rose-light')}
-        <Label className="max-w-md">
-          Ambang wajah (0–1)
-          <Input
-            type="number"
-            min={0.05}
-            max={1}
-            step={0.01}
-            value={form.wajahAmbang ?? String(ambang?.ambang ?? 0.637)}
-            onChange={(e) => setForm((f) => ({ ...f, wajahAmbang: e.target.value }))}
-          />
-          <span className="text-xs font-normal text-steel">
-            Naikkan bila wajah asli sering ditolak, turunkan bila orang lain lolos. Acuan awal 0,637.
-          </span>
-        </Label>
-      </section>
-
-      <section aria-label="Pengingat" className={cn(cardVariants(), 'flex flex-col gap-3')}>
-        {kepalaKartu(BellRinging, 'Pengingat', 'Kapan HR diingatkan soal kru yang belum absen.', 'bg-yellow-light')}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {bidang('perhatianTelatMenit', 'Ingatkan belum masuk (menit)', 5, 240, 'Ingatkan bila kru belum Absen Masuk sekian menit setelah jam mulai.')}
-          {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720, 'Ingatkan bila kru belum Absen Pulang sekian menit setelah boleh pulang.')}
-        </div>
-      </section>
-
-      <AturanRoster />
+      </div>
 
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
-      <Button onClick={() => void simpan()} disabled={sibuk} className="self-start px-8">
-        {sibuk ? 'Menyimpan…' : 'Simpan pengaturan'}
-      </Button>
+      {/* Sticky save bar: stays visible while scrolling long settings; shows
+          an unsaved-changes dot so HR knows when edits are still pending.
+          Roster rules keep their own save button (separate endpoint). */}
+      <div
+        className={cn(
+          'sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t px-4 py-3 md:-mx-6 md:px-6',
+          adaPerubahan ? 'border-hairline-strong bg-surface-yellow' : 'border-hairline bg-canvas',
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-2 text-sm text-steel">
+          {adaPerubahan && (
+            <>
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-yellow-deep" />
+              <span className="truncate font-medium text-ink">Ada perubahan belum disimpan</span>
+            </>
+          )}
+        </span>
+        <Button onClick={() => void simpan()} disabled={sibuk} className="shrink-0">
+          {sibuk ? 'Menyimpan…' : 'Simpan pengaturan'}
+        </Button>
+      </div>
     </div>
   );
 }

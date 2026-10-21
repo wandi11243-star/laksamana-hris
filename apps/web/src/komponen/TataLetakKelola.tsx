@@ -8,7 +8,6 @@ import {
   Coins,
   Compass,
   FileText,
-  Fingerprint,
   Gear,
   IdentificationCard,
   MapPin,
@@ -37,7 +36,6 @@ const MENU = [
   { ke: '/kelola/pengajuan', label: 'Pengajuan', Ikon: FileText },
   { ke: '/kelola/tiket', label: 'Tiket', Ikon: Ticket },
   { ke: '/kelola/pengaturan', label: 'Pengaturan', Ikon: Gear },
-  { ke: '/kelola/wajah', label: 'Wajah', Ikon: Fingerprint },
   { ke: '/kelola/lokasi', label: 'Lokasi', Ikon: MapPin },
   { ke: '/kelola/disiplin', label: 'Disiplin', Ikon: Warning },
   { ke: '/kelola/kalender', label: 'Kalender', Ikon: CalendarBlank },
@@ -95,7 +93,7 @@ export function TataLetakKelola() {
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const bolehOrganisasi = today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri';
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[96rem] flex-col bg-canvas md:flex-row">
+    <div className="flex min-h-dvh w-full flex-col bg-canvas md:flex-row">
       <nav aria-label="Kelola" className="border-b border-hairline bg-canvas md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
         <div className="flex gap-1 overflow-x-auto px-2 py-2 md:flex-col md:overflow-visible">
           <NavLink to="/" className="baris-tekan flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium text-steel">

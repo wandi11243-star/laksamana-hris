@@ -89,7 +89,7 @@ describe('Antrean putusan', () => {
     kirim.mockImplementationOnce(() => new Promise((s) => { selesaikan = s; }));
 
     tampil();
-    expect(await screen.findByText('Kru Uji')).toBeTruthy();
+    expect((await screen.findAllByText('Kru Uji')).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Putuskan' })[0] as HTMLElement);
     expect(await screen.findByRole('dialog', { name: 'Putuskan absen' })).toBeTruthy();
