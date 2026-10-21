@@ -15,6 +15,8 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_ORGANISASI } from '../../komponen/hubKelola';
 
 // Division master data (ADR-0012 E4): list with headcount and heads, add,
 // rename/reorder/deactivate, head assignment (several), move-everyone then
@@ -210,6 +212,7 @@ export function Divisi() {
           <Button onClick={() => buka('tambah', null)}>Tambah divisi</Button>
         )}
       </div>
+      <TabHub label="Sub-bagian organisasi" tab={TAB_ORGANISASI} />
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
       {memuat || gagal ? (

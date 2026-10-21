@@ -21,6 +21,8 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_JADWAL } from '../../komponen/hubKelola';
 import {
   bagiMinggu,
   kunciSel,
@@ -268,6 +270,7 @@ export function Roster() {
           <TabsTrigger id="rekap">Rekap</TabsTrigger>
         </TabsList>
       </div>
+      <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
         <Label>

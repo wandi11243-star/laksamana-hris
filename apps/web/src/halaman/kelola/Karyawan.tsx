@@ -22,6 +22,8 @@ import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { SeksiWajah } from '../../komponen/SeksiWajah';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_ORGANISASI } from '../../komponen/hubKelola';
 
 // Karyawan management (ADR-0012 E1-E3, E9): list with filters, add, adopt
 // from calon, detail with history timeline, edit with optimistic version,
@@ -505,6 +507,7 @@ export function Karyawan() {
           </div>
         )}
       </div>
+      <TabHub label="Sub-bagian organisasi" tab={TAB_ORGANISASI} />
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {peringatan.length > 0 && (
         <Card role="status">

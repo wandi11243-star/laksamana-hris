@@ -125,4 +125,10 @@ describe('LembarBawah', () => {
     });
     expect(screen.queryByRole('region')).toBeNull();
   });
+
+  it('sisi kanan menandai panel slideover tanpa mengubah peran dialog', () => {
+    tampil({ sisi: 'kanan' });
+    const dialog = screen.getByRole('dialog', { name: 'Contoh' });
+    expect(dialog.classList.contains('lembar-kanan')).toBe(true);
+  });
 });

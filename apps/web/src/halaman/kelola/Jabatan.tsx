@@ -17,6 +17,8 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_ORGANISASI } from '../../komponen/hubKelola';
 
 // Position master data (ADR-0012 E6): positions grouped under their level,
 // plus level add/rename/reorder/delete. Writes are HR only; Kepala Divisi
@@ -222,6 +224,7 @@ export function Jabatan() {
           </div>
         )}
       </div>
+      <TabHub label="Sub-bagian organisasi" tab={TAB_ORGANISASI} />
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && lembar === null && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
 

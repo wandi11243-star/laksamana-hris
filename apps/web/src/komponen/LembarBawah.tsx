@@ -14,7 +14,10 @@ type ModeTinggi = 'ringkas' | 'penuh';
 // Bottom sheet on react-aria Modal/Dialog (S1): focus trap, Escape and
 // screen-reader roles come from the library. Drag-to-close uses pointer
 // events on the header only, so a scrollable body never fights the swipe.
-// On 768px and up the same component renders as a centered dialog (CSS).
+// On 768px and up the same component renders as a centered dialog (CSS),
+// or as a right slideover when sisi="kanan": a narrow workspace beside the
+// content on desktop, still a bottom sheet on phones, so one component
+// covers the Kelola menu drawer without a second overlay language.
 // A locked card (bisaDitutup=false, the S2 Clock In card) docks without a
 // modal overlay instead, so the map and header behind it stay interactive.
 export function LembarBawah({
@@ -24,6 +27,7 @@ export function LembarBawah({
   bisaDitutup = true,
   tutupLuar = false,
   tinggi = 'isi',
+  sisi = 'bawah',
   kontenPenuh,
   children,
 }: {
@@ -34,6 +38,8 @@ export function LembarBawah({
   /** Klik di luar sheet ikut menutup (default terkunci, mis. alur absensi). */
   tutupLuar?: boolean;
   tinggi?: 'isi' | 'ringkas-penuh';
+  /** bawah = dialog tengah di desktop; kanan = panel kanan di desktop. */
+  sisi?: 'bawah' | 'kanan';
   kontenPenuh?: ReactNode;
   children: ReactNode;
 }) {
@@ -214,7 +220,7 @@ export function LembarBawah({
     }
   };
 
-  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}`;
+  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}${sisi === 'kanan' ? ' lembar-kanan' : ''}`;
 
   const kepala = (
     <div
@@ -267,7 +273,7 @@ export function LembarBawah({
       }}
     >
       <div aria-hidden className="hidden" />
-      <Modal isDismissable={tutupLuar} className="lembar-luar">
+      <Modal isDismissable={tutupLuar} className={`lembar-luar${sisi === 'kanan' ? ' lembar-luar-kanan' : ''}`}>
         <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
           {kepala}
           {isi}

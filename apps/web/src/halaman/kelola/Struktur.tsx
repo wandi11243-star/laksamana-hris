@@ -15,6 +15,8 @@ import { cn } from '@/lib/utils';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_ORGANISASI } from '../../komponen/hubKelola';
 import { saringCari, saringDivisi, susunPohon, type PohonNode } from './pohon';
 
 // Org chart (ADR-0012 E8): one card per person instead of a bare tiered
@@ -183,6 +185,7 @@ export function Struktur() {
           </Button>
         </div>
       </div>
+      <TabHub label="Sub-bagian organisasi" tab={TAB_ORGANISASI} />
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:max-w-2xl">
         <Label>
