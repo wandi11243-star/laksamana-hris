@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { CaretDown, List, SquaresFour } from '@phosphor-icons/react';
 import type { TodayResponse } from '@laksamana/api';
@@ -44,35 +44,60 @@ function BarisMenu({
   );
 }
 
-// One hub = one native disclosure. details/summary stays keyboard operable
-// without JS state, and the group holding the current route starts open so
-// HR lands with context instead of a wall of closed boxes.
+// One hub = one title link plus its own fold toggle. A single click on
+// the title goes to the hub's main entry; the chevron only folds the
+// sub-list. Manual folds reset on navigation, so the group holding the
+// current route always opens with context instead of hiding it.
 function GrupHub({
   hub,
   item,
-  bukaAwal,
+  berisiAktif,
+  pathname,
   onNavigasi,
 }: {
   hub: Hub;
   item: HubItem[];
-  bukaAwal: boolean;
+  berisiAktif: boolean;
+  pathname: string;
   onNavigasi?: () => void;
 }) {
+  const [manual, setManual] = useState<boolean | null>(null);
+  useEffect(() => setManual(null), [pathname]);
+  const buka = manual ?? berisiAktif;
   if (item.length === 0) return null;
+  const utama = item[0]!;
   const Ikon = hub.Ikon;
+  const id = `hub-${hub.id}`;
   return (
-    <details open={bukaAwal} className="group min-w-0">
-      <summary className="baris-tekan flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-3 text-sm font-medium text-steel [&::-webkit-details-marker]:hidden">
-        <Ikon size={20} weight="duotone" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{hub.judul}</span>
-        <CaretDown size={16} weight="bold" aria-hidden className="shrink-0 transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="flex flex-col gap-1 pb-1 pl-4">
-        {item.map((m) => (
-          <BarisMenu key={m.ke} ke={m.ke} label={m.label} Ikon={m.Ikon} onNavigasi={onNavigasi} />
-        ))}
+    <div className="min-w-0">
+      <div className="flex min-h-11 items-center gap-1 rounded-full px-3">
+        <NavLink
+          to={utama.ke}
+          onClick={onNavigasi}
+          className="baris-tekan flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-steel"
+        >
+          <Ikon size={20} weight="duotone" aria-hidden />
+          <span className={`min-w-0 flex-1 truncate ${berisiAktif ? 'font-semibold text-ink' : ''}`}>{hub.judul}</span>
+        </NavLink>
+        <button
+          type="button"
+          aria-expanded={buka}
+          aria-controls={id}
+          aria-label={buka ? `Tutup ${hub.judul}` : `Buka ${hub.judul}`}
+          onClick={() => setManual((m) => !(m ?? berisiAktif))}
+          className="baris-tekan grid size-11 shrink-0 place-items-center rounded-full text-steel"
+        >
+          <CaretDown size={16} weight="bold" aria-hidden className={`transition-transform ${buka ? 'rotate-180' : ''}`} />
+        </button>
       </div>
-    </details>
+      {buka && (
+        <div id={id} className="flex flex-col gap-1 pb-1 pl-4">
+          {item.map((m) => (
+            <BarisMenu key={m.ke} ke={m.ke} label={m.label} Ikon={m.Ikon} onNavigasi={onNavigasi} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -91,7 +116,7 @@ function DaftarHub({
       {HUB_KELOLA.map((hub) => {
         const item = hub.item.filter((i) => !i.perluPeran || bolehPeran);
         const berisiAktif = item.some((i) => pathname === i.ke || pathname.startsWith(`${i.ke}/`));
-        return <GrupHub key={hub.id} hub={hub} item={item} bukaAwal={berisiAktif} onNavigasi={onNavigasi} />;
+        return <GrupHub key={hub.id} hub={hub} item={item} berisiAktif={berisiAktif} pathname={pathname} onNavigasi={onNavigasi} />;
       })}
     </>
   );

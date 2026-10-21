@@ -5,19 +5,20 @@ import {
   type PointerEvent as PointerReaksi,
   type ReactNode,
 } from 'react';
-import { Dialog, DialogTrigger, Heading, Modal } from 'react-aria-components';
+import { Dialog, DialogTrigger, Heading, Modal, Pressable } from 'react-aria-components';
 import { bacaToken, kurangiGerak, MS_KELUAR_LEMBAR, MS_PENGAMAN_LEMBAR } from '../lib/gerak';
 import './LembarBawah.css';
 
 type ModeTinggi = 'ringkas' | 'penuh';
 
 // Bottom sheet on react-aria Modal/Dialog (S1): focus trap, Escape and
-// screen-reader roles come from the library. Drag-to-close uses pointer
+// screen-reader roles come from the library. The trigger is a hidden
+// Pressable-wrapped node (DialogTrigger wraps its trigger in a
+// PressResponder, so a bare div warns in dev). Drag-to-close uses pointer
 // events on the header only, so a scrollable body never fights the swipe.
-// On 768px and up the same component renders as a centered dialog (CSS),
-// or as a right slideover when sisi="kanan": a narrow workspace beside the
-// content on desktop, still a bottom sheet on phones, so one component
-// covers the Kelola menu drawer without a second overlay language.
+// With sisi="kanan" the same component renders as a right slideover on
+// 768px and up, still a bottom sheet on phones, so one component covers
+// the Kelola menu drawer without a second overlay language.
 // A locked card (bisaDitutup=false, the S2 Clock In card) docks without a
 // modal overlay instead, so the map and header behind it stay interactive.
 export function LembarBawah({
@@ -272,7 +273,9 @@ export function LembarBawah({
         if (!buka && bisaRef.current) tutupRef.current();
       }}
     >
-      <div aria-hidden className="hidden" />
+      <Pressable>
+        <div aria-hidden className="hidden" />
+      </Pressable>
       <Modal isDismissable={tutupLuar} className={`lembar-luar${sisi === 'kanan' ? ' lembar-luar-kanan' : ''}`}>
         <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
           {kepala}

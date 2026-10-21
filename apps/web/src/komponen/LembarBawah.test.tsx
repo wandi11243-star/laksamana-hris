@@ -131,4 +131,16 @@ describe('LembarBawah', () => {
     const dialog = screen.getByRole('dialog', { name: 'Contoh' });
     expect(dialog.classList.contains('lembar-kanan')).toBe(true);
   });
+
+  it('tidak ada peringatan PressResponder saat buka dan tutup', () => {
+    const anggap = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { unmount } = render(
+      <LembarBawah terbuka tutup={() => {}} judul="Contoh">
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    unmount();
+    expect(anggap).not.toHaveBeenCalledWith(expect.stringContaining('PressResponder'));
+    anggap.mockRestore();
+  });
 });
