@@ -1,5 +1,11 @@
 import { useState } from 'react';
 import { pesanError, type JenisPengajuan, type Pengajuan, type PengajuanBody } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { Textarea } from '@/komponen/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
 import { ApiError, klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
@@ -92,57 +98,67 @@ export function Pengajuan() {
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengajuan</h1>
       <StripSaldo />
 
-      <section aria-label="Buat pengajuan" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Buat pengajuan</h2>
-        <div className="mt-3 flex flex-col gap-3">
-          <fieldset className="flex gap-2" aria-label="Jenis">
+      <section aria-label="Buat pengajuan" className={cardVariants()}>
+        <CardTitle>Buat pengajuan</CardTitle>
+        <CardContent className="flex flex-col gap-3">
+          <ToggleGroup
+            aria-label="Jenis"
+            selectionMode="single"
+            disallowEmptySelection
+            selectedKeys={[jenis]}
+            onSelectionChange={(k) => {
+              const v = [...k][0];
+              if (v !== undefined) setJenis(String(v) as JenisPengajuan);
+            }}
+          >
             {JENIS.map((j) => (
-              <label
-                key={j}
-                className={`tab-pil flex-1 cursor-pointer ${jenis === j ? 'tab-pil-aktif' : ''}`}
-              >
-                <input type="radio" name="jenis" value={j} checked={jenis === j} onChange={() => setJenis(j)} className="sr-only" />
+              <ToggleGroupItem key={j} id={j} className="flex-1">
                 {j === 'CUTI' ? 'Cuti' : j}
-              </label>
+              </ToggleGroupItem>
             ))}
-          </fieldset>
+          </ToggleGroup>
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <Label>
               Dari
-              <input type="date" value={dari} onChange={(e) => setDari(e.target.value)} className="input-teks" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+              <Input type="date" value={dari} onChange={(e) => setDari(e.target.value)} />
+            </Label>
+            <Label>
               Sampai
-              <input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} className="input-teks" />
-            </label>
+              <Input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} />
+            </Label>
           </div>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <Label>
             Alasan
-            <textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} className="input-teks" />
-          </label>
+            <Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} />
+          </Label>
           {jenis === 'IZIN' && (
             <div className="flex flex-col gap-2">
               {lampiran ? (
-                <p className="text-sm text-steel">Bukti terpasang: {lampiran.nama} <button type="button" onClick={() => setLampiran(null)} className="tautan">Ganti</button></p>
+                <p className="text-sm text-steel">
+                  Bukti terpasang: {lampiran.nama}{' '}
+                  <Button variant="link" onClick={() => setLampiran(null)}>
+                    Ganti
+                  </Button>
+                </p>
               ) : motoTerbuka ? (
                 <div className="flex flex-col gap-2">
                   <Kamera videoRef={videoRef} />
-                  <button type="button" onClick={() => void moto()} className="btn btn-sekunder">
+                  <Button variant="outline" onClick={() => void moto()}>
                     Jepret bukti
-                  </button>
+                  </Button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setMotoTerbuka(true)} className="btn btn-sekunder">
+                <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
                   Foto bukti
-                </button>
+                </Button>
               )}
             </div>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-          <button type="button" onClick={() => void kirim()} disabled={sibuk} className="btn btn-primer">
+          <Button onClick={() => void kirim()} disabled={sibuk}>
             {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
-          </button>
-        </div>
+          </Button>
+        </CardContent>
       </section>
 
       <section aria-label="Daftar pengajuan" className="flex flex-col gap-2">
@@ -156,7 +172,9 @@ export function Pengajuan() {
             offline={!navigator.onLine}
           >{() => null}</StatusAsync>
         ) : daftar.data.length === 0 ? (
-          <p role="status" className="kartu text-sm text-steel">Belum ada pengajuan.</p>
+          <Card asChild>
+            <p role="status" className="text-sm text-steel">Belum ada pengajuan.</p>
+          </Card>
         ) : (
           <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
             {daftar.data.map((p) => (
@@ -167,9 +185,9 @@ export function Pengajuan() {
                 </div>
                 <p className="mt-1 text-xs text-steel">{p.alasan}</p>
                 {(p.status === 'MENUNGGU' || p.status === 'MENUNGGU_HRD') && (
-                  <button type="button" onClick={() => void batal(p.id)} className="btn btn-sekunder mt-2 text-coral-dark">
+                  <Button variant="bahaya" onClick={() => void batal(p.id)} className="mt-2">
                     Batalkan
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}

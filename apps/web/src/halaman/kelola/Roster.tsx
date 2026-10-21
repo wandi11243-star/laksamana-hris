@@ -8,6 +8,14 @@ import {
   type Shift,
   type TodayResponse,
 } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/komponen/ui/tabs';
+import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -251,38 +259,28 @@ export function Roster() {
   const gagal = grid.isError || divisiSemua.isError || today.isError;
 
   return (
-    <div className="flex flex-col gap-4">
+    <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k as Tab)}>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
-        <div role="tablist" aria-label="Tampilan roster" className="flex gap-1">
-          {(['grid', 'rekap'] as Tab[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={`btn min-h-11 px-4 ${tab === t ? 'btn-primer' : 'btn-sekunder'}`}
-            >
-              {t === 'grid' ? 'Jadwal' : 'Rekap'}
-            </button>
-          ))}
-        </div>
+        <TabsList aria-label="Tampilan roster" className="gap-1">
+          <TabsTrigger id="grid">Jadwal</TabsTrigger>
+          <TabsTrigger id="rekap">Rekap</TabsTrigger>
+        </TabsList>
       </div>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        <Label>
           Bulan
-          <input type="month" value={bulan} onChange={(e) => gantiBulanDivisi(e.target.value, divisi)} className="input-teks" />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Input type="month" value={bulan} onChange={(e) => gantiBulanDivisi(e.target.value, divisi)} />
+        </Label>
+        <Label>
           Divisi
-          <select value={divisi} onChange={(e) => gantiBulanDivisi(bulan, e.target.value)} className="input-teks">
+          <NativeSelect value={divisi} onChange={(e) => gantiBulanDivisi(bulan, e.target.value)}>
             {opsiDivisi.map((d) => (
               <option key={d.id} value={d.kode}>{d.nama}</option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
         {kotor > 0 && (
           <p role="status" className="text-sm font-medium text-ink max-md:col-span-2 md:text-right">
             {kotor} sel belum disimpan.
@@ -292,18 +290,18 @@ export function Roster() {
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {peringatan.length > 0 && (
-        <div role="status" className="kartu">
+        <Card role="status">
           <p className="text-sm font-medium text-ink">Perhatian setelah simpan (tidak menghalangi):</p>
           <ul className="mt-1 flex flex-col gap-1">
             {peringatan.map((p) => (
               <li key={p} className="text-sm text-ink">{p}</li>
             ))}
           </ul>
-        </div>
+        </Card>
       )}
 
-      {tab === 'grid' ? (
-        memuat || gagal || !data ? (
+      <TabsContent id="grid">
+        {memuat || gagal || !data ? (
           <StatusAsync
             status={memuat ? 'memuat' : 'gagal'}
             kosong={false}
@@ -312,77 +310,66 @@ export function Roster() {
             offline={!navigator.onLine}
           >{() => null}</StatusAsync>
         ) : kru.length === 0 ? (
-          <p role="status" className="kartu text-sm text-steel">Belum ada kru di divisi ini.</p>
+          <Card asChild>
+            <p role="status" className="text-sm text-steel">Belum ada kru di divisi ini.</p>
+          </Card>
         ) : (
           <>
             {bolehTulis && (
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant={pilihBanyak ? 'default' : 'outline'}
                   onClick={() => { setPilihBanyak((v) => !v); setTerpilih(new Set()); }}
                   aria-pressed={pilihBanyak}
-                  className={`btn ${pilihBanyak ? 'btn-primer' : 'btn-sekunder'}`}
                 >
                   {pilihBanyak ? 'Batal pilih banyak' : 'Pilih banyak'}
-                </button>
-                {pilihBanyak && terpilih.size > 0 && (
-                  <button type="button" onClick={bukaMassal} className="btn btn-primer">
-                    Isi {terpilih.size} sel
-                  </button>
-                )}
+                </Button>
+                {pilihBanyak && terpilih.size > 0 && <Button onClick={bukaMassal}>Isi {terpilih.size} sel</Button>}
                 {kotor > 0 && (
-                  <button type="button" onClick={() => void simpan()} disabled={sibuk} className="btn btn-primer disabled:opacity-60">
+                  <Button onClick={() => void simpan()} disabled={sibuk}>
                     {sibuk ? 'Menyimpan…' : `Simpan ${kotor} perubahan`}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
             {/* Week pager: phones only; desktop shows the whole month. */}
             {mingguSemua.length > 1 && (
               <div className="flex items-center justify-between gap-2 md:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMinggu((m) => Math.max(m - 1, 0))}
-                  disabled={minggu === 0}
-                  className="btn btn-sekunder disabled:opacity-60"
-                >
+                <Button variant="outline" onClick={() => setMinggu((m) => Math.max(m - 1, 0))} disabled={minggu === 0}>
                   Minggu lalu
-                </button>
+                </Button>
                 <p role="status" className="text-sm font-medium text-ink">Tgl {labelMinggu(mingguAktif)}</p>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
                   onClick={() => setMinggu((m) => Math.min(m + 1, mingguSemua.length - 1))}
                   disabled={minggu >= mingguSemua.length - 1}
-                  className="btn btn-sekunder disabled:opacity-60"
                 >
                   Minggu depan
-                </button>
+                </Button>
               </div>
             )}
-            <div className="kartu overflow-x-auto p-0">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-hairline-soft text-left">
-                    <th scope="col" className="sticky left-0 min-w-28 bg-canvas px-3 py-2 text-xs font-medium text-steel">Kru</th>
-                    {hari.map((h) => (
-                      <th
-                        key={h}
-                        scope="col"
-                        className={`min-w-14 px-1 py-2 text-center text-xs font-medium text-steel ${mingguAktif.includes(h) ? '' : 'hidden md:table-cell'}`}
-                      >
-                        {h.slice(8).replace(/^0/, '')}
-                        <span className="block font-normal">{namaHari(h)}</span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {kru.map((k) => (
-                    <tr key={k.user_id} className="border-b border-hairline-soft last:border-0">
-                      <th scope="row" className="sticky left-0 min-w-28 bg-canvas px-3 py-2 text-left text-xs font-medium text-ink">
-                        {k.nama}
-                        {k.jabatan != null && k.jabatan !== '' && <span className="block font-normal text-steel">{k.jabatan}</span>}
-                      </th>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="sticky left-0 min-w-28 bg-canvas">Kru</TableHead>
+                  {hari.map((h) => (
+                    <TableHead
+                      key={h}
+                      className={cn('min-w-14 px-1 text-center', !mingguAktif.includes(h) && 'hidden md:table-cell')}
+                    >
+                      {h.slice(8).replace(/^0/, '')}
+                      <span className="block font-normal">{namaHari(h)}</span>
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {kru.map((k) => (
+                  <TableRow key={k.user_id}>
+                    <TableHead scope="row" className="sticky left-0 min-w-28 bg-canvas align-middle whitespace-normal text-ink">
+                      {k.nama}
+                      {k.jabatan != null && k.jabatan !== '' && <span className="block font-normal text-steel">{k.jabatan}</span>}
+                    </TableHead>
                       {hari.map((h) => {
                         const kunci = kunciSel(k.user_id, h);
                         const s = selEfektif(k.user_id, h);
@@ -390,7 +377,7 @@ export function Roster() {
                         const dipilih = terpilih.has(kunci);
                         const warna = s ? selWarna(s.t) : null;
                         return (
-                          <td key={h} className={`p-0.5 text-center ${mingguAktif.includes(h) ? '' : 'hidden md:table-cell'}`}>
+                          <TableCell key={h} className={cn('p-0.5 text-center align-middle', !mingguAktif.includes(h) && 'hidden md:table-cell')}>
                             <button
                               type="button"
                               onClick={() => bolehTulis && ketukSel(k.user_id, h)}
@@ -413,102 +400,105 @@ export function Roster() {
                                 <span aria-hidden>·</span>
                               )}
                             </button>
-                          </td>
+                          </TableCell>
                         );
                       })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
             {bolehTulis && kotor > 0 && (
-              <button type="button" onClick={() => void simpan()} disabled={sibuk} className="btn btn-primer w-full disabled:opacity-60 md:w-auto">
+              <Button onClick={() => void simpan()} disabled={sibuk} className="w-full md:w-auto">
                 {sibuk ? 'Menyimpan…' : `Simpan ${kotor} perubahan`}
-              </button>
+              </Button>
             )}
           </>
-        )
-      ) : rekap.isPending || rekap.isError || !rekap.data ? (
-        <StatusAsync
-          status={rekap.isPending ? 'memuat' : 'gagal'}
-          kosong={false}
-          salah={rekap.error ? pesanError((rekap.error as { code?: string }).code ?? '', 'Gagal memuat rekap.') : ''}
-          cobaLagi={() => rekap.refetch()}
-          offline={!navigator.onLine}
-        >{() => null}</StatusAsync>
-      ) : rekap.data.kru.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada rekap bulan ini.</p>
-      ) : (
-        <div className="kartu overflow-x-auto p-0">
-          <table className="w-full min-w-[40rem] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-hairline-soft text-left text-xs text-steel">
-                <th scope="col" className="px-3 py-2 font-medium">Kru</th>
+        )}
+      </TabsContent>
+
+      <TabsContent id="rekap">
+        {rekap.isPending || rekap.isError || !rekap.data ? (
+          <StatusAsync
+            status={rekap.isPending ? 'memuat' : 'gagal'}
+            kosong={false}
+            salah={rekap.error ? pesanError((rekap.error as { code?: string }).code ?? '', 'Gagal memuat rekap.') : ''}
+            cobaLagi={() => rekap.refetch()}
+            offline={!navigator.onLine}
+          >{() => null}</StatusAsync>
+        ) : rekap.data.kru.length === 0 ? (
+          <Card asChild>
+            <p role="status" className="text-sm text-steel">Belum ada rekap bulan ini.</p>
+          </Card>
+        ) : (
+          <Table className="min-w-[40rem]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Kru</TableHead>
                 {(rekap.data.shift ?? []).map((s) => (
-                  <th key={s.kode} scope="col" className="px-3 py-2 text-right font-medium">{s.kode}</th>
+                  <TableHead key={s.kode} className="text-right">{s.kode}</TableHead>
                 ))}
-                <th scope="col" className="px-3 py-2 text-right font-medium">Kerja</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Libur</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Kosong</th>
-              </tr>
-            </thead>
-            <tbody>
+                <TableHead className="text-right">Kerja</TableHead>
+                <TableHead className="text-right">Libur</TableHead>
+                <TableHead className="text-right">Kosong</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rekap.data.kru.map((k) => (
-                <tr key={k.user_id} className="border-b border-hairline-soft last:border-0">
-                  <td className="px-3 py-2 font-medium text-ink">{k.nama}</td>
+                <TableRow key={k.user_id}>
+                  <TableCell className="font-medium">{k.nama}</TableCell>
                   {(rekap.data?.shift ?? []).map((s) => (
-                    <td key={s.kode} className="px-3 py-2 text-right text-ink">{k.per_shift[s.kode] ?? 0}</td>
+                    <TableCell key={s.kode} className="text-right">{k.per_shift[s.kode] ?? 0}</TableCell>
                   ))}
-                  <td className="px-3 py-2 text-right text-ink">{k.hari_kerja}</td>
-                  <td className="px-3 py-2 text-right text-ink">{k.hari_libur}</td>
-                  <td className="px-3 py-2 text-right text-ink">{k.kosong}</td>
-                </tr>
+                  <TableCell className="text-right">{k.hari_kerja}</TableCell>
+                  <TableCell className="text-right">{k.hari_libur}</TableCell>
+                  <TableCell className="text-right">{k.kosong}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </TableBody>
+          </Table>
+        )}
+      </TabsContent>
 
       <LembarBawah terbuka={editor !== null} tutup={() => setEditor(null)} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Shift
-            <select value={shiftKode} onChange={(e) => setShiftKode(e.target.value)} className="input-teks">
+            <NativeSelect value={shiftKode} onChange={(e) => setShiftKode(e.target.value)}>
               <option value="">Pilih shift</option>
               {(data?.shift ?? []).map((s) => (
                 <option key={s.kode} value={s.kode}>
                   {`${s.kode} (${s.libur ? 'libur' : `${s.mulai}-${s.selesai}`})`}
                 </option>
               ))}
-            </select>
-          </label>
+            </NativeSelect>
+          </Label>
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Label>
               Jam mulai (opsional)
-              <input type="time" value={jamMulai} onChange={(e) => setJamMulai(e.target.value)} disabled={berblok} className="input-teks disabled:opacity-60" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              <Input type="time" value={jamMulai} onChange={(e) => setJamMulai(e.target.value)} disabled={berblok} />
+            </Label>
+            <Label>
               Jam selesai (opsional)
-              <input type="time" value={jamSelesai} onChange={(e) => setJamSelesai(e.target.value)} disabled={berblok} className="input-teks disabled:opacity-60" />
-            </label>
+              <Input type="time" value={jamSelesai} onChange={(e) => setJamSelesai(e.target.value)} disabled={berblok} />
+            </Label>
           </div>
           {berblok && <p className="text-xs text-steel">Shift berblok memakai jam master; isian jam diabaikan.</p>}
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Catatan (opsional)
-            <input value={catatan} onChange={(e) => setCatatan(e.target.value)} maxLength={120} placeholder="Misal lembur 2 jam" className="input-teks" />
-          </label>
+            <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} maxLength={120} placeholder="Misal lembur 2 jam" />
+          </Label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={terapkanEditor} className="btn btn-primer flex-1">
+            <Button onClick={terapkanEditor} className="flex-1">
               {editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Tampung sel'}
-            </button>
-            <button type="button" onClick={kosongkanEditor} className="btn btn-sekunder">
+            </Button>
+            <Button variant="outline" onClick={kosongkanEditor}>
               Kosongkan
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>
-    </div>
+    </Tabs>
   );
 }
 
@@ -553,7 +543,7 @@ export function AturanRoster() {
 
   if (aturan.isPending || aturan.isError) {
     return (
-      <section aria-label="Roster" className="kartu flex flex-col gap-3">
+      <section aria-label="Roster" className={cn(cardVariants(), 'flex flex-col gap-3')}>
         <StatusAsync
           status={aturan.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -566,7 +556,7 @@ export function AturanRoster() {
   }
 
   return (
-    <section aria-label="Roster" className="kartu flex flex-col gap-3">
+    <section aria-label="Roster" className={cn(cardVariants(), 'flex flex-col gap-3')}>
       <div className="flex items-center gap-2">
         <div className="min-w-0">
           <h2 className="text-lg font-medium tracking-tight text-ink">Roster</h2>
@@ -574,33 +564,31 @@ export function AturanRoster() {
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        <Label>
           Maksimal hari masuk beruntun
-          <input
+          <Input
             type="number" min={1} max={31}
             value={maks !== '' ? maks : String(nilai?.maksBeruntun ?? 6)}
             onChange={(e) => setMaks(e.target.value)}
             disabled={!bolehTulis}
-            className="input-teks disabled:opacity-60"
           />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        </Label>
+        <Label>
           Jeda minimal antar shift (jam)
-          <input
+          <Input
             type="number" min={0} max={24}
             value={jeda !== '' ? jeda : String(nilai?.jedaMin ?? 10)}
             onChange={(e) => setJeda(e.target.value)}
             disabled={!bolehTulis}
-            className="input-teks disabled:opacity-60"
           />
-        </label>
+        </Label>
       </div>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {bolehTulis && (
-        <button type="button" onClick={() => void simpan()} disabled={sibuk} className="btn btn-sekunder self-start disabled:opacity-60">
+        <Button variant="outline" onClick={() => void simpan()} disabled={sibuk} className="self-start">
           {sibuk ? 'Menyimpan…' : 'Simpan aturan roster'}
-        </button>
+        </Button>
       )}
     </section>
   );

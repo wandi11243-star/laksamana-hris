@@ -186,8 +186,10 @@
   }
 }
 
-/* Press feedback: darken always, shrink only with motion allowed. */
-.btn:not(:disabled):active,
+/* Press feedback: darken always, shrink only with motion allowed. RAC
+ * buttons report the press as data-pressed; link buttons use :active.
+ * `.tombol` comes from buttonVariants (komponen/ui/button). */
+.tombol:not(:disabled):is(:active, [data-pressed]),
 .tile-tekan:active,
 .tab-tombol:active,
 .baris-tekan:active {
@@ -198,7 +200,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .btn:not(:disabled):active,
+  .tombol:not(:disabled):is(:active, [data-pressed]),
   .tile-tekan:active,
   .tab-tombol:active,
   .baris-tekan:active {
@@ -206,10 +208,34 @@
   }
 }
 
-.btn,
+.tombol,
 .tile-tekan,
 .tab-tombol {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Dialog (komponen/ui/dialog): dim fades, panel rises; exit is the
+ * reverse at --gerak-sedang. RAC keeps the node mounted while
+ * data-exiting plays. */
+[data-slot='dialog-overlay'][data-entering] {
+  animation: gerak-pudar var(--gerak-sedang) ease-out;
+}
+
+[data-slot='dialog-overlay'][data-exiting] {
+  animation: gerak-redup-hilang var(--gerak-sedang) ease-out forwards;
+}
+
+[data-slot='dialog-overlay'][data-entering] [data-slot='dialog-content'] {
+  animation: gerak-naik var(--gerak-layar) var(--kurva-tiba);
+}
+
+[data-slot='dialog-overlay'][data-exiting] [data-slot='dialog-content'] {
+  animation: gerak-turun-keluar var(--gerak-sedang) var(--kurva-pergi) forwards;
+}
+
+/* Listbox popover (komponen/ui/select): a short fade, no travel. */
+[data-slot='select-content'][data-entering] {
+  animation: gerak-pudar var(--gerak-cepat) ease-out;
 }
 
 /* In-button spinner: fixed box so fluid-width buttons never shift. */
@@ -458,7 +484,7 @@ html[data-arah-pandangan='pudar']::view-transition-new(root) {
   .pil-tab,
   .kemajuan-isi,
   .pose-bilah-isi,
-  .btn:not(:disabled):active,
+  .tombol:not(:disabled):is(:active, [data-pressed]),
   .tile-tekan:active,
   .tab-tombol:active,
   .baris-tekan:active {
@@ -488,7 +514,9 @@ html[data-arah-pandangan='pudar']::view-transition-new(root) {
 
   .lembar-keluar,
   .lembar-luar[data-exiting],
-  .lembar-luar[data-exiting] .lembar {
+  .lembar-luar[data-exiting] .lembar,
+  [data-slot='dialog-overlay'],
+  [data-slot='dialog-content'] {
     animation-duration: 1ms;
   }
 

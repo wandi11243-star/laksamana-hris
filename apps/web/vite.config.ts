@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
@@ -20,6 +21,8 @@ export default defineConfig({
     // Use the non-bundled ORT build: its wasm stays external and loads
     // from self-hosted /ort/ (never CDN), never duplicated into assets/.
     conditions: ['onnxruntime-web-use-extern-wasm'],
+    // `@/` is the import root the shadcn/ui components are written against.
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   plugins: [
     react(),

@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { pesanError, type Tiket } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -58,22 +62,22 @@ export function TiketKelola() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Tiket</h1>
-      <section aria-label="Buat tiket" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Buat tiket</h2>
-        <div className="mt-3 flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Buat tiket" className={cardVariants()}>
+        <CardTitle>Buat tiket</CardTitle>
+        <CardContent className="flex flex-col gap-3">
+          <Label>
             Judul
-            <input value={judul} onChange={(e) => setJudul(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={judul} onChange={(e) => setJudul(e.target.value)} />
+          </Label>
+          <Label>
             Divisi tujuan
-            <input value={tujuan} onChange={(e) => setTujuan(e.target.value)} className="input-teks" />
-          </label>
+            <Input value={tujuan} onChange={(e) => setTujuan(e.target.value)} />
+          </Label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-          <button type="button" onClick={() => void kirim()} disabled={sibuk} className="btn btn-primer disabled:opacity-60">
+          <Button onClick={() => void kirim()} disabled={sibuk}>
             {sibuk ? 'Mengirim…' : 'Kirim tiket'}
-          </button>
-        </div>
+          </Button>
+        </CardContent>
       </section>
 
       {daftar.isPending || daftar.isError ? (
@@ -85,22 +89,20 @@ export function TiketKelola() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada tiket.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada tiket.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((t) => (
-            <li key={t.id} className="kartu">
+            <li key={t.id} className={cardVariants()}>
               <p className="text-sm font-semibold text-ink">{t.judul}</p>
               <p className="text-xs text-steel">{t.dariDivisi} ke {t.keDivisi} · {t.status}</p>
               {t.detail !== '' && <p className="mt-1 text-sm text-ink">{t.detail}</p>}
               {BERIKUTNYA[t.status] && (
-                <button
-                  type="button"
-                  onClick={() => void maju(t)}
-                  className="btn btn-primer mt-2 w-full md:w-auto"
-                >
+                <Button onClick={() => void maju(t)} className="mt-2 w-full md:w-auto">
                   Maju ke {BERIKUTNYA[t.status]}
-                </button>
+                </Button>
               )}
             </li>
           ))}

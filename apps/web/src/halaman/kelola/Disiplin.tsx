@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { pesanError, type Pelanggaran } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -58,36 +63,36 @@ export function Disiplin() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Disiplin</h1>
-      <label className="flex max-w-48 flex-col gap-1 text-sm font-medium text-ink">
+      <Label className="max-w-48">
         Bulan
-        <input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} className="input-teks" />
-      </label>
+        <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+      </Label>
 
-      <section aria-label="Catat pelanggaran" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Catat pelanggaran</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+      <section aria-label="Catat pelanggaran" className={cardVariants()}>
+        <CardTitle>Catat pelanggaran</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <PilihPengguna nilai={user} ubah={setUser} label="Orang" />
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Tanggal
-            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+          </Label>
+          <Label>
             Tingkat
-            <select value={tingkat} onChange={(e) => setTingkat(e.target.value)} className="input-teks">
+            <NativeSelect value={tingkat} onChange={(e) => setTingkat(e.target.value)}>
               <option value="RINGAN">Ringan</option>
               <option value="SEDANG">Sedang</option>
               <option value="BERAT">Berat</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            </NativeSelect>
+          </Label>
+          <Label>
             Keterangan
-            <input value={keterangan} onChange={(e) => setKeterangan(e.target.value)} className="input-teks" />
-          </label>
-        </div>
+            <Input value={keterangan} onChange={(e) => setKeterangan(e.target.value)} />
+          </Label>
+        </CardContent>
         {salah !== '' && <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">{salah}</p>}
-        <button type="button" onClick={() => void simpan()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+        <Button onClick={() => void simpan()} disabled={sibuk} className="mt-3">
           {sibuk ? 'Menyimpan…' : 'Simpan pelanggaran'}
-        </button>
+        </Button>
       </section>
 
       {daftar.isPending || daftar.isError ? (
@@ -99,20 +104,22 @@ export function Disiplin() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Tidak ada pelanggaran bulan ini.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Tidak ada pelanggaran bulan ini.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((p) => (
-            <li key={p.id} className="kartu">
+            <li key={p.id} className={cardVariants()}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{p.nama} · {p.tingkat}</p>
                 <span className="text-xs text-steel">{p.status}</span>
               </div>
               <p className="text-xs text-steel">{p.tanggal}{p.keterangan !== '' ? ` · ${p.keterangan}` : ''}</p>
               {p.status === 'AKTIF' && (
-                <button type="button" onClick={() => void batal(p.id)} className="btn btn-sekunder mt-2 text-coral-dark">
+                <Button variant="bahaya" onClick={() => void batal(p.id)} className="mt-2">
                   Batalkan
-                </button>
+                </Button>
               )}
             </li>
           ))}

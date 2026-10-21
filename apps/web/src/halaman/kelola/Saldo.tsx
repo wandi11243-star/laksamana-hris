@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { pesanError, type MutasiItem, type SaldoRow } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -49,42 +54,42 @@ export function Saldo() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Saldo cuti dan PH</h1>
-      <input
+      <Input
         value={cari}
         onChange={(e) => setCari(e.target.value)}
         placeholder="Cari id user (kosong = lingkup sendiri)"
         aria-label="Cari user"
-        className="input-teks max-w-md text-sm"
+        className="max-w-md"
       />
 
-      <section aria-label="Penyesuaian manual" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Penyesuaian manual</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Penyesuaian manual" className={cardVariants()}>
+        <CardTitle>Penyesuaian manual</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Label>
             ID user
-            <input value={user} onChange={(e) => setUser(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={user} onChange={(e) => setUser(e.target.value)} />
+          </Label>
+          <Label>
             Jenis
-            <select value={jenis} onChange={(e) => setJenis(e.target.value)} className="input-teks">
+            <NativeSelect value={jenis} onChange={(e) => setJenis(e.target.value)}>
               <option value="CUTI">Cuti</option>
               <option value="PH">PH</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            </NativeSelect>
+          </Label>
+          <Label>
             Delta (+/- hari)
-            <input type="number" value={delta} onChange={(e) => setDelta(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input type="number" value={delta} onChange={(e) => setDelta(e.target.value)} />
+          </Label>
+          <Label>
             Catatan (wajib)
-            <input value={catatan} onChange={(e) => setCatatan(e.target.value)} className="input-teks" />
-          </label>
-        </div>
+            <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} />
+          </Label>
+        </CardContent>
         {salah !== '' && <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">{salah}</p>}
         {ok !== '' && <p role="status" className="mt-2 text-sm font-medium text-moss-dark">{ok}</p>}
-        <button type="button" onClick={() => void sesuaikan()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+        <Button onClick={() => void sesuaikan()} disabled={sibuk} className="mt-3">
           {sibuk ? 'Menyimpan…' : 'Simpan penyesuaian'}
-        </button>
+        </Button>
       </section>
 
       {daftar.isPending || daftar.isError ? (
@@ -98,12 +103,17 @@ export function Saldo() {
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((r) => (
-            <li key={r.user_id} className="kartu">
+            <li key={r.user_id} className={cardVariants()}>
               <p className="text-sm font-semibold text-ink">{r.nama}</p>
               <p className="text-xs text-steel">PH {r.PH.saldo} · Cuti {r.CUTI.saldo}</p>
-              <button type="button" onClick={() => setRiwayatUser(riwayatUser === r.user_id ? null : r.user_id)} className="btn btn-sekunder mt-2">
+              <Button
+                variant="outline"
+                onClick={() => setRiwayatUser(riwayatUser === r.user_id ? null : r.user_id)}
+                aria-expanded={riwayatUser === r.user_id}
+                className="mt-2"
+              >
                 {riwayatUser === r.user_id ? 'Tutup riwayat' : 'Lihat riwayat'}
-              </button>
+              </Button>
               {riwayatUser === r.user_id && (
                 <div className="mt-2">
                   {riwayat.isPending || riwayat.isError ? (

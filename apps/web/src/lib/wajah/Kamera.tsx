@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Button } from '@/komponen/ui/button';
 import { pikselDariKanvas, type RgbImage } from './wajah';
 
 export interface HasilFoto {
@@ -95,16 +96,16 @@ export function Kamera({
         <div className="flex flex-col gap-2 p-4">
           <p role="alert" className="text-sm text-white">{salah}</p>
           <p className="text-sm text-white/70">Ketuk gembok di address bar untuk membuka izin kamera.</p>
-          <button
-            type="button"
+          <Button
+            variant="putih"
             onClick={() => {
               setSalah('');
               setUlang((n) => n + 1);
             }}
-            className="btn btn-sekunder w-full"
+            className="w-full"
           >
             Coba lagi
-          </button>
+          </Button>
         </div>
       ) : (
         <video

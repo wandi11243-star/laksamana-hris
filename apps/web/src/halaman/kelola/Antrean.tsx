@@ -6,8 +6,15 @@ import {
   type LegacyColumnDef,
 } from '@tanstack/react-table/legacy';
 import { flexRender } from '@tanstack/react-table/flex-render';
-import { Dialog, Modal } from 'react-aria-components';
 import { humanAlasan, humanCuriga, pesanError, type LokasiAbsen, type QueueItem } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
+import { Textarea } from '@/komponen/ui/textarea';
+import { DialogFoto } from '../../komponen/DialogFoto';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { pratinjauTerlindungi } from '../../lib/unduh';
@@ -41,9 +48,9 @@ function TandaKetukan({ item }: { item: QueueItem }) {
   if (telat <= 0 && item.pulang_awal !== true && curiga === '') return null;
   return (
     <p className="mt-1 flex flex-wrap gap-1">
-      {telat > 0 && <span className="lencana lencana-tunggu">Telat {telat} mnt</span>}
-      {item.pulang_awal === true && <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(item.kurang_menit ?? 0)})</span>}
-      {curiga !== '' && <span className="lencana lencana-info whitespace-normal">Curiga: {curiga}</span>}
+      {telat > 0 && <Badge variant="tunggu">Telat {telat} mnt</Badge>}
+      {item.pulang_awal === true && <Badge variant="info">Pulang awal (kurang {formatKurang(item.kurang_menit ?? 0)})</Badge>}
+      {curiga !== '' && <Badge variant="info" className="whitespace-normal">Curiga: {curiga}</Badge>}
     </p>
   );
 }
@@ -85,7 +92,7 @@ function PetaAntrean({ item, daftar }: { item: QueueItem; daftar: LokasiAbsen[] 
 
 function KartuAntrean({ item, putuskan }: { item: QueueItem; putuskan: (item: QueueItem) => void }) {
   return (
-    <li className="kartu">
+    <li className={cardVariants()}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-ink">{item.nama} · {item.divisi}</p>
         <LencanaStatus status={item.status} />
@@ -96,13 +103,9 @@ function KartuAntrean({ item, putuskan }: { item: QueueItem; putuskan: (item: Qu
       <p className="mt-1 text-xs text-steel">{teksWajah(item)}</p>
       <TandaKetukan item={item} />
       {item.alasan_kru !== '' && <p className="mt-1 text-sm text-ink">Catatan kru: {item.alasan_kru}</p>}
-      <button
-        type="button"
-        onClick={() => putuskan(item)}
-        className="btn btn-primer mt-2 w-full"
-      >
+      <Button onClick={() => putuskan(item)} className="mt-2 w-full">
         Putuskan
-      </button>
+      </Button>
     </li>
   );
 }
@@ -157,17 +160,16 @@ export function Antrean() {
         id: 'aksi',
         header: 'Aksi',
         cell: (c) => (
-          <button
-            type="button"
+          <Button
+            size="sm"
             onClick={() => {
               setSalah('');
               setNota('');
               setDipilih(c.row.original);
             }}
-            className="btn btn-primer"
           >
             Putuskan
-          </button>
+          </Button>
         ),
       }),
     ],
@@ -229,13 +231,13 @@ export function Antrean() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Antrean absen</h1>
-      <div className="flex flex-col gap-2 md:flex-row">
-        <input
+      <div className="flex flex-col gap-2 md:flex-row md:items-end">
+        <Input
           value={cari}
           onChange={(e) => setCari(e.target.value)}
           placeholder="Cari nama, divisi, tanggal"
           aria-label="Cari antrean"
-          className="input-teks flex-1"
+          className="flex-1"
         />
         <Pilih
           label="Alasan"
@@ -255,7 +257,7 @@ export function Antrean() {
       </div>
 
       {salah !== '' && !dipilih && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      {tersimpan !== '' && <p role="status" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">{tersimpan}</p>}
+      {tersimpan !== '' && <p role="status" className="rounded-2xl bg-teal-light p-3 text-sm font-medium text-ink">{tersimpan}</p>}
 
       {daftar.isPending || daftar.isError ? (
         <StatusAsync
@@ -266,9 +268,11 @@ export function Antrean() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : baris.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">
-          Antrean kosong. Semua absen sudah diputus.
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            Antrean kosong. Semua absen sudah diputus.
+          </p>
+        </Card>
       ) : (
         <>
           <ul className="flex flex-col gap-2 md:hidden">
@@ -284,32 +288,26 @@ export function Antrean() {
               />
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-lg border border-hairline bg-canvas md:block">
-            <table className="w-full border-collapse text-sm text-ink">
-              <thead>
-                {tabel.getHeaderGroups().map((g) => (
-                  <tr key={g.id}>
-                    {g.headers.map((h) => (
-                      <th key={h.id} className="border-b border-hairline-soft px-3 py-2 text-left font-semibold text-steel">
-                        {flexRender(h.column.columnDef.header, h.getContext())}
-                      </th>
-                    ))}
-                  </tr>
-                ))}
-              </thead>
-              <tbody>
-                {tabel.getRowModel().rows.map((r) => (
-                  <tr key={r.id} className="border-b border-hairline-soft">
-                    {r.getVisibleCells().map((c) => (
-                      <td key={c.id} className="px-3 py-2">
-                        {flexRender(c.column.columnDef.cell, c.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table bingkai="hidden md:block">
+            <TableHeader>
+              {tabel.getHeaderGroups().map((g) => (
+                <TableRow key={g.id}>
+                  {g.headers.map((h) => (
+                    <TableHead key={h.id}>{flexRender(h.column.columnDef.header, h.getContext())}</TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {tabel.getRowModel().rows.map((r) => (
+                <TableRow key={r.id}>
+                  {r.getVisibleCells().map((c) => (
+                    <TableCell key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </>
       )}
 
@@ -324,73 +322,49 @@ export function Antrean() {
           {dipilih && <TandaKetukan item={dipilih} />}
           {dipilih && perluPeta && <PetaAntrean item={dipilih} daftar={lokasi.data} />}
           {dipilih?.ada_foto && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
               onClick={() => {
                 if (dipilih) void lihatFoto(dipilih);
               }}
-              className="btn btn-sekunder w-full"
+              className="w-full"
             >
               Lihat foto
-            </button>
+            </Button>
           )}
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Nota (wajib bila menolak)
-            <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} className="input-teks" />
-          </label>
+            <Textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
+          </Label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           {sibuk && <p role="status" className="memuat-pudar text-sm text-steel">Menyimpan keputusan…</p>}
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void putuskan('VALID')}
-              disabled={sibuk}
-              className="btn btn-primer flex-1 gap-2 disabled:opacity-60"
-            >
+            <Button onClick={() => void putuskan('VALID')} disabled={sibuk} className="flex-1">
               {sibuk && <span aria-hidden className="spinner" />}
               {sibuk ? 'Menyimpan…' : 'Setujui'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void putuskan('DITOLAK')}
-              disabled={sibuk}
-              className="btn btn-sekunder flex-1 gap-2 disabled:opacity-60"
-            >
+            </Button>
+            <Button variant="outline" onClick={() => void putuskan('DITOLAK')} disabled={sibuk} className="flex-1">
               {sibuk && <span aria-hidden className="spinner" />}
               {sibuk ? 'Menyimpan…' : 'Tolak'}
-            </button>
+            </Button>
           </div>
-          <button type="button" onClick={() => setDipilih(null)} disabled={sibuk} className="btn btn-sekunder w-full disabled:opacity-60">
+          <Button variant="outline" onClick={() => setDipilih(null)} disabled={sibuk} className="w-full">
             Batal
-          </button>
+          </Button>
         </div>
       </LembarBawah>
 
       {/* Its own modal, stacked above the decision sheet: a plain div sat
           behind the sheet and outside its focus scope, so it was unreachable. */}
-      <Modal
-        isOpen={foto !== null}
-        isDismissable
-        onOpenChange={(buka) => {
-          if (buka || !foto) return;
+      <DialogFoto
+        foto={foto}
+        alt="Foto absen"
+        tutup={() => {
+          if (!foto) return;
           URL.revokeObjectURL(foto.url);
           setFoto(null);
         }}
-        className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"
-      >
-        <Dialog aria-label={foto ? `Foto ${foto.nama}` : 'Foto absen'} className="grid max-h-full max-w-full place-items-center gap-3 outline-none">
-          {({ close }) =>
-            foto && (
-              <>
-                <img src={foto.url} alt={`Foto absen ${foto.nama}`} className="max-h-[80dvh] max-w-full rounded" />
-                <button type="button" onClick={close} className="btn btn-sekunder bg-canvas">
-                  Tutup foto
-                </button>
-              </>
-            )
-          }
-        </Dialog>
-      </Modal>
+      />
     </div>
   );
 }

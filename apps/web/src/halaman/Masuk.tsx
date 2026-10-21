@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { Button } from '@/komponen/ui/button';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, pesanError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
@@ -46,38 +49,28 @@ export function Masuk() {
         </div>
       </div>
       <form onSubmit={(e) => void kirim(e)} className="mt-6 flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <Label>
           Nama
-          <input
-            value={login}
-            onChange={(e) => setLogin(e.target.value)}
-            autoComplete="username"
-            className="input-teks"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
+          <Input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" />
+        </Label>
+        <Label>
           PIN
-          <input
+          <Input
             value={pin}
             onChange={(e) => setPin(e.target.value)}
             type="password"
             inputMode="numeric"
             autoComplete="current-password"
-            className="input-teks"
           />
-        </label>
+        </Label>
         {salah !== '' && (
           <p role="alert" className="text-sm font-medium text-coral-dark">
             {salah}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={sibuk}
-          className="btn btn-primer"
-        >
+        <Button type="submit" disabled={sibuk}>
           {sibuk ? 'Masuk…' : 'Masuk'}
-        </button>
+        </Button>
       </form>
     </div>
   );

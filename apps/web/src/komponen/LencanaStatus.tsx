@@ -1,16 +1,17 @@
 import type { StatusKetukan, StatusPengajuan } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
 
 // Status pills use dark-on-tint pairs from the palette (AA-safe); labels
 // stay in Indonesian exactly as the crew knows them.
 export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengajuan | string }) {
-  const kelas =
+  const varian =
     status === 'VALID' || status === 'DISETUJUI'
-      ? 'lencana lencana-sukses'
+      ? 'sukses'
       : status === 'DITOLAK' || status === 'DIBATALKAN'
-        ? 'lencana lencana-tolak'
+        ? 'tolak'
         : status === 'MENUNGGU_HRD'
-          ? 'lencana lencana-info'
-          : 'lencana lencana-tunggu';
+          ? 'info'
+          : 'tunggu';
   const label =
     status === 'VALID'
       ? 'Tercatat'
@@ -25,5 +26,5 @@ export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengaj
               : status === 'DIBATALKAN'
                 ? 'Dibatalkan'
                 : status;
-  return <span className={kelas}>{label}</span>;
+  return <Badge variant={varian}>{label}</Badge>;
 }

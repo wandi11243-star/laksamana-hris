@@ -1,4 +1,6 @@
 import { pesanError, type OnboardingSaya } from '@laksamana/api';
+import { Card } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -36,9 +38,11 @@ export function Onboarding() {
     return (
       <div className="flex flex-col gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Onboarding</h1>
-        <p role="status" className="kartu text-sm text-steel">
-          Tidak ada onboarding aktif.
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            Tidak ada onboarding aktif.
+          </p>
+        </Card>
       </div>
     );
   }
@@ -46,27 +50,21 @@ export function Onboarding() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Onboarding</h1>
-      <div className="kartu">
+      <Card>
         <p className="text-sm text-steel">Selesai {aktif.maju[0]} dari {aktif.maju[1]} langkah.</p>
         <ul className="mt-3 flex flex-col gap-2">
           {aktif.langkah.map((l) => (
             <li key={l.kunci}>
-              <label className="flex cursor-pointer items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={l.selesai}
-                  onChange={() => void centang(aktif.id, l.kunci, l.selesai)}
-                  className="mt-1 h-5 w-5 accent-brand-yellow"
-                />
+              <Checkbox isSelected={l.selesai} onChange={() => void centang(aktif.id, l.kunci, l.selesai)} className="items-start">
                 <span>
                   <span className={l.selesai ? 'text-steel line-through' : 'font-medium'}>{l.judul}</span>
                   {l.tenggat && <span className="block text-xs text-steel">Tenggat {l.tenggat}</span>}
                 </span>
-              </label>
+              </Checkbox>
             </li>
           ))}
         </ul>
-      </div>
+      </Card>
     </div>
   );
 }

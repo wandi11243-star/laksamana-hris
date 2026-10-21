@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { pesanError, type Lowongan, type Pelamar, type PermintaanTenaga, type TahapPelamar } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 
@@ -110,37 +115,37 @@ export function Rekrutmen() {
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
-      <section aria-label="Ajukan kebutuhan" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Ajukan kebutuhan</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Ajukan kebutuhan" className={cardVariants()}>
+        <CardTitle>Ajukan kebutuhan</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Label>
             Divisi
-            <input value={divisi} onChange={(e) => setDivisi(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={divisi} onChange={(e) => setDivisi(e.target.value)} />
+          </Label>
+          <Label>
             Posisi
-            <input value={posisi} onChange={(e) => setPosisi(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={posisi} onChange={(e) => setPosisi(e.target.value)} />
+          </Label>
+          <Label>
             Alasan
-            <input value={alasan} onChange={(e) => setAlasan(e.target.value)} className="input-teks" />
-          </label>
-        </div>
-        <button type="button" onClick={ajukan} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+            <Input value={alasan} onChange={(e) => setAlasan(e.target.value)} />
+          </Label>
+        </CardContent>
+        <Button onClick={ajukan} disabled={sibuk} className="mt-3">
           Ajukan
-        </button>
+        </Button>
         {(permintaan.data ?? []).length > 0 && (
           <ul className="mt-3 flex flex-col gap-2">
             {(permintaan.data ?? []).map((m) => (
               <li key={m.id} className="rounded-xl bg-surface p-3 text-sm text-ink">
                 <p className="font-semibold">{m.posisi} · {m.divisi} · {m.status}</p>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => void putus(m.id, 'DISETUJUI')} className="btn btn-primer flex-1">
+                  <Button onClick={() => void putus(m.id, 'DISETUJUI')} className="flex-1">
                     Setujui
-                  </button>
-                  <button type="button" onClick={() => void putus(m.id, 'DITOLAK')} className="btn btn-sekunder flex-1">
+                  </Button>
+                  <Button variant="outline" onClick={() => void putus(m.id, 'DITOLAK')} className="flex-1">
                     Tolak
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -148,40 +153,40 @@ export function Rekrutmen() {
         )}
       </section>
 
-      <section aria-label="Lowongan dan pelamar" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Lowongan dan pelamar</h2>
+      <section aria-label="Lowongan dan pelamar" className={cardVariants()}>
+        <CardTitle>Lowongan dan pelamar</CardTitle>
         {(lowongan.data ?? []).length === 0 ? (
           <p className="mt-2 text-sm text-steel">Belum ada lowongan terbuka.</p>
         ) : (
-          <div className="mt-2 flex gap-2 overflow-x-auto">
+          <ToggleGroup
+            aria-label="Lowongan"
+            selectionMode="single"
+            disallowEmptySelection
+            selectedKeys={lowonganAktif === '' ? [] : [lowonganAktif]}
+            onSelectionChange={(k) => {
+              const v = [...k][0];
+              if (v !== undefined) setLowonganAktif(String(v));
+            }}
+            className="mt-2 overflow-x-auto"
+          >
             {(lowongan.data ?? []).map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                onClick={() => setLowonganAktif(l.id)}
-                className={`tab-pil shrink-0 ${lowonganAktif === l.id ? 'tab-pil-aktif' : ''}`}
-              >
+              <ToggleGroupItem key={l.id} id={l.id} className="shrink-0">
                 {l.posisi} ({l.pelamar})
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         )}
         {lowonganAktif !== '' && (
           <div className="mt-3 flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-              <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              <Label>
                 Nama pelamar
-                <input value={namaBaru} onChange={(e) => setNamaBaru(e.target.value)} className="input-teks" />
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+                <Input value={namaBaru} onChange={(e) => setNamaBaru(e.target.value)} />
+              </Label>
+              <Label>
                 Berkas CV (PDF/DOCX/TXT)
-                <input
-                  type="file"
-                  accept=".pdf,.docx,.txt"
-                  onChange={(e) => void unggah(e.target.files?.[0])}
-                  className="input-teks text-sm"
-                />
-              </label>
+                <Input type="file" accept=".pdf,.docx,.txt" onChange={(e) => void unggah(e.target.files?.[0])} className="text-sm" />
+              </Label>
             </div>
             {pelamar.isPending || pelamar.isError ? (
               <p className="text-sm text-steel">{pelamar.isPending ? 'Memuat…' : 'Gagal memuat pelamar.'}</p>
@@ -193,16 +198,16 @@ export function Rekrutmen() {
                     {p.skrining && <p className="text-xs text-steel">AI {p.skrining.skor}: {p.skrining.ringkasan}</p>}
                     <div className="mt-2 flex flex-wrap gap-2">
                       {BERIKUTNYA[p.tahap] && (
-                        <button type="button" onClick={() => void tahap(p, BERIKUTNYA[p.tahap] as TahapPelamar)} className="btn btn-primer">
+                        <Button onClick={() => void tahap(p, BERIKUTNYA[p.tahap] as TahapPelamar)}>
                           Ke {BERIKUTNYA[p.tahap]}
-                        </button>
+                        </Button>
                       )}
-                      <button type="button" onClick={() => void tapis(p)} className="btn btn-sekunder">
+                      <Button variant="outline" onClick={() => void tapis(p)}>
                         Tapis AI
-                      </button>
-                      <button type="button" onClick={() => void hapus(p)} className="btn btn-sekunder text-coral-dark">
+                      </Button>
+                      <Button variant="bahaya" onClick={() => void hapus(p)}>
                         Hapus
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 ))}

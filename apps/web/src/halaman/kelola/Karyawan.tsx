@@ -10,6 +10,13 @@ import {
   type Shift,
   type TodayResponse,
 } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
+import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -130,16 +137,10 @@ function MedanTeks({
   label: string; nilai: string; ubah: (v: string) => void; jenis?: string; petunjuk?: string;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+    <Label>
       {label}
-      <input
-        type={jenis ?? 'text'}
-        value={nilai}
-        onChange={(e) => ubah(e.target.value)}
-        placeholder={petunjuk}
-        className="input-teks"
-      />
-    </label>
+      <Input type={jenis ?? 'text'} value={nilai} onChange={(e) => ubah(e.target.value)} placeholder={petunjuk} />
+    </Label>
   );
 }
 
@@ -149,14 +150,14 @@ function MedanPilih({
   label: string; nilai: string; ubah: (v: string) => void; pilihan: Array<{ nilai: string; label: string }>;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+    <Label>
       {label}
-      <select value={nilai} onChange={(e) => ubah(e.target.value)} className="input-teks">
+      <NativeSelect value={nilai} onChange={(e) => ubah(e.target.value)}>
         {pilihan.map((p) => (
           <option key={p.nilai === '' ? `kosong-${p.label}` : p.nilai} value={p.nilai}>{p.label}</option>
         ))}
-      </select>
-    </label>
+      </NativeSelect>
+    </Label>
   );
 }
 
@@ -216,10 +217,10 @@ function IsiFormKaryawan({
           <MedanTeks label="PIN (4-8 digit, opsional)" nilai={form.pin} ubah={atur('pin')} jenis="text" petunjuk="Kosong = 1111" />
           <MedanTeks label="Tim" nilai={form.tim} ubah={atur('tim')} />
           <MedanTeks label="No HP" nilai={form.no_hp} ubah={atur('no_hp')} jenis="tel" />
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink md:col-span-2">
+          <Label className="md:col-span-2">
             Email
-            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-teks" />
-          </label>
+            <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </Label>
         </div>
       )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -264,21 +265,21 @@ function IsiFormKaryawan({
           pilihan={[{ nilai: '', label: 'Belum diisi' }, { nilai: 'L', label: 'Laki-laki' }, { nilai: 'P', label: 'Perempuan' }]}
         />
         <MedanTeks label="Tanggal lahir" nilai={form.tanggal_lahir} ubah={atur('tanggal_lahir')} jenis="date" />
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink md:col-span-2">
+        <Label className="md:col-span-2">
           Alamat
-          <textarea value={form.alamat} onChange={(e) => setForm({ ...form, alamat: e.target.value })} rows={2} className="input-teks" />
-        </label>
+          <Textarea value={form.alamat} onChange={(e) => setForm({ ...form, alamat: e.target.value })} rows={2} />
+        </Label>
         <MedanTeks label="Nama kontak darurat" nilai={form.kontak_darurat_nama} ubah={atur('kontak_darurat_nama')} />
         <MedanTeks label="HP kontak darurat" nilai={form.kontak_darurat_hp} ubah={atur('kontak_darurat_hp')} jenis="tel" />
       </div>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={() => simpan(form)} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+        <Button onClick={() => simpan(form)} disabled={sibuk} className="flex-1">
           {sibuk ? 'Menyimpan…' : labelSimpan}
-        </button>
-        <button type="button" onClick={batal} className="btn btn-sekunder">
+        </Button>
+        <Button variant="outline" onClick={batal}>
           Batal
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -496,48 +497,46 @@ export function Karyawan() {
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Karyawan</h1>
         {bolehTulis && (
           <div className="flex gap-2">
-            <button type="button" onClick={() => { setSalah(''); setOk(''); setCalonId(''); setLembar('jadikan'); }} className="btn btn-sekunder">
+            <Button variant="outline" onClick={() => { setSalah(''); setOk(''); setCalonId(''); setLembar('jadikan'); }}>
               Jadikan
-            </button>
-            <button type="button" onClick={() => { setSalah(''); setOk(''); setLembar('tambah'); }} className="btn btn-primer">
-              Tambah
-            </button>
+            </Button>
+            <Button onClick={() => { setSalah(''); setOk(''); setLembar('tambah'); }}>Tambah</Button>
           </div>
         )}
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {peringatan.length > 0 && (
-        <div role="status" className="kartu">
+        <Card role="status">
           {peringatan.map((p) => (
             <p key={p} className="text-sm text-ink">{p}</p>
           ))}
-        </div>
+        </Card>
       )}
 
       {pilih === '' ? (
         <>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Label>
               Status
-              <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} className="input-teks">
+              <NativeSelect value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
                 <option value="aktif">Aktif</option>
                 <option value="keluar">Keluar</option>
                 <option value="semua">Semua</option>
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              </NativeSelect>
+            </Label>
+            <Label>
               Divisi
-              <select value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)} className="input-teks">
+              <NativeSelect value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)}>
                 <option value="">Semua divisi</option>
                 {(divisi.data ?? []).map((dv) => (
                   <option key={dv.id} value={String(dv.id)}>{dv.nama}</option>
                 ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink max-md:col-span-2">
+              </NativeSelect>
+            </Label>
+            <Label className="max-md:col-span-2">
               Cari nama atau jabatan
-              <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama" className="input-teks" />
-            </label>
+              <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama" />
+            </Label>
           </div>
 
           {memuat || gagal ? (
@@ -549,51 +548,51 @@ export function Karyawan() {
               offline={!navigator.onLine}
             >{() => null}</StatusAsync>
           ) : baris.length === 0 ? (
-            <p role="status" className="kartu text-sm text-steel">Belum ada karyawan yang cocok.</p>
+            <Card asChild>
+              <p role="status" className="text-sm text-steel">Belum ada karyawan yang cocok.</p>
+            </Card>
           ) : (
             <>
               {/* Desktop table: the deciding scan is across people, so rows
                   stay dense and sortable by nothing but name from the API. */}
-              <div className="kartu hidden overflow-x-auto p-0 md:block">
-                <table className="w-full min-w-[52rem] border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-hairline-soft text-left text-xs text-steel">
-                      <th scope="col" className="px-3 py-2 font-medium">Nama</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Divisi</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Jabatan</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Status</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Tgl gabung</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Akhir kontrak</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {baris.map((k) => (
-                      <tr key={k.user_id} className="border-b border-hairline-soft last:border-0">
-                        <td className="px-3 py-2">
-                          <button type="button" onClick={() => setPilih(k.user_id)} className="tautan text-left font-medium">
-                            {k.nama}
-                          </button>
-                          {k.divisi_impor != null && k.divisi_impor !== '' && (
-                            <p className="text-xs text-steel">Divisi impor: {k.divisi_impor} (belum dipetakan)</p>
-                          )}
-                          {k.jabatan_impor != null && k.jabatan_impor !== '' && (
-                            <p className="text-xs text-steel">Jabatan impor: {k.jabatan_impor} (belum dipetakan)</p>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 text-ink">{k.divisi?.nama ?? '-'}</td>
-                        <td className="px-3 py-2 text-ink">{k.jabatan ? `${k.jabatan.nama}${k.jabatan.level ? ` (${k.jabatan.level})` : ''}` : '-'}</td>
-                        <td className="px-3 py-2 text-ink">{k.status_kerja}</td>
-                        <td className="px-3 py-2 text-ink">{k.tanggal_gabung ?? '-'}</td>
-                        <td className="px-3 py-2 text-ink">{k.akhir_kontrak ?? '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table bingkai="hidden md:block" className="min-w-[52rem]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Nama</TableHead>
+                    <TableHead>Divisi</TableHead>
+                    <TableHead>Jabatan</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Tgl gabung</TableHead>
+                    <TableHead>Akhir kontrak</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {baris.map((k) => (
+                    <TableRow key={k.user_id}>
+                      <TableCell>
+                        <Button variant="link" onClick={() => setPilih(k.user_id)} className="font-medium">
+                          {k.nama}
+                        </Button>
+                        {k.divisi_impor != null && k.divisi_impor !== '' && (
+                          <p className="text-xs text-steel">Divisi impor: {k.divisi_impor} (belum dipetakan)</p>
+                        )}
+                        {k.jabatan_impor != null && k.jabatan_impor !== '' && (
+                          <p className="text-xs text-steel">Jabatan impor: {k.jabatan_impor} (belum dipetakan)</p>
+                        )}
+                      </TableCell>
+                      <TableCell>{k.divisi?.nama ?? '-'}</TableCell>
+                      <TableCell>{k.jabatan ? `${k.jabatan.nama}${k.jabatan.level ? ` (${k.jabatan.level})` : ''}` : '-'}</TableCell>
+                      <TableCell>{k.status_kerja}</TableCell>
+                      <TableCell>{k.tanggal_gabung ?? '-'}</TableCell>
+                      <TableCell>{k.akhir_kontrak ?? '-'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
               {/* Phone cards: one person per card with a full-width opener. */}
               <ul className="flex flex-col gap-2 md:hidden">
                 {baris.map((k) => (
-                  <li key={k.user_id} className="kartu">
+                  <li key={k.user_id} className={cardVariants()}>
                     <p className="text-sm font-semibold text-ink">{k.nama}</p>
                     <p className="mt-0.5 text-xs text-steel">
                       {[k.divisi?.nama, k.jabatan ? `${k.jabatan.nama}${k.jabatan.level ? ` (${k.jabatan.level})` : ''}` : '', k.status_kerja].filter((v) => v !== '').join(' · ')}
@@ -604,9 +603,9 @@ export function Karyawan() {
                     {k.jabatan_impor != null && k.jabatan_impor !== '' && (
                       <p className="mt-0.5 text-xs text-steel">Jabatan impor: {k.jabatan_impor} (belum dipetakan)</p>
                     )}
-                    <button type="button" onClick={() => setPilih(k.user_id)} className="btn btn-sekunder mt-2 w-full">
+                    <Button variant="outline" onClick={() => setPilih(k.user_id)} className="mt-2 w-full">
                       Buka
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -615,9 +614,9 @@ export function Karyawan() {
         </>
       ) : (
         <div className="flex flex-col gap-4">
-          <button type="button" onClick={() => { setPilih(''); navigasi('/kelola/karyawan'); setSalah(''); setOk(''); }} className="tautan self-start text-sm">
+          <Button variant="link" onClick={() => { setPilih(''); navigasi('/kelola/karyawan'); setSalah(''); setOk(''); }} className="min-h-11 self-start">
             Kembali ke daftar
-          </button>
+          </Button>
           {detail.isPending || detail.isError ? (
             <StatusAsync
               status={detail.isPending ? 'memuat' : 'gagal'}
@@ -627,30 +626,32 @@ export function Karyawan() {
               offline={!navigator.onLine}
             >{() => null}</StatusAsync>
           ) : !d ? (
-            <p role="status" className="kartu text-sm text-steel">Data tidak ditemukan.</p>
+            <Card asChild>
+              <p role="status" className="text-sm text-steel">Data tidak ditemukan.</p>
+            </Card>
           ) : (
             <>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-medium tracking-tight text-ink">{d.nama}</h2>
                 {bolehTulis && (
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => { setSalah(''); setOk(''); setBerlakuDari(''); setCatatan(''); setLembar('ubah'); }} className="btn btn-sekunder">
+                    <Button variant="outline" onClick={() => { setSalah(''); setOk(''); setBerlakuDari(''); setCatatan(''); setLembar('ubah'); }}>
                       Ubah
-                    </button>
+                    </Button>
                     {d.tanggal_keluar == null ? (
-                      <button type="button" onClick={() => { setSalah(''); setOk(''); setTglKeluar(''); setCatatanKeluar(''); setAlasanKeluar('RESIGN'); setBentrok([]); setLembar('keluar'); }} className="btn btn-sekunder text-coral-dark">
+                      <Button variant="bahaya" onClick={() => { setSalah(''); setOk(''); setTglKeluar(''); setCatatanKeluar(''); setAlasanKeluar('RESIGN'); setBentrok([]); setLembar('keluar'); }}>
                         Keluar
-                      </button>
+                      </Button>
                     ) : (
-                      <button type="button" onClick={() => void batalKeluar()} disabled={sibuk} className="btn btn-primer disabled:opacity-60">
+                      <Button onClick={() => void batalKeluar()} disabled={sibuk}>
                         {sibuk ? 'Memproses…' : 'Batal keluar'}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
               </div>
 
-              <section aria-label="Data kerja" className="kartu">
+              <section aria-label="Data kerja" className={cardVariants()}>
                 <dl className="divide-y divide-hairline-soft">
                   <BarisData label="Divisi" nilai={d.divisi ? `${d.divisi.nama} (${d.divisi.jenis})` : (d.divisi_impor ?? '') !== '' ? `Impor: ${d.divisi_impor} (belum dipetakan)` : ''} />
                   <BarisData label="Jabatan" nilai={d.jabatan ? `${d.jabatan.nama}${d.jabatan.level ? ` (${d.jabatan.level})` : ''}` : (d.jabatan_impor ?? '') !== '' ? `Impor: ${d.jabatan_impor} (belum dipetakan)` : ''} />
@@ -672,7 +673,7 @@ export function Karyawan() {
               </section>
 
               {(d.nik != null || d.no_hp != null || d.email != null) && (
-                <section aria-label="Data pribadi" className="kartu">
+                <section aria-label="Data pribadi" className={cardVariants()}>
                   <h3 className="text-base font-medium tracking-tight text-ink">Data pribadi</h3>
                   <dl className="mt-1 divide-y divide-hairline-soft">
                     <BarisData label="NIK" nilai={d.nik ?? ''} />
@@ -687,21 +688,21 @@ export function Karyawan() {
               )}
 
               {d.bawahan.length > 0 && (
-                <section aria-label="Bawahan" className="kartu">
+                <section aria-label="Bawahan" className={cardVariants()}>
                   <h3 className="text-base font-medium tracking-tight text-ink">Bawahan ({d.bawahan.length})</h3>
                   <ul className="mt-2 flex flex-col gap-1">
                     {d.bawahan.map((b) => (
                       <li key={b.user_id}>
-                        <button type="button" onClick={() => { setPilih(b.user_id); navigasi(`/kelola/karyawan/${b.user_id}`); setSalah(''); setOk(''); }} className="tautan text-sm">
+                        <Button variant="link" onClick={() => { setPilih(b.user_id); navigasi(`/kelola/karyawan/${b.user_id}`); setSalah(''); setOk(''); }} className="min-h-11">
                           {b.nama}
-                        </button>
+                        </Button>
                       </li>
                     ))}
                   </ul>
                 </section>
               )}
 
-              <section aria-label="Riwayat" className="kartu">
+              <section aria-label="Riwayat" className={cardVariants()}>
                 <h3 className="text-base font-medium tracking-tight text-ink">Riwayat</h3>
                 {d.riwayat.length === 0 ? (
                   <p className="mt-1 text-sm text-steel">Belum ada perubahan tercatat.</p>
@@ -771,14 +772,14 @@ export function Karyawan() {
         <LembarBawah terbuka={lembar === 'ubah'} tutup={tutup} judul={`Ubah ${d.nama}`}>
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              <Label>
                 Berlaku dari (opsional)
-                <input type="date" value={berlakuDari} onChange={(e) => setBerlakuDari(e.target.value)} className="input-teks" />
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+                <Input type="date" value={berlakuDari} onChange={(e) => setBerlakuDari(e.target.value)} />
+              </Label>
+              <Label>
                 Catatan (opsional)
-                <input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Alasan perubahan" className="input-teks" />
-              </label>
+                <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Alasan perubahan" />
+              </Label>
             </div>
             <IsiFormKaryawan
               key={`ubah-${d.user_id}-${d.berubah}`}
@@ -805,48 +806,48 @@ export function Karyawan() {
       {d && (
         <LembarBawah terbuka={lembar === 'keluar'} tutup={tutup} judul={`Keluarkan ${d.nama}`}>
           <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Label>
               Tanggal keluar
-              <input type="date" value={tglKeluar} onChange={(e) => setTglKeluar(e.target.value)} className="input-teks" />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              <Input type="date" value={tglKeluar} onChange={(e) => setTglKeluar(e.target.value)} />
+            </Label>
+            <Label>
               Alasan
-              <select value={alasanKeluar} onChange={(e) => setAlasanKeluar(e.target.value)} className="input-teks">
+              <NativeSelect value={alasanKeluar} onChange={(e) => setAlasanKeluar(e.target.value)}>
                 {ALASAN_KELUAR.map((a) => (
                   <option key={a} value={a}>{labelAlasan(a)}</option>
                 ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              </NativeSelect>
+            </Label>
+            <Label>
               Catatan (opsional)
-              <input value={catatanKeluar} onChange={(e) => setCatatanKeluar(e.target.value)} className="input-teks" />
-            </label>
+              <Input value={catatanKeluar} onChange={(e) => setCatatanKeluar(e.target.value)} />
+            </Label>
             {bentrok.length > 0 && (
-              <div role="alert" className="kartu">
+              <Card role="alert">
                 <p className="text-sm font-medium text-ink">Pindahkan dulu bawahan ke atasan lain:</p>
                 <ul className="mt-2 flex flex-col gap-1">
                   {bentrok.map((b) => (
                     <li key={b.user_id}>
-                      <button
-                        type="button"
+                      <Button
+                        variant="link"
                         onClick={() => { tutup(); setPilih(b.user_id); navigasi(`/kelola/karyawan/${b.user_id}`); }}
-                        className="tautan text-sm"
+                        className="min-h-11"
                       >
                         {b.nama}
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Card>
             )}
             {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
             <div className="flex gap-2">
-              <button type="button" onClick={() => void simpanKeluar()} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+              <Button onClick={() => void simpanKeluar()} disabled={sibuk} className="flex-1">
                 {sibuk ? 'Menyimpan…' : 'Catat keluar'}
-              </button>
-              <button type="button" onClick={tutup} className="btn btn-sekunder">
+              </Button>
+              <Button variant="outline" onClick={tutup}>
                 Batal
-              </button>
+              </Button>
             </div>
           </div>
         </LembarBawah>

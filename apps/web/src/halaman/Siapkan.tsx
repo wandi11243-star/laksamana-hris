@@ -2,6 +2,9 @@ import { ArrowClockwise, CheckCircle, Circle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { TodayResponse } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { cn } from '@/lib/utils';
 import { klien } from '../lib/api';
 import { formatMB, useDataAplikasi } from '../lib/data';
 import { terkunciAbsen } from '../lib/lokasi';
@@ -75,32 +78,32 @@ export function Siapkan() {
       </div>
 
       {terkunci && (
-        <div role="status" className="kartu text-sm">
+        <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Pasang dulu ke Layar Utama.</p>
           <p className="mt-1 text-steel">
             iPhone wajib jalan dari Layar Utama: Bagikan lalu Tambah ke Layar Utama, lalu buka lagi dari ikonnya.
             Unduhan dimulai setelah aplikasi dipasang.
           </p>
-        </div>
+        </Card>
       )}
 
       {!terkunci && !standalone && bisaPasang && !lewati && (
-        <div role="status" className="kartu text-sm">
+        <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Pasang aplikasi (disarankan).</p>
           <p className="mt-1 text-steel">Terpasang membuat absen lebih cepat dibuka. Unduhan bisa jalan tanpa pasang.</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => void pasang()} className="btn btn-primer flex-1">
+            <Button onClick={() => void pasang()} className="flex-1">
               Pasang aplikasi
-            </button>
-            <button type="button" onClick={() => setLewati(true)} className="btn btn-sekunder flex-1">
+            </Button>
+            <Button variant="outline" onClick={() => setLewati(true)} className="flex-1">
               Lewati
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
       )}
 
       {koneksi !== '' && data.status !== 'siap' && (
-        <p role="note" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
+        <p role="note" className="rounded-2xl bg-teal-light p-3 text-sm font-medium text-ink">
           {koneksi}
         </p>
       )}
@@ -112,7 +115,7 @@ export function Siapkan() {
       )}
 
       {(data.status === 'perlu-unduh' || data.status === 'mengunduh' || data.status === 'gagal') && (
-        <section aria-label="Unduhan data" className="kartu flex flex-col gap-3">
+        <section aria-label="Unduhan data" className={cn(cardVariants(), 'flex flex-col gap-3')}>
           <p className="text-sm text-steel">Sebaiknya pakai Wi-Fi. Berkas yang sudah lolos tidak diunduh lagi.</p>
           {data.peringatanRuang !== '' && (
             <p role="note" className="rounded-2xl bg-surface-yellow p-3 text-sm font-medium text-ink">
@@ -150,20 +153,19 @@ export function Siapkan() {
               {data.galat}
             </p>
           )}
-          <button
-            type="button"
+          <Button
             onClick={() => void (data.status === 'gagal' ? data.periksaUlang() : data.unduh())}
             disabled={terkunci || data.status === 'mengunduh'}
-            className="btn btn-primer w-full gap-2"
+            className="w-full"
           >
             {data.status === 'mengunduh' && <span aria-hidden className="spinner" />}
             {data.status === 'mengunduh' ? 'Mengunduh…' : data.status === 'gagal' ? 'Coba lagi' : 'Unduh sekarang'}
-          </button>
+          </Button>
         </section>
       )}
 
       {data.status === 'siap' && (
-        <div role="status" className="kartu text-sm">
+        <Card role="status" className="text-sm">
           {data.pembaruan ? (
             <>
               <p className="font-medium text-ink">Pembaruan data tersedia.</p>
@@ -172,13 +174,13 @@ export function Siapkan() {
                 otomatis.
               </p>
               <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => void data.unduh()} className="btn btn-primer flex-1">
+                <Button onClick={() => void data.unduh()} className="flex-1">
                   Unduh pembaruan
-                </button>
+                </Button>
                 {tujuan && (
-                  <Link to={tujuan} className="btn btn-sekunder flex-1">
-                    Lanjut tanpa mengunduh
-                  </Link>
+                  <Button asChild variant="outline" className="flex-1">
+                    <Link to={tujuan}>Lanjut tanpa mengunduh</Link>
+                  </Button>
                 )}
               </div>
             </>
@@ -192,15 +194,15 @@ export function Siapkan() {
               </p>
               <p className="mt-1 text-steel">Pengenalan wajah bisa dipakai tanpa koneksi.</p>
               {tujuan ? (
-                <Link to={tujuan} className="btn btn-primer mt-3 w-full">
-                  Lanjut
-                </Link>
+                <Button asChild className="mt-3 w-full">
+                  <Link to={tujuan}>Lanjut</Link>
+                </Button>
               ) : (
                 <p className="mt-3 text-steel">Memuat…</p>
               )}
             </>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );

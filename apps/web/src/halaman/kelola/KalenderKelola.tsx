@@ -1,5 +1,11 @@
 import { useState } from 'react';
 import { pesanError, type KalenderHari } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -48,34 +54,34 @@ export function KalenderKelola() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
-      <label className="flex max-w-48 flex-col gap-1 text-sm font-medium text-ink">
+      <Label className="max-w-48">
         Tahun
-        <input type="number" value={tahun} onChange={(e) => setTahun(e.target.value)} className="input-teks" />
-      </label>
+        <Input type="number" value={tahun} onChange={(e) => setTahun(e.target.value)} />
+      </Label>
 
-      <section aria-label="Tambah hari libur" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Tambah hari libur</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Tambah hari libur" className={cardVariants()}>
+        <CardTitle>Tambah hari libur</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Label>
             Tanggal
-            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+          </Label>
+          <Label>
             Nama
-            <input value={nama} onChange={(e) => setNama(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={nama} onChange={(e) => setNama(e.target.value)} />
+          </Label>
+          <Label>
             Jenis
-            <select value={jenis} onChange={(e) => setJenis(e.target.value)} className="input-teks">
+            <NativeSelect value={jenis} onChange={(e) => setJenis(e.target.value)}>
               <option value="NASIONAL">Nasional</option>
               <option value="PERUSAHAAN">Perusahaan</option>
-            </select>
-          </label>
-        </div>
+            </NativeSelect>
+          </Label>
+        </CardContent>
         {salah !== '' && <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">{salah}</p>}
-        <button type="button" onClick={() => void tambah()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+        <Button onClick={() => void tambah()} disabled={sibuk} className="mt-3">
           {sibuk ? 'Menyimpan…' : 'Tambah hari libur'}
-        </button>
+        </Button>
       </section>
 
       {daftar.isPending || daftar.isError ? (
@@ -87,18 +93,20 @@ export function KalenderKelola() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada hari libur tahun ini.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada hari libur tahun ini.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((h) => (
-            <li key={h.id} className="kartu flex items-center justify-between gap-2">
+            <li key={h.id} className={cn(cardVariants(), 'flex items-center justify-between gap-2')}>
               <div>
                 <p className="text-sm font-semibold text-ink">{h.tanggal} · {h.nama}</p>
                 <p className="text-xs text-steel">{h.jenis === 'NASIONAL' ? 'Libur nasional' : 'Libur perusahaan'}</p>
               </div>
-              <button type="button" onClick={() => void hapus(h.id)} aria-label={`Hapus ${h.nama}`} className="btn btn-sekunder text-coral-dark">
+              <Button variant="bahaya" onClick={() => void hapus(h.id)} aria-label={`Hapus ${h.nama}`}>
                 Hapus
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

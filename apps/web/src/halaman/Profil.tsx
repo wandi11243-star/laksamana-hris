@@ -1,3 +1,5 @@
+import { Button } from '@/komponen/ui/button';
+import { Card } from '@/komponen/ui/card';
 import { useAuth } from '../lib/auth';
 
 // Profil: sesi + keluar. Baris data aplikasi (D9) dicabut bersama gate
@@ -12,7 +14,7 @@ export function Profil() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Profil</h1>
-      <div className="kartu">
+      <Card>
         <p className="font-semibold text-ink">{sesi?.nama ?? 'Kru Laksamana Muda'}</p>
         <dl className="mt-3 space-y-2 text-sm">
           <div className="flex gap-2">
@@ -25,14 +27,10 @@ export function Profil() {
           </div>
         </dl>
         <p className="mt-3 text-sm text-steel">Sesi tersimpan di perangkat ini. Jangan bagikan PIN ke siapa pun.</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => void keluar()}
-        className="btn btn-sekunder text-coral-dark"
-      >
+      </Card>
+      <Button variant="bahaya" onClick={() => void keluar()}>
         Keluar
-      </button>
+      </Button>
     </div>
   );
 }

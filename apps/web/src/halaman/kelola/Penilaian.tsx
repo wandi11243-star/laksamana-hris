@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { pesanError } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { Pilih } from '../../komponen/Pilih';
 import { PilihPengguna } from '../../komponen/PilihPengguna';
@@ -56,22 +59,21 @@ export function Penilaian() {
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Penilaian atasan</h1>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <PilihPengguna nilai={user} ubah={setUser} label="Orang yang dinilai" />
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        <Label>
           Bulan
-          <input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} className="input-teks" />
-        </label>
+          <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+        </Label>
       </div>
       <div className="flex flex-col gap-2">
         {namaAspek.map((nama, i) => (
           <div key={i} className="grid grid-cols-[1fr_130px] items-end gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Label>
               Aspek {i + 1}
-              <input
+              <Input
                 value={nama}
                 onChange={(e) => setNamaAspek((semua) => semua.map((a, j) => (j === i ? e.target.value : a)))}
-                className="input-teks"
               />
-            </label>
+            </Label>
             <Pilih
               label="Nilai"
               nilai={nilai[nama] ?? ''}
@@ -90,9 +92,9 @@ export function Penilaian() {
       </div>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
-      <button type="button" onClick={() => void kirim()} disabled={sibuk} className="btn btn-primer disabled:opacity-60">
+      <Button onClick={() => void kirim()} disabled={sibuk}>
         {sibuk ? 'Menyimpan…' : 'Simpan penilaian'}
-      </button>
+      </Button>
     </div>
   );
 }

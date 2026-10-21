@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { pesanError, type RekapMeal, type TarifMeal } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -91,10 +95,10 @@ export function UangMakan() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Uang makan</h1>
-      <label className="flex max-w-48 flex-col gap-1 text-sm font-medium text-ink">
+      <Label className="max-w-48">
         Periode
-        <input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} className="input-teks" />
-      </label>
+        <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+      </Label>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
@@ -107,14 +111,10 @@ export function UangMakan() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (
-        <section aria-label="Rekap periode" className="kartu">
+        <section aria-label="Rekap periode" className={cardVariants()}>
           <div className="flex items-center justify-between gap-2">
             <p className="font-semibold text-ink">Total Rp{(rekap.data?.total ?? 0).toLocaleString('id-ID')}{rekap.data?.terkunci ? '' : ' (draf)'}</p>
-            {!rekap.data?.terkunci && (
-              <button type="button" onClick={() => void kunci()} className="btn btn-primer">
-                Kunci periode
-              </button>
-            )}
+            {!rekap.data?.terkunci && <Button onClick={() => void kunci()}>Kunci periode</Button>}
           </div>
           <ul className="mt-3 flex flex-col gap-1">
             {(rekap.data?.baris ?? []).map((b) => (
@@ -124,38 +124,38 @@ export function UangMakan() {
               </li>
             ))}
           </ul>
-          <button type="button" onClick={ekspor} className="btn btn-sekunder mt-3 w-full md:w-auto">
+          <Button variant="outline" onClick={ekspor} className="mt-3 w-full md:w-auto">
             Ekspor Excel
-          </button>
+          </Button>
         </section>
       )}
 
-      <section aria-label="Tarif" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Tarif</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Tarif" className={cardVariants()}>
+        <CardTitle>Tarif</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Label>
             Divisi (kosong = semua)
-            <input value={divisi} onChange={(e) => setDivisi(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={divisi} onChange={(e) => setDivisi(e.target.value)} />
+          </Label>
+          <Label>
             Nominal rupiah
-            <input type="number" min={0} value={nominal} onChange={(e) => setNominal(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input type="number" min={0} value={nominal} onChange={(e) => setNominal(e.target.value)} />
+          </Label>
+          <Label>
             Berlaku dari
-            <input type="date" value={dari} onChange={(e) => setDari(e.target.value)} className="input-teks" />
-          </label>
-        </div>
-        <button type="button" onClick={() => void simpanTarif()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+            <Input type="date" value={dari} onChange={(e) => setDari(e.target.value)} />
+          </Label>
+        </CardContent>
+        <Button onClick={() => void simpanTarif()} disabled={sibuk} className="mt-3">
           {sibuk ? 'Menyimpan…' : 'Simpan tarif'}
-        </button>
+        </Button>
         <ul className="mt-3 flex flex-col gap-1">
           {(tarifs.data ?? []).map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-2 text-sm text-ink">
               <span>{t.divisi}{t.grade !== '' ? `/${t.grade}` : ''} · Rp{t.nominal.toLocaleString('id-ID')} sejak {t.berlaku_dari}</span>
-              <button type="button" onClick={() => void hapusTarif(t.id)} aria-label={`Hapus tarif ${t.divisi}`} className="min-h-11 px-2 text-sm text-coral-dark">
+              <Button variant="ghost" size="sm" onClick={() => void hapusTarif(t.id)} aria-label={`Hapus tarif ${t.divisi}`} className="text-destructive">
                 Hapus
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

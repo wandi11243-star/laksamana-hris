@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { pesanError, type PeopleScore, type SkorFormula, type SkorListResponse } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -82,10 +86,10 @@ export function SkorKelola() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Skor</h1>
-      <label className="flex max-w-48 flex-col gap-1 text-sm font-medium text-ink">
+      <Label className="max-w-48">
         Bulan
-        <input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} className="input-teks" />
-      </label>
+        <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+      </Label>
 
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
@@ -99,11 +103,13 @@ export function SkorKelola() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : daftarSkor.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada skor bulan ini. Hitung dulu lewat tombol di bawah.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada skor bulan ini. Hitung dulu lewat tombol di bawah.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {daftarSkor.map((s) => (
-            <li key={s.user_id} className="kartu">
+            <li key={s.user_id} className={cardVariants()}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{s.nama || s.user_id}: {s.skor}</p>
                 <span className="text-xs text-steel">{s.diranking ? `lengkap ${s.kelengkapan}%` : 'tak diranking'}{s.terkunci ? ' · terkunci' : ''}</span>
@@ -117,38 +123,37 @@ export function SkorKelola() {
       )}
 
       <div className="flex flex-col gap-2">
-        <button type="button" onClick={() => void hitung()} disabled={hitungJalan} className="btn btn-primer w-full gap-2 disabled:opacity-60">
+        <Button onClick={() => void hitung()} disabled={hitungJalan} className="w-full">
           {hitungJalan && <span aria-hidden className="spinner" />}
           {hitungJalan ? 'Menghitung…' : `Hitung skor ${bulan}`}
-        </button>
-        <button type="button" onClick={() => void kunci()} className="btn btn-sekunder w-full text-coral-dark">
+        </Button>
+        <Button variant="bahaya" onClick={() => void kunci()} className="w-full">
           Kunci bulan {bulan} permanen
-        </button>
+        </Button>
       </div>
 
-      <section aria-label="Formula" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Formula (versi {formula.data?.versi ?? '…'})</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+      <section aria-label="Formula" className={cardVariants()}>
+        <CardTitle>Formula (versi {formula.data?.versi ?? '…'})</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {Object.entries(formula.data?.komponen ?? {}).map(([nama, nilai]) => (
-            <label key={nama} className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Label key={nama}>
               <span className="capitalize">{nama}</span>
-              <input
+              <Input
                 type="number"
                 min={0}
                 value={bobot[nama] ?? String(nilai)}
                 onChange={(e) => setBobot((b) => ({ ...b, [nama]: e.target.value }))}
-                className="input-teks"
               />
-            </label>
+            </Label>
           ))}
-        </div>
-        <label className="mt-3 flex max-w-48 flex-col gap-1 text-sm font-medium text-ink">
+        </CardContent>
+        <Label className="mt-3 max-w-48">
           Berlaku dari
-          <input type="date" value={berlaku} onChange={(e) => setBerlaku(e.target.value)} className="input-teks" />
-        </label>
-        <button type="button" onClick={() => void simpanFormula()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+          <Input type="date" value={berlaku} onChange={(e) => setBerlaku(e.target.value)} />
+        </Label>
+        <Button onClick={() => void simpanFormula()} disabled={sibuk} className="mt-3">
           {sibuk ? 'Menyimpan…' : 'Simpan formula baru'}
-        </button>
+        </Button>
       </section>
     </div>
   );

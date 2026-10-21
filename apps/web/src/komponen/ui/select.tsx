@@ -1,0 +1,72 @@
+import type { ComponentProps, ReactNode } from 'react';
+import { CaretDown, Check } from '@phosphor-icons/react';
+import {
+  Button as ButtonPrimitive,
+  ListBoxItem as ListBoxItemPrimitive,
+  ListBox as ListBoxPrimitive,
+  Popover as PopoverPrimitive,
+  Select as SelectPrimitive,
+  SelectValue as SelectValuePrimitive,
+} from 'react-aria-components';
+import { cn } from '@/lib/utils';
+
+// Listbox select for compact filter bars on Kelola (desktop first); forms
+// keep NativeSelect. Typeahead, keyboard and the label wiring come from
+// RAC: a <Label> placed inside <Select> names the trigger.
+
+function Select({ className, ...props }: Omit<ComponentProps<typeof SelectPrimitive>, 'className'> & { className?: string }) {
+  return <SelectPrimitive data-slot="select" className={cn('flex flex-col gap-1', className)} {...props} />;
+}
+
+function SelectTrigger({ className, children }: { className?: string; children?: ReactNode }) {
+  return (
+    <ButtonPrimitive
+      data-slot="select-trigger"
+      className={cn(
+        'flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-canvas px-4 py-3 text-left text-base text-ink outline-none data-disabled:cursor-not-allowed data-disabled:bg-surface data-disabled:text-steel data-focus-visible:border-ring data-focus-visible:outline-2 data-focus-visible:-outline-offset-1 data-focus-visible:outline-ring',
+        className,
+      )}
+    >
+      {children ?? <SelectValuePrimitive className="truncate data-placeholder:text-steel" />}
+      <CaretDown size={16} aria-hidden className="shrink-0 text-steel" />
+    </ButtonPrimitive>
+  );
+}
+
+function SelectContent({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <PopoverPrimitive
+      data-slot="select-content"
+      offset={4}
+      className={cn(
+        'z-50 min-w-(--trigger-width) overflow-hidden rounded-xl border border-hairline bg-popover text-popover-foreground shadow-[0_8px_24px_rgb(0_0_0/0.12)]',
+        className,
+      )}
+    >
+      <ListBoxPrimitive className="max-h-72 overflow-auto p-1 outline-none">{children}</ListBoxPrimitive>
+    </PopoverPrimitive>
+  );
+}
+
+function SelectItem({ className, children, ...props }: Omit<ComponentProps<typeof ListBoxItemPrimitive>, 'className' | 'children'> & { className?: string; children: string }) {
+  return (
+    <ListBoxItemPrimitive
+      data-slot="select-item"
+      textValue={children}
+      className={cn(
+        'relative flex min-h-11 cursor-default items-center rounded-lg py-2 pr-9 pl-3 text-sm text-ink outline-none select-none data-disabled:text-pudar data-focused:bg-surface',
+        className,
+      )}
+      {...props}
+    >
+      {({ isSelected }) => (
+        <>
+          {children}
+          {isSelected && <Check size={16} weight="bold" aria-hidden className="absolute right-3" />}
+        </>
+      )}
+    </ListBoxItemPrimitive>
+  );
+}
+
+export { Select, SelectContent, SelectItem, SelectTrigger };

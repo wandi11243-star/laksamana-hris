@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { pesanError, type TodayResponse } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card } from '@/komponen/ui/card';
 import { ApiError, klien } from '../lib/api';
 import { lengkapiWajah } from '../lib/daftar';
 import { useQueryAman } from '../lib/query-aman';
@@ -57,13 +59,13 @@ export function LengkapiWajah() {
     return (
       <div className="flex flex-col gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
-        <div role="status" className="kartu text-sm">
+        <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Server belum mendukung lengkapi wajah.</p>
           <p className="mt-1 text-steel">Minta HR mereset bila wajahmu berubah.</p>
-          <Link to="/" className="btn btn-sekunder mt-3 w-full">
-            Kembali ke beranda
-          </Link>
-        </div>
+          <Button asChild variant="outline" className="mt-3 w-full">
+            <Link to="/">Kembali ke beranda</Link>
+          </Button>
+        </Card>
       </div>
     );
   }
@@ -72,12 +74,12 @@ export function LengkapiWajah() {
     return (
       <div className="flex flex-col gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
-        <div role="status" className="kartu text-sm">
+        <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Wajah belum terdaftar.</p>
-          <Link to="/daftar-wajah" className="btn btn-primer mt-3 w-full">
-            Ke Daftar Wajah
-          </Link>
-        </div>
+          <Button asChild className="mt-3 w-full">
+            <Link to="/daftar-wajah">Ke Daftar Wajah</Link>
+          </Button>
+        </Card>
       </div>
     );
   }
@@ -86,13 +88,13 @@ export function LengkapiWajah() {
     return (
       <div className="flex flex-col gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
-        <div role="status" className="kartu text-sm">
+        <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Wajah lengkap ({jumlah ?? t.wajahJumlah} dari 3 foto).</p>
           <p className="mt-1 text-steel">Absen wajah siap dipakai.</p>
-          <Link to="/" className="btn btn-sekunder mt-3 w-full">
-            Kembali ke beranda
-          </Link>
-        </div>
+          <Button asChild variant="outline" className="mt-3 w-full">
+            <Link to="/">Kembali ke beranda</Link>
+          </Button>
+        </Card>
       </div>
     );
   }
@@ -100,22 +102,17 @@ export function LengkapiWajah() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
-      <p role="status" className="kartu-teal rounded-2xl p-3 text-sm font-medium text-ink">
+      <p role="status" className="rounded-2xl bg-teal-light p-3 text-sm font-medium text-ink">
         {t.wajahJumlah} dari 3 foto. Hadap lurus ke kamera, lalu tambah 1 foto lagi agar absen
         tetap cocok saat rambut berubah.
       </p>
       <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
       {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
       {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
-      <button
-        type="button"
-        onClick={() => void kirim()}
-        disabled={sibuk || !kameraSiap}
-        className="btn btn-primer gap-2"
-      >
+      <Button onClick={() => void kirim()} disabled={sibuk || !kameraSiap}>
         {sibuk && <span aria-hidden className="spinner" />}
         {sibuk ? 'Memproses…' : 'Tambah foto'}
-      </button>
+      </Button>
     </div>
   );
 }

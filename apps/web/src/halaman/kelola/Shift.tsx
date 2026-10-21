@@ -5,6 +5,11 @@ import {
   type Shift,
   type TodayResponse,
 } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -193,9 +198,7 @@ export function Shift() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Shift</h1>
         {bolehTulis && (
-          <button type="button" onClick={() => buka('tambah', null)} className="btn btn-primer">
-            Tambah shift
-          </button>
+          <Button onClick={() => buka('tambah', null)}>Tambah shift</Button>
         )}
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
@@ -212,11 +215,13 @@ export function Shift() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : baris.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada shift.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada shift.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {baris.map((s) => (
-            <li key={s.kode} className="kartu">
+            <li key={s.kode} className={cardVariants()}>
               <div className="flex items-center gap-2">
                 <span aria-hidden className="h-6 w-6 shrink-0 rounded-md border border-hairline-soft" style={{ backgroundColor: s.warna }} />
                 <p className="text-sm font-semibold text-ink">{s.nama}</p>
@@ -231,28 +236,23 @@ export function Shift() {
                 <div role="alert" className="mt-2 flex flex-col gap-2">
                   <p className="text-sm font-medium text-ink">{salah !== '' ? salah : 'Shift sudah pernah dipakai di jadwal.'}</p>
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => void nonaktifkan(s)} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+                    <Button onClick={() => void nonaktifkan(s)} disabled={sibuk} className="flex-1">
                       {sibuk ? 'Memproses…' : 'Nonaktifkan'}
-                    </button>
-                    <button type="button" onClick={() => setTawarNonaktif('')} className="btn btn-sekunder">
+                    </Button>
+                    <Button variant="outline" onClick={() => setTawarNonaktif('')}>
                       Batal
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : (
                 bolehTulis && (
                   <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => buka('ubah', s)} className="btn btn-sekunder flex-1 md:flex-none">
+                    <Button variant="outline" onClick={() => buka('ubah', s)} className="flex-1 md:flex-none">
                       Ubah
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void hapus(s)}
-                      disabled={sibuk}
-                      className="btn btn-sekunder flex-1 text-coral-dark disabled:opacity-60 md:flex-none"
-                    >
+                    </Button>
+                    <Button variant="bahaya" onClick={() => void hapus(s)} disabled={sibuk} className="flex-1 md:flex-none">
                       {yakinHapus === s.kode ? 'Yakin hapus?' : 'Hapus'}
-                    </button>
+                    </Button>
                   </div>
                 )
               )}
@@ -263,53 +263,54 @@ export function Shift() {
 
       <LembarBawah terbuka={lembar !== null} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Nama
-            <input value={nama} onChange={(e) => setNama(e.target.value)} maxLength={32} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={nama} onChange={(e) => setNama(e.target.value)} maxLength={32} />
+          </Label>
+          <Label>
             Warna
             <span className="flex items-center gap-2">
+              {/* Native picker on purpose: the OS color sheet, no custom popover. */}
               <input
                 type="color"
                 value={/^#[0-9A-Fa-f]{6}$/.test(warna) ? warna : '#7A756B'}
                 onChange={(e) => setWarna(e.target.value)}
                 aria-label="Pilih warna"
-                className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-hairline-soft bg-canvas"
+                className="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-input bg-canvas"
               />
-              <input value={warna} onChange={(e) => setWarna(e.target.value)} aria-label="Warna heksadesimal" placeholder="#RRGGBB" className="input-teks" />
+              <Input value={warna} onChange={(e) => setWarna(e.target.value)} aria-label="Warna heksadesimal" placeholder="#RRGGBB" />
             </span>
-          </label>
+          </Label>
           {!(fokus != null && KUNCI.includes(fokus.kode)) && (
             <>
               <fieldset className="flex flex-col gap-2">
                 <legend className="text-sm font-medium text-ink">Blok jam ({blok.length} dari 3)</legend>
                 {blok.map((b, i) => (
                   <div key={i} className="flex items-end gap-2">
-                    <label className="flex flex-1 flex-col gap-1 text-sm text-ink">
+                    <Label className="flex-1 font-normal">
                       Mulai {i + 1}
-                      <input type="time" value={b.mulai} onChange={(e) => aturBlok(i, 'mulai', e.target.value)} className="input-teks" />
-                    </label>
-                    <label className="flex flex-1 flex-col gap-1 text-sm text-ink">
+                      <Input type="time" value={b.mulai} onChange={(e) => aturBlok(i, 'mulai', e.target.value)} />
+                    </Label>
+                    <Label className="flex-1 font-normal">
                       Selesai {i + 1}
-                      <input type="time" value={b.selesai} onChange={(e) => aturBlok(i, 'selesai', e.target.value)} className="input-teks" />
-                    </label>
+                      <Input type="time" value={b.selesai} onChange={(e) => aturBlok(i, 'selesai', e.target.value)} />
+                    </Label>
                     {blok.length > 1 && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => setBlok((list) => list.filter((_, j) => j !== i))}
                         aria-label={`Hapus blok ${i + 1}`}
-                        className="btn btn-sekunder min-h-11 shrink-0 px-3"
                       >
                         Hapus
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ))}
                 {blok.length < 3 && (
-                  <button type="button" onClick={() => setBlok((list) => [...list, { mulai: '', selesai: '' }])} className="btn btn-sekunder self-start">
+                  <Button variant="outline" onClick={() => setBlok((list) => [...list, { mulai: '', selesai: '' }])} className="self-start">
                     Tambah blok
-                  </button>
+                  </Button>
                 )}
                 <p className="text-xs text-steel">Blok berurutan dan tidak bertumpuk; hanya blok terakhir boleh lewat tengah malam.</p>
               </fieldset>
@@ -321,24 +322,21 @@ export function Shift() {
                   <ul className="flex max-h-44 flex-col gap-1 overflow-y-auto">
                     {divisiShift.map((d) => (
                       <li key={d.id}>
-                        <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-sm text-ink hover:bg-canvas">
-                          <input
-                            type="checkbox"
-                            checked={divisiPilih.includes(d.kode)}
-                            onChange={(e) => setDivisiPilih((s) => (e.target.checked ? [...s, d.kode] : s.filter((v) => v !== d.kode)))}
-                            className="h-5 w-5 accent-brand-yellow"
-                          />
+                        <Checkbox
+                          isSelected={divisiPilih.includes(d.kode)}
+                          onChange={(v) => setDivisiPilih((s) => (v ? [...s, d.kode] : s.filter((x) => x !== d.kode)))}
+                          className="rounded-xl px-2 hover:bg-surface"
+                        >
                           {d.nama} ({d.kode})
-                        </label>
+                        </Checkbox>
                       </li>
                     ))}
                   </ul>
                 )}
               </fieldset>
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                <input type="checkbox" checked={libur} onChange={(e) => setLibur(e.target.checked)} className="h-5 w-5 accent-brand-yellow" />
+              <Checkbox isSelected={libur} onChange={setLibur}>
                 Hari libur (tanpa jam)
-              </label>
+              </Checkbox>
             </>
           )}
           {(fokus == null || KUNCI.includes(fokus.kode)) && lembar === 'ubah' && (
@@ -346,26 +344,25 @@ export function Shift() {
           )}
           {lembar === 'ubah' && (
             <>
-              <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+              <Label>
                 Urutan (angka)
-                <input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} className="input-teks" />
-              </label>
+                <Input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} />
+              </Label>
               {!(fokus != null && KUNCI.includes(fokus.kode)) && (
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-                  <input type="checkbox" checked={aktif} onChange={(e) => setAktif(e.target.checked)} className="h-5 w-5 accent-brand-yellow" />
+                <Checkbox isSelected={aktif} onChange={setAktif}>
                   Aktif
-                </label>
+                </Checkbox>
               )}
             </>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => void simpan()} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+            <Button onClick={() => void simpan()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah' ? 'Simpan shift' : 'Simpan perubahan'}
-            </button>
-            <button type="button" onClick={tutup} className="btn btn-sekunder">
+            </Button>
+            <Button variant="outline" onClick={tutup}>
               Batal
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>
