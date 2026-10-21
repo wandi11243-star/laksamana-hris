@@ -732,7 +732,7 @@ export function Karyawan() {
         </div>
       )}
 
-      <LembarBawah terbuka={lembar === 'tambah'} tutup={tutup} judul="Tambah karyawan">
+      <LembarBawah sisi="kanan" terbuka={lembar === 'tambah'} tutup={tutup} judul="Tambah karyawan">
         <IsiFormKaryawan
           key="tambah"
           awal={FORM_AWAL}
@@ -753,7 +753,7 @@ export function Karyawan() {
         />
       </LembarBawah>
 
-      <LembarBawah terbuka={lembar === 'jadikan'} tutup={tutup} judul="Jadikan karyawan">
+      <LembarBawah sisi="kanan" terbuka={lembar === 'jadikan'} tutup={tutup} judul="Jadikan karyawan">
         <IsiFormKaryawan
           key="jadikan"
           awal={FORM_AWAL}
@@ -775,7 +775,7 @@ export function Karyawan() {
       </LembarBawah>
 
       {d && (
-        <LembarBawah terbuka={lembar === 'ubah'} tutup={tutup} judul={`Ubah ${d.nama}`}>
+        <LembarBawah sisi="kanan" terbuka={lembar === 'ubah'} tutup={tutup} judul={`Ubah ${d.nama}`}>
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <Label>
@@ -810,7 +810,7 @@ export function Karyawan() {
       )}
 
       {d && (
-        <LembarBawah terbuka={lembar === 'keluar'} tutup={tutup} judul={`Keluarkan ${d.nama}`}>
+        <LembarBawah sisi="kanan" terbuka={lembar === 'keluar'} tutup={tutup} judul={`Keluarkan ${d.nama}`}>
           <div className="flex flex-col gap-3">
             <Label>
               Tanggal keluar

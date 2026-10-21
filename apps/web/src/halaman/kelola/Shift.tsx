@@ -264,7 +264,7 @@ export function Shift() {
         </ul>
       )}
 
-      <LembarBawah terbuka={lembar !== null} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
+      <LembarBawah sisi="kanan" terbuka={lembar !== null} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <Label>
             Nama

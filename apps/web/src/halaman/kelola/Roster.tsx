@@ -494,7 +494,7 @@ export function Roster() {
         )}
       </TabsContent>
 
-      <LembarBawah terbuka={editor !== null} tutup={() => setEditor(null)} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
+      <LembarBawah sisi="kanan" terbuka={editor !== null} tutup={() => setEditor(null)} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
         <div className="flex flex-col gap-3">
           <Label>
             Shift

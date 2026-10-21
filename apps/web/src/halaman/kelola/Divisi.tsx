@@ -279,7 +279,7 @@ export function Divisi() {
         </ul>
       )}
 
-      <LembarBawah terbuka={lembar === 'tambah' || lembar === 'ubah'} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah divisi' : `Ubah ${fokus?.nama ?? ''}`}>
+      <LembarBawah sisi="kanan" terbuka={lembar === 'tambah' || lembar === 'ubah'} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah divisi' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <Label>
             Nama
@@ -316,7 +316,7 @@ export function Divisi() {
         </div>
       </LembarBawah>
 
-      <LembarBawah terbuka={lembar === 'kepala'} tutup={tutup} judul={`Kepala ${fokus?.nama ?? ''}`}>
+      <LembarBawah sisi="kanan" terbuka={lembar === 'kepala'} tutup={tutup} judul={`Kepala ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-steel">Pilih karyawan aktif. Boleh lebih dari satu.</p>
           {(karyawan.data ?? []).length === 0 ? (
@@ -348,7 +348,7 @@ export function Divisi() {
         </div>
       </LembarBawah>
 
-      <LembarBawah terbuka={lembar === 'pindah'} tutup={tutup} judul={`Pindahkan anggota ${fokus?.nama ?? ''}`}>
+      <LembarBawah sisi="kanan" terbuka={lembar === 'pindah'} tutup={tutup} judul={`Pindahkan anggota ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-steel">Semua anggota pindah sekaligus. Setelah kosong dan tanpa kepala, divisi bisa dihapus.</p>
           <Label>

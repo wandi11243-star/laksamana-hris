@@ -321,6 +321,7 @@ export function Jabatan() {
       )}
 
       <LembarBawah
+        sisi="kanan"
         terbuka={lembar === 'tambah-jabatan' || lembar === 'ubah-jabatan'}
         tutup={tutup}
         judul={lembar === 'tambah-jabatan' ? 'Tambah jabatan' : `Ubah ${fokusJabatan?.nama ?? ''}`}
@@ -370,6 +371,7 @@ export function Jabatan() {
       </LembarBawah>
 
       <LembarBawah
+        sisi="kanan"
         terbuka={lembar === 'tambah-level' || lembar === 'ubah-level'}
         tutup={tutup}
         judul={lembar === 'tambah-level' ? 'Tambah level' : `Ubah ${fokusLevel?.nama ?? ''}`}
