@@ -20,6 +20,7 @@ import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
+import { SeksiWajah } from '../../komponen/SeksiWajah';
 import { StatusAsync } from '../../komponen/StatusAsync';
 
 // Karyawan management (ADR-0012 E1-E3, E9): list with filters, add, adopt
@@ -721,6 +722,8 @@ export function Karyawan() {
                   </ul>
                 )}
               </section>
+
+              <SeksiWajah userId={d.user_id} nama={d.nama} />
             </>
           )}
         </div>

@@ -93,17 +93,22 @@ function PetaAntrean({ item, daftar }: { item: QueueItem; daftar: LokasiAbsen[] 
 function KartuAntrean({ item, putuskan }: { item: QueueItem; putuskan: (item: QueueItem) => void }) {
   return (
     <li className={cardVariants()}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">{item.nama} · {item.divisi}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-ink">{item.nama}</p>
+          <p className="mt-0.5 truncate text-xs text-steel">{item.divisi}</p>
+        </div>
         <LencanaStatus status={item.status} />
       </div>
-      <p className="mt-1 text-xs text-steel">
+      <p className="mt-2 text-xs text-steel">
         {item.tanggal_kerja} · {item.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {item.jam} · {humanAlasan(item.alasan_antrean)}
       </p>
       <p className="mt-1 text-xs text-steel">{teksWajah(item)}</p>
       <TandaKetukan item={item} />
-      {item.alasan_kru !== '' && <p className="mt-1 text-sm text-ink">Catatan kru: {item.alasan_kru}</p>}
-      <Button onClick={() => putuskan(item)} className="mt-2 w-full">
+      {item.alasan_kru !== '' && (
+        <p className="mt-2 rounded-xl bg-surface p-2 text-sm text-ink">Catatan kru: {item.alasan_kru}</p>
+      )}
+      <Button onClick={() => putuskan(item)} className="mt-3 w-full">
         Putuskan
       </Button>
     </li>
@@ -152,7 +157,14 @@ export function Antrean() {
       bantu.accessor('divisi', { header: 'Divisi' }),
       bantu.accessor('tanggal_kerja', { header: 'Tanggal' }),
       bantu.accessor('jam', { header: 'Jam' }),
-      bantu.accessor('arah', { header: 'Arah', cell: (c) => (c.getValue() === 'MASUK' ? 'Masuk' : 'Pulang') }),
+      bantu.accessor('arah', {
+        header: 'Arah',
+        cell: (c) => (
+          <Badge variant={c.getValue() === 'MASUK' ? 'sukses' : 'info'}>
+            {c.getValue() === 'MASUK' ? 'Masuk' : 'Pulang'}
+          </Badge>
+        ),
+      }),
       bantu.accessor('alasan_antrean', { header: 'Alasan', cell: (c) => humanAlasan(c.getValue()) }),
       bantu.display({ id: 'tanda', header: 'Tanda', cell: (c) => <TandaKetukan item={c.row.original} /> }),
       bantu.display({ id: 'wajah', header: 'Wajah', cell: (c) => teksWajah(c.row.original) }),

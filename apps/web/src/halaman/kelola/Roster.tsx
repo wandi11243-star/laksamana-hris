@@ -10,6 +10,7 @@ import {
 } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
+import { CalendarCheck } from '@phosphor-icons/react';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
@@ -348,65 +349,96 @@ export function Roster() {
                 </Button>
               </div>
             )}
+            {/* Calendar grid: full-colour shift cells (the API carries each
+                shift's warna), weekend columns tinted, empty cells quiet.
+                Full-bleed colour needs dark text, so the kode renders in ink
+                over the tint at 22% alpha; the kode text keeps the
+                colour-never-alone rule. */}
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="sticky left-0 min-w-28 bg-canvas">Kru</TableHead>
-                  {hari.map((h) => (
-                    <TableHead
-                      key={h}
-                      className={cn('min-w-14 px-1 text-center', !mingguAktif.includes(h) && 'hidden md:table-cell')}
-                    >
-                      {h.slice(8).replace(/^0/, '')}
-                      <span className="block font-normal">{namaHari(h)}</span>
-                    </TableHead>
-                  ))}
+                  <TableHead className="sticky left-0 z-10 min-w-32 bg-canvas">Kru</TableHead>
+                  {hari.map((h) => {
+                    const d = new Date(`${h}T12:00:00`);
+                    const akhirPekan = d.getDay() === 0 || d.getDay() === 6;
+                    return (
+                      <TableHead
+                        key={h}
+                        className={cn(
+                          'px-1 text-center',
+                          akhirPekan && 'bg-surface',
+                          !mingguAktif.includes(h) && 'hidden md:table-cell',
+                        )}
+                      >
+                        <span className={cn('block text-xs', akhirPekan && 'text-coral-dark')}>{namaHari(h)}</span>
+                        <span className="block text-sm font-semibold text-ink">{h.slice(8).replace(/^0/, '')}</span>
+                      </TableHead>
+                    );
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {kru.map((k) => (
                   <TableRow key={k.user_id}>
-                    <TableHead scope="row" className="sticky left-0 min-w-28 bg-canvas align-middle whitespace-normal text-ink">
+                    <TableHead scope="row" className="sticky left-0 z-10 min-w-32 bg-canvas align-middle whitespace-normal text-ink">
                       {k.nama}
                       {k.jabatan != null && k.jabatan !== '' && <span className="block font-normal text-steel">{k.jabatan}</span>}
                     </TableHead>
-                      {hari.map((h) => {
-                        const kunci = kunciSel(k.user_id, h);
-                        const s = selEfektif(k.user_id, h);
-                        const ditahap = tahap.has(kunci);
-                        const dipilih = terpilih.has(kunci);
-                        const warna = s ? selWarna(s.t) : null;
-                        return (
-                          <TableCell key={h} className={cn('p-0.5 text-center align-middle', !mingguAktif.includes(h) && 'hidden md:table-cell')}>
-                            <button
-                              type="button"
-                              onClick={() => bolehTulis && ketukSel(k.user_id, h)}
-                              disabled={!bolehTulis}
-                              aria-label={labelSel(k.user_id, h)}
-                              aria-pressed={pilihBanyak ? dipilih : undefined}
-                              style={warna ? { backgroundColor: `${warna}26`, boxShadow: `inset 0 -3px 0 ${warna}` } : undefined}
-                              className={`grid h-12 w-full min-w-14 place-items-center rounded-lg px-1 text-[11px] leading-tight ${
-                                s ? 'font-medium text-ink' : 'text-steel'
-                              } ${ditahap ? 'outline outline-2 outline-offset-[-2px] outline-yellow-deep' : ''} ${
-                                dipilih ? 'outline outline-2 outline-offset-[-2px] outline-primary' : ''
-                              } ${bolehTulis ? '' : 'cursor-default'}`}
-                            >
-                              {s ? (
-                                <span className="flex max-w-full flex-col items-center">
-                                  <span className="max-w-full truncate">{s.t}</span>
-                                  {s.n !== '' && <span className="max-w-full truncate font-normal text-steel">{s.n}</span>}
-                                </span>
-                              ) : (
-                                <span aria-hidden>·</span>
-                              )}
-                            </button>
-                          </TableCell>
-                        );
-                      })}
+                    {hari.map((h) => {
+                      const kunci = kunciSel(k.user_id, h);
+                      const s = selEfektif(k.user_id, h);
+                      const ditahap = tahap.has(kunci);
+                      const dipilih = terpilih.has(kunci);
+                      const warna = s ? selWarna(s.t) : null;
+                      const d = new Date(`${h}T12:00:00`);
+                      const akhirPekan = d.getDay() === 0 || d.getDay() === 6;
+                      return (
+                        <TableCell
+                          key={h}
+                          className={cn('p-0.5 text-center align-middle', akhirPekan && 'bg-surface', !mingguAktif.includes(h) && 'hidden md:table-cell')}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => bolehTulis && ketukSel(k.user_id, h)}
+                            disabled={!bolehTulis}
+                            aria-label={labelSel(k.user_id, h)}
+                            aria-pressed={pilihBanyak ? dipilih : undefined}
+                            style={warna ? { backgroundColor: `${warna}38` } : undefined}
+                            className={`grid h-14 w-full min-w-16 place-items-center rounded-xl px-1.5 text-xs leading-tight transition-colors ${
+                              s ? 'font-semibold text-ink' : 'text-pudar hover:text-steel'
+                            } ${!s && !akhirPekan ? 'bg-canvas' : ''} ${ditahap ? 'outline outline-2 outline-offset-[-2px] outline-yellow-deep' : ''} ${
+                              dipilih ? 'outline outline-2 outline-offset-[-2px] outline-primary' : ''
+                            } ${bolehTulis ? '' : 'cursor-default'}`}
+                          >
+                            {s ? (
+                              <span className="flex max-w-full flex-col items-center">
+                                <span className="max-w-full truncate">{s.t}</span>
+                                {s.n !== '' && <span className="max-w-full truncate text-[10px] font-normal text-steel">{s.n}</span>}
+                              </span>
+                            ) : (
+                              <span aria-hidden>·</span>
+                            )}
+                          </button>
+                        </TableCell>
+                      );
+                    })}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
+            {/* Shift colour legend: the kode text repeats in each cell, the
+                legend maps the hue to the full name once per screen. */}
+            {(data?.shift ?? []).length > 0 && (
+              <ul aria-label="Keterangan warna shift" className="flex flex-wrap gap-2">
+                {(data?.shift ?? []).map((s) => (
+                  <li key={s.kode} className="flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink">
+                    <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: s.warna }} />
+                    {s.kode}
+                    <span className="text-steel">{s.libur ? 'libur' : `${s.mulai}-${s.selesai}`}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {bolehTulis && kotor > 0 && (
               <Button onClick={() => void simpan()} disabled={sibuk} className="w-full md:w-auto">
                 {sibuk ? 'Menyimpan…' : `Simpan ${kotor} perubahan`}
@@ -558,6 +590,9 @@ export function AturanRoster() {
   return (
     <section aria-label="Roster" className={cn(cardVariants(), 'flex flex-col gap-3')}>
       <div className="flex items-center gap-2">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-light text-ink">
+          <CalendarCheck size={20} weight="duotone" aria-hidden />
+        </span>
         <div className="min-w-0">
           <h2 className="text-lg font-medium tracking-tight text-ink">Roster</h2>
           <p className="text-sm text-steel">Batas peringatan saat menyimpan jadwal (tidak menghalangi).</p>

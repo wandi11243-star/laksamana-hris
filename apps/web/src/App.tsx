@@ -39,7 +39,6 @@ import { Roster } from './halaman/kelola/Roster';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
-import { Wajah } from './halaman/kelola/Wajah';
 import { Penjaga } from './halaman/Penjaga';
 import { Siapkan } from './halaman/Siapkan';
 import { PenyediaAuth } from './lib/auth';
@@ -78,7 +77,6 @@ export function App() {
                 <Route path="pengajuan" element={<PengajuanKelola />} />
                 <Route path="tiket" element={<TiketKelola />} />
                 <Route path="pengaturan" element={<Pengaturan />} />
-                <Route path="wajah" element={<Wajah />} />
                 <Route path="lokasi" element={<Lokasi />} />
                 <Route path="disiplin" element={<Disiplin />} />
                 <Route path="kalender" element={<KalenderKelola />} />

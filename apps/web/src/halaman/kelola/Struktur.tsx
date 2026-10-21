@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import {
   pesanError,
   type Divisi,
@@ -16,11 +17,36 @@ import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { saringCari, saringDivisi, susunPohon, type PohonNode } from './pohon';
 
-// Org chart (ADR-0012 E8): nested tiered lists built from atasan_user_id,
-// collapsible per branch and keyboard operable (native buttons). Desktop
-// indents wider; phones use a tighter indent. Automatic superiors (from a
-// Kepala Divisi) carry an explicit text tag, never color alone. Heads only
-// receive their subtree from the API, and the forest renders it as-is.
+// Org chart (ADR-0012 E8): one card per person instead of a bare tiered
+// list. Initial avatars stand in for photos (no photo exists in the API,
+// so none is invented); the avatar hue is hashed from the division name.
+// The whole card links to the employee detail (click-anywhere), the
+// collapse toggle stays a separate keyboard-operable button, and
+// automatic superiors keep an explicit text tag, never color alone.
+
+// Pastel pairs from DESIGN.md; dark ink text on every one passes AA.
+const WARNA_AVATAR = [
+  'bg-yellow-light',
+  'bg-coral-light',
+  'bg-teal-light',
+  'bg-rose-light',
+  'bg-brand-orange-light',
+  'bg-surface-pricing',
+];
+
+function avatarKelas(divisi: string | null): string {
+  const s = divisi ?? '';
+  let h = 0;
+  for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) % 997;
+  return WARNA_AVATAR[h % WARNA_AVATAR.length] ?? WARNA_AVATAR[0]!;
+}
+
+function inisial(nama: string): string {
+  const bagian = nama.trim().split(/\s+/);
+  const awal = bagian[0]?.[0] ?? '';
+  const akhir = bagian.length > 1 ? (bagian[bagian.length - 1]?.[0] ?? '') : '';
+  return `${awal}${akhir}`.toUpperCase();
+}
 
 // Highlight query hits inside a name with a marked span (existing yellow
 // tint); without a query the name renders plain.
@@ -39,14 +65,12 @@ function NamaSorot({ nama, cari }: { nama: string; cari: string }) {
 
 function Simpul({
   node,
-  dalam,
   dalamSet,
   cari,
   tutupSet,
   saklar,
 }: {
   node: PohonNode;
-  dalam: number;
   dalamSet: Set<string>;
   cari: string;
   tutupSet: Set<string>;
@@ -54,10 +78,9 @@ function Simpul({
 }) {
   const anak = node.anak.filter((a) => dalamSet.has(a.user_id));
   const terbuka = !tutupSet.has(node.user_id);
-  const meta = [node.jabatan ?? '', node.divisi ?? ''].filter((v) => v !== '').join(' · ');
   return (
     <li>
-      <div className="flex items-center gap-1.5 py-1">
+      <div className="flex items-center gap-1.5 py-0.5">
         {anak.length > 0 ? (
           <Button
             variant="outline"
@@ -66,37 +89,50 @@ function Simpul({
             aria-expanded={terbuka}
             aria-controls={`anak-${node.user_id}`}
             aria-label={terbuka ? `Tutup bawahan ${node.nama}` : `Buka bawahan ${node.nama}`}
-            className="text-base"
+            className="shrink-0"
           >
-            <span aria-hidden>{terbuka ? '−' : '+'}</span>
+            {terbuka ? <CaretDown size={16} weight="bold" aria-hidden /> : <CaretRight size={16} weight="bold" aria-hidden />}
           </Button>
         ) : (
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center text-xs text-steel">·</span>
+          <span aria-hidden className="h-11 w-11 shrink-0" />
         )}
-        <div className="min-w-0 flex-1">
-          <Button asChild variant="link">
-            <Link to={`/kelola/karyawan/${node.user_id}`}>
+        {/* aria-label keeps the accessible name to the person only, so the
+            card can carry job/divisi text without bloating the link name. */}
+        <Link
+          to={`/kelola/karyawan/${node.user_id}`}
+          aria-label={node.nama}
+          className="baris-tekan flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-hairline-soft bg-canvas px-3 py-2 text-left hover:bg-surface"
+        >
+          <span
+            aria-hidden
+            className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', avatarKelas(node.divisi))}
+          >
+            {inisial(node.nama)}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-ink">
               <NamaSorot nama={node.nama} cari={cari} />
-            </Link>
-          </Button>
-          {meta !== '' && <p className="truncate text-xs text-steel">{meta}</p>}
-          {node.atasan_otomatis && (
-            <p className="text-xs text-steel">Atasan otomatis (Kepala Divisi)</p>
+            </span>
+            <span className="block truncate text-xs text-steel">{node.jabatan ?? 'Tanpa jabatan'}</span>
+          </span>
+          {node.divisi != null && node.divisi !== '' && (
+            <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-slate">
+              {node.divisi}
+            </span>
           )}
-        </div>
+        </Link>
       </div>
+      {node.atasan_otomatis && (
+        <p className="ml-[3.25rem] text-xs text-steel md:ml-[3.75rem]">Atasan otomatis (Kepala Divisi)</p>
+      )}
       {anak.length > 0 && terbuka && (
-        <ul id={`anak-${node.user_id}`} aria-label={`Bawahan ${node.nama}`} className="ml-5 border-l border-hairline-soft pl-2 md:ml-8 md:pl-4">
+        <ul
+          id={`anak-${node.user_id}`}
+          aria-label={`Bawahan ${node.nama}`}
+          className="ml-5 flex flex-col gap-0.5 border-l border-hairline pl-3 md:ml-7 md:pl-5"
+        >
           {anak.map((a) => (
-            <Simpul
-              key={a.user_id}
-              node={a}
-              dalam={dalam + 1}
-              dalamSet={dalamSet}
-              cari={cari}
-              tutupSet={tutupSet}
-              saklar={saklar}
-            />
+            <Simpul key={a.user_id} node={a} dalamSet={dalamSet} cari={cari} tutupSet={tutupSet} saklar={saklar} />
           ))}
         </ul>
       )}
@@ -148,7 +184,7 @@ export function Struktur() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:max-w-2xl">
         <Label>
           Divisi
           <NativeSelect value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)}>
@@ -179,12 +215,11 @@ export function Struktur() {
           </p>
         </Card>
       ) : (
-        <ul aria-label="Bagan organisasi" className={cn(cardVariants(), 'flex flex-col')}>
+        <ul aria-label="Bagan organisasi" className={cn(cardVariants(), 'flex flex-col gap-0.5')}>
           {pohon.map((a) => (
             <Simpul
               key={a.user_id}
               node={a}
-              dalam={0}
               dalamSet={dalamSet}
               cari={cari}
               tutupSet={menyaring ? new Set() : tutupSet}
