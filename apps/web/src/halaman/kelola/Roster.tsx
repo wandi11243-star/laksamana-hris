@@ -293,6 +293,7 @@ export function Roster() {
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      <p className="text-xs text-steel">Kosong = ikut Shift bawaan kru → Durasi default. Titik = belum diisi, bukan libur.</p>
       {peringatan.length > 0 && (
         <Card role="status">
           <p className="text-sm font-medium text-ink">Perhatian setelah simpan (tidak menghalangi):</p>
@@ -315,7 +316,7 @@ export function Roster() {
           >{() => null}</StatusAsync>
         ) : kru.length === 0 ? (
           <Card asChild>
-            <p role="status" className="text-sm text-steel">Belum ada kru di divisi ini.</p>
+            <p role="status" className="text-sm text-steel">Belum ada kru di divisi ini. Tambah di Kelola → Karyawan, atau cek Divisi.</p>
           </Card>
         ) : (
           <>

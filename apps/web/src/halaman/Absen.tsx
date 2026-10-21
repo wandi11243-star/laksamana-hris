@@ -161,7 +161,7 @@ function tebakLuarKetentuan(
   }
   const kini = menitKini();
   if (arah === 'MASUK') {
-    if (t.shift === null) return { label: 'tidak ada jadwal shift hari ini' };
+    if (t.shift === null) return { label: 'tanpa jadwal hari ini — absenmu masuk antrean HR' };
     if (t.shift !== false && jam != null) {
       if (t.shift.libur !== 0) return { label: 'hari libur' };
       const mulai = keMenit(jam.mulai);
