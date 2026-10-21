@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { pesanError, type CekLogItem, type FaceRow } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { DialogFoto } from '../../komponen/DialogFoto';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { pratinjauTerlindungi } from '../../lib/unduh';
@@ -65,37 +69,39 @@ export function Wajah() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">
-          Belum ada wajah terdaftar.
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            Belum ada wajah terdaftar.
+          </p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((w) => {
             const gagal = w.gagal_cek_7h ?? 0;
             return (
-              <li key={w.user_id} className="kartu">
+              <li key={w.user_id} className={cardVariants()}>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-ink">{w.nama}</p>
                   {w.jumlah_descriptor !== undefined && (
-                    <span className="lencana lencana-info">{w.jumlah_descriptor} dari 3 foto</span>
+                    <Badge variant="info">{w.jumlah_descriptor} dari 3 foto</Badge>
                   )}
                   {gagal >= 3 && (
-                    <span className="lencana lencana-tunggu">Perlu lengkapi atau reset</span>
+                    <Badge variant="tunggu">Perlu lengkapi atau reset</Badge>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-steel">Model {w.model} · didaftar {w.consent_at}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {w.ada_foto && (
-                    <button type="button" onClick={() => void lihatFoto(w)} className="btn btn-sekunder flex-1">
+                    <Button variant="outline" onClick={() => void lihatFoto(w)} className="flex-1">
                       Lihat foto
-                    </button>
+                    </Button>
                   )}
-                  <button type="button" onClick={() => bukaLog(w)} className="btn btn-sekunder flex-1">
+                  <Button variant="outline" onClick={() => bukaLog(w)} className="flex-1">
                     Log cek
-                  </button>
-                  <button type="button" onClick={() => void reset(w)} className="btn btn-sekunder flex-1 text-coral-dark">
+                  </Button>
+                  <Button variant="bahaya" onClick={() => void reset(w)} className="flex-1">
                     Reset
-                  </button>
+                  </Button>
                 </div>
               </li>
             );
@@ -104,12 +110,12 @@ export function Wajah() {
       )}
 
       {logSiapa && !log404 && (
-        <section aria-label={`Log cek ${logSiapa.nama}`} className="kartu">
+        <section aria-label={`Log cek ${logSiapa.nama}`} className={cardVariants()}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-medium tracking-tight text-ink">10 cek terakhir: {logSiapa.nama}</h2>
-            <button type="button" onClick={() => setLogSiapa(null)} aria-label="Tutup log cek" className="btn btn-sekunder px-4 py-2">
+            <CardTitle>10 cek terakhir: {logSiapa.nama}</CardTitle>
+            <Button variant="outline" size="sm" onClick={() => setLogSiapa(null)} aria-label="Tutup log cek">
               Tutup
-            </button>
+            </Button>
           </div>
           {log.isPending || log.isError ? (
             <StatusAsync
@@ -137,14 +143,15 @@ export function Wajah() {
         </section>
       )}
 
-      {foto && (
-        <div role="dialog" aria-label={`Foto ${foto.nama}`} className="fixed inset-0 grid place-items-center bg-black/70 p-4" onClick={() => {
+      <DialogFoto
+        foto={foto}
+        alt="Foto pendaftaran"
+        tutup={() => {
+          if (!foto) return;
           URL.revokeObjectURL(foto.url);
           setFoto(null);
-        }}>
-          <img src={foto.url} alt={`Foto pendaftaran ${foto.nama}`} className="max-h-full max-w-full rounded" />
-        </div>
-      )}
+        }}
+      />
     </div>
   );
 }

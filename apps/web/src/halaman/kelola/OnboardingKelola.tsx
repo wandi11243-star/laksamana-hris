@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { pesanError, type OnboardingSaya, type OnboardingTemplate, type TemplateLangkah } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -78,14 +82,14 @@ export function OnboardingKelola() {
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
-      <section aria-label="Template divisi" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Template divisi</h2>
-        <label className="mt-3 flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Template divisi" className={cardVariants()}>
+        <CardTitle>Template divisi</CardTitle>
+        <Label className="mt-3">
           Divisi
-          <input value={divisi} onChange={(e) => setDivisi(e.target.value)} className="input-teks" />
-        </label>
+          <Input value={divisi} onChange={(e) => setDivisi(e.target.value)} />
+        </Label>
         <div className="mt-2 flex gap-2">
-          <input
+          <Input
             value={judulLangkah}
             onChange={(e) => setJudulLangkah(e.target.value)}
             onKeyDown={(e) => {
@@ -93,27 +97,33 @@ export function OnboardingKelola() {
             }}
             placeholder="Judul langkah, Enter untuk tambah"
             aria-label="Judul langkah baru"
-            className="input-teks min-w-0 flex-1 text-sm"
+            className="flex-1"
           />
-          <button type="button" onClick={tambahLangkah} className="btn btn-sekunder">
+          <Button variant="outline" onClick={tambahLangkah}>
             Tambah
-          </button>
+          </Button>
         </div>
         {langkah.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1">
             {langkah.map((l, i) => (
               <li key={l.kunci} className="flex items-center justify-between gap-2 text-sm text-ink">
                 <span>{i + 1}. {l.judul} <span className="text-steel">({l.kunci})</span></span>
-                <button type="button" onClick={() => setLangkah((s) => s.filter((_, j) => j !== i))} aria-label={`Hapus ${l.judul}`} className="min-h-11 px-2 text-sm text-coral-dark">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setLangkah((s) => s.filter((_, j) => j !== i))}
+                  aria-label={`Hapus ${l.judul}`}
+                  className="text-destructive"
+                >
                   Hapus
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         )}
-        <button type="button" onClick={() => void simpanTemplate()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+        <Button onClick={() => void simpanTemplate()} disabled={sibuk} className="mt-3">
           {sibuk ? 'Menyimpan…' : 'Simpan template'}
-        </button>
+        </Button>
         {templat.data && templat.data.length > 0 && (
           <ul className="mt-3 flex flex-col gap-1">
             {templat.data.map((t) => (
@@ -123,31 +133,31 @@ export function OnboardingKelola() {
         )}
       </section>
 
-      <section aria-label="Mulai onboarding" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Mulai onboarding</h2>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Mulai onboarding" className={cardVariants()}>
+        <CardTitle>Mulai onboarding</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Label>
             ID user
-            <input value={userBaru} onChange={(e) => setUserBaru(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={userBaru} onChange={(e) => setUserBaru(e.target.value)} />
+          </Label>
+          <Label>
             Tanggal mulai
-            <input type="date" value={mulai} onChange={(e) => setMulai(e.target.value)} className="input-teks" />
-          </label>
-        </div>
-        <button type="button" onClick={() => void mulaiOnboarding()} disabled={sibuk} className="btn btn-primer mt-3 disabled:opacity-60">
+            <Input type="date" value={mulai} onChange={(e) => setMulai(e.target.value)} />
+          </Label>
+        </CardContent>
+        <Button onClick={() => void mulaiOnboarding()} disabled={sibuk} className="mt-3">
           {sibuk ? 'Memulai…' : 'Mulai'}
-        </button>
+        </Button>
       </section>
 
       <section aria-label="Progres" className="flex flex-col gap-2">
         <h2 className="text-lg font-medium tracking-tight text-ink">Progres</h2>
-        <input
+        <Input
           value={cariUser}
           onChange={(e) => setCariUser(e.target.value)}
           placeholder="Saring id user (kosong = semua)"
           aria-label="Saring user"
-          className="input-teks max-w-md text-sm"
+          className="max-w-md"
         />
         {proges.isPending || proges.isError ? (
           <StatusAsync
@@ -158,11 +168,13 @@ export function OnboardingKelola() {
             offline={!navigator.onLine}
           >{() => null}</StatusAsync>
         ) : (proges.data ?? []).length === 0 ? (
-          <p role="status" className="kartu text-sm text-steel">Belum ada onboarding.</p>
+          <Card asChild>
+            <p role="status" className="text-sm text-steel">Belum ada onboarding.</p>
+          </Card>
         ) : (
           <ul className="flex flex-col gap-2">
             {(proges.data ?? []).map((o) => (
-              <li key={o.id} className="kartu">
+              <li key={o.id} className={cardVariants()}>
                 <p className="text-sm font-semibold text-ink">{o.user_id} · {o.status}</p>
                 <p className="text-xs text-steel">Maju {o.maju[0]}/{o.maju[1]}{o.program_judul ? ` · ${o.program_judul}` : ''}</p>
               </li>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { type Pengajuan, type QueueItem } from '@laksamana/api';
+import { Card } from '@/komponen/ui/card';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -39,14 +40,14 @@ export function DasborKelola() {
         >{() => null}</StatusAsync>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <div className="kartu">
+          <Card>
             <p className="text-xs text-steel">Antrean menunggu</p>
             <p className="text-xl font-semibold text-ink">{antrean.isPending ? '…' : nAntrean}</p>
-          </div>
-          <div className="kartu">
+          </Card>
+          <Card>
             <p className="text-xs text-steel">Pengajuan menunggu</p>
             <p className="text-xl font-semibold text-ink">{pengajuan.isPending ? '…' : nPengajuan}</p>
-          </div>
+          </Card>
         </div>
       )}
       <nav aria-label="Menu Kelola" className="grid grid-cols-1 gap-2 md:grid-cols-2">

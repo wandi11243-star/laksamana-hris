@@ -5,6 +5,12 @@ import {
   type Karyawan,
   type TodayResponse,
 } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -201,9 +207,7 @@ export function Divisi() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Divisi</h1>
         {bolehTulis && (
-          <button type="button" onClick={() => buka('tambah', null)} className="btn btn-primer">
-            Tambah divisi
-          </button>
+          <Button onClick={() => buka('tambah', null)}>Tambah divisi</Button>
         )}
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
@@ -217,11 +221,13 @@ export function Divisi() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : baris.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada divisi.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada divisi.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {baris.map((d) => (
-            <li key={d.id} className="kartu">
+            <li key={d.id} className={cardVariants()}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{d.nama}</p>
                 <span className="text-xs text-steel">{d.aktif ? 'Aktif' : 'Nonaktif'}</span>
@@ -234,17 +240,17 @@ export function Divisi() {
               </p>
               {bolehTulis && (
                 <div className="mt-2 grid grid-cols-2 gap-2 md:flex md:flex-wrap">
-                  <button type="button" onClick={() => buka('ubah', d)} className="btn btn-sekunder">
+                  <Button variant="outline" onClick={() => buka('ubah', d)}>
                     Ubah
-                  </button>
-                  <button type="button" onClick={() => buka('kepala', d)} className="btn btn-sekunder">
+                  </Button>
+                  <Button variant="outline" onClick={() => buka('kepala', d)}>
                     Kepala
-                  </button>
-                  <button type="button" onClick={() => buka('pindah', d)} className="btn btn-sekunder">
+                  </Button>
+                  <Button variant="outline" onClick={() => buka('pindah', d)}>
                     Pindahkan
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="bahaya"
                     onClick={() => {
                       // Arming is per card: switching cards always asks again.
                       if (fokus?.id !== d.id) {
@@ -257,10 +263,9 @@ export function Divisi() {
                       void hapus();
                     }}
                     disabled={sibuk}
-                    className="btn btn-sekunder text-coral-dark disabled:opacity-60"
                   >
                     {sibuk && fokus?.id === d.id ? 'Menghapus…' : yakinHapus && fokus?.id === d.id ? 'Yakin hapus?' : 'Hapus'}
-                  </button>
+                  </Button>
                 </div>
               )}
               {salah !== '' && fokus?.id === d.id && lembar === null && (
@@ -273,43 +278,37 @@ export function Divisi() {
 
       <LembarBawah terbuka={lembar === 'tambah' || lembar === 'ubah'} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah divisi' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Nama
-            <input value={nama} onChange={(e) => setNama(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={nama} onChange={(e) => setNama(e.target.value)} />
+          </Label>
+          <Label>
             Jenis
-            <select value={jenis} onChange={(e) => setJenis(e.target.value)} className="input-teks">
+            <NativeSelect value={jenis} onChange={(e) => setJenis(e.target.value)}>
               <option value="kantor">Kantor</option>
               <option value="shift">Shift</option>
-            </select>
-          </label>
+            </NativeSelect>
+          </Label>
           {lembar === 'ubah' && (
             <p className="text-xs text-steel">Jenis hanya bisa diubah saat divisi belum ada anggota dan kepala.</p>
           )}
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Urutan (angka, opsional)
-            <input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} className="input-teks" />
-          </label>
+            <Input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} />
+          </Label>
           {lembar === 'ubah' && (
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" checked={aktif} onChange={(e) => setAktif(e.target.checked)} className="h-5 w-5 accent-brand-yellow" />
+            <Checkbox isSelected={aktif} onChange={setAktif}>
               Aktif
-            </label>
+            </Checkbox>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void (lembar === 'tambah' ? simpanTambah() : simpanUbah())}
-              disabled={sibuk}
-              className="btn btn-primer flex-1 disabled:opacity-60"
-            >
+            <Button onClick={() => void (lembar === 'tambah' ? simpanTambah() : simpanUbah())} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah' ? 'Simpan divisi' : 'Simpan perubahan'}
-            </button>
-            <button type="button" onClick={tutup} className="btn btn-sekunder">
+            </Button>
+            <Button variant="outline" onClick={tutup}>
               Batal
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>
@@ -323,27 +322,25 @@ export function Divisi() {
             <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
               {(karyawan.data ?? []).map((k) => (
                 <li key={k.user_id}>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-2 text-sm text-ink hover:bg-canvas">
-                    <input
-                      type="checkbox"
-                      checked={kepalaPilih.includes(k.user_id)}
-                      onChange={(e) => setKepalaPilih((s) => (e.target.checked ? [...s, k.user_id] : s.filter((v) => v !== k.user_id)))}
-                      className="h-5 w-5 accent-brand-yellow"
-                    />
+                  <Checkbox
+                    isSelected={kepalaPilih.includes(k.user_id)}
+                    onChange={(v) => setKepalaPilih((s) => (v ? [...s, k.user_id] : s.filter((x) => x !== k.user_id)))}
+                    className="rounded-xl px-2 hover:bg-surface"
+                  >
                     {k.nama}
-                  </label>
+                  </Checkbox>
                 </li>
               ))}
             </ul>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => void simpanKepala()} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+            <Button onClick={() => void simpanKepala()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : 'Simpan kepala'}
-            </button>
-            <button type="button" onClick={tutup} className="btn btn-sekunder">
+            </Button>
+            <Button variant="outline" onClick={tutup}>
               Batal
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>
@@ -351,27 +348,27 @@ export function Divisi() {
       <LembarBawah terbuka={lembar === 'pindah'} tutup={tutup} judul={`Pindahkan anggota ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-steel">Semua anggota pindah sekaligus. Setelah kosong dan tanpa kepala, divisi bisa dihapus.</p>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Divisi tujuan
-            <select value={tujuan} onChange={(e) => setTujuan(e.target.value)} className="input-teks">
+            <NativeSelect value={tujuan} onChange={(e) => setTujuan(e.target.value)}>
               <option value="">Pilih divisi</option>
               {baris.filter((d) => d.id !== fokus?.id).map((d) => (
                 <option key={d.id} value={String(d.id)}>{d.nama}</option>
               ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            </NativeSelect>
+          </Label>
+          <Label>
             Berlaku dari (opsional)
-            <input type="date" value={berlakuDari} onChange={(e) => setBerlakuDari(e.target.value)} className="input-teks" />
-          </label>
+            <Input type="date" value={berlakuDari} onChange={(e) => setBerlakuDari(e.target.value)} />
+          </Label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => void simpanPindah()} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+            <Button onClick={() => void simpanPindah()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Memindah…' : 'Pindahkan semua'}
-            </button>
-            <button type="button" onClick={tutup} className="btn btn-sekunder">
+            </Button>
+            <Button variant="outline" onClick={tutup}>
               Batal
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>

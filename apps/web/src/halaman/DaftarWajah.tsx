@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
 import { CheckCircle } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
 import { ApiError } from '../lib/api';
 import { fotoSatuPose, kirimPendaftaran, POSE_DAFTAR, type FotoPose } from '../lib/daftar';
 import { Kamera } from '../lib/wajah/Kamera';
@@ -54,10 +57,10 @@ export function DaftarWajah() {
     return (
       <div className="flex flex-col gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
-        <div role="status" className="kartu text-sm">
+        <Card role="status" className="text-sm">
           <p className="font-medium">3 foto tersimpan dan langsung aktif.</p>
           <p className="mt-1 text-steel">Daftar ulang hanya bisa lewat HR.</p>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -92,7 +95,7 @@ export function DaftarWajah() {
           <p
             key={salahArah ? salah : pose.pose}
             role="status"
-            className={`kartu-teal rounded-2xl p-3 text-sm font-medium text-ink${salahArah ? ' goyang-arah' : ' memuat-pudar'}`}
+            className={`rounded-2xl bg-teal-light p-3 text-sm font-medium text-ink${salahArah ? ' goyang-arah' : ' memuat-pudar'}`}
           >
             {pose.judul}: {pose.arahan}
           </p>
@@ -100,31 +103,25 @@ export function DaftarWajah() {
           {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
         </>
       )}
-      <label className="flex cursor-pointer gap-2 rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">
-        <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} className="mt-1 h-5 w-5 accent-brand-yellow" />
+      <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-2xl border border-hairline-soft bg-canvas p-3">
         <span>
           Saya setuju wajah saya disimpan untuk absen. Data hanya dibuka HR bila ada
           kecocokan ganda. Persetujuan ini tampil sekali.
         </span>
-      </label>
+      </Checkbox>
       {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
       {!lengkap ? (
-        <button
-          type="button"
-          onClick={() => void ambil()}
-          disabled={sibuk || !setuju || !kameraSiap}
-          className="btn btn-primer gap-2"
-        >
+        <Button onClick={() => void ambil()} disabled={sibuk || !setuju || !kameraSiap}>
           {sibuk && <span aria-hidden className="spinner" />}
           {sibuk ? 'Memproses…' : `Ambil ${pose.judul.toLowerCase()}`}
-        </button>
+        </Button>
       ) : (
         <div className="flex flex-col gap-2">
           <p role="status" className="text-sm text-steel">3 foto sudah diambil. Periksa persetujuan lalu daftarkan.</p>
-          <button type="button" onClick={() => void kirim()} disabled={sibuk || !setuju} className="btn btn-primer gap-2">
+          <Button onClick={() => void kirim()} disabled={sibuk || !setuju}>
             {sibuk && <span aria-hidden className="spinner" />}
             {sibuk ? 'Mengirim…' : 'Daftarkan wajah saya'}
-          </button>
+          </Button>
         </div>
       )}
     </div>

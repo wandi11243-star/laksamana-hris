@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { pesanError, type LokasiAbsen } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { ambilPosisiTerbaik } from '../../lib/lokasi';
 import { uraiKoordinat } from '../../lib/koordinat';
@@ -94,43 +99,43 @@ function IsiFormLokasi({
         label="Peta titik lokasi"
       />
       <div className="flex flex-col gap-2 md:flex-row">
-        <button type="button" onClick={() => void pakaiPosisi()} disabled={mencari} className="btn btn-sekunder flex-1 disabled:opacity-60">
+        <Button variant="outline" onClick={() => void pakaiPosisi()} disabled={mencari} className="flex-1">
           {mencari ? 'Mencari…' : 'Pakai posisi saya sekarang'}
-        </button>
+        </Button>
       </div>
       {salahPosisi !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salahPosisi}</p>}
-      <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <Label>
         Tempel tautan Google Maps atau koordinat
         <span className="flex gap-2">
-          <input
+          <Input
             value={tempel}
             onChange={(e) => setTempel(e.target.value)}
             placeholder="https://maps.google.com/?q=-6.2,106.8"
             aria-label="Tempel tautan Google Maps atau koordinat"
-            className="input-teks"
           />
-          <button type="button" onClick={taruhTempel} className="btn btn-sekunder shrink-0">
+          <Button variant="outline" onClick={taruhTempel}>
             Taruh titik
-          </button>
+          </Button>
         </span>
-      </label>
+      </Label>
       {salahTempel !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salahTempel}</p>}
-      <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <Label>
         Nama
-        <input value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} className="input-teks" />
-      </label>
+        <Input value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} />
+      </Label>
       <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        <Label>
           Latitude
-          <input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} inputMode="decimal" className="input-teks" />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Input value={form.lat} onChange={(e) => setForm({ ...form, lat: e.target.value })} inputMode="decimal" />
+        </Label>
+        <Label>
           Longitude
-          <input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} inputMode="decimal" className="input-teks" />
-        </label>
+          <Input value={form.lng} onChange={(e) => setForm({ ...form, lng: e.target.value })} inputMode="decimal" />
+        </Label>
       </div>
-      <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <Label>
         Radius meter (30–2000): {radiusTampil} m
+        {/* Native range on purpose: the phone's own slider, tinted primary (yellow is 1.47:1 on white). */}
         <input
           type="range"
           min={30}
@@ -139,25 +144,24 @@ function IsiFormLokasi({
           value={radiusTampil}
           onChange={(e) => setForm({ ...form, radius: e.target.value })}
           aria-label="Radius meter"
-          className="min-h-11 w-full accent-brand-yellow"
+          className="min-h-11 w-full accent-primary"
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      </Label>
+      <Label>
         Radius meter (angka)
-        <input type="number" min={30} max={2000} value={form.radius} onChange={(e) => setForm({ ...form, radius: e.target.value })} className="input-teks" />
-      </label>
-      <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-        <input type="checkbox" checked={form.aktif} onChange={(e) => setForm({ ...form, aktif: e.target.checked })} className="h-5 w-5 accent-brand-yellow" />
+        <Input type="number" min={30} max={2000} value={form.radius} onChange={(e) => setForm({ ...form, radius: e.target.value })} />
+      </Label>
+      <Checkbox isSelected={form.aktif} onChange={(v) => setForm({ ...form, aktif: v })}>
         Aktif
-      </label>
+      </Checkbox>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={() => simpan(form)} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+        <Button onClick={() => simpan(form)} disabled={sibuk} className="flex-1">
           {sibuk ? 'Menyimpan…' : 'Simpan lokasi'}
-        </button>
-        <button type="button" onClick={batal} className="btn btn-sekunder">
+        </Button>
+        <Button variant="outline" onClick={batal}>
           Batal
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -212,16 +216,14 @@ export function Lokasi() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Lokasi absen</h1>
-        <button
-          type="button"
+        <Button
           onClick={() => {
             setSalah('');
             setSheet({ buka: true, awal: AWAL });
           }}
-          className="btn btn-primer"
         >
           Tambah lokasi
-        </button>
+        </Button>
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
@@ -234,26 +236,28 @@ export function Lokasi() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (daftar.data ?? []).length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada lokasi.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada lokasi.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {(daftar.data ?? []).map((l) => (
-            <li key={l.id} className="kartu">
+            <li key={l.id} className={cardVariants()}>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{l.nama}</p>
                 <span className="text-xs text-steel">{l.aktif ? 'Aktif' : 'Nonaktif'}</span>
               </div>
               <p className="text-xs text-steel">Radius {l.radius} m</p>
-              <button
-                type="button"
+              <Button
+                variant="outline"
                 onClick={() => {
                   setSalah('');
                   setSheet({ buka: true, awal: keLokasi(l) });
                 }}
-                className="btn btn-sekunder mt-2 w-full md:w-auto"
+                className="mt-2 w-full md:w-auto"
               >
                 Ubah
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

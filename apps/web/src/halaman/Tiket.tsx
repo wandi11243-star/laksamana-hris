@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { pesanError, type Tiket } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, CardContent, CardTitle } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -33,23 +37,25 @@ export function TiketLayar() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Tiket</h1>
-      <section aria-label="Buat tiket" className="kartu">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Buat tiket</h2>
-        <div className="mt-3 flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Judul
-            <input value={judul} onChange={(e) => setJudul(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Divisi tujuan
-            <input value={tujuan} onChange={(e) => setTujuan(e.target.value)} placeholder="Contoh: dapur" className="input-teks" />
-          </label>
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-          <button type="button" onClick={() => void kirim()} disabled={sibuk} className="btn btn-primer">
-            {sibuk ? 'Mengirim…' : 'Kirim tiket'}
-          </button>
-        </div>
-      </section>
+      <Card asChild>
+        <section aria-label="Buat tiket">
+          <CardTitle>Buat tiket</CardTitle>
+          <CardContent className="flex flex-col gap-3">
+            <Label>
+              Judul
+              <Input value={judul} onChange={(e) => setJudul(e.target.value)} />
+            </Label>
+            <Label>
+              Divisi tujuan
+              <Input value={tujuan} onChange={(e) => setTujuan(e.target.value)} placeholder="Contoh: dapur" />
+            </Label>
+            {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+            <Button onClick={() => void kirim()} disabled={sibuk}>
+              {sibuk ? 'Mengirim…' : 'Kirim tiket'}
+            </Button>
+          </CardContent>
+        </section>
+      </Card>
 
       {daftar.isPending || daftar.isError ? (
         <StatusAsync
@@ -60,7 +66,9 @@ export function TiketLayar() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : daftar.data.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada tiket.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada tiket.</p>
+        </Card>
       ) : (
         <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
           {daftar.data.map((t) => (

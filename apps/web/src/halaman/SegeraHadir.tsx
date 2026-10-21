@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { Button } from '@/komponen/ui/button';
 
 export function SegeraHadir({ judul }: { judul: string }) {
   return (
@@ -14,7 +15,11 @@ export function TidakKetemu() {
     <div className="flex flex-col gap-2">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Halaman tidak ada.</h1>
       <p className="text-sm text-steel">
-        Kembali ke <Link to="/" className="tautan">Beranda</Link>.
+        Kembali ke{' '}
+        <Button asChild variant="link">
+          <Link to="/">Beranda</Link>
+        </Button>
+        .
       </p>
     </div>
   );

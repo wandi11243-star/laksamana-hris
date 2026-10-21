@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { pesanError, type KalibrasiResponse } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { ApiError, klien, sesiMati } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
@@ -180,28 +183,28 @@ export function Kalibrasi() {
       {!modelSiap && <p role="status" className="text-sm text-steel">Memuat model wajah…</p>}
       <Kamera aktif videoRef={videoRef} onSiap={setKameraSiap} />
       {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
-      <label className="flex flex-col gap-1 text-sm font-medium">
+      <Label>
         Nama orang
-        <input value={nama} onChange={(e) => setNama(e.target.value)} className="input-teks" />
-      </label>
+        <Input value={nama} onChange={(e) => setNama(e.target.value)} />
+      </Label>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      <button type="button" onClick={() => void ambil()} disabled={sibuk || !modelSiap || !kameraSiap} className="btn btn-primer">
+      <Button onClick={() => void ambil()} disabled={sibuk || !modelSiap || !kameraSiap}>
         {sibuk ? 'Memproses…' : 'Ambil foto'}
-      </button>
-      <button type="button" onClick={() => void ujiDeteksi()} disabled={sibuk || !modelSiap || !kameraSiap} className="btn btn-sekunder">
+      </Button>
+      <Button variant="outline" onClick={() => void ujiDeteksi()} disabled={sibuk || !modelSiap || !kameraSiap}>
         {sibuk ? 'Memproses…' : 'Uji deteksi'}
-      </button>
+      </Button>
       {uji !== '' && <p role="status" className="rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">{uji}</p>}
       <p className="text-sm text-steel">
         {Object.entries(perOrang).map(([o, n]) => `${o}: ${n}`).join(', ') || 'Belum ada sampel.'}
       </p>
       <div className="flex gap-2">
-        <button type="button" onClick={hitung} disabled={sampel.length < 2} className="btn btn-sekunder flex-1">
+        <Button variant="outline" onClick={hitung} disabled={sampel.length < 2} className="flex-1">
           Hitung ambang
-        </button>
-        <button type="button" onClick={unduh} disabled={sampel.length === 0} className="btn btn-sekunder flex-1">
+        </Button>
+        <Button variant="outline" onClick={unduh} disabled={sampel.length === 0} className="flex-1">
           Unduh JSON
-        </button>
+        </Button>
       </div>
       {hasil !== '' && <pre className="whitespace-pre-wrap rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">{hasil}</pre>}
       {kal.data && (

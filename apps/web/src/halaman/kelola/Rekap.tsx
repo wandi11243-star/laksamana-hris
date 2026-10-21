@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { humanCuriga, type HrisSettings, type PunchesResponse } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { klien } from '../../lib/api';
 import { PilihPengguna } from '../../komponen/PilihPengguna';
 
@@ -89,9 +94,9 @@ export function Rekap() {
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Rekap kehadiran</h1>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        <Label>
           Bulan
-          <input
+          <Input
             type="month"
             value={bulan}
             onChange={(e) => {
@@ -104,55 +109,58 @@ export function Rekap() {
                 setSampai(`${b}-${String(akhir).padStart(2, '0')}`);
               }
             }}
-            className="input-teks"
           />
-        </label>
+        </Label>
         <PilihPengguna nilai={user} ubah={setUser} label="Orang" semuaLabel="Semua kru" />
       </div>
-      <button type="button" onClick={() => void tarik()} disabled={jalan} className="btn btn-primer max-w-md disabled:opacity-60">
+      <Button onClick={() => void tarik()} disabled={jalan} className="max-w-md">
         {jalan ? 'Menarik…' : 'Tarik rekap'}
-      </button>
+      </Button>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {baris === null ? (
-        <p role="status" className="kartu text-sm text-steel">
-          Pilih bulan lalu tarik rekap. Hanya absen VALID yang dihitung hadir.
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            Pilih bulan lalu tarik rekap. Hanya absen VALID yang dihitung hadir.
+          </p>
+        </Card>
       ) : baris.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Tidak ada ketukan pada rentang ini.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Tidak ada ketukan pada rentang ini.</p>
+        </Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-hairline bg-canvas">
-          <table className="w-full border-collapse text-sm text-ink">
-            <thead>
-              <tr className="border-b border-hairline-soft text-left">
-                <th className="px-3 py-2 font-semibold text-steel">Nama</th>
-                <th className="px-3 py-2 font-semibold text-steel">Hadir</th>
-                <th className="px-3 py-2 font-semibold text-steel">Telat</th>
-                <th className="px-3 py-2 font-semibold text-steel">Pulang awal</th>
-                <th className="px-3 py-2 font-semibold text-steel">Menunggu</th>
-                <th className="px-3 py-2 font-semibold text-steel">Ditolak</th>
-                <th className="px-3 py-2 font-semibold text-steel">Tanda curiga</th>
-              </tr>
-            </thead>
-            <tbody>
-              {baris.map((b) => (
-                <tr key={b.user_id} className="border-b border-hairline-soft">
-                  <td className="px-3 py-2">{b.nama}</td>
-                  <td className="px-3 py-2">{b.hadir}</td>
-                  <td className="px-3 py-2">{b.telat}</td>
-                  <td className="px-3 py-2">{b.pulangAwal}</td>
-                  <td className="px-3 py-2">{b.menunggu}</td>
-                  <td className="px-3 py-2">{b.ditolak}</td>
-                  <td className="px-3 py-2">{humanCuriga([...b.curiga]) || '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nama</TableHead>
+              <TableHead>Hadir</TableHead>
+              <TableHead>Telat</TableHead>
+              <TableHead>Pulang awal</TableHead>
+              <TableHead>Menunggu</TableHead>
+              <TableHead>Ditolak</TableHead>
+              <TableHead>Tanda curiga</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {baris.map((b) => (
+              <TableRow key={b.user_id}>
+                <TableCell>{b.nama}</TableCell>
+                <TableCell>{b.hadir}</TableCell>
+                <TableCell>{b.telat}</TableCell>
+                <TableCell>{b.pulangAwal}</TableCell>
+                <TableCell>{b.menunggu}</TableCell>
+                <TableCell>{b.ditolak}</TableCell>
+                <TableCell>{humanCuriga([...b.curiga]) || '–'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
       {!navigator.onLine && (
-        <p role="status" className="kartu text-sm text-ink">
-          Tidak ada koneksi internet. Rekap ditarik saat online.
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-ink">
+            Tidak ada koneksi internet. Rekap ditarik saat online.
+          </p>
+        </Card>
       )}
     </div>
   );

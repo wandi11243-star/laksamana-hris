@@ -7,6 +7,8 @@ import {
   User,
 } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type JadwalSayaItem, type TodayResponse } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { blokKerja, jamBlok, pasanganBlok, pulangTerlewat } from '../lib/absen';
@@ -88,7 +90,7 @@ export function Beranda() {
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="Jadwal shift hari ini" className="kartu-kuning">
+      <section aria-label="Jadwal shift hari ini" className={cardVariants({ variant: 'kuning' })}>
         <p className="text-center text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
         <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>
         {punyaBlok && jamKerja != null && (
@@ -98,12 +100,13 @@ export function Beranda() {
         )}
         {teksBesok !== '' && <p className="mt-1 text-center text-sm">{teksBesok}</p>}
         <div className="mt-4 flex gap-2" role="group" aria-label="Pilih absen masuk atau absen pulang">
-          <TautanLayar ke="/absen?arah=masuk" className="btn btn-primer flex-1">
-            Absen Masuk
-          </TautanLayar>
-          <TautanLayar ke="/absen?arah=pulang" className="btn btn-sekunder flex-1 border-primary">
-            Absen Pulang
-          </TautanLayar>
+          <Button asChild className="flex-1">
+            <TautanLayar ke="/absen?arah=masuk">Absen Masuk</TautanLayar>
+          </Button>
+          {/* On the yellow card the outline edge is primary: stone on yellow is under 3:1. */}
+          <Button asChild variant="outline" className="flex-1 border-primary">
+            <TautanLayar ke="/absen?arah=pulang">Absen Pulang</TautanLayar>
+          </Button>
         </div>
         <div className="mt-4 flex flex-col gap-1 text-sm">
           {punyaBlok ? (
@@ -178,12 +181,12 @@ export function Beranda() {
       </section>
 
       {t.wajahTerdaftar && (t.wajahJumlah ?? 0) >= 1 && (t.wajahJumlah ?? 0) < 3 && (
-        <section aria-label="Lengkapi wajah" className="kartu">
+        <section aria-label="Lengkapi wajah" className={cardVariants()}>
           <p className="font-medium text-ink">Lengkapi wajah ({t.wajahJumlah} dari 3 foto).</p>
           <p className="mt-1 text-sm text-steel">Tambah 1 foto lagi agar absen tetap cocok saat rambut berubah.</p>
-          <TautanLayar ke="/lengkapi-wajah" className="btn btn-primer mt-3 w-full">
-            Tambah foto
-          </TautanLayar>
+          <Button asChild className="mt-3 w-full">
+            <TautanLayar ke="/lengkapi-wajah">Tambah foto</TautanLayar>
+          </Button>
         </section>
       )}
 
@@ -204,8 +207,8 @@ export function Beranda() {
       </nav>
 
       {t.perhatian.length > 0 && (
-        <section aria-label="Pengumuman" className="kartu">
-          <h2 className="text-lg font-medium tracking-tight text-ink">Pengumuman</h2>
+        <section aria-label="Pengumuman" className={cardVariants()}>
+          <CardTitle>Pengumuman</CardTitle>
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
             {t.perhatian.map((p) => (
               <li key={p.kode} className="py-3 first:pt-1 last:pb-0">
@@ -223,9 +226,9 @@ export function Beranda() {
       <StripSaldo />
 
       {t.lingkup !== 'sendiri' && (
-        <TautanLayar ke="/kelola" className="btn btn-primer w-full">
-          Kelola
-        </TautanLayar>
+        <Button asChild className="w-full">
+          <TautanLayar ke="/kelola">Kelola</TautanLayar>
+        </Button>
       )}
     </div>
   );

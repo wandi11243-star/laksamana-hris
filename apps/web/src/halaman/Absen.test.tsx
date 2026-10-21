@@ -390,7 +390,7 @@ describe('Absen', () => {
   it('ganti arah ke PULANG di langkah 1', async () => {
     pasangMock();
     tampil();
-    fireEvent.click(await screen.findByDisplayValue('PULANG'));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Absen Pulang' }));
     expect(await screen.findByRole('heading', { name: /absen pulang/i })).toBeTruthy();
     await keLangkahWajah();
     expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();

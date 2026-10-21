@@ -12,6 +12,12 @@ import {
   type RiwayatResponse,
   type TodayResponse,
 } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { cn } from '@/lib/utils';
 import { klien } from '../lib/api';
 import { pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { useQueryAman } from '../lib/query-aman';
@@ -185,21 +191,20 @@ function FotoKetukan({ punch, judul }: { punch: PunchItem; judul: string }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
-        <button type="button" onClick={() => void muat()} disabled={jalan} className="btn btn-sekunder flex-1 disabled:opacity-60">
+        <Button variant="outline" onClick={() => void muat()} disabled={jalan} className="flex-1">
           {jalan ? 'Memuat…' : src ? 'Sembunyikan foto' : judul}
-        </button>
+        </Button>
         {src && (
-          <button type="button" onClick={() => setSrc((s) => (s ? (URL.revokeObjectURL(s), null) : s))} className="btn btn-sekunder">
+          <Button variant="outline" onClick={() => setSrc((s) => (s ? (URL.revokeObjectURL(s), null) : s))}>
             Tutup
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
+        <Button
+          variant="outline"
           onClick={() => void unduhTerlindungi(punch.foto_url as string, `absen-${punch.tanggal_kerja}-${punch.arah}.jpg`).catch((e: unknown) => setSalah(e instanceof Error ? e.message : 'Berkas gagal dimuat.'))}
-          className="btn btn-sekunder"
         >
           Unduh
-        </button>
+        </Button>
       </div>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {src && <img src={src} alt={`Foto audit ${punch.arah === 'MASUK' ? 'absen masuk' : 'absen pulang'} ${punch.tanggal_kerja}`} className="w-full rounded-2xl border border-hairline-soft" />}
@@ -219,8 +224,8 @@ function BagianKetukan({ k, judul, petaLokasi }: { k: PunchItem; judul: string; 
         <LencanaStatus status={k.status} />
       </div>
       <p className="text-sm text-steel">Lokasi: {labelLokasi(k, petaLokasi)}{k.jarak_m !== undefined ? ` · ${Math.round(k.jarak_m)} m` : ''}.</p>
-      {(k.telat_menit ?? 0) > 0 && <p><span className="lencana lencana-tunggu">Telat {Math.round(k.telat_menit as number)} mnt</span></p>}
-      {k.pulang_awal === true && <p><span className="lencana lencana-info">Pulang awal (kurang {formatKurang(k.kurang_menit ?? 0)})</span></p>}
+      {(k.telat_menit ?? 0) > 0 && <p><Badge variant="tunggu">Telat {Math.round(k.telat_menit as number)} mnt</Badge></p>}
+      {k.pulang_awal === true && <p><Badge variant="info">Pulang awal (kurang {formatKurang(k.kurang_menit ?? 0)})</Badge></p>}
       {k.alasan_antrean.length > 0 && <p className="text-sm text-steel">Menunggu: {humanAlasan(k.alasan_antrean)}.</p>}
       {k.alasan_kru !== '' && <p className="text-sm text-steel">Catatan: {k.alasan_kru}.</p>}
       {k.nota !== '' && <p className="text-sm text-steel">Nota HR: {k.nota}.</p>}
@@ -426,10 +431,10 @@ export function Riwayat() {
     <div className="flex flex-col gap-3">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat</h1>
 
-      <section aria-label="Ringkasan bulan" className="kartu flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+      <section aria-label="Ringkasan bulan" className={cn(cardVariants(), 'flex flex-col gap-3')}>
+        <Label>
           Bulan
-          <input
+          <Input
             type="month"
             value={bulan}
             max={maks}
@@ -439,9 +444,8 @@ export function Riwayat() {
               setBulan(b > maks ? maks : b);
               setPilih(null);
             }}
-            className="input-teks"
           />
-        </label>
+        </Label>
         <div>
           <p className="text-sm font-semibold text-ink">{formatBulanPendek(bulan)}</p>
           <p className="mt-0.5 text-sm font-semibold text-ink">{formatRentang(dari, sampai)}</p>
@@ -480,22 +484,26 @@ export function Riwayat() {
             </div>
           </dl>
         )}
-        <button type="button" onClick={() => setRincian((r) => !r)} aria-expanded={rincian} className="text-center text-sm font-semibold text-brand-blue">
+        <Button variant="link" onClick={() => setRincian((r) => !r)} aria-expanded={rincian} className="min-h-11 self-center font-semibold">
           {rincian ? 'Sembunyikan' : 'Tampilkan lebih banyak'}
-        </button>
+        </Button>
         <p className="text-xs text-steel">Hanya absen VALID yang dihitung. Menunggu putusan tidak dihitung sampai diputus.</p>
       </section>
 
       {rosterGagal && (
-        <p role="status" className="kartu text-sm text-steel">
-          {roster403
-            ? 'Roster tidak bisa dibaca (akun belum punya akses jadwal). Hitungan Absen belum akurat.'
-            : 'Roster tidak terbaca. Hitungan Absen belum akurat.'}
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            {roster403
+              ? 'Roster tidak bisa dibaca (akun belum punya akses jadwal). Hitungan Absen belum akurat.'
+              : 'Roster tidak terbaca. Hitungan Absen belum akurat.'}
+          </p>
+        </Card>
       )}
 
       {hari.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada absen bulan ini.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada absen bulan ini.</p>
+        </Card>
       ) : (
         <ul aria-label="Log harian" className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
           {hari.map((h) => {
@@ -555,7 +563,7 @@ export function Riwayat() {
                               <span className={`font-medium tabular-nums ${telatBlok ? 'text-coral-dark' : 'text-ink'}`}>{b.masuk?.jam ?? '-'}</span>
                               <span aria-hidden>–</span>
                               <span className={`font-medium tabular-nums ${b.pulang ? 'text-ink' : 'text-steel'}`}>{b.pulang?.jam ?? '-'}</span>
-                              {b.terlewat && <span className="lencana lencana-tunggu">Pulang terlewat</span>}
+                              {b.terlewat && <Badge variant="tunggu">Pulang terlewat</Badge>}
                             </span>
                           );
                         })}
@@ -567,8 +575,8 @@ export function Riwayat() {
                         <span className={`font-medium tabular-nums ${awal ? 'text-coral-dark' : h.pulang ? 'text-ink' : 'text-steel'}`}>{h.pulang?.jam ?? '-'}</span>
                       </span>
                     )}
-                    {menunggu && <span className="lencana lencana-tunggu mt-1">Menunggu putusan</span>}
-                    {h.tanpaMasuk && <span className="lencana lencana-tunggu mt-1">Pulang tanpa absen masuk</span>}
+                    {menunggu && <Badge variant="tunggu" className="mt-1">Menunggu putusan</Badge>}
+                    {h.tanpaMasuk && <Badge variant="tunggu" className="mt-1">Pulang tanpa absen masuk</Badge>}
                   </span>
                   <CaretRight size={20} aria-hidden className="shrink-0 text-steel" />
                 </button>

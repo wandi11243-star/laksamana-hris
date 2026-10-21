@@ -7,6 +7,12 @@ import {
   type LevelJabatan,
   type TodayResponse,
 } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -209,12 +215,10 @@ export function Jabatan() {
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Jabatan</h1>
         {bolehTulis && (
           <div className="flex gap-2">
-            <button type="button" onClick={() => bukaLevel('tambah-level', null)} className="btn btn-sekunder">
+            <Button variant="outline" onClick={() => bukaLevel('tambah-level', null)}>
               Tambah level
-            </button>
-            <button type="button" onClick={() => bukaJabatan('tambah-jabatan', null, '')} className="btn btn-primer">
-              Tambah jabatan
-            </button>
+            </Button>
+            <Button onClick={() => bukaJabatan('tambah-jabatan', null, '')}>Tambah jabatan</Button>
           </div>
         )}
       </div>
@@ -230,11 +234,13 @@ export function Jabatan() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : tingkat.length === 0 && tanpaLevel.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">Belum ada level dan jabatan.</p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada level dan jabatan.</p>
+        </Card>
       ) : (
         <div className="flex flex-col gap-4">
           {tingkat.map((lv) => (
-            <section key={lv.id} aria-label={`Level ${lv.nama}`} className="kartu">
+            <section key={lv.id} aria-label={`Level ${lv.nama}`} className={cardVariants()}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-medium tracking-tight text-ink">
                   {lv.nama}
@@ -242,20 +248,15 @@ export function Jabatan() {
                 </h2>
                 {bolehTulis && (
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => bukaJabatan('tambah-jabatan', null, String(lv.id))} className="btn btn-sekunder">
+                    <Button variant="outline" onClick={() => bukaJabatan('tambah-jabatan', null, String(lv.id))}>
                       Tambah jabatan
-                    </button>
-                    <button type="button" onClick={() => bukaLevel('ubah-level', lv)} className="btn btn-sekunder">
+                    </Button>
+                    <Button variant="outline" onClick={() => bukaLevel('ubah-level', lv)}>
                       Ubah level
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void hapusLevel(lv)}
-                      disabled={sibuk}
-                      className="btn btn-sekunder text-coral-dark disabled:opacity-60"
-                    >
+                    </Button>
+                    <Button variant="bahaya" onClick={() => void hapusLevel(lv)} disabled={sibuk}>
                       {yakinHapusLevel === String(lv.id) ? 'Yakin hapus?' : 'Hapus level'}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -279,17 +280,12 @@ export function Jabatan() {
                           </div>
                           {bolehTulis && (
                             <div className="flex shrink-0 gap-2">
-                              <button type="button" onClick={() => bukaJabatan('ubah-jabatan', j, '')} className="btn btn-sekunder">
+                              <Button variant="outline" onClick={() => bukaJabatan('ubah-jabatan', j, '')}>
                                 Ubah
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void hapusJabatan(j)}
-                                disabled={sibuk}
-                                className="btn btn-sekunder text-coral-dark disabled:opacity-60"
-                              >
+                              </Button>
+                              <Button variant="bahaya" onClick={() => void hapusJabatan(j)} disabled={sibuk}>
                                 {yakinHapusJabatan === String(j.id) ? 'Yakin hapus?' : 'Hapus'}
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </div>
@@ -300,7 +296,7 @@ export function Jabatan() {
             </section>
           ))}
           {tanpaLevel.length > 0 && (
-            <section aria-label="Jabatan tanpa level" className="kartu">
+            <section aria-label="Jabatan tanpa level" className={cardVariants()}>
               <h2 className="text-base font-medium tracking-tight text-ink">Tanpa level</h2>
               <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
                 {tanpaLevel.map((j) => (
@@ -308,9 +304,9 @@ export function Jabatan() {
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-medium text-ink">{j.nama}</p>
                       {bolehTulis && (
-                        <button type="button" onClick={() => bukaJabatan('ubah-jabatan', j, '')} className="btn btn-sekunder">
+                        <Button variant="outline" onClick={() => bukaJabatan('ubah-jabatan', j, '')}>
                           Ubah
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </li>
@@ -327,46 +323,45 @@ export function Jabatan() {
         judul={lembar === 'tambah-jabatan' ? 'Tambah jabatan' : `Ubah ${fokusJabatan?.nama ?? ''}`}
       >
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Nama
-            <input value={nama} onChange={(e) => setNama(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={nama} onChange={(e) => setNama(e.target.value)} />
+          </Label>
+          <Label>
             Level
-            <select value={levelId} onChange={(e) => setLevelId(e.target.value)} className="input-teks">
+            <NativeSelect value={levelId} onChange={(e) => setLevelId(e.target.value)}>
               <option value="">Pilih level</option>
               {tingkat.map((lv) => (
                 <option key={lv.id} value={String(lv.id)}>{lv.nama}</option>
               ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            </NativeSelect>
+          </Label>
+          <Label>
             Divisi (opsional)
-            <select value={divisiId} onChange={(e) => setDivisiId(e.target.value)} className="input-teks">
+            <NativeSelect value={divisiId} onChange={(e) => setDivisiId(e.target.value)}>
               <option value="">Semua divisi</option>
               {(divisi.data ?? []).map((d) => (
                 <option key={d.id} value={String(d.id)}>{d.nama}</option>
               ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            </NativeSelect>
+          </Label>
+          <Label>
             Urutan (angka, opsional)
-            <input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} className="input-teks" />
-          </label>
+            <Input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} />
+          </Label>
           {lembar === 'ubah-jabatan' && (
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" checked={aktif} onChange={(e) => setAktif(e.target.checked)} className="h-5 w-5 accent-brand-yellow" />
+            <Checkbox isSelected={aktif} onChange={setAktif}>
               Aktif
-            </label>
+            </Checkbox>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => void simpanJabatan()} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+            <Button onClick={() => void simpanJabatan()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah-jabatan' ? 'Simpan jabatan' : 'Simpan perubahan'}
-            </button>
-            <button type="button" onClick={tutup} className="btn btn-sekunder">
+            </Button>
+            <Button variant="outline" onClick={tutup}>
               Batal
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>
@@ -377,28 +372,27 @@ export function Jabatan() {
         judul={lembar === 'tambah-level' ? 'Tambah level' : `Ubah ${fokusLevel?.nama ?? ''}`}
       >
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          <Label>
             Nama
-            <input value={nama} onChange={(e) => setNama(e.target.value)} className="input-teks" />
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <Input value={nama} onChange={(e) => setNama(e.target.value)} />
+          </Label>
+          <Label>
             Urutan (angka, opsional)
-            <input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} className="input-teks" />
-          </label>
+            <Input type="number" value={urutan} onChange={(e) => setUrutan(e.target.value)} />
+          </Label>
           {lembar === 'ubah-level' && (
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-              <input type="checkbox" checked={aktif} onChange={(e) => setAktif(e.target.checked)} className="h-5 w-5 accent-brand-yellow" />
+            <Checkbox isSelected={aktif} onChange={setAktif}>
               Aktif
-            </label>
+            </Checkbox>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => void simpanLevel()} disabled={sibuk} className="btn btn-primer flex-1 disabled:opacity-60">
+            <Button onClick={() => void simpanLevel()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah-level' ? 'Simpan level' : 'Simpan perubahan'}
-            </button>
-            <button type="button" onClick={tutup} className="btn btn-sekunder">
+            </Button>
+            <Button variant="outline" onClick={tutup}>
               Batal
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>

@@ -1,4 +1,5 @@
 import { pesanError, type KalenderHari } from '@laksamana/api';
+import { Card } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -28,9 +29,11 @@ export function Kalender() {
     return (
       <div className="flex flex-col gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
-        <p role="status" className="kartu text-sm text-steel">
-          Belum ada hari libur tahun ini.
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            Belum ada hari libur tahun ini.
+          </p>
+        </Card>
       </div>
     );
   }

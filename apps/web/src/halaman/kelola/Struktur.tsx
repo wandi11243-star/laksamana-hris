@@ -5,6 +5,12 @@ import {
   type Divisi,
   type NodeStruktur,
 } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { cn } from '@/lib/utils';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -53,23 +59,26 @@ function Simpul({
     <li>
       <div className="flex items-center gap-1.5 py-1">
         {anak.length > 0 ? (
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="icon"
             onClick={() => saklar(node.user_id)}
             aria-expanded={terbuka}
             aria-controls={`anak-${node.user_id}`}
             aria-label={terbuka ? `Tutup bawahan ${node.nama}` : `Buka bawahan ${node.nama}`}
-            className="btn btn-sekunder grid h-11 w-11 shrink-0 place-items-center px-0 text-base"
+            className="text-base"
           >
             <span aria-hidden>{terbuka ? '−' : '+'}</span>
-          </button>
+          </Button>
         ) : (
           <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center text-xs text-steel">·</span>
         )}
         <div className="min-w-0 flex-1">
-          <Link to={`/kelola/karyawan/${node.user_id}`} className="tautan text-sm font-medium">
-            <NamaSorot nama={node.nama} cari={cari} />
-          </Link>
+          <Button asChild variant="link">
+            <Link to={`/kelola/karyawan/${node.user_id}`}>
+              <NamaSorot nama={node.nama} cari={cari} />
+            </Link>
+          </Button>
           {meta !== '' && <p className="truncate text-xs text-steel">{meta}</p>}
           {node.atasan_otomatis && (
             <p className="text-xs text-steel">Atasan otomatis (Kepala Divisi)</p>
@@ -130,29 +139,29 @@ export function Struktur() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Struktur Organisasi</h1>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setTutupSet(new Set())} className="btn btn-sekunder">
+          <Button variant="outline" onClick={() => setTutupSet(new Set())}>
             Buka semua
-          </button>
-          <button type="button" onClick={() => setTutupSet(new Set(semuaId))} className="btn btn-sekunder">
+          </Button>
+          <Button variant="outline" onClick={() => setTutupSet(new Set(semuaId))}>
             Tutup semua
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+        <Label>
           Divisi
-          <select value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)} className="input-teks">
+          <NativeSelect value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)}>
             <option value="">Semua divisi</option>
             {(divisi.data ?? []).map((d) => (
               <option key={d.id} value={String(d.id)}>{d.nama}</option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          </NativeSelect>
+        </Label>
+        <Label>
           Cari nama
-          <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama" className="input-teks" />
-        </label>
+          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama" />
+        </Label>
       </div>
 
       {memuat || gagal ? (
@@ -164,11 +173,13 @@ export function Struktur() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : pohon.length === 0 ? (
-        <p role="status" className="kartu text-sm text-steel">
-          {semua.length === 0 ? 'Belum ada data struktur.' : 'Tidak ada yang cocok dengan filter.'}
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            {semua.length === 0 ? 'Belum ada data struktur.' : 'Tidak ada yang cocok dengan filter.'}
+          </p>
+        </Card>
       ) : (
-        <ul aria-label="Bagan organisasi" className="kartu flex flex-col">
+        <ul aria-label="Bagan organisasi" className={cn(cardVariants(), 'flex flex-col')}>
           {pohon.map((a) => (
             <Simpul
               key={a.user_id}

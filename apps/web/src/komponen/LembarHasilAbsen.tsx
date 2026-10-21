@@ -1,5 +1,7 @@
 import { CheckCircle, HourglassMedium, XCircle } from '@phosphor-icons/react';
 import { humanAlasan, type ArahKetukan, type PunchResult } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
 import { hasilTenang, MS_TUNDA_LENCANA } from '../lib/gerak';
 import { LembarBawah } from './LembarBawah';
 import { LencanaStatus } from './LencanaStatus';
@@ -78,16 +80,16 @@ export function LembarHasilAbsen({
           <p className="text-sm text-steel">{gagal}</p>
           <div className="flex flex-col gap-2">
             {bisaKirimUlang && onKirimUlang ? (
-              <button type="button" autoFocus onClick={onKirimUlang} disabled={kirimUlangSibuk} className="btn btn-primer w-full">
+              <Button autoFocus onClick={onKirimUlang} disabled={kirimUlangSibuk} className="w-full">
                 {kirimUlangSibuk ? 'Mengirim…' : 'Kirim ulang'}
-              </button>
+              </Button>
             ) : null}
-            <button type="button" autoFocus={!(bisaKirimUlang && onKirimUlang)} onClick={cobaLagi} className="btn btn-sekunder w-full">
+            <Button variant="outline" autoFocus={!(bisaKirimUlang && onKirimUlang)} onClick={cobaLagi} className="w-full">
               Kembali
-            </button>
-            <button type="button" onClick={selesai} className="btn btn-sekunder w-full">
+            </Button>
+            <Button variant="outline" onClick={selesai} className="w-full">
               Kembali ke beranda
-            </button>
+            </Button>
           </div>
         </div>
       </LembarBawah>
@@ -117,9 +119,9 @@ export function LembarHasilAbsen({
             <span className="hasil-lencana" style={{ animationDelay: `${MS_TUNDA_LENCANA}ms` }}>
               <LencanaStatus status={p.status} />
             </span>
-            {telat > 0 && <span className="lencana lencana-tunggu">Telat {telat} mnt</span>}
+            {telat > 0 && <Badge variant="tunggu">Telat {telat} mnt</Badge>}
             {p.pulang_awal === true && (
-              <span className="lencana lencana-info">Pulang awal (kurang {formatKurang(p.kurang_menit ?? 0)})</span>
+              <Badge variant="info">Pulang awal (kurang {formatKurang(p.kurang_menit ?? 0)})</Badge>
             )}
           </div>
         </div>
@@ -141,9 +143,9 @@ export function LembarHasilAbsen({
         )}
         {p.status === 'VALID' && <p className="text-center text-sm text-ink">Absen tercatat.</p>}
 
-        <button type="button" autoFocus onClick={selesai} className="btn btn-primer w-full">
+        <Button autoFocus onClick={selesai} className="w-full">
           Selesai
-        </button>
+        </Button>
       </div>
     </LembarBawah>
   );

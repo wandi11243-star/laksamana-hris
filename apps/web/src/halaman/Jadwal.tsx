@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { CalendarDots, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { pesanError, type JadwalSayaItem } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/komponen/ui/tabs';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -136,7 +139,7 @@ export function Jadwal() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <Tabs selectedKey={tampilan} onSelectionChange={(k) => setTampilan(k as Tampilan)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-[22px] font-medium tracking-tight text-ink">Jadwal Saya</h1>
@@ -145,46 +148,48 @@ export function Jadwal() {
         <CalendarDots size={28} weight="duotone" aria-hidden className="shrink-0 text-yellow-dark" />
       </div>
 
-      <div role="tablist" aria-label="Tampilan jadwal" className="flex gap-2">
-        {(['minggu', 'bulan'] as Tampilan[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tampilan === t}
-            onClick={() => setTampilan(t)}
-            className={`tab-pil ${tampilan === t ? 'tab-pil-aktif' : ''}`}
-          >
-            {t === 'minggu' ? 'Mingguan' : 'Bulanan'}
-          </button>
-        ))}
-      </div>
+      <TabsList aria-label="Tampilan jadwal">
+        <TabsTrigger id="minggu">Mingguan</TabsTrigger>
+        <TabsTrigger id="bulan">Bulanan</TabsTrigger>
+      </TabsList>
 
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => geser(-1)} aria-label={tampilan === 'minggu' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'} className="btn btn-sekunder h-11 w-11 p-0">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => geser(-1)}
+          aria-label={tampilan === 'minggu' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'}
+        >
           <CaretLeft size={20} aria-hidden />
-        </button>
+        </Button>
         <p role="status" className="text-center text-sm font-medium text-ink">
           {labelPeriode}
         </p>
-        <button type="button" onClick={() => geser(1)} aria-label={tampilan === 'minggu' ? 'Minggu berikutnya' : 'Bulan berikutnya'} className="btn btn-sekunder h-11 w-11 p-0">
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => geser(1)}
+          aria-label={tampilan === 'minggu' ? 'Minggu berikutnya' : 'Bulan berikutnya'}
+        >
           <CaretRight size={20} aria-hidden />
-        </button>
+        </Button>
       </div>
 
       {!periodeIni && (
-        <button type="button" onClick={keHariIni} className="btn btn-sekunder self-start">
+        <Button variant="outline" onClick={keHariIni} className="self-start">
           Kembali ke hari ini
-        </button>
+        </Button>
       )}
 
       {(q.data ?? []).length === 0 && (
-        <p role="status" className="kartu text-sm text-steel">
-          Belum ada jadwal untuk periode ini. Hubungi Kepala Divisi bila jadwal Anda belum masuk.
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            Belum ada jadwal untuk periode ini. Hubungi Kepala Divisi bila jadwal Anda belum masuk.
+          </p>
+        </Card>
       )}
 
-      {tampilan === 'minggu' ? (
+      <TabsContent id="minggu">
         <ul aria-label="Jadwal mingguan" className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-2xl border border-hairline-soft bg-canvas">
           {hariMinggu.map((tgl) => {
             const hariIni = tgl === kini;
@@ -205,69 +210,68 @@ export function Jadwal() {
             );
           })}
         </ul>
-      ) : (
-        <>
-          <div className="kartu p-3">
-            <div role="group" aria-label={`Jadwal ${labelBulan(bulanDari(acuan))}`} className="grid grid-cols-7 gap-1">
-              {HARI_KOLOM.map((h) => (
-                <span key={h} aria-hidden className="pb-1 text-center text-[11px] font-medium text-steel">
-                  {h}
-                </span>
-              ))}
-              {Array.from({ length: offsetMinggu(hariSemua[0] ?? rentang.dari) }, (_, i) => (
-                <span key={`kosong-${i}`} aria-hidden />
-              ))}
-              {hariSemua.map((tgl) => {
-                const item = peta.get(tgl);
-                const hariIni = tgl === kini;
-                const dipilih = tgl === terpilih;
-                const warna = item != null && !item.libur ? item.warna : '';
-                const isi = item == null ? '' : item.libur ? 'Libur' : item.kode;
-                return (
-                  <button
-                    key={tgl}
-                    type="button"
-                    aria-current={hariIni ? 'date' : undefined}
-                    aria-pressed={dipilih}
-                    aria-label={labelSel(tgl, item)}
-                    onClick={() => setPilih(tgl)}
-                    style={warna !== '' ? { backgroundColor: `${warna}26`, boxShadow: `inset 0 -3px 0 ${warna}` } : undefined}
-                    className={`flex min-h-14 flex-col items-center justify-start rounded-lg px-0.5 py-1 ${
-                      item != null && item.libur ? 'bg-surface' : ''
-                    } ${dipilih ? 'outline outline-2 outline-offset-[-2px] outline-primary' : ''}`}
+      </TabsContent>
+      <TabsContent id="bulan">
+        <Card className="p-3">
+          <div role="group" aria-label={`Jadwal ${labelBulan(bulanDari(acuan))}`} className="grid grid-cols-7 gap-1">
+            {HARI_KOLOM.map((h) => (
+              <span key={h} aria-hidden className="pb-1 text-center text-[11px] font-medium text-steel">
+                {h}
+              </span>
+            ))}
+            {Array.from({ length: offsetMinggu(hariSemua[0] ?? rentang.dari) }, (_, i) => (
+              <span key={`kosong-${i}`} aria-hidden />
+            ))}
+            {hariSemua.map((tgl) => {
+              const item = peta.get(tgl);
+              const hariIni = tgl === kini;
+              const dipilih = tgl === terpilih;
+              const warna = item != null && !item.libur ? item.warna : '';
+              const isi = item == null ? '' : item.libur ? 'Libur' : item.kode;
+              return (
+                <button
+                  key={tgl}
+                  type="button"
+                  aria-current={hariIni ? 'date' : undefined}
+                  aria-pressed={dipilih}
+                  aria-label={labelSel(tgl, item)}
+                  onClick={() => setPilih(tgl)}
+                  style={warna !== '' ? { backgroundColor: `${warna}26`, boxShadow: `inset 0 -3px 0 ${warna}` } : undefined}
+                  className={`flex min-h-14 flex-col items-center justify-start rounded-lg px-0.5 py-1 ${
+                    item != null && item.libur ? 'bg-surface' : ''
+                  } ${dipilih ? 'outline outline-2 outline-offset-[-2px] outline-primary' : ''}`}
+                >
+                  <span
+                    className={
+                      hariIni
+                        ? 'rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-on-primary'
+                        : 'text-sm leading-5 text-ink'
+                    }
                   >
-                    <span
-                      className={
-                        hariIni
-                          ? 'rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-on-primary'
-                          : 'text-sm leading-5 text-ink'
-                      }
-                    >
-                      {Number(tgl.slice(8))}
-                    </span>
-                    {isi !== '' && (
-                      <span className="mt-0.5 max-w-full truncate text-[10px] leading-tight text-charcoal">{isi}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                    {Number(tgl.slice(8))}
+                  </span>
+                  {isi !== '' && (
+                    <span className="mt-0.5 max-w-full truncate text-[10px] leading-tight text-charcoal">{isi}</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <p className="text-xs text-steel">
-            Tanggal berlatar hitam menandai hari ini. Warna sel mengikuti shift, sel bertanda Libur adalah hari libur
-            terjadwal, dan sel tanpa keterangan berarti belum dijadwalkan.
-          </p>
-          <section aria-label="Rincian hari terpilih" className="kartu">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-sm font-medium text-ink">{formatTanggal(terpilih)}</p>
-              {terpilih === kini && <p className="text-xs font-medium text-ink">Hari ini</p>}
-            </div>
-            <div className="mt-2">
-              <IsiHari item={peta.get(terpilih)} />
-            </div>
-          </section>
-        </>
-      )}
-    </div>
+        </Card>
+        <p className="text-xs text-steel">
+          Tanggal berlatar hitam menandai hari ini. Warna sel mengikuti shift, sel bertanda Libur adalah hari libur
+          terjadwal, dan sel tanpa keterangan berarti belum dijadwalkan.
+        </p>
+        <section aria-label="Rincian hari terpilih" className={cardVariants()}>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-sm font-medium text-ink">{formatTanggal(terpilih)}</p>
+            {terpilih === kini && <p className="text-xs font-medium text-ink">Hari ini</p>}
+          </div>
+          <div className="mt-2">
+            <IsiHari item={peta.get(terpilih)} />
+          </div>
+        </section>
+      </TabsContent>
+    </Tabs>
   );
 }

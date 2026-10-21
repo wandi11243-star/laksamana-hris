@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Button } from '@/komponen/ui/button';
+import { Card } from '@/komponen/ui/card';
 import { MS_TUNDA_MEMUAT } from '../lib/gerak';
 
 // One async-state wrapper for every data screen: loading, empty, error
@@ -31,17 +33,13 @@ export function StatusAsync({
   }, [status]);
   if (offline) {
     return (
-      <div role="status" className="kartu">
+      <Card role="status">
         <p className="font-medium text-ink">Tidak ada koneksi internet.</p>
         <p className="mt-1 text-sm text-steel">Absen hanya bisa dikirim saat online. Data yang tampil mungkin kedaluwarsa.</p>
-        <button
-          type="button"
-          onClick={cobaLagi}
-          className="btn btn-primer mt-3"
-        >
+        <Button onClick={cobaLagi} className="mt-3">
           Coba lagi
-        </button>
-      </div>
+        </Button>
+      </Card>
     );
   }
   if (status === 'memuat') {
@@ -54,24 +52,20 @@ export function StatusAsync({
   }
   if (status === 'gagal') {
     return (
-      <div role="alert" className="kartu galat-masuk">
+      <Card role="alert" className="galat-masuk">
         <p className="font-medium text-ink">Gagal memuat.</p>
         <p className="mt-1 text-sm text-steel">{salah}</p>
-        <button
-          type="button"
-          onClick={cobaLagi}
-          className="btn btn-primer mt-3"
-        >
+        <Button onClick={cobaLagi} className="mt-3">
           Coba lagi
-        </button>
-      </div>
+        </Button>
+      </Card>
     );
   }
   if (kosong) {
     return (
-      <div role="status" className="kartu text-steel">
+      <Card role="status" className="text-steel">
         Belum ada data.
-      </div>
+      </Card>
     );
   }
   return <>{children()}</>;

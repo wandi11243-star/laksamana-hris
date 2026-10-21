@@ -1,11 +1,17 @@
-import { Button, Label, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
+import { Label } from '@/komponen/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/komponen/ui/select';
 
 export interface Pilihan {
   kunci: string;
   label: string;
 }
 
-// Accessible select (React Aria): label, popover list, full keyboard support.
+// '' ("Semua", "–") travels as this key: an empty RAC key reads as "no
+// selection" and would show the placeholder instead of the option.
+const KOSONG = '__kosong__';
+
+// Filter select for Kelola bars: visible label over a listbox trigger,
+// full keyboard support and typeahead from React Aria.
 export function Pilih({
   label,
   nilai,
@@ -19,25 +25,21 @@ export function Pilih({
 }) {
   return (
     <Select
-      selectedKey={nilai}
-      onSelectionChange={(k) => ubah(String(k))}
-      aria-label={label}
-      className="flex min-h-11 items-center gap-2 rounded-lg border border-hairline-strong bg-canvas px-2 text-sm text-ink"
+      selectedKey={nilai === '' ? KOSONG : nilai}
+      onSelectionChange={(k) => {
+        if (k === null) return;
+        ubah(String(k) === KOSONG ? '' : String(k));
+      }}
     >
-      <Label className="text-xs text-steel">{label}</Label>
-      <Button className="flex flex-1 items-center justify-between gap-2 py-2 text-left">
-        <SelectValue />
-        <span aria-hidden>▾</span>
-      </Button>
-      <Popover className="min-w-48 rounded-xl border border-hairline bg-canvas shadow-lg">
-        <ListBox items={opsi} className="max-h-64 overflow-auto p-1">
-          {(item) => (
-            <ListBoxItem id={item.kunci} textValue={item.label} className="rounded-lg px-2 py-2 text-sm text-ink data-[selected]:bg-surface data-[focused]:bg-surface">
-              {item.label}
-            </ListBoxItem>
-          )}
-        </ListBox>
-      </Popover>
+      <Label>{label}</Label>
+      <SelectTrigger />
+      <SelectContent>
+        {opsi.map((o) => (
+          <SelectItem key={o.kunci} id={o.kunci === '' ? KOSONG : o.kunci}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
     </Select>
   );
 }

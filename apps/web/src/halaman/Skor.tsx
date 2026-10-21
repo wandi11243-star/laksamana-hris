@@ -1,4 +1,5 @@
 import { pesanError, type KpiDivisi, type PeopleScore, type SkorListResponse } from '@laksamana/api';
+import { Card } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -37,7 +38,7 @@ export function Skor() {
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Skor {bulan}</h1>
       {saya ? (
-        <div className="kartu">
+        <Card>
           <p className="text-4xl font-medium tracking-tight text-ink">{saya.skor}</p>
           <p className="text-sm text-steel">Kelengkapan {saya.kelengkapan}%</p>
           <ul className="mt-3 flex flex-col gap-1">
@@ -48,15 +49,17 @@ export function Skor() {
               </li>
             ))}
           </ul>
-        </div>
+        </Card>
       ) : (
-        <p role="status" className="kartu text-sm text-steel">
-          {belumRank ? 'Data kurang untuk diranking bulan ini.' : 'Belum ada skor bulan lalu.'}
-        </p>
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            {belumRank ? 'Data kurang untuk diranking bulan ini.' : 'Belum ada skor bulan lalu.'}
+          </p>
+        </Card>
       )}
 
       {kpi.data && (
-        <div className="kartu">
+        <Card>
           <p className="text-lg font-medium tracking-tight text-ink">KPI tim {kpi.data.divisi}: {kpi.data.skor ?? '–'}%</p>
           <ul className="mt-2 flex flex-col gap-1">
             {kpi.data.item.map((it) => (
@@ -65,7 +68,7 @@ export function Skor() {
               </li>
             ))}
           </ul>
-        </div>
+        </Card>
       )}
     </div>
   );

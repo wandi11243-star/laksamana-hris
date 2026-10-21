@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { Clock, FileText, House, ListBullets, User } from '@phosphor-icons/react';
+import { Button } from '@/komponen/ui/button';
 import { useAuth } from '../lib/auth';
 import { cekFitur, pesanFitur } from '../lib/fitur';
 import { arahAntarTab, navigasiPandangan } from '../lib/gerak';
@@ -83,9 +84,9 @@ export function TataLetakKru() {
           <p className="truncate text-xs text-steel">{sapaan()},</p>
           <p className="truncate text-sm font-medium text-ink">{sesi?.nama ?? 'Kru'}</p>
         </div>
-        <button type="button" onClick={() => void keluar()} className="btn btn-sekunder min-h-11 px-4 py-2">
+        <Button variant="outline" size="sm" onClick={() => void keluar()}>
           Keluar
-        </button>
+        </Button>
       </header>
 
       {dalamAplikasi && (
@@ -108,9 +109,9 @@ export function TataLetakKru() {
           <p className="font-medium text-ink">Pasang aplikasi ke Layar Utama untuk bisa absen.</p>
           <p className="mt-1 text-steel">iPhone: Bagikan lalu Tambah ke Layar Utama. Masuk dan lihat data tetap bisa tanpa pasang.</p>
           {bisaPasang && (
-            <button type="button" onClick={() => void pasang()} className="btn btn-primer mt-2">
+            <Button onClick={() => void pasang()} className="mt-2">
               Pasang aplikasi
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -118,9 +119,9 @@ export function TataLetakKru() {
       {ada && (
         <div role="status" className="banner-masuk border-b border-hairline bg-canvas px-4 py-3 text-sm">
           <p className="font-medium text-ink">Versi baru tersedia.</p>
-          <button type="button" onClick={muat} className="btn btn-primer mt-2">
+          <Button onClick={muat} className="mt-2">
             Muat ulang
-          </button>
+          </Button>
         </div>
       )}
 

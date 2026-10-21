@@ -18,11 +18,39 @@ Build membaca `VITE_API_BASE_URL` (default `https://dev-api.laksamanamuda.id/api
 - `halaman/`: Masuk, Beranda, Penjaga (route guard), Kalibrasi (`/dev/kalibrasi`,
   HR saja). Layar kru penuh: PR 5.
 - `komponen/`: TataLetakKru (navigasi bawah), TataLetakKelola (sidebar),
-  StatusAsync (memuat/kosong/gagal/offline).
-- `lib/`: api (Bearer + 401), auth, query, konfig, fitur, pasang, peramban, versi.
+  StatusAsync (memuat/kosong/gagal/offline), LembarBawah (sheet), DialogFoto.
+- `komponen/ui/`: komponen dasar shadcn/ui (base React Aria) bergaya Miro,
+  lihat bagian di bawah.
+- `lib/`: api (Bearer + 401), auth, query, konfig, fitur, pasang, peramban,
+  versi, `utils` (`cn`), `sisip` (`asChild`).
 - `lib/wajah/`: pipeline on-device (YuNet + SFace int8, `onnxruntime-web`
   WASM) + komponen `Kamera` (live camera saja). Model di `public/models`.
-- `gaya/token.css`: token desain (emas `#8B6914`, status, terang saja).
+- `gaya/token.css`: token Miro (DESIGN.md) + nama semantik shadcn
+  (`primary`, `input`, `ring`, `destructive`, …) yang menunjuk ke token itu.
+- `gaya/gerak.css`: semua animasi dan umpan balik tekan (`.tombol`).
+
+## Komponen dasar (`komponen/ui/`)
+
+Layar tidak menata tombol, isian, atau kartu sendiri; pakai komponen ini.
+
+| Komponen | Pakai untuk | Catatan |
+|---|---|---|
+| `Button` | semua aksi | varian `default` (pill hitam), `outline`, `bahaya` (teks coral), `kuning`, `biru`, `putih` (di latar gelap), `ghost`, `link`; ukuran `default`, `sm`, `icon` (semua 44px). `onClick`/`disabled` adalah alias `onPress`/`isDisabled`. Tautan router: `<Button asChild><Link/></Button>` |
+| `Input`, `Textarea`, `NativeSelect` | isian form | `NativeSelect` untuk form (pemilih bawaan HP) |
+| `Label` | label isian | bungkus kontrolnya: `<Label>Nama<Input/></Label>` |
+| `Checkbox`, `Switch` | ya/tidak | teks label adalah anaknya: `<Checkbox isSelected onChange>Aktif</Checkbox>` |
+| `Select` (lewat `komponen/Pilih`) | filter ringkas di Kelola | listbox React Aria |
+| `Tabs` | ganti tampilan (Jadwal, Roster) | `selectedKey`/`onSelectionChange`, panel `TabsContent id` |
+| `ToggleGroup` | satu pilihan wajib (arah absen, jenis) | `selectionMode="single" disallowEmptySelection` |
+| `Card`, `cardVariants()` | kartu dan pesan kosong | `asChild` untuk `<p>`/`<li>`/`<section>`; varian tinta (`kuning`, `teal`, …) satu per layar |
+| `Badge` | status | selalu berisi kata; pasangan warna lolos AA |
+| `Table` | tabel data | HTML biasa; bingkai menggulir ke samping di layar sempit |
+| `Dialog` | dialog di tengah | `isOpen`/`onOpenChange`, `DialogTitle` atau `aria-label`, `DialogClose` |
+
+Komponen baru dari registry: `pnpm dlx shadcn@latest add <nama>` (gaya
+`aria-nova` di `components.json`), lalu ganti kelasnya ke token Miro dan
+ikon ke Phosphor sebelum dipakai. Periksa kontras warna baru dengan skrip
+kontras (AA 4.5:1 teks, 3:1 tepi kontrol).
 
 ## Model wajah
 
