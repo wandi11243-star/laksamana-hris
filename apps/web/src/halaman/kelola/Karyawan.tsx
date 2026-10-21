@@ -177,6 +177,7 @@ function IsiFormKaryawan({
   calon,
   calonId,
   pilihCalon,
+  shiftLama,
   sibuk,
   salah,
   simpan,
@@ -193,6 +194,7 @@ function IsiFormKaryawan({
   calon: CalonKaryawan[];
   calonId: string;
   pilihCalon: (id: string) => void;
+  shiftLama?: string | null;
   sibuk: boolean;
   salah: string;
   simpan: (form: FormKaryawan) => void;
@@ -246,11 +248,15 @@ function IsiFormKaryawan({
           pilihan={[{ nilai: '', label: 'Ikut Kepala Divisi' }, ...atasan.map((k) => ({ nilai: k.user_id, label: k.nama }))]}
         />
         <MedanPilih
-          label="Shift bawaan"
+          label="Shift bawaan (jadwal tetap)"
           nilai={form.shift_bawaan}
           ubah={atur('shift_bawaan')}
-          pilihan={[{ nilai: '', label: 'Ikut aturan lama' }, ...shiftKerja.map((s) => ({ nilai: s.kode, label: `${s.kode} (${s.mulai}-${s.selesai})` }))]}
+          pilihan={[{ nilai: '', label: 'Tanpa bawaan (ikut Roster saja)' }, ...shiftKerja.map((s) => ({ nilai: s.kode, label: `${s.nama} — ${s.mulai}–${s.selesai}` }))]}
         />
+        <p className="text-xs text-steel">Dipakai bila Roster hari itu kosong. Bisa diganti tiap hari lewat Roster.</p>
+        {shiftLama != null && shiftLama !== '' && (
+          <p className="text-xs text-steel">Aturan lama: {shiftLama} — isi untuk mengganti, kosongkan untuk menghapus.</p>
+        )}
         <MedanPilih
           label="Status kerja"
           nilai={form.status_kerja}
@@ -661,7 +667,10 @@ export function Karyawan() {
                   <BarisData label="Jabatan" nilai={d.jabatan ? `${d.jabatan.nama}${d.jabatan.level ? ` (${d.jabatan.level})` : ''}` : (d.jabatan_impor ?? '') !== '' ? `Impor: ${d.jabatan_impor} (belum dipetakan)` : ''} />
                   <BarisData label="Atasan" nilai={d.atasan ? `${d.atasan.nama}${d.atasan.otomatis ? ' (otomatis)' : ''}` : ''} />
                   <BarisData label="Status kerja" nilai={d.status_kerja} />
-                  <BarisData label="Shift bawaan" nilai={d.shift_bawaan ?? ''} />
+                  <BarisData label="Shift bawaan" nilai={(d.shift_bawaan ?? '') !== '' ? String(d.shift_bawaan) : 'Tidak ada (ikut Roster)'} />
+                  {d.shift_lama != null && d.shift_lama !== '' && (
+                    <BarisData label="Aturan lama" nilai={d.shift_lama} />
+                  )}
                   <BarisData label="Tim" nilai={d.tim} />
                   <BarisData label="Tanggal gabung" nilai={d.tanggal_gabung ?? ''} />
                   <BarisData label="Akhir percobaan" nilai={d.akhir_percobaan ?? ''} />
@@ -799,6 +808,7 @@ export function Karyawan() {
               calon={[]}
               calonId=""
               pilihCalon={() => {}}
+              shiftLama={d.shift_lama}
               sibuk={sibuk}
               salah={salah}
               simpan={(f) => void simpanUbah(f)}

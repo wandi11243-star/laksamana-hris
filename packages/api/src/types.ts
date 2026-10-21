@@ -619,6 +619,8 @@ export interface RiwayatKaryawan {
 export interface KaryawanDetail extends Karyawan {
   bawahan: Array<{ user_id: string; nama: string }>;
   riwayat: RiwayatKaryawan[];
+  // Legacy shiftKru fallback (P1-2 transition hint, null when none).
+  shift_lama?: string | null;
 }
 
 export interface CalonKaryawan {

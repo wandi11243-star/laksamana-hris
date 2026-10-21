@@ -35,6 +35,14 @@ function labelSumber(shift: TodayResponse['shift']): string | null {
   return shift.sumber !== '' ? `Sumber: ${shift.sumber}` : null;
 }
 
+// "540" to "9 jam" for the punch target (P1-3): the same priority the
+// server uses — Jadwal Roster, then per-person, then default.
+function formatTarget(totalMenit: number): string {
+  const h = Math.floor(totalMenit / 60);
+  const m = Math.round(totalMenit % 60);
+  return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
+}
+
 // Pastel icon chips echo the sticky-note palette; the rotation is fixed so
 // each destination keeps one recognizable color.
 const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-light'];
@@ -166,6 +174,9 @@ export function Beranda() {
               {t.bolehPulang != null && kerja.blok === (t.blokAktif ?? 1) && pasanganBlok(ketukan, kerja.blok).masuk != null && (
                 <li>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
+                  {t.targetMenit != null && (
+                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari Jadwal, per orang, atau default)</span>
+                  )}
                 </li>
               )}
             </ul>
@@ -185,6 +196,9 @@ export function Beranda() {
               {t.masuk && t.bolehPulang != null && (
                 <p>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
+                  {t.targetMenit != null && (
+                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari Jadwal, per orang, atau default)</span>
+                  )}
                 </p>
               )}
               {t.pulang && (
