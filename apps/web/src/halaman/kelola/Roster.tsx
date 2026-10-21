@@ -21,6 +21,8 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_JADWAL } from '../../komponen/hubKelola';
 import {
   bagiMinggu,
   kunciSel,
@@ -268,6 +270,7 @@ export function Roster() {
           <TabsTrigger id="rekap">Rekap</TabsTrigger>
         </TabsList>
       </div>
+      <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
         <Label>
@@ -290,6 +293,7 @@ export function Roster() {
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      <p className="text-xs text-steel">Kosong = ikut Shift bawaan kru → Durasi default. Titik = belum diisi, bukan libur.</p>
       {peringatan.length > 0 && (
         <Card role="status">
           <p className="text-sm font-medium text-ink">Perhatian setelah simpan (tidak menghalangi):</p>
@@ -312,7 +316,7 @@ export function Roster() {
           >{() => null}</StatusAsync>
         ) : kru.length === 0 ? (
           <Card asChild>
-            <p role="status" className="text-sm text-steel">Belum ada kru di divisi ini.</p>
+            <p role="status" className="text-sm text-steel">Belum ada kru di divisi ini. Tambah di Kelola → Karyawan, atau cek Divisi.</p>
           </Card>
         ) : (
           <>
@@ -491,7 +495,7 @@ export function Roster() {
         )}
       </TabsContent>
 
-      <LembarBawah terbuka={editor !== null} tutup={() => setEditor(null)} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
+      <LembarBawah sisi="kanan" terbuka={editor !== null} tutup={() => setEditor(null)} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
         <div className="flex flex-col gap-3">
           <Label>
             Shift

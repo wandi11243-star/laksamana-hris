@@ -22,6 +22,8 @@ import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { SeksiWajah } from '../../komponen/SeksiWajah';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_ORGANISASI } from '../../komponen/hubKelola';
 
 // Karyawan management (ADR-0012 E1-E3, E9): list with filters, add, adopt
 // from calon, detail with history timeline, edit with optimistic version,
@@ -175,6 +177,7 @@ function IsiFormKaryawan({
   calon,
   calonId,
   pilihCalon,
+  shiftLama,
   sibuk,
   salah,
   simpan,
@@ -191,6 +194,7 @@ function IsiFormKaryawan({
   calon: CalonKaryawan[];
   calonId: string;
   pilihCalon: (id: string) => void;
+  shiftLama?: string | null;
   sibuk: boolean;
   salah: string;
   simpan: (form: FormKaryawan) => void;
@@ -244,11 +248,15 @@ function IsiFormKaryawan({
           pilihan={[{ nilai: '', label: 'Ikut Kepala Divisi' }, ...atasan.map((k) => ({ nilai: k.user_id, label: k.nama }))]}
         />
         <MedanPilih
-          label="Shift bawaan"
+          label="Shift bawaan (jadwal tetap)"
           nilai={form.shift_bawaan}
           ubah={atur('shift_bawaan')}
-          pilihan={[{ nilai: '', label: 'Ikut aturan lama' }, ...shiftKerja.map((s) => ({ nilai: s.kode, label: `${s.kode} (${s.mulai}-${s.selesai})` }))]}
+          pilihan={[{ nilai: '', label: 'Tanpa bawaan (ikut Roster saja)' }, ...shiftKerja.map((s) => ({ nilai: s.kode, label: `${s.nama} — ${s.mulai}–${s.selesai}` }))]}
         />
+        <p className="text-xs text-steel">Dipakai bila Roster hari itu kosong. Bisa diganti tiap hari lewat Roster.</p>
+        {shiftLama != null && shiftLama !== '' && (
+          <p className="text-xs text-steel">Aturan lama: {shiftLama} — isi untuk mengganti, kosongkan untuk menghapus.</p>
+        )}
         <MedanPilih
           label="Status kerja"
           nilai={form.status_kerja}
@@ -505,6 +513,7 @@ export function Karyawan() {
           </div>
         )}
       </div>
+      <TabHub label="Sub-bagian organisasi" tab={TAB_ORGANISASI} />
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {peringatan.length > 0 && (
         <Card role="status">
@@ -658,7 +667,10 @@ export function Karyawan() {
                   <BarisData label="Jabatan" nilai={d.jabatan ? `${d.jabatan.nama}${d.jabatan.level ? ` (${d.jabatan.level})` : ''}` : (d.jabatan_impor ?? '') !== '' ? `Impor: ${d.jabatan_impor} (belum dipetakan)` : ''} />
                   <BarisData label="Atasan" nilai={d.atasan ? `${d.atasan.nama}${d.atasan.otomatis ? ' (otomatis)' : ''}` : ''} />
                   <BarisData label="Status kerja" nilai={d.status_kerja} />
-                  <BarisData label="Shift bawaan" nilai={d.shift_bawaan ?? ''} />
+                  <BarisData label="Shift bawaan" nilai={(d.shift_bawaan ?? '') !== '' ? String(d.shift_bawaan) : 'Tidak ada (ikut Roster)'} />
+                  {d.shift_lama != null && d.shift_lama !== '' && (
+                    <BarisData label="Aturan lama" nilai={d.shift_lama} />
+                  )}
                   <BarisData label="Tim" nilai={d.tim} />
                   <BarisData label="Tanggal gabung" nilai={d.tanggal_gabung ?? ''} />
                   <BarisData label="Akhir percobaan" nilai={d.akhir_percobaan ?? ''} />
@@ -729,7 +741,7 @@ export function Karyawan() {
         </div>
       )}
 
-      <LembarBawah terbuka={lembar === 'tambah'} tutup={tutup} judul="Tambah karyawan">
+      <LembarBawah sisi="kanan" terbuka={lembar === 'tambah'} tutup={tutup} judul="Tambah karyawan">
         <IsiFormKaryawan
           key="tambah"
           awal={FORM_AWAL}
@@ -750,7 +762,7 @@ export function Karyawan() {
         />
       </LembarBawah>
 
-      <LembarBawah terbuka={lembar === 'jadikan'} tutup={tutup} judul="Jadikan karyawan">
+      <LembarBawah sisi="kanan" terbuka={lembar === 'jadikan'} tutup={tutup} judul="Jadikan karyawan">
         <IsiFormKaryawan
           key="jadikan"
           awal={FORM_AWAL}
@@ -772,7 +784,7 @@ export function Karyawan() {
       </LembarBawah>
 
       {d && (
-        <LembarBawah terbuka={lembar === 'ubah'} tutup={tutup} judul={`Ubah ${d.nama}`}>
+        <LembarBawah sisi="kanan" terbuka={lembar === 'ubah'} tutup={tutup} judul={`Ubah ${d.nama}`}>
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <Label>
@@ -796,6 +808,7 @@ export function Karyawan() {
               calon={[]}
               calonId=""
               pilihCalon={() => {}}
+              shiftLama={d.shift_lama}
               sibuk={sibuk}
               salah={salah}
               simpan={(f) => void simpanUbah(f)}
@@ -807,7 +820,7 @@ export function Karyawan() {
       )}
 
       {d && (
-        <LembarBawah terbuka={lembar === 'keluar'} tutup={tutup} judul={`Keluarkan ${d.nama}`}>
+        <LembarBawah sisi="kanan" terbuka={lembar === 'keluar'} tutup={tutup} judul={`Keluarkan ${d.nama}`}>
           <div className="flex flex-col gap-3">
             <Label>
               Tanggal keluar

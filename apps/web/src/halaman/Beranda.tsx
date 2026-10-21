@@ -24,6 +24,25 @@ function labelShift(shift: TodayResponse['shift']): string {
   return `${shift.kode} ${shift.mulai}–${shift.selesai}`;
 }
 
+// Where the shift came from (P0-1): roster cell vs fallback, so HR and crew
+// can tell why this time applies. Unknown sources fall back to the raw code.
+function labelSumber(shift: TodayResponse['shift']): string | null {
+  if (shift === false) return 'Jadwal tak terbaca — absen dicatat, antrean menunggu.';
+  if (shift === null) return 'Tanpa jadwal — absen akan masuk antrean HR.';
+  if (shift.libur) return 'Hari libur.';
+  if (shift.sumber === 'JADWAL') return 'Sumber: Jadwal Roster';
+  if (shift.sumber === 'BAWAAN') return 'Sumber: Shift bawaan';
+  return shift.sumber !== '' ? `Sumber: ${shift.sumber}` : null;
+}
+
+// "540" to "9 jam" for the punch target (P1-3): the same priority the
+// server uses — Jadwal Roster, then per-person, then default.
+function formatTarget(totalMenit: number): string {
+  const h = Math.floor(totalMenit / 60);
+  const m = Math.round(totalMenit % 60);
+  return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
+}
+
 // Pastel icon chips echo the sticky-note palette; the rotation is fixed so
 // each destination keeps one recognizable color.
 const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-light'];
@@ -93,6 +112,9 @@ export function Beranda() {
       <section aria-label="Jadwal shift hari ini" className={cardVariants({ variant: 'kuning' })}>
         <p className="text-center text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
         <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>
+        {labelSumber(t.shift) != null && (
+          <p className="mt-1 text-center text-sm text-charcoal">{labelSumber(t.shift)}</p>
+        )}
         {punyaBlok && jamKerja != null && (
           <p className="mt-1 text-center text-sm">
             {kerja.selesai ? 'Semua blok sudah selesai.' : `Blok ${kerja.blok} · ${jamKerja.mulai}–${jamKerja.selesai}`}
@@ -108,6 +130,9 @@ export function Beranda() {
             <TautanLayar ke="/absen?arah=pulang">Absen Pulang</TautanLayar>
           </Button>
         </div>
+        {t.shift === null && (
+          <p className="mt-2 text-center text-sm text-charcoal">Tanpa jadwal: tulis catatan saat absen.</p>
+        )}
         <div className="mt-4 flex flex-col gap-1 text-sm">
           {punyaBlok ? (
             <ul aria-label="Ringkasan blok hari ini" className="flex flex-col gap-2">
@@ -149,6 +174,9 @@ export function Beranda() {
               {t.bolehPulang != null && kerja.blok === (t.blokAktif ?? 1) && pasanganBlok(ketukan, kerja.blok).masuk != null && (
                 <li>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
+                  {t.targetMenit != null && (
+                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari Jadwal, per orang, atau default)</span>
+                  )}
                 </li>
               )}
             </ul>
@@ -168,6 +196,9 @@ export function Beranda() {
               {t.masuk && t.bolehPulang != null && (
                 <p>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
+                  {t.targetMenit != null && (
+                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari Jadwal, per orang, atau default)</span>
+                  )}
                 </p>
               )}
               {t.pulang && (

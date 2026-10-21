@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,9 +6,18 @@ import { TataLetakKelola } from './TataLetakKelola';
 import { SegeraHadir } from '../halaman/SegeraHadir';
 import { PenyediaAuth } from '../lib/auth';
 
-// ADR-0012 issue #23: Organisasi + Jadwal groups appear for HR and Kepala
-// Divisi, never for crew; every new link opens its placeholder route.
-const tautanBaru = [
+// Hub Kelola: 4 hub (Operasional, Organisasi & talenta, Jadwal & kinerja,
+// Hak & pengaturan) menggantikan 22 pil datar. Judul hub sekali klik menuju
+// pintu utama hub; chevron melipat sub-daftar. Di HP grup dibaca lewat
+// tombol Menu (slideover kanan); grup berisi rute aktif mulai terbuka.
+const HUB = [
+  'Operasional',
+  'Organisasi & talenta',
+  'Jadwal & kinerja',
+  'Hak & pengaturan',
+] as const;
+
+const tautanMaster = [
   ['Karyawan', 'Karyawan'],
   ['Struktur', 'Struktur Organisasi'],
   ['Divisi', 'Divisi'],
@@ -53,51 +62,78 @@ function tampil() {
   );
 }
 
-describe('TataLetakKelola grup Organisasi dan Jadwal', () => {
+async function bukaMenu() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+  return screen.getByRole('dialog', { name: 'Menu Kelola' });
+}
+
+function lipat(menu: HTMLElement, hub: string) {
+  fireEvent.click(within(menu).getByRole('button', { name: new RegExp(`^(Buka|Tutup) ${hub}$`) }));
+}
+
+describe('TataLetakKelola hub', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('tampil untuk HR beserta keenam tautan', async () => {
+  it('tampil untuk HR beserta keempat hub dan tautan master', async () => {
     pasangMock('semua');
     tampil();
-    expect(await screen.findByText('Organisasi')).toBeTruthy();
-    expect(await screen.findByText('Jadwal')).toBeTruthy();
-    for (const [label] of tautanBaru) {
-      expect(await screen.findByRole('link', { name: new RegExp(`^${label}$`) })).toBeTruthy();
+    const menu = await bukaMenu();
+    for (const hub of HUB) {
+      expect(within(menu).getByText(hub)).toBeTruthy();
     }
+    lipat(menu, 'Organisasi & talenta');
+    lipat(menu, 'Jadwal & kinerja');
+    for (const [label] of tautanMaster) {
+      expect(within(menu).getByRole('link', { name: new RegExp(`^${label}$`) })).toBeTruthy();
+    }
+  });
+
+  it('judul hub sekali klik menuju pintu utama hub', async () => {
+    pasangMock('semua');
+    tampil();
+    const menu = await bukaMenu();
+    fireEvent.click(within(menu).getByRole('link', { name: /Organisasi & talenta/ }));
+    expect(await screen.findByRole('heading', { name: 'Karyawan' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu Kelola' })).toBeNull());
   });
 
   it('tampil untuk Kepala Divisi', async () => {
     pasangMock('divisi');
     tampil();
-    expect(await screen.findByText('Organisasi')).toBeTruthy();
-    expect(await screen.findByText('Jadwal')).toBeTruthy();
+    const menu = await bukaMenu();
+    lipat(menu, 'Organisasi & talenta');
+    expect(within(menu).getByRole('link', { name: /^Karyawan$/ })).toBeTruthy();
   });
 
-  it('tersembunyi untuk kru biasa, menu lama tetap ada', async () => {
+  it('tersembunyi untuk kru biasa, menu harian tetap ada', async () => {
     pasangMock('sendiri');
     tampil();
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Dasbor$/ })).toBeTruthy());
-    expect(screen.queryByText('Organisasi')).toBeNull();
-    expect(screen.queryByText('Jadwal')).toBeNull();
-    for (const [label] of tautanBaru) {
-      expect(screen.queryByRole('link', { name: new RegExp(`^${label}$`) })).toBeNull();
+    const menu = await bukaMenu();
+    for (const hub of HUB) {
+      expect(within(menu).getByText(hub)).toBeTruthy();
     }
+    lipat(menu, 'Organisasi & talenta');
+    lipat(menu, 'Jadwal & kinerja');
+    for (const [label] of tautanMaster) {
+      expect(within(menu).queryByRole('link', { name: new RegExp(`^${label}$`) })).toBeNull();
+    }
+    lipat(menu, 'Operasional');
+    expect(within(menu).getByRole('link', { name: /^Antrean$/ })).toBeTruthy();
   });
 
-  it('setiap tautan baru membuka halaman placeholder', async () => {
+  it('tautan hub membuka halaman lalu menutup menu', async () => {
     pasangMock('semua');
     tampil();
-    for (const [label, judul] of tautanBaru) {
-      const tautan = await screen.findByRole('link', { name: new RegExp(`^${label}$`) });
-      fireEvent.click(tautan);
-      expect(await screen.findByRole('heading', { name: judul })).toBeTruthy();
-      expect(await screen.findByText('Layar ini segera hadir.')).toBeTruthy();
-      fireEvent.click(await screen.findByRole('link', { name: /^Dasbor$/ }));
-      await waitFor(() => expect(screen.getByText('Halaman Dasbor.')).toBeTruthy());
-    }
+    let menu = await bukaMenu();
+    lipat(menu, 'Organisasi & talenta');
+    fireEvent.click(within(menu).getByRole('link', { name: /^Karyawan$/ }));
+    expect(await screen.findByRole('heading', { name: 'Karyawan' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu Kelola' })).toBeNull());
+    menu = await bukaMenu();
+    expect(within(menu).getByRole('link', { name: /^Karyawan$/ })).toBeTruthy();
   });
 });

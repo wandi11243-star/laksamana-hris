@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Divisi } from './Divisi';
@@ -40,11 +41,13 @@ function pasangMock(hapus?: Response) {
 function tampil() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <Divisi />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={['/kelola/divisi']}>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <Divisi />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 

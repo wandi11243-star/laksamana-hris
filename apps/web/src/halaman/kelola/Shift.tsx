@@ -14,6 +14,8 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { TabHub } from '../../komponen/TabHub';
+import { TAB_JADWAL } from '../../komponen/hubKelola';
 import { validasiBlok, validasiWarna, type BlokForm } from './shift-blok';
 
 // Shift master data (ADR-0012 J1-J4): list with color sample and per-block
@@ -95,7 +97,7 @@ export function Shift() {
       return;
     }
     if (!validasiWarna(warna)) {
-      setSalah('Warna harus #RRGGBB.');
+      setSalah('Warna harus format #RRGGBB, mis. #8B6914.');
       return;
     }
     const galatBlok = terkunci ? null : validasiBlok(blok.filter((b) => b.mulai !== '' || b.selesai !== ''), libur);
@@ -201,6 +203,7 @@ export function Shift() {
           <Button onClick={() => buka('tambah', null)}>Tambah shift</Button>
         )}
       </div>
+      <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && lembar === null && tawarNonaktif === '' && (
         <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>
@@ -261,14 +264,14 @@ export function Shift() {
         </ul>
       )}
 
-      <LembarBawah terbuka={lembar !== null} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
+      <LembarBawah sisi="kanan" terbuka={lembar !== null} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <Label>
             Nama
             <Input value={nama} onChange={(e) => setNama(e.target.value)} maxLength={32} />
           </Label>
           <Label>
-            Warna
+            Warna penanda
             <span className="flex items-center gap-2">
               {/* Native picker on purpose: the OS color sheet, no custom popover. */}
               <input
@@ -278,13 +281,13 @@ export function Shift() {
                 aria-label="Pilih warna"
                 className="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-input bg-canvas"
               />
-              <Input value={warna} onChange={(e) => setWarna(e.target.value)} aria-label="Warna heksadesimal" placeholder="#RRGGBB" />
+              <Input value={warna} onChange={(e) => setWarna(e.target.value)} aria-label="Warna heksadesimal" placeholder="mis. #8B6914" />
             </span>
           </Label>
           {!(fokus != null && KUNCI.includes(fokus.kode)) && (
             <>
               <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm font-medium text-ink">Blok jam ({blok.length} dari 3)</legend>
+                <legend className="text-sm font-medium text-ink">Blok jam ({blok.length} dari 3) — isi jam masuk & pulang tiap blok</legend>
                 {blok.map((b, i) => (
                   <div key={i} className="flex items-end gap-2">
                     <Label className="flex-1 font-normal">
@@ -312,12 +315,12 @@ export function Shift() {
                     Tambah blok
                   </Button>
                 )}
-                <p className="text-xs text-steel">Blok berurutan dan tidak bertumpuk; hanya blok terakhir boleh lewat tengah malam.</p>
+                <p className="text-xs text-steel">Blok berurutan dan tidak bertumpuk; hanya blok terakhir boleh lewat tengah malam (mis. 18:00–02:00). Contoh istirahat panjang: Blok 1 11:00–15:00, Blok 2 18:00–23:00.</p>
               </fieldset>
               <fieldset className="flex flex-col gap-1">
-                <legend className="text-sm font-medium text-ink">Divisi shift (kosong = semua)</legend>
+                <legend className="text-sm font-medium text-ink">Berlaku untuk divisi (kosong = semua divisi)</legend>
                 {divisiShift.length === 0 ? (
-                  <p className="text-xs text-steel">Belum ada divisi shift.</p>
+                  <p className="text-xs text-steel">Belum ada divisi shift. Biarkan kosong = berlaku semua divisi.</p>
                 ) : (
                   <ul className="flex max-h-44 flex-col gap-1 overflow-y-auto">
                     {divisiShift.map((d) => (
@@ -335,12 +338,12 @@ export function Shift() {
                 )}
               </fieldset>
               <Checkbox isSelected={libur} onChange={setLibur}>
-                Hari libur (tanpa jam)
+                Hari libur (tidak ada jam kerja)
               </Checkbox>
             </>
           )}
           {(fokus == null || KUNCI.includes(fokus.kode)) && lembar === 'ubah' && (
-            <p className="text-xs text-steel">Shift terkunci: hanya nama, warna dan urutan yang bisa diubah.</p>
+            <p className="text-xs text-steel">Shift bawaan sistem (OFF/IZIN/CUTI/LAIN): hanya nama, warna, dan urutan yang bisa diubah. Jam tidak bisa diubah.</p>
           )}
           {lembar === 'ubah' && (
             <>

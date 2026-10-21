@@ -1,20 +1,51 @@
 import { Link } from 'react-router';
-import { type Pengajuan, type QueueItem } from '@laksamana/api';
+import { type Pengajuan, type QueueItem, type TodayResponse } from '@laksamana/api';
 import { ArrowRight } from '@phosphor-icons/react';
 import { Card } from '@/komponen/ui/card';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { HUB_KELOLA, type Hub } from '../../komponen/hubKelola';
 import { StatusAsync } from '../../komponen/StatusAsync';
 
-// Kelola landing: pending counts plus entries to each section.
-const MENU = [
-  { ke: '/kelola/antrean', label: 'Antrean absen' },
-  { ke: '/kelola/pengajuan', label: 'Persetujuan pengajuan' },
-  { ke: '/kelola/tiket', label: 'Tiket' },
-  { ke: '/kelola/pengaturan', label: 'Pengaturan' },
-  { ke: '/kelola/wajah', label: 'Wajah terdaftar' },
-  { ke: '/kelola/lokasi', label: 'Lokasi absen' },
-];
+// Kelola landing: pending counts plus one hub card per job group. Each card
+// title links to the hub's main entry and lists every sub-page, so one tap
+// from here reaches any of the 22 Kelola screens without the sidebar.
+function KartuHub({ hub, bolehPeran }: { hub: Hub; bolehPeran: boolean }) {
+  const item = hub.item.filter((i) => !i.perluPeran || bolehPeran);
+  if (item.length === 0) return null;
+  const utama = item[0]!;
+  const Ikon = hub.Ikon;
+  return (
+    <Card>
+      <Link to={utama.ke} aria-label={`Buka ${hub.judul}`} className="flex items-center gap-3">
+        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-steel">
+          <Ikon size={20} weight="duotone" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-ink">{hub.judul}</span>
+          <span className="block truncate text-xs text-steel">{hub.deskripsi}</span>
+        </span>
+        <ArrowRight size={18} weight="bold" className="shrink-0 text-steel" aria-hidden />
+      </Link>
+      <ul className="mt-2 divide-y divide-hairline-soft border-t border-hairline-soft">
+        {item.map((m) => (
+          <li key={m.ke}>
+            <Link
+              to={m.ke}
+              className="baris-tekan flex min-h-11 items-center justify-between gap-2 py-2 text-sm font-medium text-ink"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <m.Ikon size={18} weight="duotone" aria-hidden className="shrink-0 text-steel" />
+                <span className="truncate">{m.label}</span>
+              </span>
+              <ArrowRight size={16} weight="bold" className="shrink-0 text-steel" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 // Tugas pertama hari ini: angka besar = berapa keputusan yang nunggu kamu.
 function KartuPrioritas({
@@ -53,6 +84,10 @@ export function DasborKelola() {
   const pengajuan = useQueryAman(['kelola-pengajuan'], () =>
     klien.get<Pengajuan[]>('/hris/requests?status=MENUNGGU'),
   );
+  // Same fail-closed scope rule as the sidebar: master-data links stay
+  // hidden while the scope is unknown or crew-only. Reuses the cached key.
+  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const bolehPeran = today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri';
 
   const nAntrean = antrean.data?.length;
   const nPengajuan = pengajuan.data?.length;
@@ -96,23 +131,11 @@ export function DasborKelola() {
         </div>
       )}
 
-      <section aria-labelledby="judul-menu-lain">
-        <h2 id="judul-menu-lain" className="mb-2 text-sm font-semibold text-steel">
-          Menu lainnya
-        </h2>
-        <nav aria-label="Menu Kelola" className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          {MENU.map((m) => (
-            <Link
-              key={m.ke}
-              to={m.ke}
-              className="baris-tekan flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-hairline-soft bg-canvas px-4 py-3 text-sm font-medium text-ink"
-            >
-              {m.label}
-              <ArrowRight size={16} weight="bold" className="text-steel" aria-hidden />
-            </Link>
-          ))}
-        </nav>
-      </section>
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        {HUB_KELOLA.map((hub) => (
+          <KartuHub key={hub.id} hub={hub} bolehPeran={bolehPeran} />
+        ))}
+      </div>
     </div>
   );
 }

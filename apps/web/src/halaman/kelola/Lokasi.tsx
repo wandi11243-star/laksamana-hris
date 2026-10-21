@@ -264,6 +264,7 @@ export function Lokasi() {
       )}
 
       <LembarBawah
+        sisi="kanan"
         terbuka={sheet.buka}
         tutup={tutup}
         judul={sheet.awal.id ? 'Ubah lokasi' : 'Tambah lokasi'}

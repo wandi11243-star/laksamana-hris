@@ -161,7 +161,7 @@ function tebakLuarKetentuan(
   }
   const kini = menitKini();
   if (arah === 'MASUK') {
-    if (t.shift === null) return { label: 'tidak ada jadwal shift hari ini' };
+    if (t.shift === null) return { label: 'tanpa jadwal hari ini — absenmu masuk antrean HR' };
     if (t.shift !== false && jam != null) {
       if (t.shift.libur !== 0) return { label: 'hari libur' };
       const mulai = keMenit(jam.mulai);
@@ -712,6 +712,7 @@ export function Absen() {
             <p id="pulang-awal-rinci" className="text-sm text-steel">
               Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Absen Pulang?
             </p>
+            <p className="text-sm text-steel">Target dari Jadwal Roster, lalu durasi per orang, lalu default.</p>
             <p className="text-sm text-steel">Pulang awal mengurangi nilai Ketepatan, tidak mengurangi uang makan.</p>
             <div className="flex gap-2" aria-describedby="pulang-awal-rinci">
               <Button

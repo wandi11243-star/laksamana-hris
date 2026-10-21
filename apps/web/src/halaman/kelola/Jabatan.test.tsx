@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Jabatan } from './Jabatan';
@@ -36,11 +37,13 @@ function pasangMock(hapusJabatan?: Response) {
 function tampil() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <Jabatan />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={['/kelola/jabatan']}>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <Jabatan />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 

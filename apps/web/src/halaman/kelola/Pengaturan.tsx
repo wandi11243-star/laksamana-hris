@@ -34,6 +34,25 @@ function menitKeJamMenit(m: number): string {
   return `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')}`;
 }
 
+// P0-2: "180 menit = 3 jam" next to every minute setting, so HR never has
+// to divide by 60 in their head.
+function padananMenit(menit: number): string {
+  if (!Number.isFinite(menit)) return '';
+  const m = Math.round(menit);
+  if (m < 60) return `${m} mnt`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r === 0 ? `${h} jam` : `${h} jam ${r} mnt`;
+}
+
+const KUNCI_MENIT = new Set([
+  'awalMenit',
+  'toleransiTelat',
+  'pulangLewatMenit',
+  'perhatianTelatMenit',
+  'perhatianPulangMenit',
+]);
+
 // "9:00" to 540; null when the shape is wrong or outside 60-1440.
 function jamMenitKeMenit(s: string): number | null {
   const cocok = /^(\d{1,3}):([0-5]\d)$/.exec(s.trim());
@@ -171,6 +190,11 @@ export function Pengaturan() {
         value={nilai(kunci, '')}
         onChange={(e) => setForm((f) => ({ ...f, [kunci]: e.target.value }))}
       />
+      {KUNCI_MENIT.has(kunci) && Number.isFinite(Number(nilai(kunci, ''))) && (
+        <span className="text-xs font-medium text-ink">
+          Saat ini: {nilai(kunci, '')} menit = {padananMenit(Number(nilai(kunci, '')))}.
+        </span>
+      )}
       {deskripsi && <span className="text-xs font-normal text-steel">{deskripsi}</span>}
     </Label>
   );
@@ -240,16 +264,21 @@ export function Pengaturan() {
           <section id="jendela-masuk" aria-label="Jendela absen masuk" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
             {kepalaKartu(Clock, 'Jendela absen masuk', 'Kapan kru boleh menekan Absen Masuk.', 'bg-yellow-light')}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {bidang('awalMenit', 'Buka awal (menit)', 0, 720, 'Absen masuk dibuka sekian menit sebelum shift mulai. Contoh 180 = boleh masuk 3 jam lebih awal.')}
-              {bidang('akhirMenit', 'Tutup akhir (menit)', 0, 720, 'Tidak lagi dipakai untuk absen masuk. Dipertahankan agar server lama tetap kompatibel.', 'Legacy')}
-              {bidang('toleransiTelat', 'Toleransi telat (menit)', 0, 120, 'Lewat sekian menit dari jam mulai tetap tercatat, tapi ditandai telat.')}
-              {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift', 'Bila mati, absen tanpa jadwal masuk antrean persetujuan HR.')}
+              {bidang('awalMenit', 'Buka awal absen masuk (menit)', 0, 720, 'Absen masuk dibuka sekian menit sebelum shift mulai. Contoh 180 = boleh masuk 3 jam lebih awal.')}
+              {bidang('toleransiTelat', 'Toleransi telat (menit)', 0, 120, 'Lewat sekian menit dari jam mulai tetap tercatat, tapi ditandai telat. Contoh 5 = 5 mnt.')}
+              {saklar('tanpaShiftBoleh', 'Absen boleh tanpa shift', 'ON = kru tanpa jadwal tetap bisa absen (langsung tercatat). OFF = masuk antrean persetujuan HR (alasan wajib).')}
             </div>
+            <details className="rounded-lg border border-hairline bg-canvas px-3 py-2">
+              <summary className="cursor-pointer text-sm font-medium text-steel">Pengaturan lama (tak dipakai)</summary>
+              <div className="mt-2">
+                {bidang('akhirMenit', 'Tutup akhir (menit)', 0, 720, 'Tidak lagi dipakai untuk absen masuk. Dipertahankan agar server lama tetap kompatibel. Jangan diubah kecuali diminta.', 'Legacy')}
+              </div>
+            </details>
           </section>
 
           <section id="pulang-durasi" aria-label="Pulang dan durasi kerja" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
             {kepalaKartu(Target, 'Pulang dan durasi kerja', 'Kapan absen pulang dihitung cukup lama.', 'bg-teal-light')}
-            {bidang('pulangLewatMenit', 'Tenggang pulang lewat (menit)', 0, 720, 'Pulang lebih lama dari target + sekian menit dicatat di luar shift.')}
+            {bidang('pulangLewatMenit', 'Batas pulang lewat (menit)', 0, 720, 'Pulang lebih lama dari target + sekian menit dicatat di luar shift. Contoh 180 = 3 jam.')}
             <Label className="max-w-md">
               Durasi default (jam:menit)
               <Input
@@ -258,7 +287,7 @@ export function Pengaturan() {
                 placeholder="9:00"
                 inputMode="numeric"
               />
-              <span className="text-xs font-normal text-steel">Target jam dari Masuk sampai Pulang bila jadwal dan aturan per orang tidak ada. Urutan: Jadwal, lalu Per orang, lalu Default ini.</span>
+              <span className="text-xs font-normal text-steel">Target jam dari Masuk sampai Pulang bila jadwal dan aturan per orang tidak ada. Urutan yang dipakai: 1) Jadwal Roster hari itu, 2) Durasi per orang, 3) Default ini. Contoh 9:00 = 9 jam.</span>
             </Label>
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
@@ -333,8 +362,8 @@ export function Pengaturan() {
           <section id="pengingat" aria-label="Pengingat" className={cn(cardVariants(), 'flex scroll-mt-4 flex-col gap-3')}>
             {kepalaKartu(BellRinging, 'Pengingat', 'Kapan HR diingatkan soal kru yang belum absen.', 'bg-yellow-light')}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {bidang('perhatianTelatMenit', 'Ingatkan belum masuk (menit)', 5, 240, 'Ingatkan bila kru belum Absen Masuk sekian menit setelah jam mulai.')}
-              {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720, 'Ingatkan bila kru belum Absen Pulang sekian menit setelah boleh pulang.')}
+              {bidang('perhatianTelatMenit', 'Ingatkan belum masuk (menit)', 5, 240, 'Ingatkan bila kru belum Absen Masuk sekian menit setelah jam mulai. Contoh 15 = 15 mnt.')}
+              {bidang('perhatianPulangMenit', 'Ingatkan belum pulang (menit)', 5, 720, 'Ingatkan bila kru belum Absen Pulang sekian menit setelah boleh pulang. Contoh 60 = 1 jam.')}
             </div>
           </section>
 
