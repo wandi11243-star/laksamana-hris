@@ -29,7 +29,8 @@ const antre = {
 };
 
 const detailUbah = {
-  ...antre.ubah_shift[0],
+  id: 'u1', user_id: 'u-9', nama: 'Kru Uji', tanggal_kerja: '2026-10-26', status: 'MENUNGGU',
+  diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null, berubah: 1,
   shift_lama: { kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', blok: [{ mulai: '08:00', selesai: '17:00' }], libur: false, m: '08:00', s: '17:00', n: '' },
   shift_baru: { kode: 'MALAM', nama: 'Malam', mulai: '20:00', selesai: '05:00', blok: [{ mulai: '20:00', selesai: '05:00' }], libur: false, m: '', s: '', n: '' },
   terkini: { kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', blok: [{ mulai: '08:00', selesai: '17:00' }], libur: false, m: '08:00', s: '17:00', n: '' },
@@ -63,10 +64,10 @@ describe('Persetujuan tim', () => {
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
-      if (String(url).startsWith('/hris/kelola/ubah-shift/')) {
-        return Promise.reject(new ApiError(403, { code: 'forbidden', message: 'Beda peran.' }));
+      if (String(url).startsWith('/hris/tim/persetujuan/ubah-shift/')) return Promise.resolve(detailUbah);
+      if (String(url).startsWith('/hris/kelola/ubah-shift/') || String(url).startsWith('/hris/tim/ubah-shift/')) {
+        return Promise.reject(new ApiError(403, { code: 'forbidden', message: 'Jalur detail tidak berwenang.' }));
       }
-      if (String(url).startsWith('/hris/tim/ubah-shift/')) return Promise.resolve(detailUbah);
       return Promise.resolve(antre);
     });
     kirim.mockImplementation((url: string, body: { status: string }) =>
@@ -77,6 +78,8 @@ describe('Persetujuan tim', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[0] as HTMLElement);
     expect(await screen.findByRole('dialog', { name: /periksa ubah shift/i })).toBeTruthy();
     expect(await screen.findByText(/acara keluarga/i)).toBeTruthy();
+    expect(ambil).toHaveBeenCalledWith('/hris/tim/persetujuan/ubah-shift/u1');
+    expect(ambil.mock.calls.some((c) => String(c[0]) === '/hris/tim/ubah-shift/u1')).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: /^tolak$/i }));
     expect(await screen.findByText(/wajib disertai catatan/i)).toBeTruthy();

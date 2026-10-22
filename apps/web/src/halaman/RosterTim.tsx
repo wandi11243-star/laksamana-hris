@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { CalendarX, Question } from '@phosphor-icons/react';
+import { cn } from '@/lib/utils';
 import { pesanError, type DivisiTim, type HariTim, type KruTim, type RosterTimResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -19,14 +21,30 @@ function namaHari(tgl: string): string {
   return formatHari(tgl);
 }
 
+function warnaShift(warna: string): { warna: string; tinta: string } | null {
+  const cocok = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(warna);
+  if (!cocok) return null;
+  const hex = cocok[1]!.length === 3
+    ? cocok[1]!.split('').map((bagian) => bagian + bagian).join('')
+    : cocok[1]!;
+  const saluran = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  const muda = saluran.map((v) => Math.round(v * 0.18 + 255 * 0.82));
+  const hexMuda = `#${muda.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  return { warna: `#${hex}`, tinta: hexMuda };
+}
+
 function jamShift(k: KruTim): string {
   if (!k.shift) return '';
   const { mulai, selesai, lintas_hari } = k.shift;
+  if (k.shift.blok.length > 1) {
+    const blok = k.shift.blok.map((b, i) => `B${i + 1} ${b.mulai}–${b.selesai}`).join(' · ');
+    return `${blok}${lintas_hari ? ' +1 hari' : ''}`;
+  }
   if (mulai === '' && selesai === '') return k.shift.nama;
   return `${mulai}–${selesai}${lintas_hari ? ' +1 hari' : ''}`;
 }
 
-function kelompokShift(kru: KruTim[]): { kunci: string; judul: string; jam: string; anggota: KruTim[] }[] {
+function kelompokShift(kru: KruTim[]): { kunci: string; judul: string; jam: string; anggota: KruTim[]; shift: NonNullable<KruTim['shift']> }[] {
   const peta = new Map<string, KruTim[]>();
   for (const k of kru) {
     if (k.status !== 'Dijadwalkan' || !k.shift) continue;
@@ -37,7 +55,7 @@ function kelompokShift(kru: KruTim[]): { kunci: string; judul: string; jam: stri
   }
   return [...peta.entries()].map(([kunci, anggota]) => {
     const s = anggota[0]!.shift!;
-    return { kunci, judul: s.nama, jam: jamShift(anggota[0]!), anggota };
+    return { kunci, judul: s.nama, jam: jamShift(anggota[0]!), anggota, shift: s };
   });
 }
 
@@ -52,6 +70,12 @@ export function RosterTim() {
   const mulai = mode === 'hari' ? tanggal : awalMinggu(tanggal);
   const akhir = mode === 'hari' ? tanggal : geserHari(mulai, 6);
   const strip = useMemo(() => mingguDari(awalMinggu(tanggal)), [tanggal]);
+
+  function pindah(delta: number) {
+    const berikut = geserHari(tanggal, delta);
+    setTanggal(berikut);
+    setHariMinggu(berikut);
+  }
 
   const daftarDivisi = useQueryAman(['tim-divisi'], () => klien.get<DivisiTim[]>('/hris/tim/divisi'));
   const roster = useQueryAman(['roster-tim', mulai, akhir, divisi], () => {
@@ -86,7 +110,10 @@ export function RosterTim() {
             ))}
           </NativeSelect>
         </Label>
-        <Tabs selectedKey={mode} onSelectionChange={(k) => setMode(k === 'minggu' ? 'minggu' : 'hari')}>
+        <Tabs selectedKey={mode} onSelectionChange={(k) => {
+          if (k === 'minggu') setHariMinggu(tanggal);
+          setMode(k === 'minggu' ? 'minggu' : 'hari');
+        }}>
           <TabsList aria-label="Mode tampilan">
             <TabsTrigger id="hari">Hari</TabsTrigger>
             <TabsTrigger id="minggu">Minggu</TabsTrigger>
@@ -94,20 +121,20 @@ export function RosterTim() {
         </Tabs>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <Button variant="outline" size="sm" onClick={() => setTanggal((t) => geserHari(t, mode === 'hari' ? -1 : -7))}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="outline" size="sm" onClick={() => pindah(mode === 'hari' ? -1 : -7)}>
           {mode === 'hari' ? 'Kemarin' : 'Minggu lalu'}
         </Button>
-        <p role="status" className="text-sm font-medium text-ink">
+        <p role="status" className="order-first basis-full text-center text-sm font-medium text-ink sm:order-none sm:basis-auto">
           {mode === 'hari' ? formatTanggal(tanggal) : `${formatTanggal(mulai)}–${formatTanggal(akhir)}`}
         </p>
         <div className="flex gap-2">
           {tanggal !== kini && (
-            <Button variant="outline" size="sm" onClick={() => setTanggal(kini)}>
+            <Button variant="outline" size="sm" onClick={() => { setTanggal(kini); setHariMinggu(kini); }}>
               Hari ini
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => setTanggal((t) => geserHari(t, mode === 'hari' ? 1 : 7))}>
+          <Button variant="outline" size="sm" onClick={() => pindah(mode === 'hari' ? 1 : 7)}>
             {mode === 'hari' ? 'Besok' : 'Minggu depan'}
           </Button>
         </div>
@@ -116,19 +143,21 @@ export function RosterTim() {
       <div role="group" aria-label="Pilih tanggal dalam minggu ini" className="grid grid-cols-7 gap-1">
         {strip.map((tgl) => {
           const aktif = tgl === (mode === 'hari' ? tanggal : hariMinggu);
+          const hariIni = tgl === kini;
           return (
             <button
               key={tgl}
               type="button"
               onClick={() => { setTanggal(tgl); setHariMinggu(tgl); }}
               aria-pressed={aktif}
-              aria-label={formatTanggal(tgl)}
+              aria-label={`${formatTanggal(tgl)}${hariIni ? ', hari ini' : ''}${aktif ? ', dipilih' : ''}`}
               className={`flex min-h-11 flex-col items-center justify-center rounded-lg border text-xs font-medium ${
-                aktif ? 'border-primary bg-primary text-on-primary' : 'border-hairline-soft bg-canvas text-ink'
+                aktif || hariIni ? 'border-yellow-dark bg-yellow-light text-ink' : 'border-hairline-soft bg-canvas text-ink'
               }`}
             >
               <span aria-hidden>{namaHari(tgl).slice(0, 3)}</span>
               <span aria-hidden>{tgl.slice(8)}</span>
+              {hariIni && <span aria-hidden className="text-[9px] leading-3">Hari ini</span>}
             </button>
           );
         })}
@@ -149,7 +178,10 @@ export function RosterTim() {
           )}
           {mode === 'minggu' && <RingkasanMinggu hari={roster.data.hari} pilih={hariMinggu} ubah={setHariMinggu} />}
           {hariAktif != null ? (
-            <DaftarHari hari={hariAktif} buka={(k) => setFokus(k)} />
+            <>
+              <RingkasanHari hari={hariAktif} kini={kini} />
+              <DaftarHari hari={hariAktif} buka={(k) => setFokus(k)} />
+            </>
           ) : (
             <Card asChild>
               <p role="status" className="text-sm text-steel">Tanggal di luar rentang yang dimuat.</p>
@@ -199,9 +231,55 @@ export function RosterTim() {
   );
 }
 
-function RingkasanMinggu({ hari, pilih, ubah }: { hari: HariTim[]; pilih: string; ubah: (tgl: string) => void }) {
+function RingkasanHari({ hari, kini }: { hari: HariTim; kini: string }) {
+  const milik = hari.kru.find((k) => k.milik_sendiri);
+  const milikTerjadwal = milik?.status === 'Dijadwalkan' && milik.shift != null ? milik : null;
+
   return (
-    <section aria-label="Ringkasan tujuh hari" className={cardVariants()}>
+    <div className="flex flex-col gap-2">
+      {milikTerjadwal && (
+        <section aria-label={`Jadwalmu ${hari.tanggal === kini ? 'hari ini' : formatTanggal(hari.tanggal)}`} className={cn(cardVariants(), 'bg-yellow-light p-3')}>
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-base font-semibold text-ink">
+              {milikTerjadwal.nama.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-steel">Jadwalmu · {hari.tanggal === kini ? 'hari ini' : formatTanggal(hari.tanggal)}</p>
+              <p className="truncate text-sm font-medium text-ink">{milikTerjadwal.nama} · Anda</p>
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <ShiftChip shift={milikTerjadwal.shift!} />
+                <span className="text-sm font-semibold text-ink">{jamShift(milikTerjadwal)}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+      <div
+        role="group"
+        aria-label={`${hari.jumlah.dijadwalkan} dijadwalkan, ${hari.jumlah.tidak_masuk} tidak masuk, ${hari.jumlah.belum_diatur} belum diatur`}
+        className="grid grid-cols-3 gap-2"
+      >
+        <RingkasanJumlah label="Dijadwalkan" nilai={hari.jumlah.dijadwalkan} kelas="border-teal-light bg-teal-light text-moss-dark" />
+        <RingkasanJumlah label="Tidak masuk" nilai={hari.jumlah.tidak_masuk} kelas="border-coral-light bg-coral-light/40 text-coral-dark" />
+        <RingkasanJumlah label="Belum diatur" nilai={hari.jumlah.belum_diatur} kelas="border-yellow-light bg-yellow-light text-ink" />
+      </div>
+    </div>
+  );
+}
+
+function RingkasanJumlah({ label, nilai, kelas }: { label: string; nilai: number; kelas: string }) {
+  return (
+    <div className={`flex min-h-16 min-w-0 flex-col justify-center rounded-xl border px-2 py-2 text-center ${kelas}`}>
+      <span className="text-lg font-semibold leading-5">{nilai}</span>
+      <span className="mt-1 text-[10px] font-medium leading-3 sm:text-xs sm:leading-4">{label}</span>
+    </div>
+  );
+}
+
+function RingkasanMinggu({ hari, pilih, ubah }: { hari: HariTim[]; pilih: string; ubah: (tgl: string) => void }) {
+  const kini = tanggalKini();
+  return (
+    <section aria-label="Ringkasan tujuh hari" className={cn(cardVariants(), 'p-4')}>
       <ul className="flex flex-col divide-y divide-hairline-soft">
         {hari.map((h) => (
           <li key={h.tanggal}>
@@ -209,9 +287,10 @@ function RingkasanMinggu({ hari, pilih, ubah }: { hari: HariTim[]; pilih: string
               type="button"
               onClick={() => ubah(h.tanggal)}
               aria-pressed={h.tanggal === pilih}
-              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg py-2 text-left text-sm"
+              aria-label={`${formatTanggal(h.tanggal)}: ${h.jumlah.dijadwalkan} dijadwalkan, ${h.jumlah.tidak_masuk} tidak masuk, ${h.jumlah.belum_diatur} belum diatur${h.tanggal === kini ? ', hari ini' : ''}`}
+              className={`flex min-h-11 w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${h.tanggal === pilih || h.tanggal === kini ? 'bg-yellow-light text-ink' : 'text-steel'}`}
             >
-              <span className={`font-medium ${h.tanggal === pilih ? 'text-ink' : 'text-steel'}`}>{formatTanggal(h.tanggal)}</span>
+              <span className="font-medium">{formatTanggal(h.tanggal)}</span>
               <span className="text-xs text-steel">
                 {h.jumlah.dijadwalkan} dijadwalkan · {h.jumlah.tidak_masuk} tidak masuk · {h.jumlah.belum_diatur} belum diatur
               </span>
@@ -237,14 +316,11 @@ function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }
   }
   return (
     <div className="flex flex-col gap-3">
-      <p role="status" className="text-sm text-steel">
-        {hari.jumlah.dijadwalkan} dijadwalkan · {hari.jumlah.tidak_masuk} tidak masuk · {hari.jumlah.belum_diatur} belum diatur
-      </p>
       {grup.map((g) => (
-        <section key={g.kunci} aria-label={`Shift ${g.judul}`} className={cardVariants()}>
-          <div className="flex items-baseline justify-between gap-2">
+        <section key={g.kunci} aria-label={`Shift ${g.judul}`} className={cn(cardVariants(), 'p-4')}>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
             <h2 className="text-base font-medium text-ink">{g.judul}</h2>
-            <p className="text-sm text-steel">{g.jam}</p>
+            <p className="text-xs text-steel sm:text-sm">{g.jam}</p>
           </div>
           <ul className="mt-1 divide-y divide-hairline-soft">
             {g.anggota.map((k) => (
@@ -252,7 +328,7 @@ function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }
                 <button
                   type="button"
                   onClick={() => buka(k)}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 py-2 text-left"
+                  className={`flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md px-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${k.milik_sendiri ? 'my-1 bg-yellow-light/70' : ''}`}
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium text-ink">
@@ -260,7 +336,9 @@ function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }
                     </span>
                     {k.jabatan && <span className="block truncate text-xs text-steel">{k.jabatan}</span>}
                   </span>
-                  <span className="shrink-0 text-xs text-steel">{jamShift(k)}</span>
+                  <span className="flex min-w-0 shrink-0 items-center">
+                    {k.shift && <ShiftChip shift={k.shift} />}
+                  </span>
                 </button>
               </li>
             ))}
@@ -268,30 +346,47 @@ function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }
         </section>
       ))}
       {tidakMasuk.length > 0 && (
-        <section aria-label="Tidak masuk" className={cardVariants()}>
+        <section aria-label="Tidak masuk" className={cn(cardVariants(), 'bg-surface p-4')}>
           <h2 className="text-base font-medium text-ink">Tidak masuk</h2>
           <ul className="mt-1 divide-y divide-hairline-soft">
             {tidakMasuk.map((k) => (
-              <li key={k.user_id} className="py-2 text-sm">
-                <p className="font-medium text-ink">{k.nama}{k.milik_sendiri ? ' (kamu)' : ''}</p>
-                <p className="text-xs text-steel">{k.shift?.nama ?? ''}</p>
+              <li key={k.user_id} className="flex items-center gap-2 py-2 text-sm">
+                <CalendarX aria-hidden="true" size={20} className="shrink-0 text-steel" />
+                <div className="min-w-0">
+                  <p className="font-medium text-ink">{k.nama}{k.milik_sendiri ? ' (kamu)' : ''}</p>
+                  <p className="text-xs text-steel">Tidak dijadwalkan bekerja</p>
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
       {belum.length > 0 && (
-        <section aria-label="Belum diatur" className={cardVariants()}>
+        <section aria-label="Belum diatur" className={cn(cardVariants(), 'bg-surface p-4')}>
           <h2 className="text-base font-medium text-ink">Belum diatur</h2>
           <ul className="mt-1 divide-y divide-hairline-soft">
             {belum.map((k) => (
-              <li key={k.user_id} className="py-2 text-sm font-medium text-ink">
-                {k.nama}{k.milik_sendiri ? ' (kamu)' : ''}
+              <li key={k.user_id} className="flex items-center gap-2 py-2 text-sm">
+                <Question aria-hidden="true" size={20} className="shrink-0 text-steel" />
+                <span className="font-medium text-ink">{k.nama}{k.milik_sendiri ? ' (kamu)' : ''}</span>
               </li>
             ))}
           </ul>
         </section>
       )}
     </div>
+  );
+}
+
+function ShiftChip({ shift }: { shift: NonNullable<KruTim['shift']> }) {
+  const palet = warnaShift(shift.warna);
+  return (
+    <span
+      className="max-w-24 truncate rounded-md border-l-[3px] px-2 py-1 text-[11px] font-semibold leading-4 text-ink"
+      style={palet ? { borderLeftColor: palet.warna, backgroundColor: palet.tinta } : { backgroundColor: '#f1f2f4' }}
+      title={shift.nama}
+    >
+      {shift.nama}
+    </span>
   );
 }

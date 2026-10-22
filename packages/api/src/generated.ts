@@ -2972,7 +2972,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Own shift change detail with frozen before/after plus the live cell and conflict flag */
+        /** Own shift change detail with frozen before/after plus the live cell and conflict flag; private to requester */
         get: operations["getApiV1HrisTimUbahShiftId"];
         put?: never;
         post?: never;
@@ -2991,7 +2991,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel an own MENUNGGU shift change (versioned) */
+        /** Cancel an own MENUNGGU shift change (versioned); APPLYING cannot be cancelled */
         post: operations["postApiV1HrisTimUbahShiftIdBatal"];
         delete?: never;
         options?: never;
@@ -3025,7 +3025,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Decide a shift change: head in scope (never self) or HR fallback. Approval applies the single roster cell, then finalizes */
+        /** Decide a shift change: approval commits APPLYING first, then atomically compares/applies the roster cell and finalizes; only the frozen approver can resume */
         post: operations["postApiV1HrisTimUbahShiftIdPutuskan"];
         delete?: never;
         options?: never;
@@ -3059,6 +3059,23 @@ export interface paths {
         };
         /** HR shift change detail with frozen before/after plus the live cell and conflict flag (HRIS module admin only) */
         get: operations["getApiV1HrisKelolaUbahShiftId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/tim/persetujuan/ubah-shift/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Head approval detail with frozen before/after and live cell; visible only to the in-scope head or the frozen approver during APPLYING */
+        get: operations["getApiV1HrisTimPersetujuanUbahShiftId"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12544,7 +12561,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Forbidden (module not granted, head scope, or not an HRIS module admin) */
+            /** @description Forbidden (not the current head in scope or frozen approver) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12553,7 +12570,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not found (unknown id, or another crew member’s request) */
+            /** @description Not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12713,7 +12730,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Conflict (stale version, already decided, or cell changed elsewhere) */
+            /** @description Version/source conflict, another decision is in progress, or an APPLYING decision cannot be cancelled/rejected */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12812,6 +12829,46 @@ export interface operations {
                 };
             };
             /** @description Forbidden (not an HRIS module admin) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisTimPersetujuanUbahShiftId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not the current head in scope or frozen approver) */
             403: {
                 headers: {
                     [name: string]: unknown;

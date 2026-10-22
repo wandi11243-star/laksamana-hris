@@ -25,7 +25,9 @@ const SUMBER_LABEL: Record<string, string> = {
 
 function selTeks(s: RosterEventItem['sel_lama']): string {
   if (!s) return 'Kosong';
-  const jam = `${s.mulai !== '' ? s.mulai : s.m}–${s.selesai !== '' ? s.selesai : s.s}`;
+  const mulai = s.mulai || s.m || '';
+  const selesai = s.selesai || s.s || '';
+  const jam = `${mulai}–${selesai}`;
   return `${s.nama || s.kode} (${s.kode})${jam !== '–' ? ` · ${jam}` : ''}`;
 }
 
@@ -91,7 +93,7 @@ export function RiwayatRoster() {
         </Label>
         <Label>
           Tgl kerja sampai
-          <Input type="date" value={tglSampai} onChange={(e) => setTglSampai((e as unknown as { target: HTMLInputElement }).target.value)} />
+          <Input type="date" value={tglSampai} onChange={(e) => atur(setTglSampai)(e.target.value)} />
         </Label>
         <Label>
           Diubah pada
@@ -155,6 +157,11 @@ export function RiwayatRoster() {
                 </div>
                 <p className="mt-2 text-xs text-steel">{selTeks(e.sel_lama)} → {selTeks(e.sel_baru)}</p>
                 <p className="mt-1 text-xs text-steel">{e.aktor} · {new Date(e.waktu).toLocaleString('id-ID')}</p>
+                <p className="mt-1 text-xs text-steel">
+                  {e.diputus_oleh ? `Diputus ${e.diputus_oleh} · ` : ''}
+                  {e.ref_pengajuan_id ? `Ref ${e.ref_pengajuan_id.slice(-6)} · ` : ''}
+                  {e.catatan ?? ''}
+                </p>
               </li>
             ))}
           </ul>
@@ -202,7 +209,7 @@ export function RiwayatRoster() {
         </>
       )}
 
-      <LembarPutusanUbah id={idPutus} tutup={() => setIdPutus(null)} segarkan={() => void daftar.refetch()} />
+      <LembarPutusanUbah id={idPutus} pemeriksa="kelola" tutup={() => setIdPutus(null)} segarkan={() => void daftar.refetch()} />
     </div>
   );
 }

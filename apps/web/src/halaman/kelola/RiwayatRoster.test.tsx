@@ -20,10 +20,10 @@ const halaman = {
     event: [{
       id: 'e1', waktu: 1760000000000, aktor: 'HR Uji', sumber: 'EDIT_MANUAL', user_id: 'u-9', nama: 'Kru Uji',
       divisi_kode: 'bar', divisi_nama: 'Bar', tanggal_kerja: '2026-10-26',
-      sel_lama: { kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', blok: [], libur: false, m: '08:00', s: '17:00', n: '' },
+      sel_lama: { kode: 'PAGI', nama: 'Pagi', blok: [], libur: false, m: '08:00', s: '17:00', n: '' },
       sel_baru: { kode: 'MALAM', nama: 'Malam', mulai: '20:00', selesai: '05:00', blok: [], libur: false, m: '', s: '', n: '' },
-      ref_pengajuan_id: null, diajukan_oleh: null, diajukan_at: null, diputus_oleh: null, diputus_at: null,
-      catatan: null, berubah: 1,
+      ref_pengajuan_id: 'ref-123456789', diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: 'Kepala Uji', diputus_at: 2,
+      catatan: 'Ubah jadwal operasional', berubah: 1,
     }],
     menunggu_hr: [{
       id: 'u1', user_id: 'u-9', nama: 'Kru Uji', divisi: { kode: 'bar', nama: 'Bar' },
@@ -67,6 +67,10 @@ describe('RiwayatRoster', () => {
     expect(screen.getAllByText(/kru uji/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/PAGI.*MALAM|MALAM/).length).toBeGreaterThan(0);
     expect(screen.getByText(/total 1 event/i)).toBeTruthy();
+    expect(screen.getAllByText(/Ubah jadwal operasional/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Kepala Uji/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/456789/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/undefined/)).toBeNull();
 
     fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[0] as HTMLElement);
     expect(await screen.findByRole('dialog', { name: /periksa ubah shift/i })).toBeTruthy();
@@ -85,6 +89,25 @@ describe('RiwayatRoster', () => {
     await waitFor(() => {
       const panggil = hal.mock.calls.map((c) => String(c[0]));
       expect(panggil.some((u) => u.includes('sumber=UBAH_SHIFT'))).toBe(true);
+    });
+  });
+
+  it('mengembalikan halaman pertama saat rentang tanggal berubah', async () => {
+    const hal = klien.halaman as Mock;
+    const ambil = klien.get as Mock;
+    hal.mockResolvedValue({ data: { event: [halaman.data.event[0]], menunggu_hr: [] }, meta: { total: 100, page: 1, per_page: 20 } });
+    ambil.mockResolvedValue([]);
+    tampil();
+    await screen.findAllByText(/kru uji/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /berikutnya/i }));
+    await waitFor(() => expect(hal.mock.calls.some((c) => String(c[0]).includes('page=2'))).toBe(true));
+
+    fireEvent.change(screen.getByLabelText(/tgl kerja sampai/i), { target: { value: '2026-10-31' } });
+    await waitFor(() => {
+      const url = String(hal.mock.calls.at(-1)?.[0]);
+      expect(url).toContain('page=1');
+      expect(url).toContain('tanggal_sampai=2026-10-31');
     });
   });
 });

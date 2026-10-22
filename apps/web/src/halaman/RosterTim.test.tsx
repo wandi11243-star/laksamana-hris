@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { RosterTim } from './RosterTim';
 import { klien } from '../lib/api';
 import { PenyediaAuth } from '../lib/auth';
-import { tanggalKini } from './jadwal';
+import { formatTanggal, geserHari, tanggalKini } from './jadwal';
 
 const HARI = tanggalKini();
 
@@ -31,12 +31,12 @@ const roster = {
         {
           user_id: 'u-1', nama: 'Kru Uji', jabatan: 'Cook', divisi: { kode: 'bar', nama: 'Bar' },
           milik_sendiri: true, status: 'Dijadwalkan',
-          shift: { kode: 'PAGI', nama: 'Pagi', warna: '#fff', mulai: '08:00', selesai: '17:00', lintas_hari: false, blok: [{ mulai: '08:00', selesai: '17:00' }], libur: false },
+          shift: { kode: 'PAGI', nama: 'Pagi', warna: '#2f9e91', mulai: '08:00', selesai: '17:00', lintas_hari: false, blok: [{ mulai: '08:00', selesai: '17:00' }], libur: false },
         },
         {
           user_id: 'u-2', nama: 'Kru Libur', jabatan: null, divisi: { kode: 'bar', nama: 'Bar' },
           milik_sendiri: false, status: 'Tidak masuk',
-          shift: { kode: 'OFF', nama: 'Off', warna: '#eee', mulai: '', selesai: '', lintas_hari: false, blok: [], libur: true },
+          shift: null,
         },
         {
           user_id: 'u-3', nama: 'Kru Kosong', jabatan: null, divisi: { kode: 'bar', nama: 'Bar' },
@@ -71,7 +71,7 @@ describe('RosterTim', () => {
     vi.restoreAllMocks();
   });
 
-  it('menampilkan tiga kategori dengan hitungan dan tanpa titik warna', async () => {
+  it('menampilkan shift berwarna lembut, label status dan kategori roster', async () => {
     const ambil = klien.get as Mock;
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/tim/divisi')) return Promise.resolve(divisi);
@@ -80,12 +80,17 @@ describe('RosterTim', () => {
     tampil();
 
     expect(await screen.findByRole('heading', { name: /roster tim/i })).toBeTruthy();
-    expect(await screen.findByText(/1 dijadwalkan/i)).toBeTruthy();
-    expect(screen.getByText(/Kru Uji/)).toBeTruthy();
+    expect(await screen.findByRole('group', { name: /1 dijadwalkan, 1 tidak masuk, 1 belum diatur/i })).toBeTruthy();
+    expect(screen.getAllByText(/Kru Uji/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('region', { name: /jadwalmu hari ini/i })).toBeTruthy();
+    expect(screen.getAllByText(/08:00–17:00/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Kru Libur/)).toBeTruthy();
     expect(screen.getByText(/Kru Kosong/)).toBeTruthy();
+    expect(screen.getAllByText('Pagi').length).toBeGreaterThan(0);
+    expect(screen.getByText('Tidak dijadwalkan bekerja')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /kru uji/i }).getAttribute('class')).toContain('bg-yellow-light');
     expect(screen.queryByText(/belum ada jadwal kerja yang terisi/i)).toBeNull();
-    // Jam tampil sebagai teks, bukan sekadar titik warna.
+    // The shift name and working hours remain readable alongside the color cue.
     expect(screen.getAllByText(/08:00–17:00/).length).toBeGreaterThan(0);
   });
 
@@ -97,6 +102,21 @@ describe('RosterTim', () => {
     });
     tampil();
     expect(await screen.findByText(/belum ada jadwal kerja yang terisi/i)).toBeTruthy();
+  });
+
+  it('memilih hari di minggu baru setelah navigasi minggu', async () => {
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/tim/divisi')) return Promise.resolve(divisi);
+      return Promise.resolve(roster);
+    });
+    tampil();
+    await screen.findByRole('heading', { name: /roster tim/i });
+    fireEvent.click(screen.getByRole('tab', { name: 'Minggu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Minggu depan' }));
+
+    const pilihan = screen.getByRole('button', { name: new RegExp(`${formatTanggal(geserHari(HARI, 7))}.*dipilih`) });
+    expect(pilihan.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('detail kru membuka lembar baca-saja dan error bisa dicoba lagi', async () => {
@@ -113,7 +133,7 @@ describe('RosterTim', () => {
     tampil();
     expect(await screen.findByText(/gagal memuat roster tim/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /coba lagi/i }));
-    expect(await screen.findByText(/Kru Uji/)).toBeTruthy();
+    expect((await screen.findAllByText(/Kru Uji/)).length).toBeGreaterThan(0);
 
     fireEvent.click((await screen.findAllByRole('button', { name: /kru uji/i }))[0] as HTMLElement);
     expect(await screen.findByRole('dialog', { name: /shift kru uji/i })).toBeTruthy();

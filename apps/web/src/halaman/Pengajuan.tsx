@@ -186,6 +186,11 @@ function kunciBaru(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
 }
 
+function jamPratinjau(mulai: string, selesai: string, lintasHari = mulai !== '' && selesai !== '' && selesai < mulai): string {
+  if (mulai === '' && selesai === '') return 'Jam tidak tersedia';
+  return `${mulai}–${selesai}${lintasHari ? ' +1 hari' : ''}`;
+}
+
 function FormUbahShift() {
   const [tanggal, setTanggal] = useState('');
   const [tujuan, setTujuan] = useState('');
@@ -263,10 +268,33 @@ function FormUbahShift() {
             <p role="note" className="rounded-lg bg-surface-yellow px-3 py-2 text-sm text-ink">
               Tanggal itu belum ada shift kerja untukmu. Ubah shift hanya untuk tanggal yang sudah dijadwalkan; hubungi kepala atau HR untuk penjadwalan.
             </p>
+          ) : defTujuan != null ? (
+            <section aria-label="Pratinjau perubahan shift" className="rounded-xl border border-hairline-soft bg-surface p-3">
+              <h3 className="text-sm font-semibold text-ink">Pratinjau perubahan</h3>
+              <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium text-steel">Saat ini</dt>
+                  <dd className="break-words font-medium text-ink">
+                    {saya?.shift?.nama} ({kodeAsal}) · {saya?.shift ? jamPratinjau(saya.shift.mulai, saya.shift.selesai, saya.shift.lintas_hari) : 'Jam tidak tersedia'}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium text-steel">Setelah disetujui</dt>
+                  <dd className="break-words font-medium text-ink">
+                    {defTujuan.nama} ({defTujuan.kode}) · {jamPratinjau(defTujuan.mulai, defTujuan.selesai)}
+                  </dd>
+                </div>
+              </dl>
+              {defTujuan.blok.length >= 2 && (
+                <p className="mt-2 text-xs text-steel">
+                  Blok kerja: {defTujuan.blok.map((b, i) => `Blok ${i + 1} ${b.mulai}–${b.selesai}`).join(' · ')}.
+                </p>
+              )}
+            </section>
           ) : (
             <p className="text-sm text-steel">
               Shift saat ini: <span className="font-medium text-ink">{saya?.shift?.nama} ({kodeAsal})</span>
-              {saya?.shift ? ` · ${saya.shift.mulai}–${saya.shift.selesai}` : ''}
+              {saya?.shift ? ` · ${jamPratinjau(saya.shift.mulai, saya.shift.selesai, saya.shift.lintas_hari)}` : ''}
             </p>
           )
         )}
@@ -281,11 +309,6 @@ function FormUbahShift() {
             ))}
           </NativeSelect>
         </Label>
-        {defTujuan != null && defTujuan.blok.length >= 2 && (
-          <p className="text-sm text-steel">
-            Shift blok: {defTujuan.blok.map((b) => `${b.mulai}–${b.selesai}`).join(', ')}. Dihitung satu orang.
-          </p>
-        )}
         <Label>
           Alasan
           <Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} />
@@ -307,6 +330,10 @@ function segarkanRiwayat() {
 type BarisRiwayat =
   | { macam: 'izin'; p: Pengajuan }
   | { macam: 'ubah'; p: UbahShiftDetail };
+
+function kodeSnapshot(shift: UbahShiftDetail['shift_lama'] | undefined): string {
+  return shift?.kode?.trim() || '—';
+}
 
 function Riwayat() {
   const daftar = useQueryAman(['pengajuan'], () => klien.get<Pengajuan[]>('/hris/requests'));
@@ -364,6 +391,7 @@ function Riwayat() {
           <NativeSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">Semua</option>
             <option value="MENUNGGU">Menunggu</option>
+            <option value="APPLYING">Sedang diterapkan</option>
             <option value="DISETUJUI">Disetujui</option>
             <option value="DITOLAK">Ditolak</option>
             <option value="DIBATALKAN">Dibatalkan</option>
@@ -405,8 +433,8 @@ function Riwayat() {
             ) : (
               <li key={b.p.id} className="py-3 first:pt-2 last:pb-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-ink">
-                    Ubah shift · {b.p.tanggal_kerja} · {b.p.shift_lama_kode} → {b.p.shift_baru_kode}
+                  <p className="break-words text-sm font-semibold text-ink">
+                    Ubah shift · {b.p.tanggal_kerja} · {kodeSnapshot(b.p.shift_lama)} → {kodeSnapshot(b.p.shift_baru)}
                   </p>
                   <LencanaStatus status={b.p.status} />
                 </div>

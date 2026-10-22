@@ -107,7 +107,7 @@ export function Persetujuan() {
         </>
       )}
 
-      <LembarPutusanUbah id={idUbah} tutup={() => setIdUbah(null)} segarkan={() => void daftar.refetch()} />
+      <LembarPutusanUbah id={idUbah} pemeriksa="tim" tutup={() => setIdUbah(null)} segarkan={() => void daftar.refetch()} />
       <LembarMinta id={idMinta} tutup={() => setIdMinta(null)} segarkan={() => void daftar.refetch()} />
     </div>
   );

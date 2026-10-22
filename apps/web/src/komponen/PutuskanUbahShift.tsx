@@ -20,10 +20,12 @@ function tanggal(ms: number | null): string {
 // approval page and the Kelola roster history fallback section.
 export function LembarPutusanUbah({
   id,
+  pemeriksa,
   tutup,
   segarkan,
 }: {
   id: string | null;
+  pemeriksa: 'tim' | 'kelola';
   tutup: () => void;
   segarkan: () => void;
 }) {
@@ -33,6 +35,17 @@ export function LembarPutusanUbah({
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+
+  const urlDetail = (targetId: string) => pemeriksa === 'tim'
+    ? `/hris/tim/persetujuan/ubah-shift/${targetId}`
+    : `/hris/kelola/ubah-shift/${targetId}`;
+  const urlPutuskan = (targetId: string) => pemeriksa === 'tim'
+    ? `/hris/tim/ubah-shift/${targetId}/putuskan`
+    : `/hris/kelola/ubah-shift/${targetId}/putuskan`;
+
+  async function muatDetail(targetId: string) {
+    setItem(await klien.get<UbahShiftDetail>(urlDetail(targetId)));
+  }
 
   useEffect(() => {
     if (id === null) {
@@ -45,9 +58,7 @@ export function LembarPutusanUbah({
     let batal = false;
     setMemuat(true);
     setGalatMuat('');
-    klien
-      .get<UbahShiftDetail>(`/hris/kelola/ubah-shift/${id}`)
-      .catch(() => klien.get<UbahShiftDetail>(`/hris/tim/ubah-shift/${id}`))
+    klien.get<UbahShiftDetail>(urlDetail(id))
       .then((p) => { if (!batal) setItem(p); })
       .catch((e: unknown) => {
         if (!batal) setGalatMuat(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal memuat detail.');
@@ -65,7 +76,7 @@ export function LembarPutusanUbah({
     setSibuk(true);
     setSalah('');
     try {
-      const hasil = await klien.post<UbahShiftDetail>(`/hris/tim/ubah-shift/${item.id}/putuskan`, {
+      const hasil = await klien.post<UbahShiftDetail>(urlPutuskan(item.id), {
         status: keputusan,
         ...(nota.trim() === '' ? {} : { catatan: nota.trim() }),
         berubah: item.berubah,
@@ -77,7 +88,7 @@ export function LembarPutusanUbah({
         setSalah('Sudah ada putusan lain. Detail dimuat ulang.');
         segarkan();
         try {
-          setItem(await klien.get<UbahShiftDetail>(`/hris/tim/ubah-shift/${item.id}`));
+          await muatDetail(item.id);
         } catch {
           tutup();
         }
@@ -86,7 +97,7 @@ export function LembarPutusanUbah({
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan keputusan.');
       if (e instanceof ApiError && (e.code === 'sel_berubah' || e.code === 'terap_gagal')) {
         try {
-          setItem(await klien.get<UbahShiftDetail>(`/hris/tim/ubah-shift/${item.id}`));
+          await muatDetail(item.id);
         } catch {
           // biarkan detail lama tampil bersama pesan
         }
@@ -100,6 +111,7 @@ export function LembarPutusanUbah({
   const lama = item?.shift_lama;
   const baru = item?.shift_baru;
   const kini = item?.terkini;
+  const sedangMenerapkan = item?.status === 'APPLYING';
 
   return (
     <LembarBawah sisi="kanan" terbuka={id !== null} tutup={tutup} judul="Periksa ubah shift">
@@ -117,8 +129,16 @@ export function LembarPutusanUbah({
               <p className="truncate text-base font-semibold text-ink">{item.nama}</p>
               <p className="text-xs text-steel">Diajukan {item.diajukan_oleh} · {item.tanggal_kerja}</p>
             </div>
-            <LencanaStatus status={item.status} />
+            {sedangMenerapkan
+              ? <span role="status" className="shrink-0 rounded-full border border-yellow-dark bg-yellow-light px-2.5 py-1 text-xs font-medium text-ink">Sedang diterapkan</span>
+              : <LencanaStatus status={item.status} />}
           </div>
+
+          {sedangMenerapkan && (
+            <p role="status" className="rounded-lg bg-yellow-light px-3 py-2 text-sm text-ink">
+              Persetujuan sedang diterapkan ke roster. Jangan membatalkan atau menolak pengajuan ini.
+            </p>
+          )}
 
           {item.konflik && (
             <p role="alert" className="rounded-lg bg-coral-light/40 px-3 py-2 text-sm font-medium text-coral-dark">
@@ -154,20 +174,20 @@ export function LembarPutusanUbah({
           {item.catatan && <p className="text-sm text-steel">Catatan: {item.catatan}</p>}
           {item.diputus_oleh && <p className="text-sm text-steel">Diputus {item.diputus_oleh} · {tanggal(item.diputus_at)}</p>}
 
-          {item.status === 'MENUNGGU' && (
+          {(item.status === 'MENUNGGU' || sedangMenerapkan) && (
             <>
-              <Label>
+              {!sedangMenerapkan && <Label>
                 Catatan untuk kru (wajib bila menolak)
                 <Textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
-              </Label>
+              </Label>}
               {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
               <div className="flex gap-2">
-                <Button onClick={() => void putuskan('DISETUJUI')} disabled={sibuk} className="flex-1">
-                  {sibuk ? 'Memproses…' : 'Setujui'}
+                <Button onClick={() => void putuskan('DISETUJUI')} disabled={sibuk} className="min-h-11 flex-1">
+                  {sibuk ? 'Memproses…' : sedangMenerapkan ? 'Lanjutkan penerapan' : 'Setujui'}
                 </Button>
-                <Button variant="outline" onClick={() => void putuskan('DITOLAK')} disabled={sibuk} className="flex-1">
+                {!sedangMenerapkan && <Button variant="outline" onClick={() => void putuskan('DITOLAK')} disabled={sibuk} className="min-h-11 flex-1">
                   Tolak
-                </Button>
+                </Button>}
               </div>
             </>
           )}

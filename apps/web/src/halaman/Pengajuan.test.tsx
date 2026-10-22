@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -105,6 +105,9 @@ describe('Pengajuan empat jenis', () => {
     expect(screen.getByText(/Pagi \(PAGI\)/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/shift tujuan/i), { target: { value: 'MALAM' } });
+    const pratinjau = screen.getByRole('region', { name: /pratinjau perubahan shift/i });
+    expect(pratinjau.textContent).toContain('Pagi (PAGI) · 08:00–17:00');
+    expect(pratinjau.textContent).toContain('Malam (MALAM) · 20:00–05:00 +1 hari');
     fireEvent.change(screen.getByLabelText(/^alasan/i), { target: { value: 'Acara keluarga' } });
     const tombol = screen.getByRole('button', { name: /kirim ubah shift/i });
     fireEvent.click(tombol);
@@ -123,9 +126,12 @@ describe('Pengajuan empat jenis', () => {
       if (String(url).startsWith('/hris/tim/ubah-shift')) {
         return Promise.resolve([{
           id: 'u1', user_id: 'u-1', nama: 'Kru Uji', tanggal_kerja: '2026-10-27',
-          shift_lama_kode: 'PAGI', shift_baru_kode: 'MALAM', status: 'DISETUJUI', alasan: 'x',
+          status: 'APPLYING', alasan: 'x',
           diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: 'Head', diputus_at: 2,
-          catatan: null, berubah: 2, shift_lama: null, shift_baru: null, terkini: null, konflik: false,
+          catatan: null, berubah: 2,
+          shift_lama: { kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', blok: [], libur: false, m: '', s: '', n: '' },
+          shift_baru: { kode: 'MALAM', nama: 'Malam', mulai: '20:00', selesai: '05:00', blok: [], libur: false, m: '', s: '', n: '' },
+          terkini: null, konflik: false,
         }]);
       }
       if (String(url).startsWith('/hris/kelola/shift')) return Promise.resolve([]);
@@ -136,11 +142,18 @@ describe('Pengajuan empat jenis', () => {
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Jenis' }), { target: { value: 'UBAH_SHIFT' } });
     expect(await screen.findByText(/PAGI → MALAM/)).toBeTruthy();
+    expect(screen.getAllByText('Sedang diterapkan').length).toBeGreaterThan(0);
+    const barisShift = screen.getByText(/PAGI → MALAM/).closest('li');
+    expect(barisShift).not.toBeNull();
+    expect(within(barisShift as HTMLElement).queryByRole('button', { name: 'Batalkan' })).toBeNull();
     expect(screen.queryByText(/sakit/i)).toBeNull();
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Jenis' }), { target: { value: '' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'MENUNGGU' } });
     expect(await screen.findByText(/sakit/i)).toBeTruthy();
     expect(screen.queryByText(/PAGI → MALAM/)).toBeNull();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'APPLYING' } });
+    expect(await screen.findByText(/PAGI → MALAM/)).toBeTruthy();
   });
 });

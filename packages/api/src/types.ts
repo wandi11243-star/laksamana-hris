@@ -932,7 +932,7 @@ export interface DivisiTim {
   jenis: string;
 }
 
-export type StatusUbahShift = 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+export type StatusUbahShift = 'MENUNGGU' | 'APPLYING' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
 
 export interface SelPotret {
   kode: string;
@@ -962,7 +962,7 @@ export interface UbahShiftRingkas {
   berubah: number;
 }
 
-export interface UbahShiftDetail extends UbahShiftRingkas {
+export interface UbahShiftDetail extends Omit<UbahShiftRingkas, 'divisi' | 'shift_lama_kode' | 'shift_baru_kode'> {
   shift_lama: SelPotret | null;
   shift_baru: SelPotret | null;
   terkini: SelPotret | null;
