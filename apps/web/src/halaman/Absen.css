@@ -1,0 +1,30 @@
+.absen-layar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.absen-foto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.absen-pratinjau {
+  position: relative;
+  flex: 1;
+  min-height: 16rem;
+  background: #000;
+}
+
+/* Actions take their own space instead of covering the live preview. */
+.absen-tindakan {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--color-hairline-soft);
+  background: var(--color-canvas);
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+}

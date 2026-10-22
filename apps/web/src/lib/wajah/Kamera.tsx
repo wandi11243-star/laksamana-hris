@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/komponen/ui/button';
+import { cn } from '@/lib/utils';
 import { pikselDariKanvas, type RgbImage } from './wajah';
 
 export interface HasilFoto {
@@ -24,12 +25,16 @@ export function Kamera({
   videoRef,
   onSiap,
   onGagal,
+  className,
+  kelasVideo,
 }: {
   aktif?: boolean;
   cermin?: boolean;
   videoRef?: RefObject<HTMLVideoElement | null>;
   onSiap?: (siap: boolean) => void;
   onGagal?: (pesan: string) => void;
+  className?: string;
+  kelasVideo?: string;
 }) {
   const dalamRef = useRef<HTMLVideoElement | null>(null);
   const video = (el: HTMLVideoElement | null) => {
@@ -91,7 +96,7 @@ export function Kamera({
   }, [aktif, onSiap, onGagal, ulang]);
 
   return (
-    <div className="overflow-hidden rounded bg-black">
+    <div className={cn('overflow-hidden rounded bg-black', className)}>
       {salah !== '' ? (
         <div className="flex flex-col gap-2 p-4">
           <p role="alert" className="text-sm text-white">{salah}</p>
@@ -114,7 +119,7 @@ export function Kamera({
           muted
           autoPlay
           aria-label="Pratinjau kamera depan"
-          className={`aspect-[3/4] w-full object-cover ${cermin && siap ? '[transform:scaleX(-1)]' : ''}`}
+          className={cn('aspect-[3/4] w-full object-cover', cermin && siap && '[transform:scaleX(-1)]', kelasVideo)}
         />
       )}
     </div>

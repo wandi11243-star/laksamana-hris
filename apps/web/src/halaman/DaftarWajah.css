@@ -1,0 +1,54 @@
+.panduan-pose {
+  --arah-pose: 0;
+}
+
+/* Preview is mirrored: the crew member's left is also screen-left. */
+.panduan-pose[data-pose='kiri'] {
+  --arah-pose: -1;
+}
+
+.panduan-pose[data-pose='kanan'] {
+  --arah-pose: 1;
+}
+
+.panduan-kepala {
+  transform-origin: 40px 30px;
+  transform: perspective(120px) rotateY(calc(var(--arah-pose) * 28deg));
+}
+
+.panduan-muka {
+  transform: translateX(calc(var(--arah-pose) * 6px));
+}
+
+@keyframes panduan-toleh {
+  0%, 15% { transform: perspective(120px) rotateY(0); }
+  65%, 100% { transform: perspective(120px) rotateY(calc(var(--arah-pose) * 28deg)); }
+}
+
+@keyframes panduan-arah-muka {
+  0%, 15% { transform: translateX(0); }
+  65%, 100% { transform: translateX(calc(var(--arah-pose) * 6px)); }
+}
+
+@keyframes panduan-panah {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(calc(var(--arah-pose) * 4px)); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panduan-pose:not([data-pose='lurus']) .panduan-kepala {
+    animation: panduan-toleh 2.2s ease-in-out 2;
+  }
+
+  .panduan-pose:not([data-pose='lurus']) .panduan-muka {
+    animation: panduan-arah-muka 2.2s ease-in-out 2;
+  }
+
+  .panduan-panah {
+    animation: panduan-panah 1.1s ease-in-out 4;
+  }
+}
+
+.panduan-pose[data-sibuk='true'] :is(.panduan-kepala, .panduan-muka, .panduan-panah) {
+  animation-play-state: paused;
+}

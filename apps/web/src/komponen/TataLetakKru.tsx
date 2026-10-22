@@ -9,10 +9,6 @@ import { usePasang } from '../lib/pasang';
 import { perambanAplikasi } from '../lib/peramban';
 import { useVersiBaru } from '../lib/versi';
 
-// Crew shell: white top bar with the yellow wordmark (Top Navigation) and a
-// five-tab bottom nav. Kelola entry appears for accounts with HR or approval
-// scope (full gating stays server-side).
-
 // Time-based greeting mirrors the crew's previous attendance app, so the
 // home screen feels familiar on day one.
 function sapaan(): string {
@@ -21,17 +17,6 @@ function sapaan(): string {
   if (jam < 15) return 'Selamat siang';
   if (jam < 19) return 'Selamat sore';
   return 'Selamat malam';
-}
-
-// Initial-based avatar: an honest placeholder per R-23, never a fake photo.
-function inisial(nama: string): string {
-  const huruf = nama
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((kata) => kata[0] ?? '')
-    .join('');
-  return huruf === '' ? '?' : huruf.toUpperCase();
 }
 
 // Five tabs, each pointing at a real crew route (R-24): Beranda, Absen,
@@ -45,13 +30,15 @@ const TAB = [
 ];
 
 export function TataLetakKru() {
-  const { sesi, keluar } = useAuth();
+  const { sesi } = useAuth();
   const { standalone, bisaPasang, pasang } = usePasang();
   const { ada, muat } = useVersiBaru();
   const masalahFitur = useMemo(() => pesanFitur(cekFitur()), []);
   const dalamAplikasi = useMemo(() => perambanAplikasi(), []);
   const navigasi = useNavigate();
   const lokasi = useLocation();
+  const beranda = lokasi.pathname === '/';
+  const fokusAbsen = lokasi.pathname === '/absen';
   // Active tab by path: the sliding pill follows this index, and the
   // transition direction comes from index order (right = from the right).
   const indeksAktif = TAB.findIndex((t) =>
@@ -62,8 +49,11 @@ export function TataLetakKru() {
   const navRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const nav = navRef.current;
-    if (!nav) return;
     const akar = document.documentElement;
+    if (!nav) {
+      akar.style.setProperty('--tinggi-nav', '0px');
+      return () => akar.style.removeProperty('--tinggi-nav');
+    }
     const pasangTinggi = () => akar.style.setProperty('--tinggi-nav', `${nav.getBoundingClientRect().height}px`);
     pasangTinggi();
     const amati = typeof ResizeObserver === 'function' ? new ResizeObserver(pasangTinggi) : null;
@@ -72,22 +62,19 @@ export function TataLetakKru() {
       amati?.disconnect();
       akar.style.removeProperty('--tinggi-nav');
     };
-  }, []);
+  }, [fokusAbsen]);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-canvas">
-      <header className="kop-statis flex items-center gap-3 border-b border-hairline bg-canvas px-4 py-3">
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-yellow text-sm font-semibold text-primary">
-          {inisial(sesi?.nama ?? '')}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs text-steel">{sapaan()},</p>
-          <p className="truncate text-sm font-medium text-ink">{sesi?.nama ?? 'Kru'}</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void keluar()}>
-          Keluar
-        </Button>
-      </header>
+    <div className={`mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-canvas${fokusAbsen ? ' h-dvh' : ''}`}>
+      {beranda && (
+        <header className="kop-statis flex items-center gap-3 px-4 pb-2 pt-4">
+          <img src="/ikon-192.png" alt="Laksamana Muda" width={36} height={36} className="size-9 rounded-lg" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-steel">{sapaan()},</p>
+            <p className="break-words text-base font-medium text-ink">{sesi?.nama ?? 'Kru'}</p>
+          </div>
+        </header>
+      )}
 
       {dalamAplikasi && (
         <div role="alert" className="banner-masuk border-b border-hairline bg-canvas px-4 py-3 text-sm">
@@ -125,11 +112,11 @@ export function TataLetakKru() {
         </div>
       )}
 
-      <main className="flex-1 bg-surface px-4 pb-24 pt-4">
+      <main className={fokusAbsen ? 'flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas' : 'flex-1 bg-surface px-4 pb-24 pt-4'}>
         <Outlet />
       </main>
 
-      <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
+      {!fokusAbsen && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
         <div className="tab-bar mx-auto grid max-w-xl grid-cols-5 px-2 py-2">
           <span
             aria-hidden
@@ -161,7 +148,7 @@ export function TataLetakKru() {
             </NavLink>
           ))}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }

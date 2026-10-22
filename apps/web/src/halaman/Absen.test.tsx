@@ -10,6 +10,7 @@ import { PenyediaAuth } from '../lib/auth';
 // stop the stream (capture runs after submit, on step 2).
 const { aktifTerekam } = vi.hoisted(() => ({ aktifTerekam: [] as boolean[] }));
 const { gpsCalls } = vi.hoisted(() => ({ gpsCalls: [] as string[] }));
+const { fotoTerekam } = vi.hoisted(() => ({ fotoTerekam: [] as boolean[] }));
 const { sidikAntre } = vi.hoisted(() => ({ sidikAntre: [] as Array<Record<string, unknown> | Error> }));
 
 vi.mock('../lib/wajah/Kamera', () => ({
@@ -21,10 +22,13 @@ vi.mock('../lib/wajah/Kamera', () => ({
     });
     return <div data-testid="kamera" />;
   },
-  jepret: async () => ({
-    blob: new Blob(['foto'], { type: 'image/jpeg' }),
-    piksel: { width: 4, height: 4, rgb: new Float32Array(48).fill(128) },
-  }),
+  jepret: async () => {
+    fotoTerekam.push(true);
+    return {
+      blob: new Blob(['foto'], { type: 'image/jpeg' }),
+      piksel: { width: 4, height: 4, rgb: new Float32Array(48).fill(128) },
+    };
+  },
 }));
 
 vi.mock('../komponen/Peta', () => ({
@@ -83,6 +87,7 @@ const todayDasar = {
 };
 
 interface MockOpsi {
+  gps?: { akurasi?: number; gagal?: boolean };
   today?: Record<string, unknown>;
   cek?: Record<string, unknown> | { status: number; code: string };
   punches?: Array<Record<string, unknown> | { status: number; code: string }>;
@@ -98,6 +103,7 @@ function galat(code: string, status: number): Response {
 
 function pasangMock(opsi: MockOpsi = {}) {
   gpsCalls.length = 0;
+  fotoTerekam.length = 0;
   const today = { ...todayDasar, ...(opsi.today ?? {}) };
   const cek = opsi.cek ?? { terdaftar: true, cocok: true };
   const antrePunches = [...(opsi.punches ?? [punchValid])];
@@ -108,9 +114,10 @@ function pasangMock(opsi: MockOpsi = {}) {
         gpsCalls.push('sekali');
         ok({ coords: { latitude: -6.2, longitude: 106.8, accuracy: 10 } });
       },
-      watchPosition: (ok: (p: unknown) => void) => {
+      watchPosition: (ok: (p: unknown) => void, gagal: (e: unknown) => void) => {
         gpsCalls.push('pantau');
-        ok({ coords: { latitude: -6.2, longitude: 106.8, accuracy: 10 } });
+        if (opsi.gps?.gagal) gagal({ code: 1, PERMISSION_DENIED: 1 });
+        else ok({ coords: { latitude: -6.2, longitude: 106.8, accuracy: opsi.gps?.akurasi ?? 10 } });
         return 1;
       },
       clearWatch: () => {},
@@ -150,18 +157,25 @@ function tampil(entri: string[] = ['/absen']) {
   );
 }
 
-// Step 1 fixes GPS; manual Lanjutkan unlocks once the fix lands, but a strict
-// inside-radius fix auto-advances to the photo step, so tolerate both.
 async function keLangkahWajah() {
-  const kamera = await Promise.race([
-    screen.findByTestId('kamera'),
-    screen.findByRole('button', { name: /lanjutkan/i }).then(async (lanjut) => {
-      await waitFor(() => expect(lanjut).toBeEnabled());
-      fireEvent.click(lanjut);
-      return screen.findByTestId('kamera');
-    }),
-  ]);
-  expect(kamera).toBeTruthy();
+  await waitFor(() => {
+    if (screen.queryByTestId('kamera')) return;
+    expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeEnabled();
+  });
+  if (!screen.queryByTestId('kamera')) fireEvent.click(screen.getByRole('button', { name: /lanjutkan/i }));
+  expect(await screen.findByTestId('kamera')).toBeTruthy();
+}
+
+async function simpanCatatan(teks: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: /alasan/i }), { target: { value: teks } });
+  fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: /catatan absen/i })).toBeNull());
+}
+
+async function isiCatatan(teks: string) {
+  fireEvent.click(screen.getByRole('button', { name: /tambah catatan|isi catatan wajib|ubah catatan/i }));
+  await screen.findByRole('dialog', { name: /catatan absen/i });
+  await simpanCatatan(teks);
 }
 
 function panggilPunches() {
@@ -183,7 +197,7 @@ describe('Absen', () => {
     expect(await screen.findByTestId('peta')).toBeTruthy();
     expect(await screen.findByText(/lokasi ditemukan/i)).toBeTruthy();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     const panggil = panggilPunches();
     expect(panggil).toHaveLength(1);
@@ -199,7 +213,7 @@ describe('Absen', () => {
     tampil();
     await keLangkahWajah();
     expect(screen.queryByRole('link', { name: /buka siapkan aplikasi/i })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
   });
 
@@ -209,15 +223,16 @@ describe('Absen', () => {
     sidikAntre.push(new GalatSidik('layanan_mati', 'layanan_mati', 'mati'));
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(
       await screen.findByText('Pengenal wajah sedang tidak bisa dihubungi. Absen tetap bisa diajukan dengan alasan.'),
     ).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
-    fireEvent.click(await screen.findByRole('button', { name: /kirim ulang/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /isi catatan dahulu/i }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
     expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
-    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'lampu mati' } });
+    await simpanCatatan('lampu mati');
     fireEvent.click(screen.getByRole('button', { name: /kirim ulang/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     const panggil = panggilPunches();
@@ -234,7 +249,7 @@ describe('Absen', () => {
     pasangMock();
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     // One watch for step 1; sending reuses the fix, never re-reads GPS.
     expect(gpsCalls).toEqual(['pantau']);
@@ -247,7 +262,7 @@ describe('Absen', () => {
     tampil();
     await keLangkahWajah();
     tiruan.mockReturnValue(nyata + 61_000);
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText(/kedaluwarsa/i)).toBeTruthy();
     expect(await screen.findByText((_, el) => el?.textContent === 'Langkah 1 dari 2')).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
@@ -259,15 +274,16 @@ describe('Absen', () => {
     pasangMock({ cek: { terdaftar: true, cocok: false } });
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText(/wajah tidak cocok/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     fireEvent.click(await screen.findByRole('button', { name: /ajukan ke atasan/i }));
+    expect(await screen.findByRole('dialog', { name: /catatan absen/i })).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    await simpanCatatan('lampu redup');
+    fireEvent.click(screen.getByRole('button', { name: /ajukan ke atasan/i }));
     expect(await screen.findByRole('dialog', { name: /ajukan ke atasan/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
-    expect((await screen.findAllByText(/wajib memakai catatan/i)).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'lampu redup' } });
     fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     const panggil = panggilPunches();
@@ -279,7 +295,7 @@ describe('Absen', () => {
     pasangMock({ cek: { status: 404, code: 'not_found' } });
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     expect(panggilPunches()).toHaveLength(1);
   });
@@ -288,11 +304,10 @@ describe('Absen', () => {
     pasangMock({ punches: [{ status: 422, code: 'validation_failed' }, punchValid] });
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
-    const ulang = await screen.findByRole('button', { name: /kirim ulang/i });
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText(/butuh catatan/i)).toBeTruthy();
-    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'dinas luar kota' } });
-    fireEvent.click(ulang);
+    await isiCatatan('dinas luar kota');
+    fireEvent.click(screen.getByRole('button', { name: /kirim ulang/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     const panggil = panggilPunches();
     expect(panggil).toHaveLength(2);
@@ -316,7 +331,7 @@ describe('Absen', () => {
     });
     tampil(['/absen?arah=pulang']);
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByRole('dialog', { name: /pulang lebih awal/i })).toBeTruthy();
     expect(await screen.findByText(/boleh pulang 17:00/i)).toBeTruthy();
     expect(await screen.findByText(/belum 9 jam/i)).toBeTruthy();
@@ -334,25 +349,118 @@ describe('Absen', () => {
     });
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /isi catatan dahulu/i }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
     expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
-    fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'dinas luar' } });
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    await simpanCatatan('dinas luar');
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
   });
 
-  it('di dalam area tampil hijau dan lanjutkan aktif', async () => {
+  it('di dalam area langsung ke kamera tanpa tombol lanjut', async () => {
     pasangMock({
       today: {
         lokasi: [{ id: 'l1', nama: 'Outlet', lat: -6.2, lng: 106.8, radius: 120, aktif: true }],
       },
     });
     tampil();
-    expect(await screen.findByText(/di dalam area/i)).toBeTruthy();
-    expect(await screen.findByTestId('peta')).toBeTruthy();
-    await keLangkahWajah();
+    expect(await screen.findByTestId('kamera')).toBeTruthy();
+    expect(screen.getByText(/lokasi sesuai/i)).toBeTruthy();
+    expect(screen.queryByTestId('peta')).toBeNull();
     expect(screen.getByTestId('kamera')).toBeTruthy();
+  });
+
+  it.each([
+    { nama: 'tanpa jadwal', today: { shift: null }, entri: '/absen' },
+    { nama: 'pulang tanpa masuk', today: {}, entri: '/absen?arah=pulang' },
+  ])('lokasi valid langsung ke kamera saat $nama, catatan tetap wajib sebelum foto', async ({ today, entri }) => {
+    pasangMock({ today: { ...today, lokasi: [{ id: 'l1', nama: 'Outlet', lat: -6.2, lng: 106.8, radius: 120, aktif: true }] } });
+    tampil([entri]);
+    expect(await screen.findByTestId('kamera')).toBeTruthy();
+    expect(screen.getAllByTestId('kamera')).toHaveLength(1);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(panggilPunches()).toHaveLength(0);
+    expect(fotoTerekam).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /isi catatan dahulu/i }));
+    expect(await screen.findByRole('dialog', { name: /catatan absen/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
+    expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
+    expect(fotoTerekam).toHaveLength(0);
+    await simpanCatatan('Absen sebelumnya terlewat.');
+    expect(screen.getByTestId('kamera')).toBeTruthy();
+    expect(fotoTerekam).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    expect(fotoTerekam).toHaveLength(1);
+    expect(JSON.parse(String(panggilPunches()[0]?.[1]?.body))).toMatchObject({ alasan: 'Absen sebelumnya terlewat.' });
+  });
+
+  it('kembali manual tidak dipantulkan ke kamera; catatan tersimpan', async () => {
+    pasangMock({ today: { lokasi: [{ id: 'l1', nama: 'Outlet', lat: -6.2, lng: 106.8, radius: 120, aktif: true }] } });
+    tampil();
+    await screen.findByTestId('kamera');
+    await isiCatatan('Catatan tersimpan');
+    fireEvent.click(screen.getByRole('button', { name: /kembali ke langkah lokasi/i }));
+    expect(await screen.findByTestId('peta')).toBeTruthy();
+    expect(screen.queryByTestId('kamera')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /lanjutkan/i }));
+    expect(await screen.findByTestId('kamera')).toBeTruthy();
+    expect(screen.getAllByTestId('kamera')).toHaveLength(1);
+    expect(screen.getByText('Catatan tersimpan')).toBeTruthy();
+    expect(gpsCalls).toEqual(['pantau']);
+  });
+
+  it('menutup editor tidak menyimpan perubahan atau mengirim foto', async () => {
+    pasangMock();
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /tambah catatan/i }));
+    fireEvent.change(await screen.findByRole('textbox', { name: /alasan/i }), { target: { value: 'Belum disimpan' } });
+    fireEvent.click(screen.getByRole('button', { name: /tutup catatan/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /catatan absen/i })).toBeNull());
+    expect(screen.queryByText('Belum disimpan')).toBeNull();
+    expect(screen.getByTestId('kamera')).toBeTruthy();
+    expect(fotoTerekam).toHaveLength(0);
+    expect(panggilPunches()).toHaveLength(0);
+  });
+
+  it('lokasi nonaktif tidak dipakai untuk auto-lanjut', async () => {
+    pasangMock({ today: { lokasi: [
+      { id: 'mati', nama: 'Nonaktif', lat: -6.2, lng: 106.8, radius: 120, aktif: false },
+      { id: 'aktif', nama: 'Aktif', lat: 10, lng: 10, radius: 120, aktif: true },
+    ] } });
+    tampil();
+    await screen.findByText(/lokasi ditemukan/i);
+    expect(screen.queryByTestId('kamera')).toBeNull();
+    expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeEnabled();
+  });
+
+  it.each(['akurasi buruk', 'offline'])('%s tetap di langkah lokasi untuk diperiksa kru', async (keadaan) => {
+    pasangMock({ gps: { akurasi: keadaan === 'akurasi buruk' ? 250 : 10 }, today: {
+      lokasi: [{ id: 'l1', nama: 'Outlet', lat: -6.2, lng: 106.8, radius: 120, aktif: true }],
+    } });
+    if (keadaan === 'offline') vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    if (keadaan === 'akurasi buruk') {
+      const lokasi = await import('../lib/lokasi');
+      vi.spyOn(lokasi, 'ambilPosisiTerbaik').mockResolvedValue({ lat: -6.2, lng: 106.8, akurasi: 250, diambilPada: Date.now() });
+    }
+    tampil();
+    await screen.findByText(/lokasi ditemukan/i);
+    expect(screen.queryByTestId('kamera')).toBeNull();
+    expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeEnabled();
+    expect(fotoTerekam).toHaveLength(0);
+    expect(panggilPunches()).toHaveLength(0);
+  });
+
+  it('izin GPS ditolak: ada retry dan jalan kembali, belum bisa membuka kamera', async () => {
+    pasangMock({ gps: { gagal: true } });
+    tampil();
+    expect(await screen.findByText(/izin lokasi ditolak/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /coba lagi/i })).toBeEnabled();
+    expect(screen.getByRole('link', { name: /kembali ke beranda/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeDisabled();
+    expect(screen.queryByTestId('kamera')).toBeNull();
   });
 
   it('lokasi 0,0 dilewati', async () => {
@@ -364,7 +472,7 @@ describe('Absen', () => {
     tampil();
     expect(await screen.findByText(/belum ada lokasi absen terdaftar/i)).toBeTruthy();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
   });
 
@@ -373,7 +481,9 @@ describe('Absen', () => {
     tampil();
     expect(await screen.findByText(/daftarkan wajah dulu/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /ke daftar wajah/i })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^kirim$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /foto & kirim absen/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /kembali ke beranda/i })).toBeTruthy();
+    expect(gpsCalls).toHaveLength(0);
   });
 
   it('kamera tetap hidup selama pengiriman', async () => {
@@ -381,7 +491,7 @@ describe('Absen', () => {
     pasangMock();
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     expect(aktifTerekam.length).toBeGreaterThan(0);
     expect(aktifTerekam.every((a) => a === true)).toBe(true);
@@ -393,7 +503,7 @@ describe('Absen', () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'Absen Pulang' }));
     expect(await screen.findByRole('heading', { name: /absen pulang/i })).toBeTruthy();
     await keLangkahWajah();
-    expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /isi catatan dahulu/i })).toBeTruthy();
   });
 
   it('hasil VALID: teks langsung di DOM dan bergetar pendek', async () => {
@@ -403,7 +513,7 @@ describe('Absen', () => {
       pasangMock();
       tampil();
       await keLangkahWajah();
-      fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+      fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
       const kartu = await screen.findByTestId('hasil-absen');
       expect(kartu.textContent).toMatch(/Absen tercatat/);
       expect(kartu.textContent).toMatch(/08:05 WIB/);
@@ -432,8 +542,8 @@ describe('Absen', () => {
       });
       tampil();
       await keLangkahWajah();
-      fireEvent.change(screen.getByPlaceholderText(/dinas luar/i), { target: { value: 'dinas luar' } });
-      fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+      await isiCatatan('dinas luar');
+      fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
       const kartu = await screen.findByTestId('hasil-absen');
       expect(kartu.textContent).toMatch(/Menunggu keputusan HR/);
       expect(kartu.className).toMatch(/hasil-tenang/);
@@ -446,7 +556,7 @@ describe('Absen', () => {
     pasangMock();
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByRole('heading', { name: 'Absen Masuk berhasil' })).toBeTruthy();
     expect(screen.getByTestId('hasil-absen').textContent).toMatch(/08:05 WIB/);
     expect(screen.getByRole('button', { name: 'Selesai' })).toBeTruthy();
@@ -456,12 +566,12 @@ describe('Absen', () => {
     pasangMock({ punches: [{ status: 500, code: 'server_error' }] });
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByRole('heading', { name: 'Absen Masuk gagal' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Kirim ulang' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Absen Masuk gagal' })).toBeNull());
-    expect(screen.getByRole('button', { name: /^kirim$/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /foto & kirim absen/i })).toBeTruthy();
   });
 
   it('shift biasa tidak menampilkan blok', async () => {
@@ -492,7 +602,7 @@ describe('Absen', () => {
     expect(await screen.findByText('Blok 1 selesai. Absen masuk untuk blok 2.')).toBeTruthy();
     expect(screen.queryByText('Semua blok shift hari ini sudah selesai.')).toBeNull();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /^kirim$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
     const panggil = panggilPunches();
     expect(panggil).toHaveLength(1);

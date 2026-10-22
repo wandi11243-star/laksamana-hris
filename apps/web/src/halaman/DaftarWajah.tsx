@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CheckCircle } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, CheckCircle } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
@@ -7,6 +7,7 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { ApiError } from '../lib/api';
 import { fotoSatuPose, kirimPendaftaran, POSE_DAFTAR, type FotoPose } from '../lib/daftar';
 import { Kamera } from '../lib/wajah/Kamera';
+import './DaftarWajah.css';
 
 // Three guided photos (W2): straight, slightly left, slightly right. Each
 // capture is embedded by the face service, which also reads its pose; a
@@ -92,13 +93,31 @@ export function DaftarWajah() {
       </ol>
       {!lengkap && (
         <>
-          <p
+          <div
             key={salahArah ? salah : pose.pose}
-            role="status"
-            className={`rounded-2xl bg-teal-light p-3 text-sm font-medium text-ink${salahArah ? ' goyang-arah' : ' memuat-pudar'}`}
+            className="panduan-pose flex items-center gap-4 rounded-2xl bg-yellow-light p-3 text-ink"
+            data-pose={pose.pose}
+            data-sibuk={sibuk}
           >
-            {pose.judul}: {pose.arahan}
-          </p>
+            <div aria-hidden="true" className="relative grid size-20 shrink-0 place-items-center">
+              <svg viewBox="0 0 80 80" className="size-20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <path d="M17 73c3-13 13-17 23-17s20 4 23 17" strokeOpacity=".5" />
+                <g className="panduan-kepala">
+                  <ellipse cx="40" cy="30" rx="18" ry="24" />
+                  <g className="panduan-muka">
+                    <path d="M32 26h1m14 0h1M40 28v10h3M34 44q6 4 12 0" />
+                  </g>
+                </g>
+              </svg>
+              {pose.pose === 'kiri' && <ArrowLeft size={22} weight="bold" className="panduan-panah absolute -left-1 top-7 rounded-full bg-brand-yellow p-0.5" />}
+              {pose.pose === 'kanan' && <ArrowRight size={22} weight="bold" className="panduan-panah absolute -right-1 top-7 rounded-full bg-brand-yellow p-0.5" />}
+            </div>
+            <div>
+              <p className="text-xs text-steel">{pose.judul}</p>
+              <p role="status" className={`mt-1 text-sm font-medium${salahArah ? ' text-coral-dark' : ''}`}>{pose.arahan}</p>
+              <p className="mt-1 text-xs text-steel">{pose.pose === 'lurus' ? 'Pastikan wajah terlihat jelas.' : 'Ikuti arah gerakan seperti bercermin.'}</p>
+            </div>
+          </div>
           <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
           {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
         </>

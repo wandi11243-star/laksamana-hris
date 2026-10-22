@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { CalendarBlank, Clock, Eye, EyeSlash, NoteBlank } from '@phosphor-icons/react';
+import { Navigate, useNavigate } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -13,10 +14,10 @@ export function Masuk() {
   const [pin, setPin] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [lihatPin, setLihatPin] = useState(false);
 
   if (sesi) {
-    nav('/', { replace: true });
-    return null;
+    return <Navigate to="/" replace />;
   }
 
   const kirim = async (e: React.FormEvent) => {
@@ -38,40 +39,93 @@ export function Masuk() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4">
-      <div className="flex items-center gap-3">
-        <span aria-hidden className="grid h-11 w-11 place-items-center rounded-lg bg-brand-yellow text-lg font-semibold text-primary">
-          LM
-        </span>
-        <div>
-          <h1 className="text-[22px] font-medium tracking-tight text-ink">Laksamana HRIS</h1>
-          <p className="text-sm text-steel">Masuk dengan nama dan PIN.</p>
+    <div className="flex min-h-dvh flex-col bg-yellow-light lg:grid lg:grid-cols-[44%_56%]">
+      <aside className="relative isolate overflow-hidden px-6 pb-20 pt-12 lg:flex lg:min-h-dvh lg:flex-col lg:px-12 lg:py-12 xl:px-16 xl:py-16">
+        <div aria-hidden className="pointer-events-none absolute -bottom-24 -right-20 -z-10 size-64 rounded-full bg-brand-yellow/20 lg:-bottom-32 lg:-left-24 lg:right-auto lg:size-96" />
+        <div className="flex items-center justify-center gap-3 lg:justify-start">
+          <img src="/ikon-192.png" alt="" width={48} height={48} className="size-12 shrink-0 rounded-xl" />
+          <p className="text-lg font-semibold tracking-tight text-ink">Laksamana HRIS</p>
         </div>
-      </div>
-      <form onSubmit={(e) => void kirim(e)} className="mt-6 flex flex-col gap-4">
-        <Label>
-          Nama
-          <Input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" />
-        </Label>
-        <Label>
-          PIN
-          <Input
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            type="password"
-            inputMode="numeric"
-            autoComplete="current-password"
-          />
-        </Label>
-        {salah !== '' && (
-          <p role="alert" className="text-sm font-medium text-coral-dark">
-            {salah}
+        <div className="hidden flex-1 flex-col justify-center gap-12 py-16 lg:flex">
+          <p className="text-[clamp(2.5rem,4.2vw,4.5rem)] font-semibold leading-[1.1] tracking-tight text-ink">
+            Absen.<br />
+            Lihat jadwal.<br />
+            Ajukan izin.
           </p>
-        )}
-        <Button type="submit" disabled={sibuk}>
-          {sibuk ? 'Masuk…' : 'Masuk'}
-        </Button>
-      </form>
+          <div aria-hidden className="flex items-end gap-6 text-ink">
+            <CalendarBlank size={64} weight="light" />
+            <Clock size={52} weight="light" className="mb-5" />
+            <NoteBlank size={56} weight="light" />
+          </div>
+        </div>
+      </aside>
+
+      <main className="relative -mt-6 flex min-w-0 flex-1 flex-col rounded-t-[28px] bg-canvas px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-12 lg:pt-8">
+        <div className="flex flex-1 justify-center lg:items-center">
+          <div className="w-full max-w-sm lg:py-12">
+            <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-ink sm:text-[30px]">
+              <span className="lg:hidden">Selamat datang kembali</span>
+              <span className="hidden lg:inline">Masuk ke akunmu</span>
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-slate sm:text-base">Masuk dengan nama pengguna dan PIN.</p>
+
+            <form onSubmit={(e) => void kirim(e)} aria-busy={sibuk} className="mt-8 flex flex-col gap-6">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="masuk-nama">Nama pengguna</Label>
+                <Input
+                  id="masuk-nama"
+                  name="login"
+                  value={login}
+                  onChange={(e) => setLogin(e.target.value)}
+                  placeholder="Masukkan nama akun"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="min-h-12 rounded-xl"
+                />
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="masuk-pin">PIN</Label>
+                <div className="relative">
+                  <Input
+                    id="masuk-pin"
+                    name="pin"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    type={lihatPin ? 'text' : 'password'}
+                    placeholder="Masukkan PIN"
+                    inputMode="numeric"
+                    autoComplete="current-password"
+                    className="min-h-12 rounded-xl pr-14"
+                  />
+                  <button
+                    type="button"
+                    aria-label={lihatPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+                    aria-controls="masuk-pin"
+                    aria-pressed={lihatPin}
+                    onClick={() => setLihatPin((v) => !v)}
+                    className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-slate hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    {lihatPin ? <EyeSlash size={22} aria-hidden /> : <Eye size={22} aria-hidden />}
+                  </button>
+                </div>
+              </div>
+
+              {salah !== '' && (
+                <p role="alert" className="rounded-xl border border-coral-dark/20 bg-coral-light/30 px-4 py-3 text-sm leading-relaxed text-coral-dark">
+                  {salah}
+                </p>
+              )}
+              <Button type="submit" variant="kuning" disabled={sibuk} className="min-h-12 w-full rounded-xl text-base font-semibold">
+                {sibuk ? 'Masuk…' : 'Masuk'}
+              </Button>
+            </form>
+            <p className="mt-5 text-center text-sm text-slate">Lupa PIN? Minta bantuan HR.</p>
+          </div>
+        </div>
+        <footer className="mt-12 text-center text-xs text-slate lg:mt-4">Laksamana Muda</footer>
+      </main>
     </div>
   );
 }

@@ -67,8 +67,14 @@ describe('DaftarWajah', () => {
     expect(ambil1.hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /ambil foto 1 dari 3/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /ambil foto 2 dari 3/i }));
-    fireEvent.click(await screen.findByRole('button', { name: /ambil foto 3 dari 3/i }));
+    const kedua = await screen.findByRole('button', { name: /ambil foto 2 dari 3/i });
+    expect(screen.getByRole('status').textContent).toBe('Toleh sedikit ke kiri.');
+    expect(document.querySelector('.panduan-pose')?.getAttribute('data-pose')).toBe('kiri');
+    fireEvent.click(kedua);
+    const ketiga = await screen.findByRole('button', { name: /ambil foto 3 dari 3/i });
+    expect(screen.getByRole('status').textContent).toBe('Toleh sedikit ke kanan.');
+    expect(document.querySelector('.panduan-pose')?.getAttribute('data-pose')).toBe('kanan');
+    fireEvent.click(ketiga);
     fireEvent.click(await screen.findByRole('button', { name: /daftarkan wajah/i }));
     expect(await screen.findByText('3 foto tersimpan dan langsung aktif.')).toBeTruthy();
     const panggil = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
