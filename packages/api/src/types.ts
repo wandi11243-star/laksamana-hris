@@ -779,3 +779,104 @@ export interface JadwalSayaItem {
   blok: BlokShift[];
   libur: boolean;
 }
+
+// Profile change requests with HR approval (issue #344). Five requestable
+// contact fields; email/no_hp live on the Office User, the rest on the
+// Karyawan row. The official contact never changes at submit.
+export type StatusPerubahanProfil = 'MENUNGGU' | 'DIPROSES' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+
+export type FieldProfil = 'email' | 'no_hp' | 'alamat' | 'kontak_darurat_nama' | 'kontak_darurat_hp';
+
+export interface KontakProfil {
+  email: string;
+  no_hp: string;
+  alamat: string | null;
+  kontak_darurat_nama: string | null;
+  kontak_darurat_hp: string | null;
+}
+
+export interface BedaanProfil {
+  field: string;
+  lama: string | null;
+  baru: string | null;
+  terkini: string | null;
+  konflik: boolean;
+}
+
+export interface PengajuanProfilAktif {
+  id: string;
+  user_id: string;
+  nama: string;
+  divisi: string | null;
+  status: StatusPerubahanProfil;
+  field: string[];
+  diajukan_oleh: string;
+  diajukan_at: number;
+  diputus_oleh: string | null;
+  diputus_at: number | null;
+  berubah: number;
+}
+
+export interface ProfilResponse {
+  user_id: string;
+  nama: string;
+  aktif: boolean;
+  tim: string;
+  divisi: { id: string; kode: string; nama: string } | null;
+  jabatan: { id: string; nama: string } | null;
+  status_kerja: string | null;
+  kontak: KontakProfil;
+  editable_fields: string[];
+  revisi_profil: string;
+  pengajuan_aktif: PengajuanProfilAktif | null;
+}
+
+export interface PengajuanProfil {
+  id: string;
+  user_id: string;
+  nama: string;
+  status: StatusPerubahanProfil;
+  beda: BedaanProfil[];
+  field: string[];
+  diajukan_oleh: string;
+  diajukan_at: number;
+  diputus_oleh: string | null;
+  diputus_at: number | null;
+  catatan: string | null;
+  berubah: number;
+  apply_account_ok?: boolean;
+  apply_core_ok?: boolean;
+  apply_galat?: string | null;
+  apply_percobaan?: number;
+}
+
+/** POST /hris/me/profile-change-requests body. */
+export interface PengajuanProfilBody {
+  perubahan: Partial<Record<FieldProfil, string | null>>;
+  revisi_profil: string;
+  idempotency_key: string;
+}
+
+/** POST /hris/kelola/perubahan-profil/{id}/decision body. */
+export interface PutusanProfilBody {
+  status: 'DISETUJUI' | 'DITOLAK';
+  catatan?: string;
+  berubah: number;
+  idempotency_key?: string;
+}
+
+export interface MetaHalaman {
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+export interface DaftarPerubahanProfil {
+  data: PengajuanProfil[];
+  meta: MetaHalaman;
+}
+
+export interface AntreanPerubahanProfil {
+  data: PengajuanProfilAktif[];
+  meta: MetaHalaman;
+}

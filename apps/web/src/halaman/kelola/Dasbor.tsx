@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { type Pengajuan, type QueueItem, type TodayResponse } from '@laksamana/api';
+import { type Pengajuan, type PengajuanProfilAktif, type QueueItem, type TodayResponse } from '@laksamana/api';
 import { ArrowRight } from '@phosphor-icons/react';
 import { Card } from '@/komponen/ui/card';
 import { klien } from '../../lib/api';
@@ -88,9 +88,13 @@ export function DasborKelola() {
   // hidden while the scope is unknown or crew-only. Reuses the cached key.
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const bolehPeran = today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri';
+  const perubahan = useQueryAman(['kelola-perubahan-jumlah'], () =>
+    klien.get<PengajuanProfilAktif[]>('/hris/kelola/perubahan-profil?status=MENUNGGU'),
+  );
 
   const nAntrean = antrean.data?.length;
   const nPengajuan = pengajuan.data?.length;
+  const nPerubahan = perubahan.data?.length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -111,7 +115,7 @@ export function DasborKelola() {
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <KartuPrioritas
             ke="/kelola/antrean"
             judul="Antrean absen"
@@ -128,6 +132,16 @@ export function DasborKelola() {
             memuat={pengajuan.isPending}
             warna="coral"
           />
+          {perubahan.isError ? null : (
+            <KartuPrioritas
+              ke="/kelola/perubahan-profil"
+              judul="Perubahan profil"
+              deskripsi="Kontak kru yang menunggu persetujuan"
+              jumlah={nPerubahan ?? 0}
+              memuat={perubahan.isPending}
+              warna="kuning"
+            />
+          )}
         </div>
       )}
 

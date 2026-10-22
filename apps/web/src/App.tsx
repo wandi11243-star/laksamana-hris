@@ -26,6 +26,7 @@ import { Kpi } from './halaman/kelola/Kpi';
 import { Lokasi } from './halaman/kelola/Lokasi';
 import { OnboardingKelola } from './halaman/kelola/OnboardingKelola';
 import { Penilaian } from './halaman/kelola/Penilaian';
+import { PerubahanProfilKelola } from './halaman/kelola/PerubahanProfilKelola';
 import { Rekap } from './halaman/kelola/Rekap';
 import { Rekrutmen } from './halaman/kelola/Rekrutmen';
 import { Saldo } from './halaman/kelola/Saldo';
@@ -94,6 +95,7 @@ export function App() {
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<Karyawan />} />
                 <Route path="karyawan/:userId" element={<Karyawan />} />
+                <Route path="perubahan-profil" element={<PerubahanProfilKelola />} />
                 <Route path="struktur" element={<Struktur />} />
                 <Route path="divisi" element={<Divisi />} />
                 <Route path="jabatan" element={<Jabatan />} />
