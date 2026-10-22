@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { CaretDown, List, SquaresFour } from '@phosphor-icons/react';
 import type { TodayResponse } from '@laksamana/api';
 import { klien } from '../lib/api';
@@ -125,14 +125,14 @@ function DaftarHub({
 export function TataLetakKelola() {
   const { pathname } = useLocation();
   const [menuBuka, setMenuBuka] = useState(false);
-  // Same role source as the Beranda Kelola button: lingkup from me/today.
-  // HR ('semua') and Kepala Divisi ('divisi') see the master-data entries;
-  // crew ('sendiri') never does. The ['today'] key reuses Beranda's cache,
-  // so this adds no request in the normal flow. Fail-closed: while the
-  // scope is unknown the gated entries stay hidden.
+  // /kelola is reserved for HRIS module admins and superadmins. HR settings
+  // membership and division-head scope grant their own functions only.
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const bolehPeran = today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri';
   const tutupMenu = () => setMenuBuka(false);
+  if (today.isSuccess && today.data.bolehKelola !== true) return <Navigate to="/" replace />;
+  if (today.isError) return <Navigate to="/" replace />;
+  if (!today.isSuccess) return <p role="status" className="p-6 text-sm text-steel">Memeriksa akses…</p>;
   return (
     <div className="flex min-h-dvh w-full flex-col bg-canvas md:flex-row">
       {/* Phones: one Menu button opens the grouped nav as a right slideover

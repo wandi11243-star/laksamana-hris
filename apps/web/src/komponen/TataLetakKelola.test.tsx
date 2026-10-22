@@ -30,10 +30,10 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
 
-function pasangMock(lingkup: string) {
+function pasangMock(bolehKelola: boolean) {
   global.fetch = vi.fn(async (url: string) => {
     if (String(url).endsWith('/hris/me/today')) {
-      return json({ lingkup, perhatian: [] });
+      return json({ lingkup: bolehKelola ? 'semua' : 'divisi', bolehKelola, perhatian: [] });
     }
     return new Response(JSON.stringify({ error: { code: 'unknown', message: 'unknown' } }), { status: 500 });
   }) as never;
@@ -46,6 +46,7 @@ function tampil() {
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
           <Routes>
+            <Route path="/" element={<p>Beranda kru.</p>} />
             <Route path="kelola" element={<TataLetakKelola />}>
               <Route index element={<p>Halaman Dasbor.</p>} />
               <Route path="karyawan" element={<SegeraHadir judul="Karyawan" />} />
@@ -78,8 +79,8 @@ describe('TataLetakKelola hub', () => {
     vi.restoreAllMocks();
   });
 
-  it('tampil untuk HR beserta keempat hub dan tautan master', async () => {
-    pasangMock('semua');
+  it('tampil untuk administrator beserta keempat hub dan tautan master', async () => {
+    pasangMock(true);
     tampil();
     const menu = await bukaMenu();
     for (const hub of HUB) {
@@ -93,7 +94,7 @@ describe('TataLetakKelola hub', () => {
   });
 
   it('judul hub sekali klik menuju pintu utama hub', async () => {
-    pasangMock('semua');
+    pasangMock(true);
     tampil();
     const menu = await bukaMenu();
     fireEvent.click(within(menu).getByRole('link', { name: /Organisasi & talenta/ }));
@@ -101,32 +102,21 @@ describe('TataLetakKelola hub', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu Kelola' })).toBeNull());
   });
 
-  it('tampil untuk Kepala Divisi', async () => {
-    pasangMock('divisi');
+  it('mengalihkan Kepala Divisi ke Beranda kru', async () => {
+    pasangMock(false);
     tampil();
-    const menu = await bukaMenu();
-    lipat(menu, 'Organisasi & talenta');
-    expect(within(menu).getByRole('link', { name: /^Karyawan$/ })).toBeTruthy();
+    expect(await screen.findByText('Beranda kru.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
   });
 
   it('tersembunyi untuk kru biasa, menu harian tetap ada', async () => {
-    pasangMock('sendiri');
+    pasangMock(false);
     tampil();
-    const menu = await bukaMenu();
-    for (const hub of HUB) {
-      expect(within(menu).getByText(hub)).toBeTruthy();
-    }
-    lipat(menu, 'Organisasi & talenta');
-    lipat(menu, 'Jadwal & kinerja');
-    for (const [label] of tautanMaster) {
-      expect(within(menu).queryByRole('link', { name: new RegExp(`^${label}$`) })).toBeNull();
-    }
-    lipat(menu, 'Operasional');
-    expect(within(menu).getByRole('link', { name: /^Antrean$/ })).toBeTruthy();
+    expect(await screen.findByText('Beranda kru.')).toBeTruthy();
   });
 
   it('tautan hub membuka halaman lalu menutup menu', async () => {
-    pasangMock('semua');
+    pasangMock(true);
     tampil();
     let menu = await bukaMenu();
     lipat(menu, 'Organisasi & talenta');

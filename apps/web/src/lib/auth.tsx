@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState } from 'react';
 import { keluar as apiKeluar, masuk as apiMasuk, type Sesi } from './api';
+import { queryClient } from './query';
 
 interface Auth {
   sesi: Sesi | null;
@@ -30,6 +31,7 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
     localStorage.setItem(NAMA_KEY, s.nama);
     localStorage.setItem(EMAIL_KEY, s.email ?? '');
     localStorage.setItem(NOHP_KEY, s.noHp ?? s.no_hp ?? '');
+    queryClient.clear();
     setSesi(s);
   }, []);
 
@@ -38,6 +40,7 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(NAMA_KEY);
     localStorage.removeItem(EMAIL_KEY);
     localStorage.removeItem(NOHP_KEY);
+    queryClient.clear();
     setSesi(null);
   }, []);
 

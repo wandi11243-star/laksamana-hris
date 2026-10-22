@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Jadwal } from './Jadwal';
+import { Jadwal } from './JadwalHalaman';
 import { PenyediaAuth } from '../lib/auth';
 import {
   awalMinggu,
