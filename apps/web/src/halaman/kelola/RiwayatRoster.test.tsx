@@ -1,0 +1,90 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { RiwayatRoster } from './RiwayatRoster';
+import { klien } from '../../lib/api';
+import { PenyediaAuth } from '../../lib/auth';
+
+vi.mock('../../lib/api', () => ({
+  ApiError: class extends Error {
+    code = '';
+    status = 0;
+  },
+  klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
+  sesiMati: () => false,
+}));
+
+const halaman = {
+  data: {
+    event: [{
+      id: 'e1', waktu: 1760000000000, aktor: 'HR Uji', sumber: 'EDIT_MANUAL', user_id: 'u-9', nama: 'Kru Uji',
+      divisi_kode: 'bar', divisi_nama: 'Bar', tanggal_kerja: '2026-10-26',
+      sel_lama: { kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', blok: [], libur: false, m: '08:00', s: '17:00', n: '' },
+      sel_baru: { kode: 'MALAM', nama: 'Malam', mulai: '20:00', selesai: '05:00', blok: [], libur: false, m: '', s: '', n: '' },
+      ref_pengajuan_id: null, diajukan_oleh: null, diajukan_at: null, diputus_oleh: null, diputus_at: null,
+      catatan: null, berubah: 1,
+    }],
+    menunggu_hr: [{
+      id: 'u1', user_id: 'u-9', nama: 'Kru Uji', divisi: { kode: 'bar', nama: 'Bar' },
+      tanggal_kerja: '2026-10-27', shift_lama_kode: 'PAGI', shift_baru_kode: 'MALAM', status: 'MENUNGGU',
+      diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null, berubah: 1,
+    }],
+  },
+  meta: { total: 1, page: 1, per_page: 20 },
+};
+
+function tampil() {
+  localStorage.setItem('hris_token', 't');
+  localStorage.setItem('hris_nama', 'HR Uji');
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <MemoryRouter initialEntries={['/kelola/roster']}>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <RiwayatRoster />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe('RiwayatRoster', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('menampilkan event before-after dan antrean pemutus HR', async () => {
+    const hal = klien.halaman as Mock;
+    const ambil = klien.get as Mock;
+    hal.mockResolvedValue(halaman);
+    ambil.mockResolvedValue([]);
+    tampil();
+
+    expect(await screen.findByText(/menunggu pemutus hr/i)).toBeTruthy();
+    expect(screen.getAllByText(/kru uji/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/PAGI.*MALAM|MALAM/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/total 1 event/i)).toBeTruthy();
+
+    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[0] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /periksa ubah shift/i })).toBeTruthy();
+  });
+
+  it('filter sumber menyaring lewat query', async () => {
+    const hal = klien.halaman as Mock;
+    const ambil = klien.get as Mock;
+    hal.mockResolvedValue({ data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 20 } });
+    ambil.mockResolvedValue([]);
+    tampil();
+    await screen.findByText(/belum ada perubahan/i);
+
+    fireEvent.click(screen.getByRole('button', { name: /semua sumber/i }));
+    fireEvent.click(await screen.findByRole('option', { name: /ubah shift/i }));
+    await waitFor(() => {
+      const panggil = hal.mock.calls.map((c) => String(c[0]));
+      expect(panggil.some((u) => u.includes('sumber=UBAH_SHIFT'))).toBe(true);
+    });
+  });
+});

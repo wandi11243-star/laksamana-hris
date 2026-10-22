@@ -13,9 +13,11 @@ import { Kalender } from './halaman/Kalender';
 import { Masuk } from './halaman/Masuk';
 import { Onboarding } from './halaman/Onboarding';
 import { Pengajuan } from './halaman/Pengajuan';
+import { Persetujuan } from './halaman/Persetujuan';
 import { Pengumuman } from './halaman/Pengumuman';
 import { Profil } from './halaman/Profil';
 import { Riwayat } from './halaman/Riwayat';
+import { RosterTim } from './halaman/RosterTim';
 import { Skor } from './halaman/Skor';
 import { TiketLayar } from './halaman/Tiket';
 import { Antrean } from './halaman/kelola/Antrean';
@@ -68,6 +70,8 @@ export function App() {
                 <Route path="jadwal" element={<Jadwal />} />
                 <Route path="kalender" element={<Kalender />} />
                 <Route path="pengajuan" element={<Pengajuan />} />
+                <Route path="roster" element={<RosterTim />} />
+                <Route path="persetujuan" element={<Persetujuan />} />
                 <Route path="skor" element={<Skor />} />
                 <Route path="tiket" element={<TiketLayar />} />
                 <Route path="profil" element={<Profil />} />

@@ -22,6 +22,7 @@ import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabHub } from '../../komponen/TabHub';
+import { RiwayatRoster } from './RiwayatRoster';
 import { TAB_JADWAL } from '../../komponen/hubKelola';
 import {
   bagiMinggu,
@@ -38,7 +39,7 @@ import {
 // per week so the page itself never scrolls sideways. Heads plan their own
 // Divisi (the server enforces it); crew is refused by the API.
 
-type Tab = 'grid' | 'rekap';
+type Tab = 'grid' | 'rekap' | 'riwayat';
 
 const HARI_NAMA = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
@@ -268,6 +269,7 @@ export function Roster() {
         <TabsList aria-label="Tampilan roster" className="gap-1">
           <TabsTrigger id="grid">Jadwal</TabsTrigger>
           <TabsTrigger id="rekap">Rekap</TabsTrigger>
+          <TabsTrigger id="riwayat">Riwayat</TabsTrigger>
         </TabsList>
       </div>
       <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
@@ -450,6 +452,10 @@ export function Roster() {
             )}
           </>
         )}
+      </TabsContent>
+
+      <TabsContent id="riwayat">
+        <RiwayatRoster />
       </TabsContent>
 
       <TabsContent id="rekap">

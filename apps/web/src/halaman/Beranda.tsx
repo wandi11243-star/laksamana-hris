@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
   CalendarDots,
+  ClipboardText,
   Clock,
   Fingerprint,
   ListBullets,
+  Table,
   User,
 } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type JadwalSayaItem, type PengumumanDetail, type PengumumanRingkas, type TodayResponse } from '@laksamana/api';
@@ -107,10 +109,12 @@ export function Beranda() {
   const menu = [
     { ke: '/absen', label: 'Absen', Ikon: Clock },
     { ke: '/jadwal', label: 'Jadwal', Ikon: CalendarDots },
+    { ke: '/roster', label: 'Roster tim', Ikon: Table },
     { ke: '/riwayat', label: 'Riwayat', Ikon: ListBullets },
     t.wajahTerdaftar
       ? { ke: '/profil', label: 'Akun Saya', Ikon: User }
       : { ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint },
+    ...(t.lingkup === 'divisi' ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
   ];
 
   return (

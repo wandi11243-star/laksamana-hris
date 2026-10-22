@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { CalendarDots, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { pesanError, type JadwalSayaItem } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -145,7 +146,12 @@ export function Jadwal() {
           <h1 className="text-[22px] font-medium tracking-tight text-ink">Jadwal Saya</h1>
           <p className="mt-0.5 text-sm text-steel">Hari ini {formatHari(kini)}</p>
         </div>
-        <CalendarDots size={28} weight="duotone" aria-hidden className="shrink-0 text-yellow-dark" />
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <CalendarDots size={28} weight="duotone" aria-hidden className="shrink-0 text-yellow-dark" />
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/roster">Roster tim</Link>
+          </Button>
+        </div>
       </div>
 
       <TabsList aria-label="Tampilan jadwal">
