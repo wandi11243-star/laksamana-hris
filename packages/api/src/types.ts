@@ -880,3 +880,135 @@ export interface AntreanPerubahanProfil {
   data: PengajuanProfilAktif[];
   meta: MetaHalaman;
 }
+
+// Team roster and shift changes (issue #346). Roster shows schedules,
+// never attendance; peer DTOs carry display minimum only.
+export interface ShiftTim {
+  kode: string;
+  nama: string;
+  warna: string;
+  mulai: string;
+  selesai: string;
+  lintas_hari: boolean;
+  blok: { mulai: string; selesai: string }[];
+  libur: boolean;
+}
+
+export interface KruTim {
+  user_id: string;
+  nama: string;
+  jabatan: string | null;
+  divisi: { kode: string; nama: string } | null;
+  milik_sendiri: boolean;
+  status: string;
+  shift: ShiftTim | null;
+}
+
+export interface HariTim {
+  tanggal: string;
+  kru: KruTim[];
+  jumlah: { dijadwalkan: number; tidak_masuk: number; belum_diatur: number };
+}
+
+export interface MasalahSel {
+  user_id: string;
+  nama: string;
+  tanggal: string;
+  kode: string;
+}
+
+export interface RosterTimResponse {
+  dari: string;
+  sampai: string;
+  divisi: string;
+  hari: HariTim[];
+  masalah: MasalahSel[];
+}
+
+export interface DivisiTim {
+  id: string;
+  kode: string;
+  nama: string;
+  jenis: string;
+}
+
+export type StatusUbahShift = 'MENUNGGU' | 'APPLYING' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+
+export interface SelPotret {
+  kode: string;
+  nama: string;
+  mulai: string;
+  selesai: string;
+  blok: { mulai: string; selesai: string }[];
+  libur: boolean;
+  m: string;
+  s: string;
+  n: string;
+}
+
+export interface UbahShiftRingkas {
+  id: string;
+  user_id: string;
+  nama: string;
+  divisi: { kode: string; nama: string } | null;
+  tanggal_kerja: string;
+  shift_lama_kode: string;
+  shift_baru_kode: string;
+  status: StatusUbahShift;
+  diajukan_oleh: string;
+  diajukan_at: number;
+  diputus_oleh: string | null;
+  diputus_at: number | null;
+  berubah: number;
+}
+
+export interface UbahShiftDetail extends Omit<UbahShiftRingkas, 'divisi' | 'shift_lama_kode' | 'shift_baru_kode'> {
+  shift_lama: SelPotret | null;
+  shift_baru: SelPotret | null;
+  terkini: SelPotret | null;
+  konflik: boolean;
+  alasan: string;
+  catatan: string | null;
+}
+
+/** POST /hris/tim/ubah-shift body. */
+export interface UbahShiftBody {
+  tanggal_kerja: string;
+  shift_baru: string;
+  alasan: string;
+  idempotency_key: string;
+}
+
+/** GET /hris/tim/persetujuan: what the caller may decide (heads only). */
+export interface PersetujuanResponse {
+  ubah_shift: UbahShiftRingkas[];
+  pengajuan: Pengajuan[];
+}
+
+export type SumberRoster = 'UBAH_SHIFT' | 'PENGAJUAN' | 'EDIT_MANUAL' | 'SISTEM';
+
+export interface RosterEventItem {
+  id: string;
+  waktu: number;
+  aktor: string;
+  sumber: SumberRoster;
+  user_id: string;
+  nama: string;
+  divisi_kode: string | null;
+  divisi_nama: string | null;
+  tanggal_kerja: string;
+  sel_lama: SelPotret | null;
+  sel_baru: SelPotret | null;
+  ref_pengajuan_id: string | null;
+  diajukan_oleh: string | null;
+  diajukan_at: number | null;
+  diputus_oleh: string | null;
+  diputus_at: number | null;
+  catatan: string | null;
+  berubah: number;
+}
+
+export interface RiwayatRosterResponse {
+  data: { event: RosterEventItem[]; menunggu_hr: UbahShiftRingkas[] };
+  meta: MetaHalaman;
+}

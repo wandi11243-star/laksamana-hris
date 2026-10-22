@@ -1,0 +1,124 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { Persetujuan } from './Persetujuan';
+import { ApiError, klien } from '../lib/api';
+import { PenyediaAuth } from '../lib/auth';
+
+vi.mock('../lib/api', () => ({
+  ApiError: class extends Error {
+    code = '';
+    status = 0;
+  },
+  klien: { get: vi.fn(), post: vi.fn() },
+  sesiMati: () => false,
+}));
+
+const antre = {
+  ubah_shift: [{
+    id: 'u1', user_id: 'u-9', nama: 'Kru Uji', divisi: { kode: 'bar', nama: 'Bar' },
+    tanggal_kerja: '2026-10-26', shift_lama_kode: 'PAGI', shift_baru_kode: 'MALAM', status: 'MENUNGGU',
+    diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null, berubah: 1,
+  }],
+  pengajuan: [{
+    id: 'p1', user_id: 'u-9', nama: 'Kru Uji', jenis: 'IZIN', tgl_mulai: '2026-10-26', tgl_selesai: '2026-10-26',
+    hari: 1, alasan: 'Sakit', ada_lampiran: false, lampiran_nama: null, lampiran_url: null, status: 'MENUNGGU',
+    head_oleh: '', head_nota: '', hrd_oleh: '', hrd_nota: '', berubah: 1,
+  }],
+};
+
+const detailUbah = {
+  id: 'u1', user_id: 'u-9', nama: 'Kru Uji', tanggal_kerja: '2026-10-26', status: 'MENUNGGU',
+  diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null, berubah: 1,
+  shift_lama: { kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', blok: [{ mulai: '08:00', selesai: '17:00' }], libur: false, m: '08:00', s: '17:00', n: '' },
+  shift_baru: { kode: 'MALAM', nama: 'Malam', mulai: '20:00', selesai: '05:00', blok: [{ mulai: '20:00', selesai: '05:00' }], libur: false, m: '', s: '', n: '' },
+  terkini: { kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', blok: [{ mulai: '08:00', selesai: '17:00' }], libur: false, m: '08:00', s: '17:00', n: '' },
+  konflik: false, alasan: 'Acara keluarga', catatan: null,
+};
+
+function tampil() {
+  localStorage.setItem('hris_token', 't');
+  localStorage.setItem('hris_nama', 'Kepala Uji');
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <MemoryRouter initialEntries={['/persetujuan']}>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <Persetujuan />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe('Persetujuan tim', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('menolak tanpa catatan ditahan di klien, setuju mengirim seluruh patch', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
+      if (String(url).startsWith('/hris/tim/persetujuan/ubah-shift/')) return Promise.resolve(detailUbah);
+      if (String(url).startsWith('/hris/kelola/ubah-shift/') || String(url).startsWith('/hris/tim/ubah-shift/')) {
+        return Promise.reject(new ApiError(403, { code: 'forbidden', message: 'Jalur detail tidak berwenang.' }));
+      }
+      return Promise.resolve(antre);
+    });
+    kirim.mockImplementation((url: string, body: { status: string }) =>
+      Promise.resolve({ ...detailUbah, status: body.status }));
+    tampil();
+
+    expect((await screen.findAllByText('Kru Uji')).length).toBeGreaterThan(0);
+    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[0] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /periksa ubah shift/i })).toBeTruthy();
+    expect(await screen.findByText(/acara keluarga/i)).toBeTruthy();
+    expect(ambil).toHaveBeenCalledWith('/hris/tim/persetujuan/ubah-shift/u1');
+    expect(ambil.mock.calls.some((c) => String(c[0]) === '/hris/tim/ubah-shift/u1')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: /^tolak$/i }));
+    expect(await screen.findByText(/wajib disertai catatan/i)).toBeTruthy();
+    expect(kirim).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('textbox', { name: /catatan/i }), { target: { value: 'Butuh orang pagi.' } });
+    fireEvent.click(screen.getByRole('button', { name: /^tolak$/i }));
+    await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DITOLAK', catatan: 'Butuh orang pagi.', berubah: 1 });
+  });
+
+  it('meneruskan langkah kepala untuk cuti lewat endpoint lama', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
+      return Promise.resolve(antre);
+    });
+    kirim.mockResolvedValue({});
+    tampil();
+
+    expect((await screen.findAllByText('Kru Uji')).length).toBeGreaterThan(0);
+    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[1] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /putuskan tahap kepala/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /teruskan/i }));
+    await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
+    expect(kirim.mock.calls[0]?.[0]).toBe('/hris/requests/p1/decision');
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI' });
+  });
+
+  it('kru biasa melihat penjelasan, bukan antrean', async () => {
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'sendiri' });
+      return Promise.resolve({ ubah_shift: [], pengajuan: [] });
+    });
+    tampil();
+    expect(await screen.findByText(/halaman ini untuk kepala divisi/i)).toBeTruthy();
+    expect(await screen.findByText(/tidak ada yang menunggu/i)).toBeTruthy();
+  });
+});

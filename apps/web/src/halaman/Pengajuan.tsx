@@ -1,28 +1,75 @@
-import { useState } from 'react';
-import { pesanError, type JenisPengajuan, type Pengajuan, type PengajuanBody } from '@laksamana/api';
+import { useMemo, useState } from 'react';
+import { ArrowsLeftRight, CalendarBlank, FirstAid, Suitcase } from '@phosphor-icons/react';
+import {
+  pesanError,
+  type JenisPengajuan,
+  type Pengajuan,
+  type PengajuanBody,
+  type RosterTimResponse,
+  type Shift,
+  type UbahShiftBody,
+  type UbahShiftDetail,
+} from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { Textarea } from '@/komponen/ui/textarea';
-import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
 import { ApiError, klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
+import { queryClient } from '../lib/query';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { StripSaldo, useSaldo } from '../komponen/StripSaldo';
 import { useRef } from 'react';
 
-const JENIS: JenisPengajuan[] = ['CUTI', 'PH', 'IZIN'];
+type JenisForm = JenisPengajuan | 'UBAH_SHIFT';
+
+const JENIS: { kunci: JenisForm; label: string; Ikon: typeof Suitcase }[] = [
+  { kunci: 'IZIN', label: 'Izin tidak masuk', Ikon: FirstAid },
+  { kunci: 'CUTI', label: 'Cuti', Ikon: Suitcase },
+  { kunci: 'PH', label: 'Libur pengganti', Ikon: CalendarBlank },
+  { kunci: 'UBAH_SHIFT', label: 'Ubah shift', Ikon: ArrowsLeftRight },
+];
 
 // IZIN proof is photographed with the live camera (no file picker anywhere
 // in the app): a sick note or letter is captured, JPEG 720px q0.7.
 export function Pengajuan() {
-  const daftar = useQueryAman(['pengajuan'], () => klien.get<Pengajuan[]>('/hris/requests'));
+  const [jenis, setJenis] = useState<JenisForm>('IZIN');
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengajuan</h1>
+
+      <section aria-label="Pilih jenis pengajuan">
+        <div role="group" aria-label="Jenis pengajuan" className="grid grid-cols-2 gap-2">
+          {JENIS.map(({ kunci, label, Ikon }) => (
+            <button
+              key={kunci}
+              type="button"
+              onClick={() => setJenis(kunci)}
+              aria-pressed={jenis === kunci}
+              className={`flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2 text-center ${
+                jenis === kunci ? 'border-primary bg-primary text-on-primary' : 'border-hairline-soft bg-canvas text-ink'
+              }`}
+            >
+              <Ikon size={22} weight="duotone" aria-hidden />
+              <span className="text-xs font-medium leading-tight">{label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {jenis === 'UBAH_SHIFT' ? <FormUbahShift /> : <FormIzinCuti key={jenis} jenis={jenis} />}
+      <Riwayat />
+    </div>
+  );
+}
+
+function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
   const saldo = useSaldo();
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [jenis, setJenis] = useState<JenisPengajuan>('IZIN');
   const [dari, setDari] = useState('');
   const [sampai, setSampai] = useState('');
   const [alasan, setAlasan] = useState('');
@@ -54,7 +101,7 @@ export function Pengajuan() {
       setSampai('');
       setAlasan('');
       setLampiran(null);
-      void daftar.refetch();
+      segarkanRiwayat();
       void saldo.refetch();
     } catch (e) {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengirim pengajuan.');
@@ -84,116 +131,325 @@ export function Pengajuan() {
     }
   };
 
-  const batal = async (id: string) => {
+  return (
+    <section aria-label="Buat pengajuan tidak masuk" className={cardVariants()}>
+      <CardTitle>{jenis === 'CUTI' ? 'Cuti' : jenis === 'PH' ? 'Libur pengganti (PH)' : 'Izin tidak masuk'}</CardTitle>
+      {jenis !== 'IZIN' && <StripSaldo />}
+      <CardContent className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-2">
+          <Label>
+            Dari
+            <Input type="date" value={dari} onChange={(e) => setDari(e.target.value)} />
+          </Label>
+          <Label>
+            Sampai
+            <Input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} />
+          </Label>
+        </div>
+        <Label>
+          Alasan
+          <Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} />
+        </Label>
+        {jenis === 'IZIN' && (
+          <div className="flex flex-col gap-2">
+            {lampiran ? (
+              <p className="text-sm text-steel">
+                Bukti terpasang: {lampiran.nama}{' '}
+                <Button variant="link" onClick={() => setLampiran(null)}>
+                  Ganti
+                </Button>
+              </p>
+            ) : motoTerbuka ? (
+              <div className="flex flex-col gap-2">
+                <Kamera videoRef={videoRef} />
+                <Button variant="outline" onClick={() => void moto()}>
+                  Jepret bukti
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
+                Foto bukti
+              </Button>
+            )}
+          </div>
+        )}
+        {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+        <Button onClick={() => void kirim()} disabled={sibuk}>
+          {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
+        </Button>
+      </CardContent>
+    </section>
+  );
+}
+
+function kunciBaru(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+}
+
+function jamPratinjau(mulai: string, selesai: string, lintasHari = mulai !== '' && selesai !== '' && selesai < mulai): string {
+  if (mulai === '' && selesai === '') return 'Jam tidak tersedia';
+  return `${mulai}–${selesai}${lintasHari ? ' +1 hari' : ''}`;
+}
+
+function FormUbahShift() {
+  const [tanggal, setTanggal] = useState('');
+  const [tujuan, setTujuan] = useState('');
+  const [alasan, setAlasan] = useState('');
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [terkirim, setTerkirim] = useState(false);
+
+  const konteks = useQueryAman(['ubah-konteks', tanggal], () => {
+    const q = new URLSearchParams({ dari: tanggal, sampai: tanggal, divisi: 'semua' });
+    return klien.get<RosterTimResponse>(`/hris/tim/roster?${q}`);
+  }, { enabled: tanggal !== '' });
+  const shiftMaster = useQueryAman(['shift-master'], () => klien.get<Shift[]>('/hris/kelola/shift'));
+
+  const saya = (konteks.data?.hari[0]?.kru ?? []).find((k) => k.milik_sendiri);
+  const kodeAsal = saya?.shift && !saya.shift.libur ? saya.shift.kode : null;
+  const opsi = useMemo(() => {
+    const divisi = saya?.divisi?.kode ?? '';
+    return (shiftMaster.data ?? []).filter(
+      (s) => s.aktif && !s.libur && !['OFF', 'CUTI', 'IZIN'].includes(s.kode)
+        && (s.divisi.length === 0 || divisi === '' || s.divisi.includes(divisi))
+        && (kodeAsal == null || s.kode !== kodeAsal),
+    );
+  }, [shiftMaster.data, saya?.divisi?.kode, kodeAsal]);
+
+  const defTujuan = opsi.find((s) => s.kode === tujuan);
+
+  const kirim = async () => {
+    if (tanggal === '' || tujuan === '' || alasan.trim() === '') {
+      setSalah('Isi tanggal, shift tujuan, dan alasan.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
     try {
-      await klien.del(`/hris/requests/${id}`);
-      void daftar.refetch();
+      const body: UbahShiftBody = { tanggal_kerja: tanggal, shift_baru: tujuan, alasan: alasan.trim(), idempotency_key: kunciBaru() };
+      await klien.post('/hris/tim/ubah-shift', body);
+      setTanggal('');
+      setTujuan('');
+      setAlasan('');
+      setTerkirim(true);
+      segarkanRiwayat();
     } catch (e) {
-      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal membatalkan.');
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengirim pengajuan.');
+    } finally {
+      setSibuk(false);
     }
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengajuan</h1>
-      <StripSaldo />
-
-      <section aria-label="Buat pengajuan" className={cardVariants()}>
-        <CardTitle>Buat pengajuan</CardTitle>
-        <CardContent className="flex flex-col gap-3">
-          <ToggleGroup
-            aria-label="Jenis"
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={[jenis]}
-            onSelectionChange={(k) => {
-              const v = [...k][0];
-              if (v !== undefined) setJenis(String(v) as JenisPengajuan);
-            }}
-          >
-            {JENIS.map((j) => (
-              <ToggleGroupItem key={j} id={j} className="flex-1">
-                {j === 'CUTI' ? 'Cuti' : j}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <div className="grid grid-cols-2 gap-2">
-            <Label>
-              Dari
-              <Input type="date" value={dari} onChange={(e) => setDari(e.target.value)} />
-            </Label>
-            <Label>
-              Sampai
-              <Input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} />
-            </Label>
-          </div>
-          <Label>
-            Alasan
-            <Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} />
-          </Label>
-          {jenis === 'IZIN' && (
-            <div className="flex flex-col gap-2">
-              {lampiran ? (
-                <p className="text-sm text-steel">
-                  Bukti terpasang: {lampiran.nama}{' '}
-                  <Button variant="link" onClick={() => setLampiran(null)}>
-                    Ganti
-                  </Button>
+    <section aria-label="Ubah shift satu tanggal" className={cardVariants()}>
+      <CardTitle>Ubah shift</CardTitle>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm text-steel">
+          Satu kru, satu tanggal, ke shift kerja lain. Disetujui langsung oleh kepala divisimu.
+        </p>
+        {terkirim && (
+          <p role="status" className="rounded-lg bg-teal-light px-3 py-2 text-sm font-medium text-moss-dark">
+            Pengajuan terkirim. Roster berubah setelah disetujui. Untuk tanggal lain, ajukan lagi.
+          </p>
+        )}
+        <Label>
+          Tanggal kerja
+          <Input type="date" value={tanggal} onChange={(e) => { setTanggal(e.target.value); setTerkirim(false); }} />
+        </Label>
+        {tanggal !== '' && (
+          konteks.isPending ? (
+            <p role="status" className="text-sm text-steel">Memuat jadwal tanggal itu…</p>
+          ) : konteks.isError ? (
+            <p role="alert" className="text-sm text-coral-dark">
+              Jadwal tidak terbaca.{' '}
+              <Button variant="link" onClick={() => void konteks.refetch()}>Coba lagi</Button>
+            </p>
+          ) : kodeAsal == null ? (
+            <p role="note" className="rounded-lg bg-surface-yellow px-3 py-2 text-sm text-ink">
+              Tanggal itu belum ada shift kerja untukmu. Ubah shift hanya untuk tanggal yang sudah dijadwalkan; hubungi kepala atau HR untuk penjadwalan.
+            </p>
+          ) : defTujuan != null ? (
+            <section aria-label="Pratinjau perubahan shift" className="rounded-xl border border-hairline-soft bg-surface p-3">
+              <h3 className="text-sm font-semibold text-ink">Pratinjau perubahan</h3>
+              <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium text-steel">Saat ini</dt>
+                  <dd className="break-words font-medium text-ink">
+                    {saya?.shift?.nama} ({kodeAsal}) · {saya?.shift ? jamPratinjau(saya.shift.mulai, saya.shift.selesai, saya.shift.lintas_hari) : 'Jam tidak tersedia'}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs font-medium text-steel">Setelah disetujui</dt>
+                  <dd className="break-words font-medium text-ink">
+                    {defTujuan.nama} ({defTujuan.kode}) · {jamPratinjau(defTujuan.mulai, defTujuan.selesai)}
+                  </dd>
+                </div>
+              </dl>
+              {defTujuan.blok.length >= 2 && (
+                <p className="mt-2 text-xs text-steel">
+                  Blok kerja: {defTujuan.blok.map((b, i) => `Blok ${i + 1} ${b.mulai}–${b.selesai}`).join(' · ')}.
                 </p>
-              ) : motoTerbuka ? (
-                <div className="flex flex-col gap-2">
-                  <Kamera videoRef={videoRef} />
-                  <Button variant="outline" onClick={() => void moto()}>
-                    Jepret bukti
-                  </Button>
-                </div>
-              ) : (
-                <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
-                  Foto bukti
-                </Button>
               )}
-            </div>
-          )}
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-          <Button onClick={() => void kirim()} disabled={sibuk}>
-            {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
-          </Button>
-        </CardContent>
-      </section>
+            </section>
+          ) : (
+            <p className="text-sm text-steel">
+              Shift saat ini: <span className="font-medium text-ink">{saya?.shift?.nama} ({kodeAsal})</span>
+              {saya?.shift ? ` · ${jamPratinjau(saya.shift.mulai, saya.shift.selesai, saya.shift.lintas_hari)}` : ''}
+            </p>
+          )
+        )}
+        <Label>
+          Shift tujuan
+          <NativeSelect value={tujuan} onChange={(e) => setTujuan(e.target.value)} disabled={kodeAsal == null}>
+            <option value="">Pilih shift…</option>
+            {opsi.map((s) => (
+              <option key={s.kode} value={s.kode}>
+                {s.nama} · {s.mulai}–{s.selesai}
+              </option>
+            ))}
+          </NativeSelect>
+        </Label>
+        <Label>
+          Alasan
+          <Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} />
+        </Label>
+        {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+        <Button onClick={() => void kirim()} disabled={sibuk || kodeAsal == null}>
+          {sibuk ? 'Mengirim…' : 'Kirim ubah shift'}
+        </Button>
+      </CardContent>
+    </section>
+  );
+}
 
-      <section aria-label="Daftar pengajuan" className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Daftar pengajuan</h2>
-        {daftar.isPending || daftar.isError ? (
-          <StatusAsync
-            status={daftar.isPending ? 'memuat' : 'gagal'}
-            kosong={false}
-            salah={daftar.error ? pesanError((daftar.error as { code?: string }).code ?? '', 'Gagal memuat pengajuan.') : ''}
-            cobaLagi={() => daftar.refetch()}
-            offline={!navigator.onLine}
-          >{() => null}</StatusAsync>
-        ) : daftar.data.length === 0 ? (
-          <Card asChild>
-            <p role="status" className="text-sm text-steel">Belum ada pengajuan.</p>
-          </Card>
-        ) : (
+function segarkanRiwayat() {
+  void queryClient.invalidateQueries({ queryKey: ['pengajuan'] });
+  void queryClient.invalidateQueries({ queryKey: ['ubah-shift'] });
+}
+
+type BarisRiwayat =
+  | { macam: 'izin'; p: Pengajuan }
+  | { macam: 'ubah'; p: UbahShiftDetail };
+
+function kodeSnapshot(shift: UbahShiftDetail['shift_lama'] | undefined): string {
+  return shift?.kode?.trim() || '—';
+}
+
+function Riwayat() {
+  const daftar = useQueryAman(['pengajuan'], () => klien.get<Pengajuan[]>('/hris/requests'));
+  const ubah = useQueryAman(['ubah-shift'], () => klien.get<UbahShiftDetail[]>('/hris/tim/ubah-shift?per_page=20'));
+  const [jenisFilter, setJenisFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [salahBatal, setSalahBatal] = useState('');
+
+  const baris: BarisRiwayat[] = [
+    ...(daftar.data ?? []).map((p): BarisRiwayat => ({ macam: 'izin', p })),
+    ...(ubah.data ?? []).map((p): BarisRiwayat => ({ macam: 'ubah', p })),
+  ];
+  const saring = baris.filter((b) => {
+    const jenis = b.macam === 'izin' ? b.p.jenis : 'UBAH_SHIFT';
+    const status = b.p.status;
+    return (jenisFilter === '' || jenis === jenisFilter) && (statusFilter === '' || status === statusFilter);
+  });
+
+  const batalIzin = async (id: string) => {
+    setSalahBatal('');
+    try {
+      await klien.del(`/hris/requests/${id}`);
+      segarkanRiwayat();
+    } catch (e) {
+      setSalahBatal(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal membatalkan.');
+    }
+  };
+
+  const batalUbah = async (id: string, berubah: number) => {
+    setSalahBatal('');
+    try {
+      await klien.post(`/hris/tim/ubah-shift/${id}/batal`, { berubah });
+      segarkanRiwayat();
+    } catch (e) {
+      setSalahBatal(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal membatalkan.');
+    }
+  };
+
+  return (
+    <section aria-label="Riwayat pengajuan" className="flex flex-col gap-2">
+      <h2 className="text-lg font-medium tracking-tight text-ink">Riwayat pengajuan</h2>
+      <div className="grid grid-cols-2 gap-2">
+        <Label>
+          Jenis
+          <NativeSelect value={jenisFilter} onChange={(e) => setJenisFilter(e.target.value)}>
+            <option value="">Semua</option>
+            <option value="CUTI">Cuti</option>
+            <option value="PH">Libur pengganti</option>
+            <option value="IZIN">Izin</option>
+            <option value="UBAH_SHIFT">Ubah shift</option>
+          </NativeSelect>
+        </Label>
+        <Label>
+          Status
+          <NativeSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">Semua</option>
+            <option value="MENUNGGU">Menunggu</option>
+            <option value="APPLYING">Sedang diterapkan</option>
+            <option value="DISETUJUI">Disetujui</option>
+            <option value="DITOLAK">Ditolak</option>
+            <option value="DIBATALKAN">Dibatalkan</option>
+          </NativeSelect>
+        </Label>
+      </div>
+      {daftar.isPending || daftar.isError || ubah.isPending || ubah.isError ? (
+        <StatusAsync
+          status={daftar.isPending || ubah.isPending ? 'memuat' : 'gagal'}
+          kosong={false}
+          salah="Gagal memuat riwayat."
+          cobaLagi={() => { void daftar.refetch(); void ubah.refetch(); }}
+          offline={!navigator.onLine}
+        >{() => null}</StatusAsync>
+      ) : saring.length === 0 ? (
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada pengajuan.</p>
+        </Card>
+      ) : (
+        <>
+          {salahBatal !== '' && (
+            <p role="alert" className="text-sm font-medium text-coral-dark">{salahBatal}</p>
+          )}
           <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
-            {daftar.data.map((p) => (
-              <li key={p.id} className="py-3 first:pt-2 last:pb-2">
+          {saring.map((b) =>
+            b.macam === 'izin' ? (
+              <li key={b.p.id} className="py-3 first:pt-2 last:pb-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-ink">{p.jenis} · {p.tgl_mulai}{p.tgl_selesai !== p.tgl_mulai ? `–${p.tgl_selesai}` : ''}</p>
-                  <LencanaStatus status={p.status} />
+                  <p className="text-sm font-semibold text-ink">{b.p.jenis} · {b.p.tgl_mulai}{b.p.tgl_selesai !== b.p.tgl_mulai ? `–${b.p.tgl_selesai}` : ''}</p>
+                  <LencanaStatus status={b.p.status} />
                 </div>
-                <p className="mt-1 text-xs text-steel">{p.alasan}</p>
-                {(p.status === 'MENUNGGU' || p.status === 'MENUNGGU_HRD') && (
-                  <Button variant="bahaya" onClick={() => void batal(p.id)} className="mt-2">
+                <p className="mt-1 text-xs text-steel">{b.p.alasan}</p>
+                {(b.p.status === 'MENUNGGU' || b.p.status === 'MENUNGGU_HRD') && (
+                  <Button variant="bahaya" onClick={() => void batalIzin(b.p.id)} className="mt-2">
                     Batalkan
                   </Button>
                 )}
               </li>
-            ))}
+            ) : (
+              <li key={b.p.id} className="py-3 first:pt-2 last:pb-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="break-words text-sm font-semibold text-ink">
+                    Ubah shift · {b.p.tanggal_kerja} · {kodeSnapshot(b.p.shift_lama)} → {kodeSnapshot(b.p.shift_baru)}
+                  </p>
+                  <LencanaStatus status={b.p.status} />
+                </div>
+                <p className="mt-1 text-xs text-steel">{b.p.alasan}</p>
+                {b.p.status === 'MENUNGGU' && (
+                  <Button variant="bahaya" onClick={() => void batalUbah(b.p.id, b.p.berubah)} className="mt-2">
+                    Batalkan
+                  </Button>
+                )}
+              </li>
+            ),
+          )}
           </ul>
-        )}
-      </section>
-    </div>
+        </>
+      )}
+    </section>
   );
 }

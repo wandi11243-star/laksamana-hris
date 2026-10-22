@@ -11,6 +11,8 @@ export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengaj
         ? 'tolak'
         : status === 'MENUNGGU_HRD'
           ? 'info'
+        : status === 'APPLYING'
+          ? 'tunggu'
           : 'tunggu';
   const label =
     status === 'VALID'
@@ -27,6 +29,8 @@ export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengaj
                 ? 'Disetujui'
                 : status === 'DIBATALKAN'
                   ? 'Dibatalkan'
+          : status === 'APPLYING'
+            ? 'Sedang diterapkan'
                   : status;
   return <Badge variant={varian}>{label}</Badge>;
 }
