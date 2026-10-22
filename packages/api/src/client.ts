@@ -35,6 +35,7 @@ export function createClient(opts: ClientOptions) {
     const res = await fetch(`${opts.baseUrl}${path}`, { ...init, headers });
     const json = (await res.json().catch(() => null)) as {
       data?: T;
+      meta?: Record<string, number | string>;
       error?: ApiErrorShape;
     } | null;
     if (!res.ok || !json || 'error' in (json ?? {})) {
@@ -44,8 +45,29 @@ export function createClient(opts: ClientOptions) {
     return (json as { data: T }).data;
   }
 
+  // Paginated reads: the same envelope, keeping `meta` (totals, pages).
+  async function requestHalaman<T, M>(path: string): Promise<{ data: T; meta: M }> {
+    const token = await opts.getToken?.();
+    const headers = new Headers();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    headers.set('Content-Type', 'application/json');
+    const res = await fetch(`${opts.baseUrl}${path}`, { headers });
+    const json = (await res.json().catch(() => null)) as {
+      data?: T;
+      meta?: M;
+      error?: ApiErrorShape;
+    } | null;
+    if (!res.ok || !json || 'error' in (json ?? {})) {
+      const shape = json?.error ?? { code: 'unknown', message: `HTTP ${res.status}` };
+      throw new ApiError(res.status, shape);
+    }
+
+    return { data: (json as { data: T }).data, meta: (json as { meta: M }).meta };
+  }
+
   return {
     get: <T>(path: string) => request<T>(path),
+    halaman: <T, M>(path: string) => requestHalaman<T, M>(path),
     post: <T>(path: string, body?: unknown) =>
       request<T>(path, {
         method: 'POST',

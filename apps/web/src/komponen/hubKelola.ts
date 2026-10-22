@@ -1,5 +1,6 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
+  AddressBook,
   Briefcase,
   Buildings,
   CalendarBlank,
@@ -66,6 +67,7 @@ export const HUB_KELOLA: Hub[] = [
     Ikon: IdentificationCard,
     item: [
       { ke: '/kelola/karyawan', label: 'Karyawan', Ikon: IdentificationCard, perluPeran: true },
+      { ke: '/kelola/perubahan-profil', label: 'Perubahan profil', Ikon: AddressBook, perluPeran: true },
       { ke: '/kelola/struktur', label: 'Struktur', Ikon: TreeStructure, perluPeran: true },
       { ke: '/kelola/divisi', label: 'Divisi', Ikon: Buildings, perluPeran: true },
       { ke: '/kelola/jabatan', label: 'Jabatan', Ikon: Briefcase, perluPeran: true },
@@ -105,6 +107,7 @@ export const HUB_KELOLA: Hub[] = [
 // sidebar dulu. NavLink (bukan Tabs) karena ini navigasi rute, bukan panel.
 export const TAB_ORGANISASI = [
   { ke: '/kelola/karyawan', label: 'Karyawan' },
+  { ke: '/kelola/perubahan-profil', label: 'Perubahan profil' },
   { ke: '/kelola/struktur', label: 'Struktur' },
   { ke: '/kelola/divisi', label: 'Divisi' },
   { ke: '/kelola/jabatan', label: 'Jabatan' },

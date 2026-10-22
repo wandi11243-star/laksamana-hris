@@ -21,10 +21,12 @@ export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengaj
           ? 'Ditolak'
           : status === 'MENUNGGU_HRD'
             ? 'Menunggu HRD'
-            : status === 'DISETUJUI'
-              ? 'Disetujui'
-              : status === 'DIBATALKAN'
-                ? 'Dibatalkan'
-                : status;
+            : status === 'DIPROSES'
+              ? 'Diproses'
+              : status === 'DISETUJUI'
+                ? 'Disetujui'
+                : status === 'DIBATALKAN'
+                  ? 'Dibatalkan'
+                  : status;
   return <Badge variant={varian}>{label}</Badge>;
 }

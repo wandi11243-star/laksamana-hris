@@ -644,7 +644,10 @@ export function Karyawan() {
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-lg font-medium tracking-tight text-ink">{d.nama}</h2>
                 {bolehTulis && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="outline" onClick={() => navigasi(`/kelola/perubahan-profil?user=${d.user_id}`)}>
+                      Pengajuan profil
+                    </Button>
                     <Button variant="outline" onClick={() => { setSalah(''); setOk(''); setBerlakuDari(''); setCatatan(''); setLembar('ubah'); }}>
                       Ubah
                     </Button>
