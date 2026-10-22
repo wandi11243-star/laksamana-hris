@@ -6,13 +6,14 @@ import { Beranda } from './halaman/Beranda';
 import { TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
 import { DaftarWajah } from './halaman/DaftarWajah';
-import { Jadwal } from './halaman/Jadwal';
+import { Jadwal } from './halaman/JadwalHalaman';
 import { LengkapiWajah } from './halaman/LengkapiWajah';
 import { Kalibrasi } from './halaman/Kalibrasi';
 import { Kalender } from './halaman/Kalender';
 import { Masuk } from './halaman/Masuk';
 import { Onboarding } from './halaman/Onboarding';
 import { Pengajuan } from './halaman/Pengajuan';
+import { Pengumuman } from './halaman/Pengumuman';
 import { Profil } from './halaman/Profil';
 import { Riwayat } from './halaman/Riwayat';
 import { Skor } from './halaman/Skor';
@@ -70,6 +71,7 @@ export function App() {
                 <Route path="tiket" element={<TiketLayar />} />
                 <Route path="profil" element={<Profil />} />
                 <Route path="onboarding" element={<Onboarding />} />
+                <Route path="pengumuman" element={<Pengumuman />} />
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
                 <Route index element={<DasborKelola />} />

@@ -116,11 +116,33 @@ export interface TodayResponse {
   lokasi: LokasiAbsen[];
   perhatian: Perhatian[];
   lingkup: string;
+  /** True only for module admins and superadmins, the only /kelola entry role. */
+  bolehKelola?: boolean;
+  /** True for HR, heads, and users with an announcement-only grant. */
+  bolehPengumuman?: boolean;
   // A10-A26 fields: absent on old servers, always read with fallbacks.
   aturan?: AturanAbsen;
   targetMenit?: number | null;
   bolehPulang?: string | null;
 }
+
+export interface PengumumanRingkas {
+  id: string;
+  judul: string;
+  cuplikan: string;
+  status: 'draft' | 'published' | 'archived';
+  semua: boolean;
+  divisi_ids: string[];
+  divisi_nama: string[];
+  author_id: string;
+  author_name: string;
+  created_at: string | null;
+  published_at: string | null;
+  updated_at: string | null;
+  berubah: number;
+}
+
+export interface PengumumanDetail extends PengumumanRingkas { isi: string }
 
 export interface PunchRequest {
   arah: ArahKetukan;

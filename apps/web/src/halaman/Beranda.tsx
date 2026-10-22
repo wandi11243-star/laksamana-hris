@@ -6,7 +6,7 @@ import {
   ListBullets,
   User,
 } from '@phosphor-icons/react';
-import { humanAlasan, pesanError, type JadwalSayaItem, type TodayResponse } from '@laksamana/api';
+import { humanAlasan, pesanError, type JadwalSayaItem, type PengumumanDetail, type PengumumanRingkas, type TodayResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
@@ -15,6 +15,7 @@ import { blokKerja, jamBlok, pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { StripSaldo } from '../komponen/StripSaldo';
+import { LembarBawah } from '../komponen/LembarBawah';
 import { TautanLayar } from '../komponen/TautanLayar';
 import { geserHari, ringkasShift, tanggalKini } from './jadwal';
 
@@ -53,6 +54,11 @@ let sudahSusul = false;
 
 export function Beranda() {
   const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const pengumuman = useQueryAman(['pengumuman'], () => klien.get<PengumumanRingkas[]>('/hris/pengumuman'));
+  const [pilihPengumuman, setPilihPengumuman] = useState<string | null>(null);
+  const detailPengumuman = useQueryAman(['pengumuman-detail', pilihPengumuman ?? ''], () =>
+    klien.get<PengumumanDetail>(`/hris/pengumuman/${pilihPengumuman}`), { enabled: pilihPengumuman !== null },
+  );
   // Tomorrow's cell comes from the same "Jadwal Saya" contract; a failure
   // here only hides one line, it never blocks the punch card.
   const kini = tanggalKini();
@@ -238,8 +244,8 @@ export function Beranda() {
       </nav>
 
       {t.perhatian.length > 0 && (
-        <section aria-label="Pengumuman" className={cardVariants()}>
-          <CardTitle>Pengumuman</CardTitle>
+        <section aria-label="Perlu perhatian" className={cardVariants()}>
+          <CardTitle>Perlu perhatian</CardTitle>
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
             {t.perhatian.map((p) => (
               <li key={p.kode} className="py-3 first:pt-1 last:pb-0">
@@ -254,13 +260,46 @@ export function Beranda() {
         </section>
       )}
 
+      {(pengumuman.isPending || pengumuman.isError || (pengumuman.data?.length ?? 0) > 0) && (
+        <section aria-label="Pengumuman terbaru" className={cardVariants()}>
+          <CardTitle>Pengumuman</CardTitle>
+          {pengumuman.isPending && <p role="status" className="mt-2 text-sm text-steel">Memuat pengumuman…</p>}
+          {pengumuman.isError && <div className="mt-2 flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Pengumuman tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void pengumuman.refetch()}>Coba lagi</Button></div>}
+          <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
+            {pengumuman.data?.map((p) => (
+              <li key={p.id} className="py-3 first:pt-1 last:pb-0">
+                <button type="button" onClick={() => setPilihPengumuman(p.id)} className="min-h-11 w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">
+                  <span className="block whitespace-normal break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">{p.judul}</span>
+                  <span className="mt-0.5 block line-clamp-2 whitespace-normal break-words text-sm text-steel [overflow-wrap:anywhere]">{p.cuplikan}</span>
+                  <span className="mt-1 block text-xs text-steel">{p.author_name} · {p.published_at ? new Date(p.published_at).toLocaleDateString('id-ID') : ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <StripSaldo />
 
-      {t.lingkup !== 'sendiri' && (
+      {t.bolehKelola === true && (
         <Button asChild className="w-full">
           <TautanLayar ke="/kelola">Kelola</TautanLayar>
         </Button>
       )}
+      {t.bolehPengumuman === true && (
+        <Button asChild variant="outline" className="w-full">
+          <TautanLayar ke="/pengumuman">Kelola pengumuman</TautanLayar>
+        </Button>
+      )}
+      <LembarBawah sisi="kanan" terbuka={pilihPengumuman !== null} tutup={() => setPilihPengumuman(null)} judul={detailPengumuman.data?.judul ?? 'Pengumuman'} tutupLuar>
+        {detailPengumuman.isPending ? <p role="status" className="text-sm text-steel">Memuat pengumuman…</p> : detailPengumuman.isError ? <div className="flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Pengumuman tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void detailPengumuman.refetch()}>Coba lagi</Button></div> : detailPengumuman.data ? (
+          <article className="max-h-[70dvh] overflow-y-auto pb-5">
+            <p className="break-words text-xs text-steel [overflow-wrap:anywhere]">{detailPengumuman.data.author_name} · {detailPengumuman.data.published_at ? new Date(detailPengumuman.data.published_at).toLocaleString('id-ID') : ''}</p>
+            {detailPengumuman.data.updated_at && detailPengumuman.data.published_at && Date.parse(detailPengumuman.data.updated_at) > Date.parse(detailPengumuman.data.published_at) && <p className="mt-1 text-xs text-steel">Diperbarui {new Date(detailPengumuman.data.updated_at).toLocaleString('id-ID')}</p>}
+            <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-ink [overflow-wrap:anywhere]">{detailPengumuman.data.isi}</p>
+          </article>
+        ) : null}
+      </LembarBawah>
     </div>
   );
 }

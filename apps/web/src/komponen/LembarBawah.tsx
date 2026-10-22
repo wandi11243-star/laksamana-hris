@@ -274,7 +274,7 @@ export function LembarBawah({
       }}
     >
       <Pressable>
-        <div aria-hidden className="hidden" />
+        <button type="button" aria-hidden tabIndex={-1} className="hidden" />
       </Pressable>
       <Modal isDismissable={tutupLuar} className={`lembar-luar${sisi === 'kanan' ? ' lembar-luar-kanan' : ''}`}>
         <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
