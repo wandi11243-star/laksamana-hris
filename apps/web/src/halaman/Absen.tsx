@@ -104,6 +104,14 @@ function formatTarget(totalMenit: number): string {
   return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
 }
 
+function labelAsalTarget(asal: TodayResponse['targetAsal']): string {
+  if (asal === 'ROSTER') return 'roster saat masuk';
+  if (asal === 'PER_ORANG') return 'durasi khusus orang';
+  if (asal === 'SHIFT_BAWAAN') return 'shift bawaan saat masuk';
+  if (asal === 'CADANGAN') return 'durasi cadangan';
+  return 'aturan yang berlaku';
+}
+
 // "1 j 20 mnt" for 80, "8 j" for 480, "20 mnt" for 20.
 function formatKurang(menit: number): string {
   const m = Math.max(0, Math.round(menit));
@@ -710,7 +718,7 @@ export function Absen() {
             <p id="pulang-awal-rinci" className="text-sm text-steel">
               Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Absen Pulang?
             </p>
-            <p className="text-sm text-steel">Target dari Jadwal Roster, lalu durasi per orang, lalu default.</p>
+            <p className="text-sm text-steel">Sumber target: {labelAsalTarget(t.targetAsal)}. Jam pada target ini berasal dari ketukan masuk, sehingga jadwal yang dibaca sekarang tidak menggantinya.</p>
             <p className="text-sm text-steel">Pulang awal mengurangi nilai Ketepatan, tidak mengurangi uang makan.</p>
             <div className="flex gap-2" aria-describedby="pulang-awal-rinci">
               <Button

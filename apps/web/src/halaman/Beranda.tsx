@@ -46,6 +46,25 @@ function formatTarget(totalMenit: number): string {
   return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
 }
 
+function labelAsalTarget(asal: TodayResponse['targetAsal']): string {
+  if (asal === 'ROSTER') return 'roster saat absen masuk';
+  if (asal === 'PER_ORANG') return 'durasi khusus orang';
+  if (asal === 'SHIFT_BAWAAN') return 'shift bawaan saat absen masuk';
+  if (asal === 'CADANGAN') return 'durasi cadangan';
+  return 'aturan yang berlaku saat ini';
+}
+
+function jadwalBerbedaDariSnapshot(t: TodayResponse): boolean {
+  if (t.masuk == null) return false;
+  const kini = t.shift;
+  if (kini === false || kini === null) return t.masuk.shift_sumber !== '';
+  const nomorBlok = Math.max(1, t.masuk.blok ?? 1);
+  const jamSnapshot = kini.blok?.[nomorBlok - 1] ?? kini;
+  return kini.kode !== t.masuk.shift_kode || jamSnapshot.mulai !== t.masuk.shift_mulai ||
+    jamSnapshot.selesai !== t.masuk.shift_selesai || kini.sumber !== t.masuk.shift_sumber ||
+    (t.masuk.jumlah_blok != null && kini.blok != null && kini.blok.length !== t.masuk.jumlah_blok);
+}
+
 // Pastel icon chips echo the sticky-note palette; the rotation is fixed so
 // each destination keeps one recognizable color.
 const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-light'];
@@ -185,7 +204,7 @@ export function Beranda() {
                 <li>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
                   {t.targetMenit != null && (
-                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari Jadwal, per orang, atau default)</span>
+                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari {labelAsalTarget(t.targetAsal)})</span>
                   )}
                 </li>
               )}
@@ -207,7 +226,7 @@ export function Beranda() {
                 <p>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
                   {t.targetMenit != null && (
-                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari Jadwal, per orang, atau default)</span>
+                  <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari {labelAsalTarget(t.targetAsal)})</span>
                   )}
                 </p>
               )}
@@ -219,6 +238,9 @@ export function Beranda() {
             </>
           )}
         </div>
+        {t.masuk && jadwalBerbedaDariSnapshot(t) && (
+          <p className="mt-2 text-xs text-steel">Jadwal yang terbaca sekarang ({labelShift(t.shift)}) berbeda dari sumber jam yang tersimpan saat masuk ({t.masuk.shift_sumber || 'tanpa jadwal'}{t.masuk.shift_kode ? ` · ${t.masuk.shift_kode} ${t.masuk.shift_mulai}–${t.masuk.shift_selesai}` : ''}). Target tetap memakai sumber ketukan masuk.</p>
+        )}
       </section>
 
       {t.sisaKemarin && (

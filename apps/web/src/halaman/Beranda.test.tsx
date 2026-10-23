@@ -70,4 +70,47 @@ describe('Beranda announcements', () => {
     expect(screen.getByText(/22:04 tanpa pulang/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ajukan koreksi absen' })).toBeTruthy();
   });
+
+  it('compares a split punch with its matching block hours', async () => {
+    localStorage.setItem('hris_token', 'test-token');
+    localStorage.setItem('hris_nama', 'Ayu');
+    const masuk = {
+      id: 'masuk', user_id: 'u-ayu', nama: 'Ayu', divisi: 'Kitchen', tanggal_kerja: '2026-10-22',
+      arah: 'MASUK', waktu: 1, jam: '11:00', lokasi_id: null, jarak_m: 0, dalam_area: true,
+      shift_kode: 'SPLIT', shift_mulai: '11:00', shift_selesai: '15:00', lintas_hari: false,
+      shift_sumber: 'BAWAAN', dalam_shift: true, blok: 1, jumlah_blok: 2, skor_wajah: null,
+      wajah_ok: true, status: 'VALID', alasan_antrean: [], alasan_kru: '', diputus_oleh: '',
+      diputus_at: 0, nota: '', berubah: 1, ada_foto: false, foto_url: null,
+    };
+    const blok = [{ mulai: '11:00', selesai: '15:00' }, { mulai: '18:00', selesai: '23:00' }];
+    const tampilkan = async (blokKini: typeof blok, snapshot: Partial<typeof masuk> = {}, targetAsal = 'SHIFT_BAWAAN', targetMenit = 240) => {
+      const punch = { ...masuk, ...snapshot };
+      global.fetch = vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.endsWith('/hris/me/today')) return json({
+          tgl: '2026-10-22', shift: { kode: 'SPLIT', mulai: '11:00', selesai: '23:00', lintas_hari: false, sumber: 'BAWAAN', libur: 0, blok: blokKini },
+          ketukanHariIni: [punch], masuk: punch, pulang: null, targetMenit, targetAsal, bolehPulang: '15:00',
+          blokAktif: 1, wajahTerdaftar: true, wajahJumlah: 1, lokasi: [], perhatian: [], lingkup: 'kru',
+        });
+        if (u.includes('/hris/me/jadwal')) return json([]);
+        if (u.endsWith('/hris/balances/me')) return json({ PH: { saldo: 0, hangus_dekat: [] }, CUTI: { saldo: 0, jatah_tahunan: 12 } });
+        if (u.endsWith('/hris/pengumuman')) return json([]);
+        return json({ error: { code: 'unknown', message: 'unknown' } });
+      }) as never;
+      render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
+      await screen.findByText(/Target blok pulang|Boleh pulang/);
+    };
+
+    await tampilkan(blok);
+    expect(screen.queryByText(/Jadwal yang terbaca sekarang/)).toBeNull();
+    cleanup();
+    queryClient.clear();
+    await tampilkan([{ mulai: '11:30', selesai: '15:00' }, blok[1]!]);
+    expect(await screen.findByText(/Jadwal yang terbaca sekarang/)).toBeTruthy();
+    cleanup();
+    queryClient.clear();
+    await tampilkan(blok, { shift_sumber: 'NONE', shift_kode: '', shift_mulai: '', shift_selesai: '' }, 'CADANGAN', 540);
+    expect(await screen.findByText(/Jadwal yang terbaca sekarang/)).toBeTruthy();
+    expect(screen.getByText(/target 9 jam dari durasi cadangan/)).toBeTruthy();
+  });
 });

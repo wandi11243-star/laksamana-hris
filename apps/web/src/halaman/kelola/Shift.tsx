@@ -25,6 +25,7 @@ import { validasiBlok, validasiWarna, type BlokForm } from './shift-blok';
 // only rename, recolor and reorder. Writes are HR only.
 
 type Lembar = 'tambah' | 'ubah' | null;
+type Bentuk = 'rentang' | 'blok';
 
 const KUNCI = ['OFF', 'IZIN', 'CUTI', 'LAIN'];
 
@@ -43,6 +44,7 @@ export function Shift() {
   const [nama, setNama] = useState('');
   const [warna, setWarna] = useState('#7A756B');
   const [blok, setBlok] = useState<BlokForm[]>([{ mulai: '', selesai: '' }]);
+  const [bentuk, setBentuk] = useState<Bentuk>('rentang');
   const [divisiPilih, setDivisiPilih] = useState<string[]>([]);
   const [libur, setLibur] = useState(false);
   const [urutan, setUrutan] = useState('');
@@ -64,6 +66,7 @@ export function Shift() {
     setNama(s?.nama ?? '');
     setWarna(s?.warna ?? '#7A756B');
     setBlok(s && s.blok.length > 0 ? s.blok.map((b) => ({ mulai: b.mulai, selesai: b.selesai })) : [{ mulai: '', selesai: '' }]);
+    setBentuk(s && s.blok.length >= 2 ? 'blok' : 'rentang');
     setDivisiPilih(s?.divisi ?? []);
     setLibur(s?.libur ?? false);
     setUrutan(s ? String(s.urutan) : '');
@@ -94,6 +97,7 @@ export function Shift() {
         ? nama !== (fokus.nama ?? '') ||
           warna !== (fokus.warna ?? '#7A756B') ||
           JSON.stringify(blok) !== JSON.stringify(blokAwal(fokus)) ||
+          bentuk !== (fokus.blok.length >= 2 ? 'blok' : 'rentang') ||
           JSON.stringify([...divisiPilih].sort()) !== JSON.stringify([...(fokus.divisi ?? [])].sort()) ||
           libur !== fokus.libur ||
           urutan !== String(fokus.urutan) ||
@@ -121,6 +125,10 @@ export function Shift() {
     }
     if (!validasiWarna(warna)) {
       setSalah('Warna harus format #RRGGBB, mis. #8B6914.');
+      return;
+    }
+    if (!terkunci && bentuk === 'blok' && blok.filter((b) => b.mulai !== '' || b.selesai !== '').length < 2) {
+      setSalah('Jadwal beberapa blok perlu sedikitnya dua blok dengan jam lengkap.');
       return;
     }
     const galatBlok = terkunci ? null : validasiBlok(blok.filter((b) => b.mulai !== '' || b.selesai !== ''), libur);
@@ -255,6 +263,8 @@ export function Shift() {
               </div>
               <p className="mt-1 text-xs text-steel">
                 {s.libur ? 'Libur' : s.blok.length >= 2 ? jamTampil(s.blok) : `${s.mulai}–${s.selesai}`}
+                {!s.libur && s.blok.length >= 2 && ' · Beberapa blok'}
+                {!s.libur && s.kode === 'SPLIT' && s.blok.length < 2 && ' · Belum diatur sebagai beberapa blok'}
                 {` · ${s.divisi.length === 0 ? 'Semua divisi' : s.divisi.join(', ')}`}
                 {s.terkunci ? ' · Terkunci' : ''}
               </p>
@@ -310,7 +320,40 @@ export function Shift() {
           {!(fokus != null && KUNCI.includes(fokus.kode)) && (
             <>
               <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm font-medium text-ink">Blok jam ({blok.length} dari 3) — isi jam masuk & pulang tiap blok</legend>
+                <legend className="text-sm font-medium text-ink">Bentuk jadwal</legend>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant={bentuk === 'rentang' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setBentuk('rentang');
+                      setBlok((lama) => [lama[0] ?? { mulai: '', selesai: '' }]);
+                    }}
+                    aria-pressed={bentuk === 'rentang'}
+                  >Satu rentang</Button>
+                  <Button
+                    type="button"
+                    variant={bentuk === 'blok' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setBentuk('blok');
+                      setBlok((lama) => lama.length >= 2 ? lama : [...lama, { mulai: '', selesai: '' }]);
+                    }}
+                    aria-pressed={bentuk === 'blok'}
+                  >Beberapa blok</Button>
+                </div>
+                {fokus?.kode === 'SPLIT' && fokus.blok.length < 2 && (
+                  <p className="rounded-lg border border-yellow-dark/30 bg-yellow-light px-3 py-2 text-sm text-ink">
+                    SPLIT ini masih tersimpan sebagai satu rentang ({fokus.mulai}–{fokus.selesai}). Jadwal belum memakai pasangan masuk/pulang per blok. Pilih “Beberapa blok” dan isi jam yang ditetapkan HR; jam lama tidak dipecah otomatis.
+                  </p>
+                )}
+                {bentuk === 'blok' && (
+                  <p className="text-xs text-steel">Setiap blok perlu absen masuk dan pulang. Durasi kerja dijumlah tanpa jeda; jam pulang awal/akhir yang belum diisi tidak akan tersimpan.</p>
+                )}
+              </fieldset>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-sm font-medium text-ink">
+                  {bentuk === 'rentang' ? 'Jam kerja' : `Blok kerja (${blok.length} dari 3)`}
+                </legend>
                 {blok.map((b, i) => (
                   <div key={i} className="flex items-end gap-2">
                     <Label className="flex-1 font-normal">
@@ -333,12 +376,12 @@ export function Shift() {
                     )}
                   </div>
                 ))}
-                {blok.length < 3 && (
+                {bentuk === 'blok' && blok.length < 3 && (
                   <Button variant="outline" onClick={() => setBlok((list) => [...list, { mulai: '', selesai: '' }])} className="self-start">
                     Tambah blok
                   </Button>
                 )}
-                <p className="text-xs text-steel">Blok berurutan dan tidak bertumpuk; hanya blok terakhir boleh lewat tengah malam (mis. 18:00–02:00). Contoh istirahat panjang: Blok 1 11:00–15:00, Blok 2 18:00–23:00.</p>
+                {bentuk === 'blok' && <p className="text-xs text-steel">Blok 1 → jeda → Blok 2. Jeda tidak dihitung sebagai durasi kerja. Blok harus berurutan dan tidak bertumpuk; hanya blok terakhir boleh melewati tengah malam.</p>}
               </fieldset>
               <fieldset className="flex flex-col gap-1">
                 <legend className="text-sm font-medium text-ink">Berlaku untuk divisi (kosong = semua divisi)</legend>
