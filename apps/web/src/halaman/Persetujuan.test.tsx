@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -21,11 +21,22 @@ const antre = {
     tanggal_kerja: '2026-10-26', shift_lama_kode: 'PAGI', shift_baru_kode: 'MALAM', status: 'MENUNGGU',
     diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null, berubah: 1,
   }],
+  koreksi: [{
+    id: 'k1', user_id: 'u-9', nama: 'Kru Uji', divisi: { kode: 'bar', nama: 'Bar' },
+    tanggal_kerja: '2026-10-25', arah: 'PULANG', jam: '18:05', status: 'MENUNGGU',
+    diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null, berubah: 2,
+  }],
   pengajuan: [{
     id: 'p1', user_id: 'u-9', nama: 'Kru Uji', jenis: 'IZIN', tgl_mulai: '2026-10-26', tgl_selesai: '2026-10-26',
     hari: 1, alasan: 'Sakit', ada_lampiran: false, lampiran_nama: null, lampiran_url: null, status: 'MENUNGGU',
     head_oleh: '', head_nota: '', hrd_oleh: '', hrd_nota: '', berubah: 1,
   }],
+};
+
+const detailKoreksi = {
+  id: 'k1', user_id: 'u-9', nama: 'Kru Uji', divisi: { kode: 'bar', nama: 'Bar' },
+  tanggal_kerja: '2026-10-25', arah: 'PULANG', jam: '18:05', status: 'MENUNGGU', alasan: 'Lupa clock-out',
+  diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null, catatan: null, berubah: 2,
 };
 
 const detailUbah = {
@@ -102,7 +113,7 @@ describe('Persetujuan tim', () => {
     tampil();
 
     expect((await screen.findAllByText('Kru Uji')).length).toBeGreaterThan(0);
-    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[1] as HTMLElement);
+    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[2] as HTMLElement);
     expect(await screen.findByRole('dialog', { name: /putuskan tahap kepala/i })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /teruskan/i }));
@@ -111,11 +122,35 @@ describe('Persetujuan tim', () => {
     expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI' });
   });
 
+  it('koreksi absen tampil dan dikirim ke endpoint koreksi', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
+      if (String(url).startsWith('/hris/tim/persetujuan/koreksi-absen/')) return Promise.resolve(detailKoreksi);
+      return Promise.resolve(antre);
+    });
+    kirim.mockImplementation((url: string, body: { status: string }) =>
+      Promise.resolve({ ...detailKoreksi, status: body.status }));
+    tampil();
+
+    expect(await screen.findByText(/pulang 18:05/i)).toBeTruthy();
+    const kartu = screen.getByText(/pulang 18:05/i).closest('li');
+    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /periksa/i }));
+    expect(await screen.findByRole('dialog', { name: /periksa koreksi absen/i })).toBeTruthy();
+    expect(ambil).toHaveBeenCalledWith('/hris/tim/persetujuan/koreksi-absen/k1');
+
+    fireEvent.click(screen.getByRole('button', { name: /^setujui$/i }));
+    await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
+    expect(kirim.mock.calls[0]?.[0]).toBe('/hris/tim/koreksi-absen/k1/putuskan');
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI', berubah: 2 });
+  });
+
   it('kru biasa melihat penjelasan, bukan antrean', async () => {
     const ambil = klien.get as Mock;
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'sendiri' });
-      return Promise.resolve({ ubah_shift: [], pengajuan: [] });
+      return Promise.resolve({ ubah_shift: [], koreksi: [], pengajuan: [] });
     });
     tampil();
     expect(await screen.findByText(/halaman ini untuk kepala divisi/i)).toBeTruthy();

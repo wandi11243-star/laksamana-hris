@@ -809,6 +809,12 @@ export function Absen() {
           )}
         </div>
         {pesanBlok !== '' && <p className="mt-2 text-xs text-steel">{pesanBlok}</p>}
+        {t.sisaKemarin != null && arah === 'PULANG' && konteks.masuk == null && (
+          <p role="status" className="mt-2 rounded-lg bg-surface-yellow px-3 py-2 text-xs text-ink">
+            PULANG ini menutup {t.sisaKemarin.tanggal_kerja} (masuk {t.sisaKemarin.masuk_jam}),
+            bukan hari ini. Bila jamnya sudah lewat, ajukan koreksi dari Beranda.
+          </p>
+        )}
       </div>
 
       {langkah === 1 && (

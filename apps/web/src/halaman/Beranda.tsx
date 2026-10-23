@@ -221,6 +221,22 @@ export function Beranda() {
         </div>
       </section>
 
+      {t.sisaKemarin && (
+        <section aria-label="Kemarin belum clock-out" className={cardVariants({ variant: 'kuning' })}>
+          <p className="font-medium text-ink">
+            Kemarin ({t.sisaKemarin.tanggal_kerja}) belum clock-out.
+          </p>
+          <p className="mt-1 text-sm text-steel">
+            Absen masuk tercatat pukul {t.sisaKemarin.masuk_jam} tanpa pulang. Clock-out
+            sekarang akan menutup hari kemarin, bukan hari ini. Bila jamnya sudah lewat,
+            ajukan koreksi dengan jam yang benar.
+          </p>
+          <Button asChild className="mt-3 w-full">
+            <TautanLayar ke="/pengajuan">Ajukan koreksi absen</TautanLayar>
+          </Button>
+        </section>
+      )}
+
       {t.wajahTerdaftar && (t.wajahJumlah ?? 0) >= 1 && (t.wajahJumlah ?? 0) < 3 && (
         <section aria-label="Lengkapi wajah" className={cardVariants()}>
           <p className="font-medium text-ink">Lengkapi wajah ({t.wajahJumlah} dari 3 foto).</p>

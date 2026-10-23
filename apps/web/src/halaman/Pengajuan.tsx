@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ArrowsLeftRight, CalendarBlank, FirstAid, Suitcase } from '@phosphor-icons/react';
+import { ArrowsLeftRight, CalendarBlank, ClockCounterClockwise, FirstAid, Suitcase } from '@phosphor-icons/react';
 import {
   pesanError,
+  type ArahKoreksi,
   type JenisPengajuan,
+  type KoreksiAbsenBody,
+  type KoreksiAbsenDetail,
   type Pengajuan,
   type PengajuanBody,
   type RosterTimResponse,
@@ -25,13 +28,14 @@ import { StatusAsync } from '../komponen/StatusAsync';
 import { StripSaldo, useSaldo } from '../komponen/StripSaldo';
 import { useRef } from 'react';
 
-type JenisForm = JenisPengajuan | 'UBAH_SHIFT';
+type JenisForm = JenisPengajuan | 'UBAH_SHIFT' | 'KOREKSI_ABSEN';
 
 const JENIS: { kunci: JenisForm; label: string; Ikon: typeof Suitcase }[] = [
   { kunci: 'IZIN', label: 'Izin tidak masuk', Ikon: FirstAid },
   { kunci: 'CUTI', label: 'Cuti', Ikon: Suitcase },
   { kunci: 'PH', label: 'Libur pengganti', Ikon: CalendarBlank },
   { kunci: 'UBAH_SHIFT', label: 'Ubah shift', Ikon: ArrowsLeftRight },
+  { kunci: 'KOREKSI_ABSEN', label: 'Koreksi absen', Ikon: ClockCounterClockwise },
 ];
 
 // IZIN proof is photographed with the live camera (no file picker anywhere
@@ -61,7 +65,7 @@ export function Pengajuan() {
         </div>
       </section>
 
-      {jenis === 'UBAH_SHIFT' ? <FormUbahShift /> : <FormIzinCuti key={jenis} jenis={jenis} />}
+      {jenis === 'UBAH_SHIFT' ? <FormUbahShift /> : jenis === 'KOREKSI_ABSEN' ? <FormKoreksi /> : <FormIzinCuti key={jenis} jenis={jenis} />}
       <Riwayat />
     </div>
   );
@@ -325,11 +329,103 @@ function FormUbahShift() {
 function segarkanRiwayat() {
   void queryClient.invalidateQueries({ queryKey: ['pengajuan'] });
   void queryClient.invalidateQueries({ queryKey: ['ubah-shift'] });
+  void queryClient.invalidateQueries({ queryKey: ['koreksi-absen'] });
+}
+
+// Local date bounds for the correction form (server re-validates in WIB).
+function tanggalLokalMundur(hari: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - hari);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function FormKoreksi() {
+  const [tanggal, setTanggal] = useState('');
+  const [arah, setArah] = useState<ArahKoreksi | ''>('');
+  const [jam, setJam] = useState('');
+  const [alasan, setAlasan] = useState('');
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [terkirim, setTerkirim] = useState(false);
+
+  const maksTanggal = tanggalLokalMundur(0);
+  const minTanggal = tanggalLokalMundur(7);
+
+  const kirim = async () => {
+    if (tanggal === '' || arah === '' || jam === '' || alasan.trim() === '') {
+      setSalah('Isi tanggal, arah, jam, dan alasan.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      const body: KoreksiAbsenBody = {
+        tanggal_kerja: tanggal, arah, jam, alasan: alasan.trim(), idempotency_key: kunciBaru(),
+      };
+      await klien.post('/hris/tim/koreksi-absen', body);
+      setTanggal('');
+      setArah('');
+      setJam('');
+      setAlasan('');
+      setTerkirim(true);
+      segarkanRiwayat();
+    } catch (e) {
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengirim koreksi.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <section aria-label="Koreksi absen tanggal lampau" className={cardVariants()}>
+      <CardTitle>Koreksi absen</CardTitle>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm text-steel">
+          Lupa clock-in atau clock-out maksimal 7 hari ke belakang. Kepala divisimu
+          memutuskan; ketukan tercatat setelah disetujui. Untuk hari ini, absen biasa saja.
+        </p>
+        {terkirim && (
+          <p role="status" className="rounded-lg bg-teal-light px-3 py-2 text-sm font-medium text-moss-dark">
+            Koreksi terkirim. Ketukan tercatat setelah disetujui. Untuk tanggal lain, ajukan lagi.
+          </p>
+        )}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Label>
+            Tanggal kerja
+            <Input type="date" value={tanggal} min={minTanggal} max={maksTanggal}
+              onChange={(e) => { setTanggal(e.target.value); setTerkirim(false); }} />
+          </Label>
+          <Label>
+            Arah yang hilang
+            <NativeSelect value={arah} onChange={(e) => setArah(e.target.value as ArahKoreksi | '')}>
+              <option value="">Pilih arah…</option>
+              <option value="MASUK">Masuk (clock-in)</option>
+              <option value="PULANG">Pulang (clock-out)</option>
+            </NativeSelect>
+          </Label>
+          <Label>
+            Jam (WIB)
+            <Input type="time" value={jam} onChange={(e) => setJam(e.target.value)} />
+          </Label>
+        </div>
+        <Label>
+          Alasan
+          <Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2}
+            placeholder="Misal lupa clock-out, HP mati" />
+        </Label>
+        {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+        <Button onClick={() => void kirim()} disabled={sibuk}>
+          {sibuk ? 'Mengirim…' : 'Kirim koreksi'}
+        </Button>
+      </CardContent>
+    </section>
+  );
 }
 
 type BarisRiwayat =
   | { macam: 'izin'; p: Pengajuan }
-  | { macam: 'ubah'; p: UbahShiftDetail };
+  | { macam: 'ubah'; p: UbahShiftDetail }
+  | { macam: 'koreksi'; p: KoreksiAbsenDetail };
 
 function kodeSnapshot(shift: UbahShiftDetail['shift_lama'] | undefined): string {
   return shift?.kode?.trim() || '—';
@@ -338,6 +434,7 @@ function kodeSnapshot(shift: UbahShiftDetail['shift_lama'] | undefined): string 
 function Riwayat() {
   const daftar = useQueryAman(['pengajuan'], () => klien.get<Pengajuan[]>('/hris/requests'));
   const ubah = useQueryAman(['ubah-shift'], () => klien.get<UbahShiftDetail[]>('/hris/tim/ubah-shift?per_page=20'));
+  const koreksi = useQueryAman(['koreksi-absen'], () => klien.get<KoreksiAbsenDetail[]>('/hris/tim/koreksi-absen?per_page=20'));
   const [jenisFilter, setJenisFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [salahBatal, setSalahBatal] = useState('');
@@ -345,9 +442,10 @@ function Riwayat() {
   const baris: BarisRiwayat[] = [
     ...(daftar.data ?? []).map((p): BarisRiwayat => ({ macam: 'izin', p })),
     ...(ubah.data ?? []).map((p): BarisRiwayat => ({ macam: 'ubah', p })),
+    ...(koreksi.data ?? []).map((p): BarisRiwayat => ({ macam: 'koreksi', p })),
   ];
   const saring = baris.filter((b) => {
-    const jenis = b.macam === 'izin' ? b.p.jenis : 'UBAH_SHIFT';
+    const jenis = b.macam === 'izin' ? b.p.jenis : b.macam === 'ubah' ? 'UBAH_SHIFT' : 'KOREKSI_ABSEN';
     const status = b.p.status;
     return (jenisFilter === '' || jenis === jenisFilter) && (statusFilter === '' || status === statusFilter);
   });
@@ -372,6 +470,19 @@ function Riwayat() {
     }
   };
 
+  const batalKoreksi = async (id: string, berubah: number) => {
+    setSalahBatal('');
+    try {
+      await klien.post(`/hris/tim/koreksi-absen/${id}/batal`, { berubah });
+      segarkanRiwayat();
+    } catch (e) {
+      setSalahBatal(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal membatalkan.');
+    }
+  };
+
+  const memuat = daftar.isPending || daftar.isError || ubah.isPending || ubah.isError
+    || koreksi.isPending || koreksi.isError;
+
   return (
     <section aria-label="Riwayat pengajuan" className="flex flex-col gap-2">
       <h2 className="text-lg font-medium tracking-tight text-ink">Riwayat pengajuan</h2>
@@ -384,6 +495,7 @@ function Riwayat() {
             <option value="PH">Libur pengganti</option>
             <option value="IZIN">Izin</option>
             <option value="UBAH_SHIFT">Ubah shift</option>
+            <option value="KOREKSI_ABSEN">Koreksi absen</option>
           </NativeSelect>
         </Label>
         <Label>
@@ -398,12 +510,12 @@ function Riwayat() {
           </NativeSelect>
         </Label>
       </div>
-      {daftar.isPending || daftar.isError || ubah.isPending || ubah.isError ? (
+      {memuat ? (
         <StatusAsync
-          status={daftar.isPending || ubah.isPending ? 'memuat' : 'gagal'}
+          status={daftar.isPending || ubah.isPending || koreksi.isPending ? 'memuat' : 'gagal'}
           kosong={false}
           salah="Gagal memuat riwayat."
-          cobaLagi={() => { void daftar.refetch(); void ubah.refetch(); }}
+          cobaLagi={() => { void daftar.refetch(); void ubah.refetch(); void koreksi.refetch(); }}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : saring.length === 0 ? (
@@ -416,37 +528,54 @@ function Riwayat() {
             <p role="alert" className="text-sm font-medium text-coral-dark">{salahBatal}</p>
           )}
           <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
-          {saring.map((b) =>
-            b.macam === 'izin' ? (
-              <li key={b.p.id} className="py-3 first:pt-2 last:pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-ink">{b.p.jenis} · {b.p.tgl_mulai}{b.p.tgl_selesai !== b.p.tgl_mulai ? `–${b.p.tgl_selesai}` : ''}</p>
-                  <LencanaStatus status={b.p.status} />
-                </div>
-                <p className="mt-1 text-xs text-steel">{b.p.alasan}</p>
-                {(b.p.status === 'MENUNGGU' || b.p.status === 'MENUNGGU_HRD') && (
-                  <Button variant="bahaya" onClick={() => void batalIzin(b.p.id)} className="mt-2">
-                    Batalkan
-                  </Button>
-                )}
-              </li>
-            ) : (
-              <li key={b.p.id} className="py-3 first:pt-2 last:pb-2">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="break-words text-sm font-semibold text-ink">
-                    Ubah shift · {b.p.tanggal_kerja} · {kodeSnapshot(b.p.shift_lama)} → {kodeSnapshot(b.p.shift_baru)}
-                  </p>
-                  <LencanaStatus status={b.p.status} />
-                </div>
-                <p className="mt-1 text-xs text-steel">{b.p.alasan}</p>
-                {b.p.status === 'MENUNGGU' && (
-                  <Button variant="bahaya" onClick={() => void batalUbah(b.p.id, b.p.berubah)} className="mt-2">
-                    Batalkan
-                  </Button>
-                )}
-              </li>
-            ),
-          )}
+          {saring.map((b) => (
+            <li key={`${b.macam}-${b.p.id}`} className="py-3 first:pt-2 last:pb-2">
+              {b.macam === 'izin' ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-ink">{b.p.jenis} · {b.p.tgl_mulai}{b.p.tgl_selesai !== b.p.tgl_mulai ? `–${b.p.tgl_selesai}` : ''}</p>
+                    <LencanaStatus status={b.p.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-steel">{b.p.alasan}</p>
+                  {(b.p.status === 'MENUNGGU' || b.p.status === 'MENUNGGU_HRD') && (
+                    <Button variant="bahaya" onClick={() => void batalIzin(b.p.id)} className="mt-2">
+                      Batalkan
+                    </Button>
+                  )}
+                </>
+              ) : b.macam === 'ubah' ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="break-words text-sm font-semibold text-ink">
+                      Ubah shift · {b.p.tanggal_kerja} · {kodeSnapshot(b.p.shift_lama)} → {kodeSnapshot(b.p.shift_baru)}
+                    </p>
+                    <LencanaStatus status={b.p.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-steel">{b.p.alasan}</p>
+                  {b.p.status === 'MENUNGGU' && (
+                    <Button variant="bahaya" onClick={() => void batalUbah(b.p.id, b.p.berubah)} className="mt-2">
+                      Batalkan
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="break-words text-sm font-semibold text-ink">
+                      Koreksi absen · {b.p.tanggal_kerja} · {b.p.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {b.p.jam}
+                    </p>
+                    <LencanaStatus status={b.p.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-steel">{b.p.alasan}</p>
+                  {b.p.status === 'MENUNGGU' && (
+                    <Button variant="bahaya" onClick={() => void batalKoreksi(b.p.id, b.p.berubah)} className="mt-2">
+                      Batalkan
+                    </Button>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
           </ul>
         </>
       )}

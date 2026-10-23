@@ -124,6 +124,18 @@ export interface TodayResponse {
   aturan?: AturanAbsen;
   targetMenit?: number | null;
   bolehPulang?: string | null;
+  // Unclosed MASUK from a past work date (forgot clock-out): the next
+  // PULANG tap auto-pairs to it while within 18h. Absent (or null) on old
+  // servers and when nothing is open.
+  sisaKemarin?: SisaKemarin | null;
+}
+
+/** Unclosed clock-in from a past work date waiting for its clock-out. */
+export interface SisaKemarin {
+  tanggal_kerja: string;
+  arah: 'PULANG';
+  masuk_jam: string;
+  masuk_waktu: number;
 }
 
 export interface PengumumanRingkas {
@@ -982,6 +994,7 @@ export interface UbahShiftBody {
 /** GET /hris/tim/persetujuan: what the caller may decide (heads only). */
 export interface PersetujuanResponse {
   ubah_shift: UbahShiftRingkas[];
+  koreksi: KoreksiAbsenRingkas[];
   pengajuan: Pengajuan[];
 }
 
@@ -1011,4 +1024,46 @@ export interface RosterEventItem {
 export interface RiwayatRosterResponse {
   data: { event: RosterEventItem[]; menunggu_hr: UbahShiftRingkas[] };
   meta: MetaHalaman;
+}
+
+export type StatusKoreksi = 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+
+export type ArahKoreksi = 'MASUK' | 'PULANG';
+
+// Attendance correction for a past work date: a missing clock-in/out with
+// the requested time and reason. The punch row is written only on approval.
+export interface KoreksiAbsenRingkas {
+  id: string;
+  user_id: string;
+  nama: string;
+  divisi: { kode: string; nama: string } | null;
+  tanggal_kerja: string;
+  arah: ArahKoreksi;
+  jam: string;
+  status: StatusKoreksi;
+  diajukan_oleh: string;
+  diajukan_at: number;
+  diputus_oleh: string | null;
+  diputus_at: number | null;
+  berubah: number;
+}
+
+export interface KoreksiAbsenDetail extends KoreksiAbsenRingkas {
+  alasan: string;
+  catatan: string | null;
+}
+
+/** POST /hris/tim/koreksi-absen body. */
+export interface KoreksiAbsenBody {
+  tanggal_kerja: string;
+  arah: ArahKoreksi;
+  jam: string;
+  alasan: string;
+  idempotency_key: string;
+}
+
+/** GET /hris/kelola/koreksi-absen: every correction plus the HR fallback queue. */
+export interface RiwayatKoreksiResponse {
+  data: KoreksiAbsenRingkas[];
+  meta: MetaHalaman & { menunggu_hr: KoreksiAbsenRingkas[] };
 }

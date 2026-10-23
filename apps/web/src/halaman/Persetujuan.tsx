@@ -12,20 +12,23 @@ import { ApiError, klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { LembarBawah } from '../komponen/LembarBawah';
+import { LembarPutusanKoreksi } from '../komponen/PutuskanKoreksi';
 import { LembarPutusanUbah } from '../komponen/PutuskanUbahShift';
 import { StatusAsync } from '../komponen/StatusAsync';
 
 // Persetujuan tim (issue #346): kepala divisi memutus dari area kru.
-// Ubah shift diputus final di sini; CUTI/PH/IZIN hanya langkah kepala
-// (aturan lama) lewat endpoint yang sudah ada. Bukan akses /kelola.
+// Ubah shift dan koreksi absen diputus final di sini; CUTI/PH/IZIN hanya
+// langkah kepala (aturan lama) lewat endpoint yang sudah ada. Bukan akses /kelola.
 export function Persetujuan() {
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const daftar = useQueryAman(['persetujuan'], () => klien.get<PersetujuanResponse>('/hris/tim/persetujuan'));
   const [idUbah, setIdUbah] = useState<string | null>(null);
+  const [idKoreksi, setIdKoreksi] = useState<string | null>(null);
   const [idMinta, setIdMinta] = useState<string | null>(null);
 
   const data = daftar.data;
-  const kosong = data != null && data.ubah_shift.length === 0 && data.pengajuan.length === 0;
+  const koreksi = data?.koreksi ?? [];
+  const kosong = data != null && data.ubah_shift.length === 0 && koreksi.length === 0 && data.pengajuan.length === 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -80,6 +83,30 @@ export function Persetujuan() {
               </ul>
             </section>
           )}
+          {data != null && koreksi.length > 0 && (
+            <section aria-label="Koreksi absen menunggu" className="flex flex-col gap-2">
+              <h2 className="text-base font-medium text-ink">Koreksi absen</h2>
+              <ul className="flex flex-col gap-2">
+                {koreksi.map((p) => (
+                  <li key={p.id} className={cardVariants()}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">{p.nama}</p>
+                        <p className="mt-0.5 text-xs text-steel">
+                          {p.tanggal_kerja} · {p.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {p.jam}
+                          {p.divisi ? ` · ${p.divisi.nama}` : ''}
+                        </p>
+                      </div>
+                      <LencanaStatus status={p.status} />
+                    </div>
+                    <Button onClick={() => setIdKoreksi(p.id)} className="mt-3 w-full">
+                      Periksa
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {data != null && data.pengajuan.length > 0 && (
             <section aria-label="Pengajuan menunggu tahap kepala" className="flex flex-col gap-2">
               <h2 className="text-base font-medium text-ink">Cuti, PH, izin (tahap kepala)</h2>
@@ -108,6 +135,7 @@ export function Persetujuan() {
       )}
 
       <LembarPutusanUbah id={idUbah} pemeriksa="tim" tutup={() => setIdUbah(null)} segarkan={() => void daftar.refetch()} />
+      <LembarPutusanKoreksi id={idKoreksi} pemeriksa="tim" tutup={() => setIdKoreksi(null)} segarkan={() => void daftar.refetch()} />
       <LembarMinta id={idMinta} tutup={() => setIdMinta(null)} segarkan={() => void daftar.refetch()} />
     </div>
   );

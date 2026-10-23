@@ -629,4 +629,14 @@ describe('Absen', () => {
     tampil();
     expect(await screen.findByText('Semua blok shift hari ini sudah selesai.')).toBeTruthy();
   });
+
+  it('memberi tahu PULANG menutup kemarin saat ada sisa kemarin dan belum masuk hari ini', async () => {
+    pasangMock({
+      today: {
+        sisaKemarin: { tanggal_kerja: '2026-10-25', arah: 'PULANG', masuk_jam: '22:04', masuk_waktu: 1 },
+      },
+    });
+    tampil(['/absen?arah=pulang']);
+    expect(await screen.findByText(/menutup 2026-10-25 \(masuk 22:04\)/i)).toBeTruthy();
+  });
 });

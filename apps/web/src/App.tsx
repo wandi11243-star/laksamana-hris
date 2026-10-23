@@ -23,6 +23,7 @@ import { TiketLayar } from './halaman/Tiket';
 import { Antrean } from './halaman/kelola/Antrean';
 import { DasborKelola } from './halaman/kelola/Dasbor';
 import { Disiplin } from './halaman/kelola/Disiplin';
+import { KoreksiAbsenKelola } from './halaman/kelola/KoreksiAbsenKelola';
 import { KalenderKelola } from './halaman/kelola/KalenderKelola';
 import { Kpi } from './halaman/kelola/Kpi';
 import { Lokasi } from './halaman/kelola/Lokasi';
@@ -82,6 +83,7 @@ export function App() {
                 <Route index element={<DasborKelola />} />
                 <Route path="antrean" element={<Antrean />} />
                 <Route path="pengajuan" element={<PengajuanKelola />} />
+                <Route path="koreksi-absen" element={<KoreksiAbsenKelola />} />
                 <Route path="tiket" element={<TiketKelola />} />
                 <Route path="pengaturan" element={<Pengaturan />} />
                 <Route path="lokasi" element={<Lokasi />} />

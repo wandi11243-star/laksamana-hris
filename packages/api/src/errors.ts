@@ -27,6 +27,8 @@ const MESSAGES: Record<string, string> = {
   terap_gagal: 'Perubahan disetujui tetapi gagal tersimpan. Buka lagi untuk coba lagi.',
   tanpa_jadwal: 'Tanggal itu belum dijadwalkan. Ubah shift hanya untuk tanggal yang sudah dijadwalkan.',
   tanggal_lewat: 'Tanggal kerja sudah lewat. Hubungi HR untuk perubahan tanggal lampau.',
+  tanggal_masa_depan: 'Koreksi hanya untuk tanggal yang sudah lewat.',
+  terlalu_lama: 'Koreksi maksimal 7 hari ke belakang. Hubungi HR untuk tanggal yang lebih lama.',
   shift_mulai: 'Shift asal sudah mulai. Hubungi HR untuk perubahan setelah shift berjalan.',
   sudah_ada_ketukan: 'Tanggal itu sudah ada ketukan absen. Hubungi HR.',
   sel_berubah: 'Sel jadwal sudah berubah dari sumber lain. Tinjau nilai terkini sebelum memutus.',

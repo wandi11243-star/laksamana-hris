@@ -55,12 +55,13 @@ describe('Pengajuan empat jenis', () => {
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
       if (String(url).startsWith('/hris/tim/ubah-shift')) return Promise.resolve([]);
+      if (String(url).startsWith('/hris/tim/koreksi-absen')) return Promise.resolve([]);
       if (String(url).startsWith('/hris/kelola/shift')) return Promise.resolve(shiftMaster);
       return Promise.resolve(daftarIzin);
     });
     tampil();
 
-    for (const label of ['Izin tidak masuk', 'Cuti', 'Libur pengganti', 'Ubah shift']) {
+    for (const label of ['Izin tidak masuk', 'Cuti', 'Libur pengganti', 'Ubah shift', 'Koreksi absen']) {
       expect(await screen.findByRole('button', { name: label })).toBeTruthy();
     }
     // Default IZIN: butuh bukti foto.
@@ -77,6 +78,7 @@ describe('Pengajuan empat jenis', () => {
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
       if (String(url).startsWith('/hris/tim/ubah-shift')) return Promise.resolve([]);
+      if (String(url).startsWith('/hris/tim/koreksi-absen')) return Promise.resolve([]);
       if (String(url).startsWith('/hris/kelola/shift')) return Promise.resolve(shiftMaster);
       if (String(url).startsWith('/hris/tim/roster')) {
         return Promise.resolve({
@@ -123,6 +125,7 @@ describe('Pengajuan empat jenis', () => {
     const ambil = klien.get as Mock;
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
+      if (String(url).startsWith('/hris/tim/koreksi-absen')) return Promise.resolve([]);
       if (String(url).startsWith('/hris/tim/ubah-shift')) {
         return Promise.resolve([{
           id: 'u1', user_id: 'u-1', nama: 'Kru Uji', tanggal_kerja: '2026-10-27',
@@ -155,5 +158,66 @@ describe('Pengajuan empat jenis', () => {
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'APPLYING' } });
     expect(await screen.findByText(/PAGI → MALAM/)).toBeTruthy();
+  });
+
+  it('form koreksi absen mengirim tanggal, arah, jam sekali', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
+      if (String(url).startsWith('/hris/tim/koreksi-absen')) return Promise.resolve([]);
+      if (String(url).startsWith('/hris/tim/ubah-shift')) return Promise.resolve([]);
+      if (String(url).startsWith('/hris/kelola/shift')) return Promise.resolve(shiftMaster);
+      return Promise.resolve(daftarIzin);
+    });
+    kirim.mockResolvedValue({});
+    tampil();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Koreksi absen' }));
+    expect(await screen.findByText(/maksimal 7 hari ke belakang/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/tanggal kerja/i), { target: { value: '2026-10-25' } });
+    fireEvent.change(screen.getByLabelText(/arah yang hilang/i), { target: { value: 'PULANG' } });
+    fireEvent.change(screen.getByLabelText(/jam \(wib\)/i), { target: { value: '18:05' } });
+    fireEvent.change(screen.getByLabelText(/^alasan/i), { target: { value: 'Lupa clock-out' } });
+    const tombol = screen.getByRole('button', { name: /kirim koreksi/i });
+    fireEvent.click(tombol);
+    fireEvent.click(tombol);
+    await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
+    expect(kirim.mock.calls[0]?.[0]).toBe('/hris/tim/koreksi-absen');
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({
+      tanggal_kerja: '2026-10-25', arah: 'PULANG', jam: '18:05', alasan: 'Lupa clock-out',
+    });
+    expect(typeof kirim.mock.calls[0]?.[1]?.idempotency_key).toBe('string');
+    expect(await screen.findByText(/koreksi terkirim/i)).toBeTruthy();
+  });
+
+  it('riwayat koreksi tampil dan bisa dibatalkan saat menunggu', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
+      if (String(url).startsWith('/hris/tim/koreksi-absen')) {
+        return Promise.resolve([{
+          id: 'k1', user_id: 'u-1', nama: 'Kru Uji', divisi: null, tanggal_kerja: '2026-10-25',
+          arah: 'PULANG', jam: '18:05', status: 'MENUNGGU', alasan: 'Lupa',
+          diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null,
+          catatan: null, berubah: 3,
+        }]);
+      }
+      if (String(url).startsWith('/hris/tim/ubah-shift')) return Promise.resolve([]);
+      if (String(url).startsWith('/hris/kelola/shift')) return Promise.resolve([]);
+      return Promise.resolve(daftarIzin);
+    });
+    kirim.mockResolvedValue({});
+    tampil();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Jenis' }), { target: { value: 'KOREKSI_ABSEN' } });
+    expect(await screen.findByText(/Pulang 18:05/)).toBeTruthy();
+
+    const baris = screen.getByText(/Pulang 18:05/).closest('li');
+    expect(baris).not.toBeNull();
+    fireEvent.click(within(baris as HTMLElement).getByRole('button', { name: 'Batalkan' }));
+    await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen/k1/batal', { berubah: 3 }));
   });
 });

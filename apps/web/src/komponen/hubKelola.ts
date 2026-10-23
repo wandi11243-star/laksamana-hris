@@ -6,6 +6,7 @@ import {
   CalendarBlank,
   CalendarCheck,
   ChartBar,
+  ClockCounterClockwise,
   Coins,
   Compass,
   FileText,
@@ -55,6 +56,7 @@ export const HUB_KELOLA: Hub[] = [
     item: [
       { ke: '/kelola/antrean', label: 'Antrean', Ikon: Tray },
       { ke: '/kelola/pengajuan', label: 'Pengajuan', Ikon: FileText },
+      { ke: '/kelola/koreksi-absen', label: 'Koreksi absen', Ikon: ClockCounterClockwise },
       { ke: '/kelola/tiket', label: 'Tiket', Ikon: Ticket },
       { ke: '/kelola/rekap', label: 'Rekap', Ikon: Table },
       { ke: '/kelola/disiplin', label: 'Disiplin', Ikon: Warning },
