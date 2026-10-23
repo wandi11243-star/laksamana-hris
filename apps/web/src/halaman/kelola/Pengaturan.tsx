@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { BellRinging, Clock, Fingerprint, MapPin, Plus, Target, Trash, Users } from '@phosphor-icons/react';
+import { Clock, Fingerprint, MapPin, Plus, Target, Trash, Users } from '@phosphor-icons/react';
 import { pesanError, type DurasiKerja, type FaceRow, type HrisSettings, type TodayResponse } from '@laksamana/api';
+import { Link } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -96,6 +97,197 @@ function dalamBatas(n: number | null, min: number, max: number): n is number {
   return n !== null && n >= min && n <= max;
 }
 
+function jamMenit(menit: number): string {
+  const hari = Math.floor(menit / 1440);
+  const jam = Math.floor((menit % 1440) / 60);
+  const sisa = menit % 60;
+  return `${hari > 0 ? `+${hari} hari · ` : ''}${String(jam).padStart(2, '0')}.${String(sisa).padStart(2, '0')}`;
+}
+
+function menitDariJam(jam: string): number | null {
+  const cocok = /^([0-2]\d):([0-5]\d)$/.exec(jam);
+  if (!cocok || Number(cocok[1]) > 23) return null;
+  return Number(cocok[1]) * 60 + Number(cocok[2]);
+}
+
+function labelDurasi(menit: number): string {
+  const jam = Math.floor(menit / 60);
+  const sisa = menit % 60;
+  if (jam === 0) return `${sisa} menit`;
+  return sisa === 0 ? `${jam} jam` : `${jam} jam ${sisa} menit`;
+}
+
+function SimulasiAturan({ toleransi, batasLewat, durasiCadangan, tanpaShiftBoleh, bukaAwal }: {
+  toleransi: number;
+  batasLewat: number;
+  durasiCadangan: number;
+  tanpaShiftBoleh: boolean;
+  bukaAwal: number;
+}) {
+  const [bentuk, setBentuk] = useState<'biasa' | 'split'>('biasa');
+  const [sumberJam, setSumberJam] = useState<'ROSTER' | 'BAWAAN' | 'TANPA'>('ROSTER');
+  const [masuk, setMasuk] = useState('09:20');
+  const [pulang, setPulang] = useState('19:00');
+  const [adaOverride, setAdaOverride] = useState(false);
+  const [durasiOrangSim, setDurasiOrangSim] = useState('8:00');
+  const [awalMenit, setAwalMenit] = useState(String(bukaAwal));
+  const [shiftBiasa, setShiftBiasa] = useState({ mulai: '09:00', selesai: '19:00' });
+  const [blokSplit, setBlokSplit] = useState([{ mulai: '11:00', selesai: '15:00' }, { mulai: '18:00', selesai: '23:00' }]);
+  const [lintasHari, setLintasHari] = useState(false);
+
+  const blok = bentuk === 'split'
+    ? blokSplit
+    : [shiftBiasa];
+  const datangMenit = menitDariJam(masuk);
+  const pulangMenit = menitDariJam(pulang);
+  const awal = bulat(awalMenit);
+  const awalEfektif = dalamBatas(awal, 0, 1440) ? awal : null;
+  const validRentang = blok.every((b, i) => {
+    const mulai = menitDariJam(b.mulai);
+    const selesai = menitDariJam(b.selesai);
+    if (mulai === null || selesai === null || mulai === selesai) return false;
+    return i === blok.length - 1 || selesai > mulai && selesai <= menitDariJam(blok[i + 1]!.mulai)!;
+  });
+  const validJam = datangMenit !== null && pulangMenit !== null && validRentang;
+  const blokAktif = bentuk === 'split' && datangMenit !== null
+    ? (() => {
+      for (let i = 0; i < blok.length - 1; i++) {
+        const akhir = menitDariJam(blok[i]!.selesai)!;
+        const berikut = menitDariJam(blok[i + 1]!.mulai)!;
+        if (datangMenit < Math.floor((akhir + berikut) / 2)) return i;
+      }
+      return blok.length - 1;
+    })()
+    : 0;
+  const mulaiShift = sumberJam === 'TANPA' || !validJam ? null : blok[blokAktif] ?? null;
+  const mulaiBlokMenit = mulaiShift ? menitDariJam(mulaiShift.mulai) : null;
+  const selesaiBlokMenit = mulaiShift ? menitDariJam(mulaiShift.selesai) : null;
+  const durasiBlok = mulaiBlokMenit === null || selesaiBlokMenit === null ? 0 : (selesaiBlokMenit - mulaiBlokMenit + 1440) % 1440;
+  const durasiPribadi = jamMenitKeMenit(durasiOrangSim);
+  const pakaiBlok = bentuk === 'split' && sumberJam !== 'TANPA';
+  const durasiTarget = pakaiBlok
+    ? durasiBlok
+    : sumberJam === 'ROSTER' && durasiBlok > 0
+    ? durasiBlok
+      : sumberJam !== 'ROSTER' && adaOverride && durasiPribadi !== null
+      ? durasiPribadi
+      : sumberJam === 'BAWAAN' && durasiBlok > 0
+        ? durasiBlok
+        : durasiCadangan;
+  const asal = adaOverride && durasiPribadi === null
+    ? 'Durasi orang belum valid'
+    : pakaiBlok
+    ? sumberJam === 'ROSTER' ? 'Roster hari itu' : 'Shift bawaan'
+    : sumberJam === 'ROSTER' && durasiBlok > 0
+    ? 'Roster hari itu'
+      : sumberJam !== 'ROSTER' && adaOverride && durasiPribadi !== null
+      ? 'Durasi khusus per orang'
+      : sumberJam === 'BAWAAN' && durasiBlok > 0
+        ? 'Shift bawaan'
+        : 'Durasi cadangan';
+  const targetAbsolut = datangMenit === null || (sumberJam !== 'TANPA' && !validJam) || (adaOverride && durasiPribadi === null) ? null : datangMenit + durasiTarget;
+  const pulangAbsolut = pulangMenit === null || datangMenit === null ? null : pulangMenit < datangMenit ? pulangMenit + 1440 : pulangMenit;
+  const selisihPulang = pulangAbsolut === null || targetAbsolut === null ? null : pulangAbsolut - targetAbsolut;
+  const telat = mulaiBlokMenit === null || datangMenit === null ? null : Math.max(0, datangMenit - mulaiBlokMenit - toleransi);
+  const awalBlokAbsolut = mulaiBlokMenit === null || awalEfektif === null ? null : mulaiBlokMenit - awalEfektif;
+  const windowMulai = awalBlokAbsolut !== null && datangMenit !== null && datangMenit < awalBlokAbsolut % 1440 ? awalBlokAbsolut + 1440 : awalBlokAbsolut;
+  const datangAbsolut = datangMenit !== null && windowMulai !== null && datangMenit < windowMulai ? datangMenit + 1440 : datangMenit;
+  const akhirBlokAbsolut = mulaiBlokMenit !== null && selesaiBlokMenit !== null ? mulaiBlokMenit + ((selesaiBlokMenit - mulaiBlokMenit + 1440) % 1440) : null;
+  const dalamJendela = datangAbsolut !== null && windowMulai !== null && akhirBlokAbsolut !== null && datangAbsolut >= windowMulai && datangAbsolut <= akhirBlokAbsolut;
+  const totalSplit = blok.reduce((total, b) => {
+    const m = menitDariJam(b.mulai); const s = menitDariJam(b.selesai);
+    return total + (m === null || s === null ? 0 : (s - m + 1440) % 1440);
+  }, 0);
+
+  return (
+    <details open className="rounded-xl border border-hairline bg-canvas p-4">
+      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-lg font-semibold text-ink">Coba aturan ini</span>
+          <span className="rounded-full bg-surface px-2.5 py-1 text-xs text-steel">Simulasi lokal</span>
+        </span>
+        <span className="mt-1 block text-sm text-steel">Contoh jam di bawah hanya untuk simulasi, bukan jadwal produksi.</span>
+      </summary>
+      <div className="mt-4 flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
+          <Label>Bentuk jadwal
+            <NativeSelect value={bentuk} onChange={(e) => setBentuk(e.target.value as 'biasa' | 'split')}>
+              <option value="biasa">Satu rentang · contoh 09:00–19:00</option>
+              <option value="split">Dua blok · contoh 11:00–15:00, 18:00–23:00</option>
+            </NativeSelect>
+          </Label>
+          <Label>Sumber jam
+            <NativeSelect value={sumberJam} onChange={(e) => setSumberJam(e.target.value as 'ROSTER' | 'BAWAAN' | 'TANPA')}>
+              <option value="ROSTER">Roster hari itu</option>
+              <option value="BAWAAN">Shift bawaan karyawan</option>
+              <option value="TANPA">Tanpa jadwal dan shift bawaan</option>
+            </NativeSelect>
+          </Label>
+          {bentuk === 'biasa' ? (
+            <div className="grid grid-cols-2 gap-3">
+              <Label>Mulai shift contoh<Input type="time" value={shiftBiasa.mulai} onChange={(e) => setShiftBiasa({ ...shiftBiasa, mulai: e.target.value })} /></Label>
+              <Label>Selesai shift contoh<Input type="time" value={shiftBiasa.selesai} onChange={(e) => setShiftBiasa({ ...shiftBiasa, selesai: e.target.value })} /></Label>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {blokSplit.map((b, i) => <div className="grid grid-cols-2 gap-3" key={i}>
+                <Label>Mulai blok {i + 1}<Input type="time" value={b.mulai} onChange={(e) => setBlokSplit(blokSplit.map((x, j) => j === i ? { ...x, mulai: e.target.value } : x))} /></Label>
+                <Label>Selesai blok {i + 1}<Input type="time" value={b.selesai} onChange={(e) => setBlokSplit(blokSplit.map((x, j) => j === i ? { ...x, selesai: e.target.value } : x))} /></Label>
+              </div>)}
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Label>Absen masuk simulasi<Input type="time" value={masuk} onChange={(e) => setMasuk(e.target.value)} /></Label>
+            <Label>Absen pulang simulasi<Input type="time" value={pulang} onChange={(e) => setPulang(e.target.value)} /></Label>
+          <Label>Jendela buka awal (menit)<Input inputMode="numeric" value={awalMenit} onChange={(e) => setAwalMenit(e.target.value)} /></Label>
+          {bentuk === 'biasa' && <Switch isSelected={lintasHari} onChange={(v) => {
+            setLintasHari(v);
+            setShiftBiasa(v ? { mulai: '21:00', selesai: '05:00' } : { mulai: '09:00', selesai: '19:00' });
+            setMasuk(v ? '21:20' : '09:20');
+            setPulang(v ? '06:30' : '19:00');
+          }} className="items-start rounded-lg border border-hairline p-3">
+            <span className="text-sm">Contoh shift melewati tengah malam</span>
+          </Switch>}
+          </div>
+          <Switch isSelected={adaOverride} onChange={setAdaOverride} className="items-start rounded-lg border border-hairline p-3">
+            <span className="text-sm">Ada override durasi per orang dalam simulasi</span>
+          </Switch>
+          {adaOverride && <Label>Durasi orang contoh<Input value={durasiOrangSim} onChange={(e) => setDurasiOrangSim(e.target.value)} /></Label>}
+        </div>
+        <div className="rounded-lg bg-surface p-4 text-sm">
+          <p className="font-medium text-ink">Asal target: {asal}</p>
+          {!validJam || datangMenit === null || pulangMenit === null ? <p role="status" className="mt-2 text-coral">Periksa jam masuk, pulang, dan rentang shift; jam harus terisi, berurutan, dan tidak bertumpuk.</p> : null}
+          {adaOverride && durasiPribadi === null && <p role="status" className="mt-2 text-coral">Isi durasi orang dalam format jam:menit (minimal 1 jam).</p>}
+          {!dalamBatas(awal, 0, 1440) && <p role="status" className="mt-2 text-coral">Jendela buka awal harus antara 0 dan 1440 menit.</p>}
+          {sumberJam !== 'TANPA' && bentuk === 'split' && validJam && (
+            <>
+              <p className="mt-1 text-steel">Total kerja contoh {labelDurasi(totalSplit)} tanpa jeda. Setiap blok punya pasangan masuk dan pulang.</p>
+              <ul className="mt-2 flex flex-col gap-1 text-steel">
+                {blok.map((b, i) => {
+                  const m = menitDariJam(b.mulai)!; const s = menitDariJam(b.selesai)!;
+                  const d = (s - m + 1440) % 1440;
+                  return <li key={i}>Blok {i + 1}: {labelDurasi(d)} kerja{blokAktif === i ? ` · dipilih dari absen masuk ${masuk}` : ''}</li>;
+                })}
+              </ul>
+            </>
+          )}
+          {telat !== null && <p className="mt-2 text-steel">Telat setelah toleransi {toleransi} menit: {labelDurasi(telat)}.</p>}
+          {sumberJam !== 'TANPA' && !dalamJendela && validJam && awalEfektif !== null && <p className="mt-2 rounded-lg bg-coral-light px-3 py-2 text-ink">Masuk di luar jendela blok aktif {awalEfektif} menit sebelum mulai sampai waktu selesai; bisa masuk pengecualian.</p>}
+          {targetAbsolut !== null && <p className="mt-3 rounded-lg bg-teal-light px-3 py-2 font-medium text-ink">Target blok pulang {jamMenit(targetAbsolut)} · durasi {labelDurasi(durasiTarget)}</p>}
+          <p className="mt-2 text-steel">
+            {selisihPulang === null ? adaOverride && durasiPribadi === null ? 'Hasil belum dihitung karena durasi orang belum valid.' : sumberJam !== 'TANPA' && !validJam ? 'Hasil belum dihitung karena rentang shift atau jam masuk/pulang belum valid.' : 'Masukkan jam pulang yang valid untuk menghitung hasil.' : selisihPulang < 0
+              ? `Pulang awal ${labelDurasi(Math.abs(selisihPulang))}; tetap dapat VALID.`
+              : selisihPulang <= batasLewat
+                ? `Target tercapai; masih dalam batas lewat ${padananMenit(batasLewat)}.`
+                : `Melewati target + batas ${padananMenit(batasLewat)}; masuk pengecualian waktu.`}
+          </p>
+          {sumberJam === 'TANPA' && <p className="mt-2 text-steel">Kebijakan saat ini: absen tanpa shift {tanpaShiftBoleh ? 'diizinkan langsung' : 'masuk antrean HR'}.</p>}
+        </div>
+      </div>
+    </details>
+  );
+}
+
 // HR settings as six summaries with one category editor open at a time.
 // Every save sends only its own keys ({data} partial); nested durasiKerja
 // and wajahAmbang go as whole objects, roster goes to its own endpoint.
@@ -104,6 +296,7 @@ export function Pengaturan() {
   const bolehTulis = today.data?.lingkup === 'semua';
   const q = useQueryAman(['pengaturan'], () => klien.get<HrisSettings>('/hris/settings'));
   const wajah = useQueryAman(['wajah-semua'], () => klien.get<FaceRow[]>('/hris/faces'));
+  const [bagian, setBagian] = useState<'shift' | 'aturan' | 'gps'>('aturan');
 
   const [editor, setEditor] = useState<Kat>(null);
   const [salahEditor, setSalahEditor] = useState('');
@@ -189,6 +382,7 @@ export function Pengaturan() {
   const durasi = bacaDurasi(s.durasiKerja);
   const orangAktif = orang ?? sPulang.orang;
   const metricDefault = ambangDefault?.metric ?? 'cosine';
+  const metricWajahAktif = ambangMap['sface-2021dec-int8']?.metric ?? metricDefault;
   const metricEditor = sAmbangMap.default?.metric ?? 'cosine';
 
   const namaOrang = (id: string): string => wajah.data?.find((w) => w.user_id === id)?.nama ?? id;
@@ -424,16 +618,68 @@ export function Pengaturan() {
   return (
     <div className="flex max-w-3xl flex-col gap-4 xl:max-w-none">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengaturan</h1>
-        <p className="mt-1 text-sm text-steel">
-          Aturan absen, lokasi, wajah, pengingat, dan target jam kerja. Berlaku untuk semua kru setelah disimpan.
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Atur shift dan absensi dengan lebih jelas</h1>
+        <p className="mt-1 text-sm text-steel">Lihat sumber jadwal dan pahami dampak aturan sebelum mengubahnya.
           {!bolehTulis && ' Hanya Admin HRIS yang bisa mengubah.'}
         </p>
       </div>
       {okHalaman !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{okHalaman}</p>}
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <div className="flex max-w-3xl flex-col gap-4 xl:max-w-none">
+      <div role="tablist" aria-label="Kelompok pengaturan absensi" className="flex gap-2 overflow-x-auto border-b border-hairline">
+        {([
+          ['shift', 'Shift & roster'], ['aturan', 'Aturan absensi'], ['gps', 'GPS & wajah'],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={bagian === id}
+            aria-controls={`panel-${id}`}
+            tabIndex={bagian === id ? 0 : -1}
+            onClick={() => setBagian(id)}
+            onKeyDown={(e) => {
+              const tab = e.currentTarget;
+              const tabs = Array.from(tab.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+              const index = tabs.indexOf(tab);
+              const next = e.key === 'ArrowRight' ? (index + 1) % tabs.length
+                : e.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length
+                  : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+              if (next >= 0 && tabs[next]) {
+                e.preventDefault();
+                tabs[next]!.focus();
+                const tujuan = tabs[next]!.getAttribute('aria-controls')?.replace('panel-', '');
+                if (tujuan === 'shift' || tujuan === 'aturan' || tujuan === 'gps') setBagian(tujuan);
+              }
+            }}
+            className={cn('min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium', bagian === id ? 'border-brand-yellow text-ink' : 'border-transparent text-steel')}
+          >{label}</button>
+        ))}
+      </div>
+
+      {bagian === 'shift' && (
+        <section id="panel-shift" role="tabpanel" aria-label="Shift dan roster" className="flex flex-col gap-4">
+          <div className={cardVariants()}>
+            <h2 className="text-lg font-medium text-ink">Tiga sumber jadwal</h2>
+            <p className="mt-1 text-sm text-steel">Master shift menjelaskan jam kerja. Roster menempatkan shift pada tanggal tertentu. Shift bawaan karyawan menjadi sumber cadangan saat roster hari itu belum berisi sel.</p>
+            <ul className="mt-3 flex flex-col gap-2 text-sm">
+              <li><Link className="text-brand-blue underline" to="/kelola/shift">Buka master Shift</Link> · definisi satu rentang atau beberapa blok.</li>
+              <li><Link className="text-brand-blue underline" to="/kelola/roster">Buka Roster</Link> · penempatan shift dan jenis tidak masuk per tanggal.</li>
+              <li><Link className="text-brand-blue underline" to="/kelola/karyawan">Buka Karyawan</Link> · shift bawaan tiap kru.</li>
+            </ul>
+          </div>
+          <div className="rounded-xl border border-hairline bg-surface p-4 text-sm text-ink">
+            <p className="font-medium">Jenis tidak masuk</p>
+            <p className="mt-1 text-steel">OFF, IZIN, CUTI, dan LAIN adalah pilihan eksplisit pada roster; sel roster kosong tetap dapat memakai shift bawaan saat absen.</p>
+          </div>
+          <AturanRoster />
+        </section>
+      )}
+
+      {bagian === 'aturan' && (
+        <section id="panel-aturan" role="tabpanel" aria-label="Aturan absensi" className="flex flex-col gap-4">
+          <p className="rounded-lg border border-yellow-dark/20 bg-yellow-light px-3 py-2 text-sm text-ink">Jam shift menentukan jadwal. Aturan absensi menentukan cara jam masuk dan pulang dinilai.</p>
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
+            <div className="flex flex-col gap-4">
           {kartu(
             <Clock size={20} weight="duotone" aria-hidden />,
             'bg-yellow-light',
@@ -461,18 +707,44 @@ export function Pengaturan() {
                 {nilaiBox('Durasi default', menitKeJamMenit(durasi.default ?? 540))}
               </dl>
               <p className="text-xs text-steel">
-                Urutan yang dipakai: 1) Jadwal Roster hari itu, 2) Durasi per orang, 3) Default ini.
-                {Object.keys(durasi.orang ?? {}).length > 0 &&
-                  ` Durasi khusus: ${Object.entries(durasi.orang ?? {})
-                    .map(([id, m]) => `${namaOrang(id)} ${menitKeJamMenit(m)}`)
-                    .join(', ')}.`}
+                Untuk shift biasa: roster → durasi per orang bila sumbernya bukan roster → shift bawaan → cadangan. Target pulang dihitung dari masuk aktual + durasi. Shift beberapa blok memakai durasi tiap blok dan mengabaikan override orang.
               </p>
+              <details className="text-xs text-steel">
+                <summary className="min-h-11 cursor-pointer py-2">Lihat durasi khusus per orang</summary>
+                {Object.keys(durasi.orang ?? {}).length === 0
+                  ? <p>Tidak ada override durasi per orang.</p>
+                  : <ul>{Object.entries(durasi.orang ?? {}).map(([id, m]) => <li key={id}>{namaOrang(id)} · {menitKeJamMenit(m)}</li>)}</ul>}
+              </details>
             </>,
             'pulang',
           )}
-        </div>
+          {kartu(
+            <Clock size={20} weight="duotone" aria-hidden />,
+            'bg-coral-light',
+            'Jika belum ada jadwal',
+            'Sel kosong dan pilihan tidak masuk punya arti yang berbeda.',
+            <p className="text-sm text-steel">Roster kosong masih dapat memakai shift bawaan. Tanpa roster dan tanpa shift bawaan, absen {cek(s.tanpaShiftBoleh) ? 'diizinkan tanpa jadwal' : 'masuk antrean HR'}.</p>,
+            'masuk',
+          )}
+            </div>
+            <SimulasiAturan
+              toleransi={Number(s.toleransiTelat ?? 5)}
+              batasLewat={Number(s.pulangLewatMenit ?? 180)}
+              durasiCadangan={durasi.default ?? 540}
+              tanpaShiftBoleh={cek(s.tanpaShiftBoleh)}
+              bukaAwal={Number(s.awalMenit ?? 180)}
+            />
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <Button variant="outline" onClick={() => bukaEditor('pengingat')} disabled={!bolehTulis}>Ubah pengingat</Button>
+            <Button variant="outline" onClick={() => bukaEditor('pulang')} disabled={!bolehTulis}>Durasi cadangan & pengecualian</Button>
+          </div>
+        </section>
+      )}
 
-        <div className="flex max-w-3xl flex-col gap-4 xl:max-w-none">
+      {bagian === 'gps' && (
+        <section id="panel-gps" role="tabpanel" aria-label="GPS dan wajah" className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {kartu(
             <MapPin size={20} weight="duotone" aria-hidden />,
             'bg-coral-light',
@@ -490,39 +762,21 @@ export function Pengaturan() {
             'Wajah',
             'Seberapa mirip wajah agar diterima sistem.',
             <dl className="grid grid-cols-1 gap-2 text-sm">
-              {nilaiBox(
-                `Ambang default (${metricDefault})`,
-                String(ambangDefault?.ambang ?? 0.637),
-              )}
-              {Object.keys(ambangMap).filter((k) => k !== 'default').length > 0 && (
-                <div className="rounded-lg bg-surface px-3 py-2">
-                  <dt className="text-xs text-steel">Model lain (tetap dipertahankan)</dt>
-                  <dd className="text-sm font-medium text-ink">
-                    {Object.keys(ambangMap)
-                      .filter((k) => k !== 'default')
-                      .join(', ')}
-                  </dd>
-                </div>
-              )}
+              {nilaiBox('Model aktif absensi', `sface-2021dec-int8 · ${metricWajahAktif}`)}
+              {nilaiBox('Ambang efektif model aktif', String(ambangMap['sface-2021dec-int8']?.ambang ?? ambangDefault?.ambang ?? 0.637))}
+              {nilaiBox('Ambang umum', String(ambangDefault?.ambang ?? 0.637))}
             </dl>,
             'wajah',
           )}
-
-          {kartu(
-            <BellRinging size={20} weight="duotone" aria-hidden />,
-            'bg-yellow-light',
-            'Pengingat',
-            'Kapan HR diingatkan soal kru yang belum absen.',
-            <dl className="grid grid-cols-1 gap-2 text-sm md:grid-cols-2">
-              {nilaiBox('Ingatkan belum masuk', `${s.perhatianTelatMenit ?? 15} menit`)}
-              {nilaiBox('Ingatkan belum pulang', `${s.perhatianPulangMenit ?? 60} menit`)}
-            </dl>,
-            'pengingat',
-          )}
-
-          <AturanRoster />
-        </div>
-      </div>
+          </div>
+          <p className="text-sm text-steel">Ambang khusus model aktif mengesampingkan ambang umum. Mengubah nilai umum tidak mengubah override model. Metric dan ambang model lain disimpan bersama tanpa diubah.</p>
+          <details className="rounded-xl border border-hairline p-4 text-sm">
+            <summary className="min-h-11 cursor-pointer font-medium">Pengaturan model lanjutan</summary>
+            <p className="mt-2 text-steel">Ambang umum ({metricDefault}): {ambangDefault?.ambang ?? 0.637}. Model lain: {Object.keys(ambangMap).filter((k) => k !== 'default').join(', ') || 'belum ada override'}.</p>
+            <Button className="mt-3" variant="outline" onClick={() => bukaEditor('wajah')} disabled={!bolehTulis}>Ubah ambang umum</Button>
+          </details>
+        </section>
+      )}
 
       <LembarBawah
         pusat

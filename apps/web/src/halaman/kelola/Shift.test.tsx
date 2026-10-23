@@ -65,14 +65,14 @@ function galat(code: string, message: string, status: number): Response {
   return new Response(JSON.stringify({ error: { code, message } }), { status });
 }
 
-function pasangMock(hapus?: Response) {
+function pasangMock(hapus?: Response, data: typeof split[] = [split]) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
     if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', perhatian: [] });
     if (u.includes('/hris/kelola/shift/SPLIT1') && init?.method === 'DELETE') {
       return hapus ?? json({ dihapus: true });
     }
-    if (u.includes('/hris/kelola/shift')) return json([split]);
+    if (u.includes('/hris/kelola/shift')) return json(data);
     if (u.includes('/hris/kelola/divisi')) return json([]);
     return galat('unknown', 'unknown', 500);
   }) as never;
@@ -104,11 +104,28 @@ describe('Shift', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps a legacy SPLIT single range intact until the user chooses multiple blocks', async () => {
+    const lama = { ...split, kode: 'SPLIT', nama: 'Split', mulai: '11:00', selesai: '23:00', blok: [{ mulai: '11:00', selesai: '23:00' }] };
+    pasangMock(undefined, [lama]);
+    tampil();
+    expect(await screen.findByText(/Belum diatur sebagai beberapa blok/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    expect(await screen.findByText(/jam lama tidak dipecah otomatis/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Satu rentang' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Mulai 1') as HTMLInputElement).value).toBe('11:00');
+    expect(screen.queryByLabelText('Mulai 2')).toBeNull();
+    expect(panggil('PATCH', '/hris/kelola/shift/SPLIT')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Beberapa blok' }));
+    expect((await screen.findByLabelText('Mulai 2') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Selesai 2') as HTMLInputElement).value).toBe('');
+  });
+
   it('daftar menampilkan tiap blok dan cakupan divisi', async () => {
     pasangMock();
     tampil();
     expect(await screen.findByText('Split 1')).toBeTruthy();
-    expect(await screen.findByText('11.00–15.00 · 18.00–23.00 · Semua divisi')).toBeTruthy();
+    expect(await screen.findByText('11.00–15.00 · 18.00–23.00 · Beberapa blok · Semua divisi')).toBeTruthy();
   });
 
   it('buat shift dua blok mengirim kedua blok', async () => {
@@ -119,7 +136,7 @@ describe('Shift', () => {
     fireEvent.change(await screen.findByLabelText('Nama'), { target: { value: 'Split Malam' } });
     fireEvent.change(screen.getByLabelText('Mulai 1'), { target: { value: '11:00' } });
     fireEvent.change(screen.getByLabelText('Selesai 1'), { target: { value: '15:00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Tambah blok' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Beberapa blok' }));
     fireEvent.change(screen.getByLabelText('Mulai 2'), { target: { value: '18:00' } });
     fireEvent.change(screen.getByLabelText('Selesai 2'), { target: { value: '23:00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan shift' }));

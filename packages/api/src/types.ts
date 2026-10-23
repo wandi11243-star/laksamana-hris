@@ -55,6 +55,8 @@ export interface PunchItem {
   dalam_shift: boolean;
   // 1-based block on a SPLIT shift (J4). Absent on old servers.
   blok?: number;
+  // Number of configured blocks captured when this punch was recorded.
+  jumlah_blok?: number;
   skor_wajah: number | null;
   wajah_ok: boolean;
   status: StatusKetukan;
@@ -123,6 +125,8 @@ export interface TodayResponse {
   // A10-A26 fields: absent on old servers, always read with fallbacks.
   aturan?: AturanAbsen;
   targetMenit?: number | null;
+  /** Clock-out target source, derived from the saved MASUK snapshot. */
+  targetAsal?: 'ROSTER' | 'PER_ORANG' | 'SHIFT_BAWAAN' | 'CADANGAN' | null;
   bolehPulang?: string | null;
   // Unclosed MASUK from a past work date (forgot clock-out): the next
   // PULANG tap auto-pairs to it while within 18h. Absent (or null) on old
