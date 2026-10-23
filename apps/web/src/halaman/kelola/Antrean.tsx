@@ -18,6 +18,7 @@ import { DialogFoto } from '../../komponen/DialogFoto';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { pratinjauTerlindungi } from '../../lib/unduh';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { Peta } from '../../komponen/Peta';
@@ -130,6 +131,14 @@ export function Antrean() {
   const lokasi = useQueryAman(['kelola-lokasi'], () => klien.get<LokasiAbsen[]>('/hris/locations'), {
     enabled: perluPeta,
   });
+
+  const tutupDipilih = () => {
+    setDipilih(null);
+    setSalah('');
+  };
+  // Nota is the only draft: closing with typed text asks first. Photo stays
+  // stacked above this modal; closing the photo returns focus here.
+  const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk, tutupDipilih);
 
   // The saved banner clears itself; the timer dies with the screen.
   useEffect(
@@ -323,7 +332,7 @@ export function Antrean() {
         </>
       )}
 
-      <LembarBawah sisi="kanan" terbuka={dipilih !== null} tutup={() => { if (!sibuk) setDipilih(null); }} tutupLuar judul="Putuskan absen">
+      <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={dipilih !== null} tutup={cegah.mintaTutup} judul="Putuskan absen">
         <div className="flex flex-col gap-3">
           {dipilih && (
             <p className="text-sm text-steel">
@@ -349,6 +358,7 @@ export function Antrean() {
             <Textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
           </Label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           {sibuk && <p role="status" className="memuat-pudar text-sm text-steel">Menyimpan keputusan…</p>}
           <div className="flex gap-2">
             <Button onClick={() => void putuskan('VALID')} disabled={sibuk} className="flex-1">
@@ -360,7 +370,7 @@ export function Antrean() {
               {sibuk ? 'Menyimpan…' : 'Tolak'}
             </Button>
           </div>
-          <Button variant="outline" onClick={() => setDipilih(null)} disabled={sibuk} className="w-full">
+          <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk} className="w-full">
             Batal
           </Button>
         </div>

@@ -17,6 +17,7 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { unduhTerlindungi } from '../../lib/unduh';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
 
@@ -31,6 +32,7 @@ export function PengajuanKelola() {
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk, () => setDipilih(null));
 
   const kolom = useMemo(
     () => [
@@ -194,15 +196,18 @@ export function PengajuanKelola() {
         </>
       )}
 
-      {/* A tap outside does not close it: a typed nota would be lost. */}
+      {/* A tap outside does not close it: a typed nota would be lost. Busy
+          blocks Escape/Batal until the request finishes. Size follows the
+          Kelola center pattern (36rem short form) via the dialog token. */}
       <Dialog
         isOpen={dipilih !== null}
         onOpenChange={(buka) => {
-          if (!buka) setDipilih(null);
+          if (!buka) cegah.mintaTutup();
         }}
         isDismissable={false}
+        isKeyboardDismissDisabled={sibuk}
         tombolTutup={false}
-        className="flex flex-col gap-3"
+        className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-3"
       >
         <DialogHeader className="pr-0">
           <DialogTitle>Putuskan pengajuan</DialogTitle>
@@ -225,7 +230,8 @@ export function PengajuanKelola() {
             Tolak
           </Button>
         </div>
-        <DialogClose className="w-full">Batal</DialogClose>
+        {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
+        <DialogClose className="w-full" disabled={sibuk}>Batal</DialogClose>
       </Dialog>
     </div>
   );

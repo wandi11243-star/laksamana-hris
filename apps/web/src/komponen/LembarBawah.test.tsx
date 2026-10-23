@@ -38,6 +38,18 @@ describe('LembarBawah', () => {
     expect(tutup).toHaveBeenCalledTimes(1);
   });
 
+  it('drawer kru mempertahankan header tanpa baris modal Kelola', () => {
+    tampil({ sisi: 'kanan' });
+    const kepala = screen.getByTestId('lembar-kepala');
+    expect(kepala.querySelector('.lembar-judul-baris')).toBeNull();
+    expect(kepala.querySelector('.lembar-gagang')).not.toBeNull();
+  });
+
+  it('modal Kelola tetap menyediakan gagang bottom sheet untuk CSS ponsel', () => {
+    tampil({ pusat: true });
+    expect(screen.getByTestId('lembar-kepala').querySelector('.lembar-gagang')).not.toBeNull();
+  });
+
   it('kartu terkunci: Esc dan usap diabaikan', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ height: 400 } as DOMRect);
     const tutup = tampil({ bisaDitutup: false });
@@ -124,6 +136,30 @@ describe('LembarBawah', () => {
       vi.advanceTimersByTime(MS_PENGAMAN_LEMBAR);
     });
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('fokus kembali ke pemicu setelah tutup', async () => {
+    const pemicu = document.createElement('button');
+    pemicu.textContent = 'Buka';
+    document.body.appendChild(pemicu);
+    pemicu.focus();
+    const tutup = vi.fn();
+    const { rerender } = render(
+      <LembarBawah terbuka tutup={tutup} judul="Contoh">
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Contoh' })).toBeTruthy();
+    rerender(
+      <LembarBawah terbuka={false} tutup={tutup} judul="Contoh">
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    await act(async () => {
+      await new Promise((selesai) => setTimeout(selesai, 10));
+    });
+    expect(document.activeElement).toBe(pemicu);
+    pemicu.remove();
   });
 
   it('sisi kanan menandai panel slideover tanpa mengubah peran dialog', () => {

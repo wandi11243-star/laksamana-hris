@@ -171,9 +171,10 @@ describe('Roster', () => {
   it('aturan roster tersimpan dari Pengaturan', async () => {
     pasangMock();
     tampil(<AturanRoster />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
     expect(await screen.findByLabelText('Maksimal hari masuk beruntun')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Maksimal hari masuk beruntun'), { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan aturan roster' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan aturan' }));
     await waitFor(() => expect(panggil('PUT', '/hris/roster/aturan')).toHaveLength(1));
     const badan = JSON.parse(String(panggil('PUT', '/hris/roster/aturan')[0]?.[1]?.body ?? '{}'));
     expect(badan).toEqual({ maksBeruntun: 5, jedaMin: 10 });

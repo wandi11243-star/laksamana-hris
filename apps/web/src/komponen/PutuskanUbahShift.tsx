@@ -4,6 +4,7 @@ import { Button } from '@/komponen/ui/button';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../lib/api';
+import { KonfirmasiBuang, useTanyaBuang } from './KonfirmasiBuang';
 import { LencanaStatus } from './LencanaStatus';
 import { LembarBawah } from './LembarBawah';
 
@@ -112,15 +113,31 @@ export function LembarPutusanUbah({
   const baru = item?.shift_baru;
   const kini = item?.terkini;
   const sedangMenerapkan = item?.status === 'APPLYING';
+  const kelola = pemeriksa === 'kelola';
+
+  const tutupBersih = () => {
+    tutup();
+  };
+  // Guard the typed nota; read-only states close directly.
+  const bisaPutus = item != null && (item.status === 'MENUNGGU' || sedangMenerapkan);
+  const cegah = useTanyaBuang(id !== null, bisaPutus && nota.trim() !== '', sibuk, tutupBersih);
 
   return (
-    <LembarBawah sisi="kanan" terbuka={id !== null} tutup={tutup} judul="Periksa ubah shift">
+    <LembarBawah
+      pusat={kelola}
+      sisi={kelola ? 'bawah' : 'kanan'}
+      ukuran="lebar"
+      sibuk={sibuk}
+      terbuka={id !== null}
+      tutup={cegah.mintaTutup}
+      judul="Periksa ubah shift"
+    >
       {memuat ? (
         <p role="status" className="p-4 text-steel">Memuat…</p>
       ) : galatMuat !== '' ? (
         <div role="alert" className="flex flex-col gap-2">
           <p className="text-sm font-medium text-coral-dark">{galatMuat}</p>
-          <Button variant="outline" onClick={tutup}>Tutup</Button>
+          <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>Tutup</Button>
         </div>
       ) : item ? (
         <div className="flex flex-col gap-3">
@@ -181,6 +198,7 @@ export function LembarPutusanUbah({
                 <Textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
               </Label>}
               {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+              {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
               <div className="flex gap-2">
                 <Button onClick={() => void putuskan('DISETUJUI')} disabled={sibuk} className="min-h-11 flex-1">
                   {sibuk ? 'Memproses…' : sedangMenerapkan ? 'Lanjutkan penerapan' : 'Setujui'}

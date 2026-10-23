@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { SeksiWajah } from '../../komponen/SeksiWajah';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -183,6 +184,7 @@ function IsiFormKaryawan({
   simpan,
   batal,
   labelSimpan,
+  onKotor,
 }: {
   awal: FormKaryawan;
   bolehNama: boolean;
@@ -200,8 +202,16 @@ function IsiFormKaryawan({
   simpan: (form: FormKaryawan) => void;
   batal: () => void;
   labelSimpan: string;
+  onKotor?: (kotor: boolean) => void;
 }) {
   const [form, setForm] = useState<FormKaryawan>(awal);
+  // Local draft stays in this single tree (CSS-only responsive modal), so
+  // resize never resets typing. Dirtiness is reported up for the X/Escape
+  // guard; the parent Batal button already routes through the same guard.
+  const kotorForm = JSON.stringify(form) !== JSON.stringify(awal);
+  useEffect(() => {
+    onKotor?.(kotorForm);
+  }, [kotorForm, onKotor]);
   const atur = (k: keyof FormKaryawan) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const jabatanAktif = (jabatan?.jabatan ?? []).filter((j) => j.aktif);
   const shiftKerja = shift.filter((s) => s.aktif && !s.libur);
@@ -286,7 +296,7 @@ function IsiFormKaryawan({
         <Button onClick={() => simpan(form)} disabled={sibuk} className="flex-1">
           {sibuk ? 'Menyimpan…' : labelSimpan}
         </Button>
-        <Button variant="outline" onClick={batal}>
+        <Button variant="outline" onClick={batal} disabled={sibuk}>
           Batal
         </Button>
       </div>
@@ -363,7 +373,26 @@ export function Karyawan() {
     setLembar(null);
     setSalah('');
     setBentrok([]);
+    setKotorForm(false);
+    setBerlakuDari('');
+    setCatatan('');
+    setTglKeluar('');
+    setCatatanKeluar('');
   };
+  // Dirty state: the three big forms report via onKotor; keluar compares its
+  // own date/reason/notes fields. Calon selection counts as dirty for jadikan.
+  // Ubah also watches its berlaku/catatan header fields.
+  const [kotorForm, setKotorForm] = useState(false);
+  useEffect(() => {
+    setKotorForm(false);
+  }, [lembar]);
+  const kotorKeluar =
+    lembar === 'keluar' && (tglKeluar !== '' || alasanKeluar !== 'RESIGN' || catatanKeluar !== '');
+  const kotorJadikan = lembar === 'jadikan' && (calonId !== '' || kotorForm);
+  const kotorUbah = lembar === 'ubah' && (kotorForm || berlakuDari !== '' || catatan !== '');
+  const kotor =
+    lembar === 'keluar' ? kotorKeluar : lembar === 'jadikan' ? kotorJadikan : lembar === 'ubah' ? kotorUbah : kotorForm;
+  const cegah = useTanyaBuang(lembar !== null, kotor, sibuk, tutup);
 
   const catatHasil = (hasil: HasilTulis, pesan: string) => {
     setPeringatan(hasil.peringatan ?? []);
@@ -744,7 +773,7 @@ export function Karyawan() {
         </div>
       )}
 
-      <LembarBawah sisi="kanan" terbuka={lembar === 'tambah'} tutup={tutup} judul="Tambah karyawan">
+      <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={lembar === 'tambah'} tutup={cegah.mintaTutup} judul="Tambah karyawan">
         <IsiFormKaryawan
           key="tambah"
           awal={FORM_AWAL}
@@ -760,12 +789,18 @@ export function Karyawan() {
           sibuk={sibuk}
           salah={salah}
           simpan={(f) => void simpanTambah(f)}
-          batal={tutup}
+          batal={cegah.mintaTutup}
           labelSimpan="Simpan karyawan"
+          onKotor={setKotorForm}
         />
+        {cegah.tanya && (
+          <div className="mt-3">
+            <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />
+          </div>
+        )}
       </LembarBawah>
 
-      <LembarBawah sisi="kanan" terbuka={lembar === 'jadikan'} tutup={tutup} judul="Jadikan karyawan">
+      <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={lembar === 'jadikan'} tutup={cegah.mintaTutup} judul="Jadikan karyawan">
         <IsiFormKaryawan
           key="jadikan"
           awal={FORM_AWAL}
@@ -781,13 +816,19 @@ export function Karyawan() {
           sibuk={sibuk}
           salah={salah}
           simpan={(f) => void simpanJadikan(f)}
-          batal={tutup}
+          batal={cegah.mintaTutup}
           labelSimpan="Jadikan karyawan"
+          onKotor={setKotorForm}
         />
+        {cegah.tanya && (
+          <div className="mt-3">
+            <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />
+          </div>
+        )}
       </LembarBawah>
 
       {d && (
-        <LembarBawah sisi="kanan" terbuka={lembar === 'ubah'} tutup={tutup} judul={`Ubah ${d.nama}`}>
+        <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={lembar === 'ubah'} tutup={cegah.mintaTutup} judul={`Ubah ${d.nama}`}>
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <Label>
@@ -815,15 +856,17 @@ export function Karyawan() {
               sibuk={sibuk}
               salah={salah}
               simpan={(f) => void simpanUbah(f)}
-              batal={tutup}
+              batal={cegah.mintaTutup}
               labelSimpan="Simpan perubahan"
+              onKotor={setKotorForm}
             />
+            {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           </div>
         </LembarBawah>
       )}
 
       {d && (
-        <LembarBawah sisi="kanan" terbuka={lembar === 'keluar'} tutup={tutup} judul={`Keluarkan ${d.nama}`}>
+        <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={lembar === 'keluar'} tutup={cegah.mintaTutup} judul={`Keluarkan ${d.nama}`}>
           <div className="flex flex-col gap-3">
             <Label>
               Tanggal keluar
@@ -860,11 +903,12 @@ export function Karyawan() {
               </Card>
             )}
             {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+            {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
             <div className="flex gap-2">
               <Button onClick={() => void simpanKeluar()} disabled={sibuk} className="flex-1">
                 {sibuk ? 'Menyimpan…' : 'Catat keluar'}
               </Button>
-              <Button variant="outline" onClick={tutup}>
+              <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
                 Batal
               </Button>
             </div>

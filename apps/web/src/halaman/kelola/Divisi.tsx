@@ -13,6 +13,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabHub } from '../../komponen/TabHub';
@@ -73,6 +74,24 @@ export function Divisi() {
     setSalah('');
     setYakinHapus(false);
   };
+
+  // Dirty snapshot vs the opened sheet: tambah compares to blanks, ubah and
+  // kepala compare to the focused division, pindah to empty selections.
+  const kotor =
+    lembar === 'tambah'
+      ? nama.trim() !== '' || jenis !== 'kantor' || urutan.trim() !== ''
+      : lembar === 'ubah' && fokus
+        ? nama !== (fokus.nama ?? '') ||
+          jenis !== (fokus.jenis ?? 'kantor') ||
+          urutan !== String(fokus.urutan) ||
+          aktif !== fokus.aktif
+        : lembar === 'kepala' && fokus
+          ? JSON.stringify([...kepalaPilih].sort()) !==
+            JSON.stringify([...fokus.kepala.map((k) => k.user_id)].sort())
+          : lembar === 'pindah'
+            ? tujuan !== '' || berlakuDari !== ''
+            : false;
+  const cegah = useTanyaBuang(lembar !== null, kotor, sibuk, tutup);
 
   const galatVersi = (e: unknown, baku: string) => {
     // Version conflicts ask for a reload; other 409s (divisi_berisi) name
@@ -279,7 +298,7 @@ export function Divisi() {
         </ul>
       )}
 
-      <LembarBawah sisi="kanan" terbuka={lembar === 'tambah' || lembar === 'ubah'} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah divisi' : `Ubah ${fokus?.nama ?? ''}`}>
+      <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={lembar === 'tambah' || lembar === 'ubah'} tutup={cegah.mintaTutup} judul={lembar === 'tambah' ? 'Tambah divisi' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <Label>
             Nama
@@ -305,18 +324,19 @@ export function Divisi() {
             </Checkbox>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           <div className="flex gap-2">
             <Button onClick={() => void (lembar === 'tambah' ? simpanTambah() : simpanUbah())} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah' ? 'Simpan divisi' : 'Simpan perubahan'}
             </Button>
-            <Button variant="outline" onClick={tutup}>
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
               Batal
             </Button>
           </div>
         </div>
       </LembarBawah>
 
-      <LembarBawah sisi="kanan" terbuka={lembar === 'kepala'} tutup={tutup} judul={`Kepala ${fokus?.nama ?? ''}`}>
+      <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={lembar === 'kepala'} tutup={cegah.mintaTutup} judul={`Kepala ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-steel">Pilih karyawan aktif. Boleh lebih dari satu.</p>
           {(karyawan.data ?? []).length === 0 ? (
@@ -337,18 +357,19 @@ export function Divisi() {
             </ul>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           <div className="flex gap-2">
             <Button onClick={() => void simpanKepala()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : 'Simpan kepala'}
             </Button>
-            <Button variant="outline" onClick={tutup}>
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
               Batal
             </Button>
           </div>
         </div>
       </LembarBawah>
 
-      <LembarBawah sisi="kanan" terbuka={lembar === 'pindah'} tutup={tutup} judul={`Pindahkan anggota ${fokus?.nama ?? ''}`}>
+      <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={lembar === 'pindah'} tutup={cegah.mintaTutup} judul={`Pindahkan anggota ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-steel">Semua anggota pindah sekaligus. Setelah kosong dan tanpa kepala, divisi bisa dihapus.</p>
           <Label>
@@ -365,11 +386,12 @@ export function Divisi() {
             <Input type="date" value={berlakuDari} onChange={(e) => setBerlakuDari(e.target.value)} />
           </Label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           <div className="flex gap-2">
             <Button onClick={() => void simpanPindah()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Memindah…' : 'Pindahkan semua'}
             </Button>
-            <Button variant="outline" onClick={tutup}>
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
               Batal
             </Button>
           </div>
