@@ -52,3 +52,37 @@
 .panduan-pose[data-sibuk='true'] :is(.panduan-kepala, .panduan-muka, .panduan-panah) {
   animation-play-state: paused;
 }
+
+/* Overlay layout (ala Absen): panduan menempel di atas pratinjau, kamera
+   mengisi sisa layar, tombol selalu terlihat tanpa scroll. */
+.daftar-layar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.daftar-foto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.daftar-pratinjau {
+  position: relative;
+  flex: 1;
+  min-height: 16rem;
+  overflow: hidden;
+  background: #000;
+}
+
+.daftar-tindakan {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--color-hairline-soft);
+  background: var(--color-canvas);
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+}

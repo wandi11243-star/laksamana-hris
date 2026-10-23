@@ -56,7 +56,7 @@ export function DaftarWajah() {
 
   if (selesai) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 px-4 pt-[calc(8px+env(safe-area-inset-top))]">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium">3 foto tersimpan dan langsung aktif.</p>
@@ -70,77 +70,94 @@ export function DaftarWajah() {
   const salahArah = POSE_DAFTAR.some((p) => p.salahArah === salah);
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
-      <ol aria-label="Kemajuan foto" className="flex gap-2">
-        {POSE_DAFTAR.map((p, i) => {
-          const selesai = i < foto.length;
-          return (
-            <li
-              key={p.pose}
-              aria-label={`${p.judul}${selesai ? ', sudah diambil' : ''}`}
-              className="relative h-2 flex-1 rounded-full bg-hairline"
+    <div className="daftar-layar">
+      <div className="shrink-0 bg-canvas px-4 pb-3 pt-[calc(8px+env(safe-area-inset-top))]">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
+        <ol aria-label="Kemajuan foto" className="mt-2 flex gap-2">
+          {POSE_DAFTAR.map((p, i) => {
+            const selesai = i < foto.length;
+            return (
+              <li
+                key={p.pose}
+                aria-label={`${p.judul}${selesai ? ', sudah diambil' : ''}`}
+                className="relative h-2 flex-1 rounded-full bg-hairline"
+              >
+                <span aria-hidden className="pose-bilah-isi" style={{ transform: selesai ? 'scaleX(1)' : 'scaleX(0)' }} />
+                {selesai && (
+                  <span aria-hidden className="pose-centang">
+                    <CheckCircle size={12} weight="fill" />
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      {!lengkap ? (
+        <div className="daftar-foto">
+          <div className="daftar-pratinjau">
+            <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} className="absolute inset-0 rounded-none" kelasVideo="h-full aspect-auto" />
+            <div
+              key={salahArah ? salah : pose.pose}
+              className="panduan-pose absolute inset-x-3 top-3 flex items-center gap-3 rounded-2xl bg-yellow-light p-2.5 text-ink shadow"
+              data-pose={pose.pose}
+              data-sibuk={sibuk}
             >
-              <span aria-hidden className="pose-bilah-isi" style={{ transform: selesai ? 'scaleX(1)' : 'scaleX(0)' }} />
-              {selesai && (
-                <span aria-hidden className="pose-centang">
-                  <CheckCircle size={12} weight="fill" />
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {!lengkap && (
-        <>
-          <div
-            key={salahArah ? salah : pose.pose}
-            className="panduan-pose flex items-center gap-4 rounded-2xl bg-yellow-light p-3 text-ink"
-            data-pose={pose.pose}
-            data-sibuk={sibuk}
-          >
-            <div aria-hidden="true" className="relative grid size-20 shrink-0 place-items-center">
-              <svg viewBox="0 0 80 80" className="size-20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <path d="M17 73c3-13 13-17 23-17s20 4 23 17" strokeOpacity=".5" />
-                <g className="panduan-kepala">
-                  <ellipse cx="40" cy="30" rx="18" ry="24" />
-                  <g className="panduan-muka">
-                    <path d="M32 26h1m14 0h1M40 28v10h3M34 44q6 4 12 0" />
+              <div aria-hidden="true" className="relative grid size-12 shrink-0 place-items-center">
+                <svg viewBox="0 0 80 80" className="size-12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                  <path d="M17 73c3-13 13-17 23-17s20 4 23 17" strokeOpacity=".5" />
+                  <g className="panduan-kepala">
+                    <ellipse cx="40" cy="30" rx="18" ry="24" />
+                    <g className="panduan-muka">
+                      <path d="M32 26h1m14 0h1M40 28v10h3M34 44q6 4 12 0" />
+                    </g>
                   </g>
-                </g>
-              </svg>
-              {pose.pose === 'kiri' && <ArrowLeft size={22} weight="bold" className="panduan-panah absolute -left-1 top-7 rounded-full bg-brand-yellow p-0.5" />}
-              {pose.pose === 'kanan' && <ArrowRight size={22} weight="bold" className="panduan-panah absolute -right-1 top-7 rounded-full bg-brand-yellow p-0.5" />}
-            </div>
-            <div>
-              <p className="text-xs text-steel">{pose.judul}</p>
-              <p role="status" className={`mt-1 text-sm font-medium${salahArah ? ' text-coral-dark' : ''}`}>{pose.arahan}</p>
-              <p className="mt-1 text-xs text-steel">{pose.pose === 'lurus' ? 'Pastikan wajah terlihat jelas.' : 'Ikuti arah gerakan seperti bercermin.'}</p>
+                </svg>
+                {pose.pose === 'kiri' && <ArrowLeft size={18} weight="bold" className="panduan-panah absolute -left-1 top-3 rounded-full bg-brand-yellow p-0.5" />}
+                {pose.pose === 'kanan' && <ArrowRight size={18} weight="bold" className="panduan-panah absolute -right-1 top-3 rounded-full bg-brand-yellow p-0.5" />}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-steel">{pose.judul}</p>
+                <p role="status" className={`mt-0.5 text-sm font-medium${salahArah ? ' text-coral-dark' : ''}`}>{pose.arahan}</p>
+                <p className="mt-0.5 text-xs text-steel">{pose.pose === 'lurus' ? 'Pastikan wajah terlihat jelas.' : 'Ikuti arah gerakan seperti bercermin.'}</p>
+              </div>
             </div>
           </div>
-          <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} />
-          {!kameraSiap && <p role="status" className="text-sm text-steel">Menyiapkan kamera…</p>}
-        </>
-      )}
-      <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-2xl border border-hairline-soft bg-canvas p-3">
-        <span>
-          Saya setuju wajah saya disimpan untuk absen. Data hanya dibuka HR bila ada
-          kecocokan ganda. Persetujuan ini tampil sekali.
-        </span>
-      </Checkbox>
-      {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
-      {!lengkap ? (
-        <Button onClick={() => void ambil()} disabled={sibuk || !setuju || !kameraSiap}>
-          {sibuk && <span aria-hidden className="spinner" />}
-          {sibuk ? 'Memproses…' : `Ambil ${pose.judul.toLowerCase()}`}
-        </Button>
+          <div className="daftar-tindakan">
+            {!kameraSiap ? (
+              <p role="status" className="text-center text-xs text-steel">Menyiapkan kamera…</p>
+            ) : (
+              <p className="text-center text-xs text-steel">Posisikan wajah di dalam kamera.</p>
+            )}
+            <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-2xl border border-hairline-soft bg-canvas p-3">
+              <span>
+                Saya setuju wajah saya disimpan untuk absen. Data hanya dibuka HR bila ada
+                kecocokan ganda. Persetujuan ini tampil sekali.
+              </span>
+            </Checkbox>
+            {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
+            <Button onClick={() => void ambil()} disabled={sibuk || !setuju || !kameraSiap} className="w-full">
+              {sibuk && <span aria-hidden className="spinner" />}
+              {sibuk ? 'Memproses…' : `Ambil ${pose.judul.toLowerCase()}`}
+            </Button>
+          </div>
+        </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          <p role="status" className="text-sm text-steel">3 foto sudah diambil. Periksa persetujuan lalu daftarkan.</p>
-          <Button onClick={() => void kirim()} disabled={sibuk || !setuju}>
-            {sibuk && <span aria-hidden className="spinner" />}
-            {sibuk ? 'Mengirim…' : 'Daftarkan wajah saya'}
-          </Button>
+        <div className="flex flex-col gap-2 px-4 pt-3">
+          <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-2xl border border-hairline-soft bg-canvas p-3">
+            <span>
+              Saya setuju wajah saya disimpan untuk absen. Data hanya dibuka HR bila ada
+              kecocokan ganda. Persetujuan ini tampil sekali.
+            </span>
+          </Checkbox>
+          {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
+          <div className="flex flex-col gap-2">
+            <p role="status" className="text-sm text-steel">3 foto sudah diambil. Periksa persetujuan lalu daftarkan.</p>
+            <Button onClick={() => void kirim()} disabled={sibuk || !setuju} className="w-full">
+              {sibuk && <span aria-hidden className="spinner" />}
+              {sibuk ? 'Mengirim…' : 'Daftarkan wajah saya'}
+            </Button>
+          </div>
         </div>
       )}
     </div>
