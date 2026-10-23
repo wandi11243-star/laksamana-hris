@@ -5,6 +5,7 @@ import {
   type PointerEvent as PointerReaksi,
   type ReactNode,
 } from 'react';
+import { X } from '@phosphor-icons/react';
 import { Dialog, DialogTrigger, Heading, Modal, Pressable } from 'react-aria-components';
 import { bacaToken, kurangiGerak, MS_KELUAR_LEMBAR, MS_PENGAMAN_LEMBAR } from '../lib/gerak';
 import './LembarBawah.css';
@@ -12,13 +13,18 @@ import './LembarBawah.css';
 type ModeTinggi = 'ringkas' | 'penuh';
 
 // Bottom sheet on react-aria Modal/Dialog (S1): focus trap, Escape and
-// screen-reader roles come from the library. The trigger is a hidden
-// Pressable-wrapped node (DialogTrigger wraps its trigger in a
-// PressResponder, so a bare div warns in dev). Drag-to-close uses pointer
+// screen-reader roles come from the library. DialogTrigger suppresses the
+// hidden collection render inside RAC Tabs. Its programmatic focus target
+// forwards restoration to the actual opener after exit. Drag-to-close uses pointer
 // events on the header only, so a scrollable body never fights the swipe.
-// With sisi="kanan" the same component renders as a right slideover on
-// 768px and up, still a bottom sheet on phones, so one component covers
-// the Kelola menu drawer without a second overlay language.
+// With sisi="kanan" the same sheet renders as a right slideover on 768px
+// and up, still a bottom sheet on phones, so one component covers the
+// Kelola menu drawer without a second overlay language.
+// With pusat=true the same single portal renders as a centered modal on
+// 768px and up (opt-in for Kelola forms): 36rem for short forms, 48rem for
+// long ones, max 85dvh, header with X inside the panel, backdrop click never
+// closes a form. Phones keep the familiar bottom sheet, so resize never
+// mounts a second portal or resets local form state.
 // A locked card (bisaDitutup=false, the S2 Clock In card) docks without a
 // modal overlay instead, so the map and header behind it stay interactive.
 export function LembarBawah({
@@ -29,6 +35,9 @@ export function LembarBawah({
   tutupLuar = false,
   tinggi = 'isi',
   sisi = 'bawah',
+  pusat = false,
+  ukuran = 'ringkas',
+  sibuk = false,
   kontenPenuh,
   children,
 }: {
@@ -41,6 +50,12 @@ export function LembarBawah({
   tinggi?: 'isi' | 'ringkas-penuh';
   /** bawah = dialog tengah di desktop; kanan = panel kanan di desktop. */
   sisi?: 'bawah' | 'kanan';
+  /** true = modal tengah opt-in untuk form Kelola (desktop >=768px). */
+  pusat?: boolean;
+  /** ringkas = 36rem, lebar = 48rem; selalu dibatasi viewport minus gutter. */
+  ukuran?: 'ringkas' | 'lebar';
+  /** true = request berjalan; X dan Escape diblokir sampai selesai. */
+  sibuk?: boolean;
   kontenPenuh?: ReactNode;
   children: ReactNode;
 }) {
@@ -66,6 +81,13 @@ export function LembarBawah({
 
   useEffect(() => {
     if (terbuka) setMode('ringkas');
+  }, [terbuka]);
+
+  const pemicuRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (terbuka && document.activeElement instanceof HTMLElement) {
+      pemicuRef.current = document.activeElement;
+    }
   }, [terbuka]);
 
   // Exit keeps the docked card mounted with the closing animation, then
@@ -144,6 +166,15 @@ export function LembarBawah({
 
   const mulai = (e: PointerReaksi<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Center modals never drag on desktop: no swipe handle there, and a
+    // swipe must not dismiss a form. Phones keep the sheet gesture.
+    if (pusat && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(min-width: 768px)').matches) return;
+      } catch {
+        // matchMedia failed: fall through to the sheet gesture.
+      }
+    }
     const panel = panelRef.current;
     if (!panel) return;
     if (!bisaRef.current && !ganda) return;
@@ -221,11 +252,11 @@ export function LembarBawah({
     }
   };
 
-  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}${sisi === 'kanan' ? ' lembar-kanan' : ''}`;
+  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}${!pusat && sisi === 'kanan' ? ' lembar-kanan' : ''}${pusat ? ` lembar-pusat lembar-pusat-${ukuran}` : ''}`;
 
   const kepala = (
     <div
-      className="lembar-kepala"
+      className={`lembar-kepala${pusat ? ' lembar-kepala-pusat' : ''}`}
       data-testid="lembar-kepala"
       onPointerDown={mulai}
       onPointerMove={gerak}
@@ -246,7 +277,22 @@ export function LembarBawah({
           <span className="lembar-gagang-bilah" />
         </span>
       )}
-      {bisaDitutup ? (
+      {bisaDitutup && pusat ? (
+        <div className="lembar-judul-baris">
+          <Heading className="lembar-judul">{judul}</Heading>
+          {pusat && (
+            <button
+              type="button"
+              onClick={tutup}
+              disabled={sibuk}
+              aria-label="Tutup"
+              className="lembar-tutup"
+            >
+              <X size={20} aria-hidden weight="bold" />
+            </button>
+          )}
+        </div>
+      ) : bisaDitutup ? (
         <Heading className="lembar-judul">{judul}</Heading>
       ) : (
         <h2 className="lembar-judul">{judul}</h2>
@@ -274,9 +320,18 @@ export function LembarBawah({
       }}
     >
       <Pressable>
-        <button type="button" aria-hidden tabIndex={-1} className="hidden" />
+        <button
+          type="button"
+          aria-hidden
+          tabIndex={-1}
+          className="sr-only"
+          onFocus={() => {
+            const pemicu = pemicuRef.current;
+            if (!terbuka && pemicu && document.contains(pemicu)) pemicu.focus();
+          }}
+        />
       </Pressable>
-      <Modal isDismissable={tutupLuar} className={`lembar-luar${sisi === 'kanan' ? ' lembar-luar-kanan' : ''}`}>
+      <Modal isDismissable={tutupLuar} isKeyboardDismissDisabled={sibuk} className={`lembar-luar${pusat ? ' lembar-luar-pusat' : sisi === 'kanan' ? ' lembar-luar-kanan' : ''}`}>
         <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
           {kepala}
           {isi}

@@ -10,6 +10,7 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { queryClient } from '../../lib/query';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -287,14 +288,21 @@ function LembarPutusan({ id, tutup, segarkan }: { id: string | null; tutup: () =
 
   const konflik = (item?.beda ?? []).filter((b) => b.konflik);
 
+  const tutupBersih = () => {
+    tutup();
+  };
+  // Read-only detail needs no guard; an open decision with typed nota asks.
+  const bisaPutus = item != null && (item.status === 'MENUNGGU' || item.status === 'DIPROSES');
+  const cegah = useTanyaBuang(id !== null, bisaPutus && nota.trim() !== '', sibuk, tutupBersih);
+
   return (
-    <LembarBawah sisi="kanan" terbuka={id !== null} tutup={tutup} judul="Periksa perubahan profil">
+    <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={id !== null} tutup={cegah.mintaTutup} judul="Periksa perubahan profil">
       {memuat ? (
         <p role="status" className="p-4 text-steel">Memuat…</p>
       ) : galatMuat !== '' ? (
         <div role="alert" className="flex flex-col gap-2">
           <p className="text-sm font-medium text-coral-dark">{galatMuat}</p>
-          <Button variant="outline" onClick={tutup}>Tutup</Button>
+          <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>Tutup</Button>
         </div>
       ) : item ? (
         <div className="flex flex-col gap-3">
@@ -348,6 +356,7 @@ function LembarPutusan({ id, tutup, segarkan }: { id: string | null; tutup: () =
               {salah !== '' && (
                 <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>
               )}
+              {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
               <div className="flex gap-2">
                 <Button onClick={() => void putuskan('DISETUJUI')} disabled={sibuk} className="flex-1">
                   {sibuk ? 'Memproses…' : item.status === 'DIPROSES' ? 'Coba terapkan lagi' : 'Setujui perubahan'}

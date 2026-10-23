@@ -15,6 +15,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabHub } from '../../komponen/TabHub';
@@ -75,6 +76,29 @@ export function Jabatan() {
     setLembar(null);
     setSalah('');
   };
+
+  // Snapshot guard: tambah compares to blanks, ubah compares to the focused
+  // row, so closing a touched form asks before discarding.
+  const kotorJabatan =
+    lembar === 'tambah-jabatan'
+      ? nama.trim() !== '' || levelId !== '' || divisiId !== '' || urutan.trim() !== ''
+      : lembar === 'ubah-jabatan' && fokusJabatan
+        ? nama !== (fokusJabatan.nama ?? '') ||
+          levelId !== String(fokusJabatan.level_id ?? '') ||
+          divisiId !== (fokusJabatan.divisi_id != null ? String(fokusJabatan.divisi_id) : '') ||
+          urutan !== String(fokusJabatan.urutan) ||
+          aktif !== fokusJabatan.aktif
+        : false;
+  const kotorLevel =
+    lembar === 'tambah-level'
+      ? nama.trim() !== '' || urutan.trim() !== ''
+      : lembar === 'ubah-level' && fokusLevel
+        ? nama !== (fokusLevel.nama ?? '') ||
+          urutan !== String(fokusLevel.urutan) ||
+          aktif !== fokusLevel.aktif
+        : false;
+  const kotor = kotorJabatan || kotorLevel;
+  const cegah = useTanyaBuang(lembar !== null, kotor, sibuk, tutup);
 
   const galatVersi = (e: unknown, baku: string) => {
     // Version conflicts ask for a reload; other 409s (jabatan_dipakai,
@@ -321,9 +345,11 @@ export function Jabatan() {
       )}
 
       <LembarBawah
-        sisi="kanan"
+        pusat
+        ukuran="ringkas"
+        sibuk={sibuk}
         terbuka={lembar === 'tambah-jabatan' || lembar === 'ubah-jabatan'}
-        tutup={tutup}
+        tutup={cegah.mintaTutup}
         judul={lembar === 'tambah-jabatan' ? 'Tambah jabatan' : `Ubah ${fokusJabatan?.nama ?? ''}`}
       >
         <div className="flex flex-col gap-3">
@@ -359,11 +385,12 @@ export function Jabatan() {
             </Checkbox>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           <div className="flex gap-2">
             <Button onClick={() => void simpanJabatan()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah-jabatan' ? 'Simpan jabatan' : 'Simpan perubahan'}
             </Button>
-            <Button variant="outline" onClick={tutup}>
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
               Batal
             </Button>
           </div>
@@ -371,9 +398,11 @@ export function Jabatan() {
       </LembarBawah>
 
       <LembarBawah
-        sisi="kanan"
+        pusat
+        ukuran="ringkas"
+        sibuk={sibuk}
         terbuka={lembar === 'tambah-level' || lembar === 'ubah-level'}
-        tutup={tutup}
+        tutup={cegah.mintaTutup}
         judul={lembar === 'tambah-level' ? 'Tambah level' : `Ubah ${fokusLevel?.nama ?? ''}`}
       >
         <div className="flex flex-col gap-3">
@@ -391,11 +420,12 @@ export function Jabatan() {
             </Checkbox>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           <div className="flex gap-2">
             <Button onClick={() => void simpanLevel()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah-level' ? 'Simpan level' : 'Simpan perubahan'}
             </Button>
-            <Button variant="outline" onClick={tutup}>
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
               Batal
             </Button>
           </div>

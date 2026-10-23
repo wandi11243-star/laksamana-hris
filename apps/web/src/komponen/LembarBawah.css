@@ -162,15 +162,112 @@
   }
 }
 
+.lembar-judul-baris {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lembar-tutup {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  border-radius: 9999px;
+  background: none;
+  color: var(--color-steel);
+  cursor: pointer;
+}
+
+.lembar-tutup:hover {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.lembar-tutup:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lembar-tutup:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  /* Center modal (pusat=true): the opt-in Kelola form pattern. One portal,
+   * CSS-only responsive: 36rem short forms, 48rem long ones, always inside
+   * the viewport with a 24px gutter. Header with X stays in the panel,
+   * body scrolls, footer rides with the content. No swipe handle, no
+   * side-slide motion on desktop. */
+  .lembar-luar-pusat {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .lembar-luar-pusat .lembar.lembar-pusat {
+    display: flex;
+    flex-direction: column;
+    width: min(36rem, calc(100vw - 48px));
+    max-height: 85dvh;
+    overflow: hidden;
+    border-radius: 16px;
+  }
+
+  .lembar-luar-pusat .lembar.lembar-pusat-lebar {
+    width: min(48rem, calc(100vw - 48px));
+  }
+
+  .lembar-pusat .lembar-kepala-pusat {
+    cursor: default;
+    touch-action: auto;
+    flex-shrink: 0;
+    padding-top: 12px;
+  }
+
+  .lembar-pusat .lembar-gagang {
+    display: none;
+  }
+
+  .lembar-pusat .lembar-isi {
+    overflow-y: auto;
+    padding-bottom: 4px;
+  }
+}
+
 @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   .lembar-luar-kanan .lembar.lembar-kanan {
     animation: gerak-lembar-kanan var(--gerak-layar) var(--kurva-tiba);
     transition: transform var(--gerak-sedang) var(--kurva-tiba);
+  }
+
+  .lembar-luar-pusat .lembar.lembar-pusat {
+    animation: gerak-pusat-masuk var(--gerak-sedang) var(--kurva-tiba);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lembar-luar-kanan .lembar.lembar-kanan {
     animation: gerak-pudar 150ms ease-out;
+  }
+
+  .lembar-luar-pusat .lembar.lembar-pusat {
+    animation: gerak-pudar 150ms ease-out;
+  }
+}
+
+@keyframes gerak-pusat-masuk {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

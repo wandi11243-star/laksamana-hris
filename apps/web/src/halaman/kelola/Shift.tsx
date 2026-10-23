@@ -12,6 +12,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabHub } from '../../komponen/TabHub';
@@ -77,6 +78,28 @@ export function Shift() {
     setLembar(null);
     setSalah('');
   };
+
+  // Dirty check against the snapshot taken in buka(): tambah compares to
+  // blanks, ubah compares every editable field including SPLIT blocks.
+  const blokAwal = (s: Shift | null): BlokForm[] =>
+    s && s.blok.length > 0 ? s.blok.map((b) => ({ mulai: b.mulai, selesai: b.selesai })) : [{ mulai: '', selesai: '' }];
+  const kotor =
+    lembar === 'tambah'
+      ? nama.trim() !== '' ||
+        warna !== '#7A756B' ||
+        blok.some((b) => b.mulai !== '' || b.selesai !== '') ||
+        divisiPilih.length > 0 ||
+        libur || urutan.trim() !== '' || !aktif
+      : lembar === 'ubah' && fokus
+        ? nama !== (fokus.nama ?? '') ||
+          warna !== (fokus.warna ?? '#7A756B') ||
+          JSON.stringify(blok) !== JSON.stringify(blokAwal(fokus)) ||
+          JSON.stringify([...divisiPilih].sort()) !== JSON.stringify([...(fokus.divisi ?? [])].sort()) ||
+          libur !== fokus.libur ||
+          urutan !== String(fokus.urutan) ||
+          aktif !== fokus.aktif
+        : false;
+  const cegah = useTanyaBuang(lembar !== null, kotor, sibuk, tutup);
 
   const galatVersi = (e: unknown, baku: string) => {
     if (e instanceof ApiError && e.code === 'conflict') {
@@ -264,7 +287,7 @@ export function Shift() {
         </ul>
       )}
 
-      <LembarBawah sisi="kanan" terbuka={lembar !== null} tutup={tutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
+      <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={lembar !== null} tutup={cegah.mintaTutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">
           <Label>
             Nama
@@ -359,11 +382,12 @@ export function Shift() {
             </>
           )}
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
           <div className="flex gap-2">
             <Button onClick={() => void simpan()} disabled={sibuk} className="flex-1">
               {sibuk ? 'Menyimpan…' : lembar === 'tambah' ? 'Simpan shift' : 'Simpan perubahan'}
             </Button>
-            <Button variant="outline" onClick={tutup}>
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
               Batal
             </Button>
           </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { pesanError, type LokasiAbsen } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -9,6 +9,7 @@ import { ApiError, klien } from '../../lib/api';
 import { ambilPosisiTerbaik } from '../../lib/lokasi';
 import { uraiKoordinat } from '../../lib/koordinat';
 import { useQueryAman } from '../../lib/query-aman';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { Peta } from '../../komponen/Peta';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -45,18 +46,33 @@ function IsiFormLokasi({
   salah,
   simpan,
   batal,
+  onKotor,
 }: {
   awal: FormLokasi;
   sibuk: boolean;
   salah: string;
   simpan: (form: FormLokasi) => void;
   batal: () => void;
+  onKotor?: (kotor: boolean) => void;
 }) {
   const [form, setForm] = useState<FormLokasi>(awal);
   const [tempel, setTempel] = useState('');
   const [salahTempel, setSalahTempel] = useState('');
   const [mencari, setMencari] = useState(false);
   const [salahPosisi, setSalahPosisi] = useState('');
+
+  // Report dirtiness up so the parent X/Escape guard can ask before
+  // discarding an edited pin. Local state stays here so resize never resets
+  // the typed point: one stable tree, CSS-only responsive modal.
+  const kotor =
+    form.nama !== awal.nama ||
+    form.lat !== awal.lat ||
+    form.lng !== awal.lng ||
+    form.radius !== awal.radius ||
+    form.aktif !== awal.aktif;
+  useEffect(() => {
+    onKotor?.(kotor);
+  }, [kotor, onKotor]);
 
   const titik = bacaTitik(form);
   const radiusN = Number(form.radius);
@@ -159,7 +175,7 @@ function IsiFormLokasi({
         <Button onClick={() => simpan(form)} disabled={sibuk} className="flex-1">
           {sibuk ? 'Menyimpan…' : 'Simpan lokasi'}
         </Button>
-        <Button variant="outline" onClick={batal}>
+        <Button variant="outline" onClick={batal} disabled={sibuk}>
           Batal
         </Button>
       </div>
@@ -174,11 +190,14 @@ export function Lokasi() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [kotor, setKotor] = useState(false);
 
   const tutup = () => {
     setSheet((s) => ({ ...s, buka: false }));
     setSalah('');
+    setKotor(false);
   };
+  const cegah = useTanyaBuang(sheet.buka, kotor, sibuk, tutup);
 
   const simpan = async (form: FormLokasi) => {
     if (form.nama.trim() === '') {
@@ -264,9 +283,11 @@ export function Lokasi() {
       )}
 
       <LembarBawah
-        sisi="kanan"
+        pusat
+        ukuran="lebar"
+        sibuk={sibuk}
         terbuka={sheet.buka}
-        tutup={tutup}
+        tutup={cegah.mintaTutup}
         judul={sheet.awal.id ? 'Ubah lokasi' : 'Tambah lokasi'}
       >
         <IsiFormLokasi
@@ -275,8 +296,14 @@ export function Lokasi() {
           sibuk={sibuk}
           salah={salah}
           simpan={(f) => void simpan(f)}
-          batal={tutup}
+          batal={cegah.mintaTutup}
+          onKotor={setKotor}
         />
+        {cegah.tanya && (
+          <div className="mt-3">
+            <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />
+          </div>
+        )}
       </LembarBawah>
     </div>
   );

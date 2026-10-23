@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabHub } from '../../komponen/TabHub';
@@ -75,6 +76,7 @@ export function Roster() {
   const [jamMulai, setJamMulai] = useState('');
   const [jamSelesai, setJamSelesai] = useState('');
   const [catatan, setCatatan] = useState('');
+  const [editorAwal, setEditorAwal] = useState({ shiftKode: '', jamMulai: '', jamSelesai: '', catatan: '' });
   const [peringatan, setPeringatan] = useState<string[]>([]);
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
@@ -144,10 +146,15 @@ export function Roster() {
   const bukaEditor = (u: string, d: string) => {
     const ada = selEfektif(u, d);
     const def = ada ? petaShift.get(ada.t) : undefined;
-    setShiftKode(ada?.t ?? '');
-    setJamMulai(def && (def.blok?.length ?? 0) >= 2 ? '' : (ada?.m ?? ''));
-    setJamSelesai(def && (def.blok?.length ?? 0) >= 2 ? '' : (ada?.s ?? ''));
-    setCatatan(ada?.n ?? '');
+    const sk = ada?.t ?? '';
+    const jm = def && (def.blok?.length ?? 0) >= 2 ? '' : (ada?.m ?? '');
+    const js = def && (def.blok?.length ?? 0) >= 2 ? '' : (ada?.s ?? '');
+    const ct = ada?.n ?? '';
+    setShiftKode(sk);
+    setJamMulai(jm);
+    setJamSelesai(js);
+    setCatatan(ct);
+    setEditorAwal({ shiftKode: sk, jamMulai: jm, jamSelesai: js, catatan: ct });
     setSalah('');
     setEditor({ u, d });
   };
@@ -157,9 +164,23 @@ export function Roster() {
     setJamMulai('');
     setJamSelesai('');
     setCatatan('');
+    setEditorAwal({ shiftKode: '', jamMulai: '', jamSelesai: '', catatan: '' });
     setSalah('');
     setEditor('massal');
   };
+
+  const tutupEditor = () => {
+    setEditor(null);
+    setSalah('');
+  };
+  // Closing the editor never drops staged cells: Tampung/Kosongkan already
+  // wrote to `tahap`. The guard only asks about un-staged typing.
+  const kotorEditor =
+    shiftKode !== editorAwal.shiftKode ||
+    jamMulai !== editorAwal.jamMulai ||
+    jamSelesai !== editorAwal.jamSelesai ||
+    catatan !== editorAwal.catatan;
+  const cegahEditor = useTanyaBuang(editor !== null, kotorEditor, false, tutupEditor);
 
   const shiftTerpilih: Shift | undefined = petaShift.get(shiftKode);
   const berblok = (shiftTerpilih?.blok?.length ?? 0) >= 2;
@@ -501,7 +522,7 @@ export function Roster() {
         )}
       </TabsContent>
 
-      <LembarBawah sisi="kanan" terbuka={editor !== null} tutup={() => setEditor(null)} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
+      <LembarBawah pusat ukuran="ringkas" terbuka={editor !== null} tutup={cegahEditor.mintaTutup} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
         <div className="flex flex-col gap-3">
           <Label>
             Shift
@@ -530,6 +551,7 @@ export function Roster() {
             <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} maxLength={120} placeholder="Misal lembur 2 jam" />
           </Label>
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegahEditor.tanya && <KonfirmasiBuang lanjut={cegahEditor.lanjut} buang={cegahEditor.buang} />}
           <div className="flex gap-2">
             <Button onClick={terapkanEditor} className="flex-1">
               {editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Tampung sel'}
@@ -538,6 +560,9 @@ export function Roster() {
               Kosongkan
             </Button>
           </div>
+          <Button variant="ghost" onClick={cegahEditor.mintaTutup} className="w-full">
+            Tutup editor
+          </Button>
         </div>
       </LembarBawah>
     </Tabs>
@@ -546,21 +571,42 @@ export function Roster() {
 
 // Roster planning rules for HR (PUT is HR only): max consecutive working
 // days and minimum rest hours. Saved separately from the attendance
-// settings because it lives on the roster endpoint.
+// settings because it lives on the roster endpoint. Summary card with an
+// Ubah center modal; the card retry stands alone from the settings page.
 export function AturanRoster() {
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const bolehTulis = today.data?.lingkup === 'semua';
   const aturan = useQueryAman(['roster-aturan'], () => klien.get<RosterAturan>('/hris/roster/aturan'));
+  const [buka, setBuka] = useState(false);
   const [maks, setMaks] = useState('');
   const [jeda, setJeda] = useState('');
+  const [maksAwal, setMaksAwal] = useState('');
+  const [jedaAwal, setJedaAwal] = useState('');
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
 
   const nilai = aturan.data;
+  const bukaEditor = () => {
+    const m = String(nilai?.maksBeruntun ?? 6);
+    const j = String(nilai?.jedaMin ?? 10);
+    setMaks(m);
+    setJeda(j);
+    setMaksAwal(m);
+    setJedaAwal(j);
+    setSalah('');
+    setBuka(true);
+  };
+  const tutup = () => {
+    setBuka(false);
+    setSalah('');
+  };
+  const kotor = maks !== maksAwal || jeda !== jedaAwal;
+  const cegah = useTanyaBuang(buka, kotor, sibuk, tutup);
+
   const simpan = async () => {
-    const maksN = maks !== '' ? Number(maks) : (nilai?.maksBeruntun ?? 6);
-    const jedaN = jeda !== '' ? Number(jeda) : (nilai?.jedaMin ?? 10);
+    const maksN = Number(maks);
+    const jedaN = Number(jeda);
     if (!Number.isInteger(maksN) || maksN < 1 || maksN > 31) {
       setSalah('Maksimal beruntun harus 1-31 hari.');
       return;
@@ -575,6 +621,7 @@ export function AturanRoster() {
     try {
       await klien.put('/hris/roster/aturan', { maksBeruntun: maksN, jedaMin: jedaN });
       setOk('Aturan roster tersimpan.');
+      setBuka(false);
       void aturan.refetch();
     } catch (e) {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan aturan.');
@@ -603,38 +650,57 @@ export function AturanRoster() {
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-light text-ink">
           <CalendarCheck size={20} weight="duotone" aria-hidden />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="text-lg font-medium tracking-tight text-ink">Roster</h2>
           <p className="text-sm text-steel">Batas peringatan saat menyimpan jadwal (tidak menghalangi).</p>
         </div>
+        {bolehTulis && (
+          <Button variant="outline" size="sm" onClick={bukaEditor}>
+            Ubah
+          </Button>
+        )}
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <Label>
-          Maksimal hari masuk beruntun
-          <Input
-            type="number" min={1} max={31}
-            value={maks !== '' ? maks : String(nilai?.maksBeruntun ?? 6)}
-            onChange={(e) => setMaks(e.target.value)}
-            disabled={!bolehTulis}
-          />
-        </Label>
-        <Label>
-          Jeda minimal antar shift (jam)
-          <Input
-            type="number" min={0} max={24}
-            value={jeda !== '' ? jeda : String(nilai?.jedaMin ?? 10)}
-            onChange={(e) => setJeda(e.target.value)}
-            disabled={!bolehTulis}
-          />
-        </Label>
-      </div>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      <dl className="grid grid-cols-1 gap-2 text-sm md:grid-cols-2">
+        <div className="rounded-lg bg-surface px-3 py-2">
+          <dt className="text-steel">Maksimal beruntun</dt>
+          <dd className="font-medium text-ink">{nilai?.maksBeruntun ?? 6} hari</dd>
+        </div>
+        <div className="rounded-lg bg-surface px-3 py-2">
+          <dt className="text-steel">Jeda minimal</dt>
+          <dd className="font-medium text-ink">{nilai?.jedaMin ?? 10} jam</dd>
+        </div>
+      </dl>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
-      {bolehTulis && (
-        <Button variant="outline" onClick={() => void simpan()} disabled={sibuk} className="self-start">
-          {sibuk ? 'Menyimpan…' : 'Simpan aturan roster'}
-        </Button>
-      )}
+      <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={buka} tutup={cegah.mintaTutup} judul="Ubah aturan roster">
+        <div className="flex flex-col gap-3">
+          <Label>
+            Maksimal hari masuk beruntun
+            <Input
+              type="number" min={1} max={31}
+              value={maks}
+              onChange={(e) => setMaks(e.target.value)}
+            />
+          </Label>
+          <Label>
+            Jeda minimal antar shift (jam)
+            <Input
+              type="number" min={0} max={24}
+              value={jeda}
+              onChange={(e) => setJeda(e.target.value)}
+            />
+          </Label>
+          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
+          <div className="flex gap-2">
+            <Button onClick={() => void simpan()} disabled={sibuk} className="flex-1">
+              {sibuk ? 'Menyimpan…' : 'Simpan aturan'}
+            </Button>
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
+              Batal
+            </Button>
+          </div>
+        </div>
+      </LembarBawah>
     </section>
   );
 }
