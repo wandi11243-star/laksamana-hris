@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Fingerprint, Plus, Trash, Users } from '@phosphor-icons/react';
+import { Plus, Trash, Users } from '@phosphor-icons/react';
 import { pesanError, type DurasiKerja, type FaceRow, type HrisSettings, type TodayResponse } from '@laksamana/api';
 import { Link } from 'react-router';
 import { Button } from '@/komponen/ui/button';
@@ -418,29 +418,6 @@ export function Pengaturan() {
                 : editor === 'koreksi'
                   ? 'Ubah batas koreksi'
               : 'Ubah pengaturan';
-
-  const kartu = (
-    ikon: React.ReactNode,
-    chip: string,
-    judul: string,
-    deskripsi: string,
-    isi: React.ReactNode,
-    kat: Exclude<Kat, null>,
-  ) => (
-    <section aria-label={judul} className={cn(cardVariants(), 'flex flex-col gap-3')}>
-      <div className="flex items-center gap-2">
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink ${chip}`}>{ikon}</span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-medium tracking-tight text-ink">{judul}</h2>
-          <p className="text-sm text-steel">{deskripsi}</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => bukaEditor(kat)} disabled={!bolehTulis}>
-          Ubah
-        </Button>
-      </div>
-      {isi}
-    </section>
-  );
 
   const nilaiBox = (label: string, nilai: string) => (
     <div className="rounded-lg bg-surface px-3 py-2">

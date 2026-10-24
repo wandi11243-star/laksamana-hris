@@ -710,7 +710,10 @@ export function AturanRoster() {
           <dd className="font-medium text-ink">{nilai?.jedaMin ?? 10} jam</dd>
         </div>
       </dl>
-      <p className="text-sm text-ink">Contoh shift 14:00–23:00: rentang {nilai?.maksBeruntun ?? 6} hari kerja dan jeda {nilai?.jedaMin ?? 10} jam memicu peringatan.</p>
+      <p className="text-sm text-ink">
+        Peringatan muncul bila kru dijadwalkan lebih dari {nilai?.maksBeruntun ?? 6} hari berturut-turut, atau jeda
+        antar shift kurang dari {nilai?.jedaMin ?? 10} jam.
+      </p>
       {!bolehTulis && <p className="text-xs text-steel">Khusus Admin HRIS.</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={buka} tutup={cegah.mintaTutup} judul="Ubah aturan roster">
