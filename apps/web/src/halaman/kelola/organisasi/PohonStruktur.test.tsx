@@ -3,9 +3,9 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NodeStruktur } from '@laksamana/api';
-import { saringCari, saringDivisi, susunPohon } from './pohon';
-import { Struktur } from './Struktur';
-import { PenyediaAuth } from '../../lib/auth';
+import { saringCari, saringDivisi, susunPohon } from '../pohon';
+import { PohonStruktur } from './PohonStruktur';
+import { PenyediaAuth } from '../../../lib/auth';
 
 // ADR-0012 issue #25: the tree builder roots dangling nodes, orders
 // children by level then name, and breaks cycles; the screen expands and
@@ -84,7 +84,7 @@ function tampil() {
     <MemoryRouter>
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
-          <Struktur />
+          <PohonStruktur />
         </PenyediaAuth>
       </QueryClientProvider>
     </MemoryRouter>,

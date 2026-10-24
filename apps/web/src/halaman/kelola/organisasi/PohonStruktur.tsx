@@ -12,12 +12,11 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { cn } from '@/lib/utils';
-import { klien } from '../../lib/api';
-import { useQueryAman } from '../../lib/query-aman';
-import { StatusAsync } from '../../komponen/StatusAsync';
-import { TabHub } from '../../komponen/TabHub';
-import { TAB_ORGANISASI } from '../../komponen/hubKelola';
-import { saringCari, saringDivisi, susunPohon, type PohonNode } from './pohon';
+import { inisial, tintDivisi } from './warna';
+import { klien } from '../../../lib/api';
+import { useQueryAman } from '../../../lib/query-aman';
+import { StatusAsync } from '../../../komponen/StatusAsync';
+import { saringCari, saringDivisi, susunPohon, type PohonNode } from '../pohon';
 
 // Org chart (ADR-0012 E8): one card per person instead of a bare tiered
 // list. Initial avatars stand in for photos (no photo exists in the API,
@@ -25,30 +24,6 @@ import { saringCari, saringDivisi, susunPohon, type PohonNode } from './pohon';
 // The whole card links to the employee detail (click-anywhere), the
 // collapse toggle stays a separate keyboard-operable button, and
 // automatic superiors keep an explicit text tag, never color alone.
-
-// Pastel pairs from DESIGN.md; dark ink text on every one passes AA.
-const WARNA_AVATAR = [
-  'bg-yellow-light',
-  'bg-coral-light',
-  'bg-teal-light',
-  'bg-rose-light',
-  'bg-brand-orange-light',
-  'bg-surface-pricing',
-];
-
-function avatarKelas(divisi: string | null): string {
-  const s = divisi ?? '';
-  let h = 0;
-  for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) % 997;
-  return WARNA_AVATAR[h % WARNA_AVATAR.length] ?? WARNA_AVATAR[0]!;
-}
-
-function inisial(nama: string): string {
-  const bagian = nama.trim().split(/\s+/);
-  const awal = bagian[0]?.[0] ?? '';
-  const akhir = bagian.length > 1 ? (bagian[bagian.length - 1]?.[0] ?? '') : '';
-  return `${awal}${akhir}`.toUpperCase();
-}
 
 // Highlight query hits inside a name with a marked span (existing yellow
 // tint); without a query the name renders plain.
@@ -107,7 +82,7 @@ function Simpul({
         >
           <span
             aria-hidden
-            className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', avatarKelas(node.divisi))}
+            className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', tintDivisi(node.divisi))}
           >
             {inisial(node.nama)}
           </span>
@@ -142,7 +117,8 @@ function Simpul({
   );
 }
 
-export function Struktur() {
+/** Phone and narrow screens: the chart as a read-only folding tree. */
+export function PohonStruktur() {
   const daftar = useQueryAman(['kelola-struktur'], () => klien.get<NodeStruktur[]>('/hris/kelola/struktur'));
   const divisi = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
   const [divisiFilter, setDivisiFilter] = useState('');
@@ -175,7 +151,9 @@ export function Struktur() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Struktur Organisasi</h1>
+        <h2 className="text-lg font-semibold tracking-tight text-ink">
+          Struktur tim <span className="text-sm font-normal text-steel">· hanya lihat</span>
+        </h2>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setTutupSet(new Set())}>
             Buka semua
@@ -185,7 +163,6 @@ export function Struktur() {
           </Button>
         </div>
       </div>
-      <TabHub label="Sub-bagian organisasi" tab={TAB_ORGANISASI} />
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:max-w-2xl">
         <Label>

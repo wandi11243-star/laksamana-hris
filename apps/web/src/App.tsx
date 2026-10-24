@@ -38,9 +38,7 @@ import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
 import { Karyawan } from './halaman/kelola/Karyawan';
-import { Divisi } from './halaman/kelola/Divisi';
-import { Jabatan } from './halaman/kelola/Jabatan';
-import { Struktur } from './halaman/kelola/Struktur';
+import { Organisasi } from './halaman/kelola/Organisasi';
 import { Shift } from './halaman/kelola/Shift';
 import { Roster } from './halaman/kelola/Roster';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
@@ -109,9 +107,10 @@ export function App() {
                 <Route path="karyawan" element={<Karyawan />} />
                 <Route path="karyawan/:userId" element={<Karyawan />} />
                 <Route path="perubahan-profil" element={<Navigate to="/kelola/keputusan?jenis=profil" replace />} />
-                <Route path="struktur" element={<Struktur />} />
-                <Route path="divisi" element={<Divisi />} />
-                <Route path="jabatan" element={<Jabatan />} />
+                <Route path="organisasi" element={<Organisasi />} />
+                <Route path="struktur" element={<Navigate to="/kelola/organisasi" replace />} />
+                <Route path="divisi" element={<Navigate to="/kelola/organisasi" replace />} />
+                <Route path="jabatan" element={<Navigate to="/kelola/organisasi" replace />} />
                 <Route path="roster" element={<Roster />} />
                 <Route path="roster/aktivitas" element={<AktivitasRoster />} />
                 <Route path="shift" element={<Shift />} />

@@ -41,7 +41,7 @@ function tampil() {
             <Route path="kelola" element={<TataLetakKelola />}>
               <Route index element={<p>Halaman Dasbor.</p>} />
               <Route path="karyawan" element={<SegeraHadir judul="Karyawan" />} />
-              <Route path="struktur" element={<SegeraHadir judul="Struktur Organisasi" />} />
+              <Route path="organisasi" element={<SegeraHadir judul="Struktur Organisasi" />} />
               <Route path="divisi" element={<SegeraHadir judul="Divisi" />} />
               <Route path="jabatan" element={<SegeraHadir judul="Jabatan" />} />
               <Route path="roster" element={<SegeraHadir judul="Roster" />} />
@@ -81,7 +81,7 @@ describe('TataLetakKelola menu', () => {
     expect(within(menu).getByRole('link', { name: /^Tiket$/ })).toBeTruthy();
   });
 
-  it('Organisasi membuka Struktur', async () => {
+  it('Organisasi membuka halaman Organisasi', async () => {
     pasangMock(true);
     tampil();
     const menu = await bukaMenu();
