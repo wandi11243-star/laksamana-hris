@@ -37,7 +37,9 @@ import { Rekrutmen } from './halaman/kelola/Rekrutmen';
 import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
-import { Karyawan } from './halaman/kelola/Karyawan';
+import { DaftarKaryawan } from './halaman/kelola/karyawan/DaftarKaryawan';
+import { ProfilKaryawan } from './halaman/kelola/karyawan/ProfilKaryawan';
+import { TambahKaryawan } from './halaman/kelola/karyawan/TambahKaryawan';
 import { Organisasi } from './halaman/kelola/Organisasi';
 import { Shift } from './halaman/kelola/Shift';
 import { Roster } from './halaman/kelola/Roster';
@@ -104,8 +106,9 @@ export function App() {
                 <Route path="uang-makan" element={<UangMakan />} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}
-                <Route path="karyawan" element={<Karyawan />} />
-                <Route path="karyawan/:userId" element={<Karyawan />} />
+                <Route path="karyawan" element={<DaftarKaryawan />} />
+                <Route path="karyawan/baru" element={<TambahKaryawan />} />
+                <Route path="karyawan/:userId" element={<ProfilKaryawan />} />
                 <Route path="perubahan-profil" element={<Navigate to="/kelola/keputusan?jenis=profil" replace />} />
                 <Route path="organisasi" element={<Organisasi />} />
                 <Route path="struktur" element={<Navigate to="/kelola/organisasi" replace />} />
