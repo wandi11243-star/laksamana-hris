@@ -1,0 +1,470 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { ArrowLeft, Camera, Paperclip } from '@phosphor-icons/react';
+import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { Card, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { Textarea } from '@/komponen/ui/textarea';
+import { PetaAntrean, TandaKetukan, teksWajah } from '../../komponen/BuktiAbsen';
+import { DialogFoto } from '../../komponen/DialogFoto';
+import { LembarPutusanKoreksi } from '../../komponen/PutuskanKoreksi';
+import { LembarPutusanUbah } from '../../komponen/PutuskanUbahShift';
+import { StatusAsync } from '../../komponen/StatusAsync';
+import { ApiError, klien } from '../../lib/api';
+import {
+  JENIS_KEPUTUSAN,
+  labelJenis,
+  tintJenis,
+  useKotakKeputusan,
+  type ItemKeputusan,
+  type JenisKeputusan,
+} from '../../lib/keputusan';
+import { useQueryAman } from '../../lib/query-aman';
+import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
+import { LembarPutusanProfil } from './PerubahanProfilKelola';
+
+// Kotak keputusan (mockups 02 and 05): the five HR queues in one place. The
+// list on the left is oldest first; the panel on the right shows the
+// evidence of the selected item and its decision. Punches and leave
+// requests are decided right in the panel; corrections, shift changes and
+// profile changes open their existing sheets, which carry their own checks
+// (roster state, contact conflicts). On phones the list and the panel are
+// two steps of one screen.
+
+const JENIS_URL: Record<string, JenisKeputusan> = {
+  absen: 'absen', koreksi: 'koreksi', pengajuan: 'pengajuan', ubah: 'ubah', profil: 'profil',
+};
+
+function inisial(nama: string): string {
+  const k = nama.trim().split(/\s+/);
+  return ((k[0]?.[0] ?? '') + (k[1]?.[0] ?? '')).toUpperCase() || '?';
+}
+
+function lamaMenunggu(ms: number): string {
+  if (ms <= 0) return '';
+  const menit = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (menit < 60) return `${menit} menit`;
+  const jam = Math.round(menit / 60);
+  return jam < 24 ? `${jam} jam` : `${Math.round(jam / 24)} hari`;
+}
+
+function ChipJenis({ jenis }: { jenis: JenisKeputusan }) {
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium text-ink ${tintJenis(jenis)}`}>{labelJenis(jenis)}</span>;
+}
+
+function BarisDaftar({ item, aktif, pilih }: { item: ItemKeputusan; aktif: boolean; pilih: () => void }) {
+  const tunggu = lamaMenunggu(item.waktu);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={pilih}
+        aria-current={aktif ? 'true' : undefined}
+        className={`baris-tekan flex w-full items-start gap-3 rounded-xl border p-3 text-left ${
+          aktif ? 'border-ink bg-canvas' : 'border-transparent hover:bg-canvas'
+        }`}
+      >
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-sm font-semibold text-slate">
+          {inisial(item.nama)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center justify-between gap-1">
+            <span className="truncate text-sm font-semibold text-ink">{item.nama}</span>
+            <ChipJenis jenis={item.jenis} />
+          </span>
+          {item.divisi !== '' && <span className="block truncate text-xs text-steel">{item.divisi}</span>}
+          <span className="mt-1 block text-xs text-slate">
+            {item.tanggal !== '' ? `${item.tanggal} · ` : ''}{item.ringkas}
+          </span>
+          {tunggu !== '' && <span className="block text-xs text-steel">Menunggu {tunggu}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Shared tail of an inline decision: note, error, the two verdicts. */
+function FormPutusan({
+  labelSetuju,
+  sibuk,
+  salah,
+  nota,
+  ubahNota,
+  putuskan,
+}: {
+  labelSetuju: string;
+  sibuk: boolean;
+  salah: string;
+  nota: string;
+  ubahNota: (v: string) => void;
+  putuskan: (setuju: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 border-t border-hairline pt-4">
+      <Label>
+        Catatan keputusan
+        <Textarea value={nota} onChange={(e) => ubahNota(e.target.value)} rows={3} placeholder="Tulis alasan keputusan" />
+        <span className="text-xs text-steel">Wajib diisi jika ditolak. Kru membaca catatan ini.</span>
+      </Label>
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => putuskan(false)} disabled={sibuk} className="min-w-28">
+          Tolak
+        </Button>
+        <Button onClick={() => putuskan(true)} disabled={sibuk} className="min-w-36">
+          {sibuk && <span aria-hidden className="spinner" />}
+          {sibuk ? 'Menyimpan…' : labelSetuju}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Fakta({ label, nilai }: { label: string; nilai: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-steel">{label}</dt>
+      <dd className="text-base font-semibold text-ink">{nilai}</dd>
+    </div>
+  );
+}
+
+function PanelAbsen({ item, selesai }: { item: QueueItem; selesai: (pesan: string) => void }) {
+  const [nota, setNota] = useState('');
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [foto, setFoto] = useState<{ url: string; nama: string } | null>(null);
+  const perluPeta = item.alasan_antrean.includes('LUAR_AREA');
+  const lokasi = useQueryAman(['kelola-lokasi'], () => klien.get<LokasiAbsen[]>('/hris/locations'), { enabled: perluPeta });
+  const jadwal = item.shift_mulai !== '' && item.shift_selesai !== '' ? `${item.shift_mulai}–${item.shift_selesai}` : 'Tidak terjadwal';
+
+  const putuskan = async (setuju: boolean) => {
+    if (!setuju && nota.trim() === '') {
+      setSalah('Penolakan wajib disertai catatan.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      await klien.post(`/hris/punches/${item.id}/decision`, {
+        status: setuju ? 'VALID' : 'DITOLAK',
+        nota: nota.trim() === '' ? undefined : nota.trim(),
+        berubah: item.berubah,
+      });
+      selesai(`Absen ${item.nama} ${item.tanggal_kerja} ${setuju ? 'disetujui' : 'ditolak'}.`);
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
+        selesai('Absen ini sudah diputus orang lain. Daftar dimuat ulang.');
+        return;
+      }
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan keputusan.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const lihatFoto = async () => {
+    if (!item.foto_url) return;
+    try {
+      setFoto({ url: await pratinjauTerlindungi(item.foto_url), nama: `${item.nama}-${item.tanggal_kerja}` });
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Foto gagal dimuat.');
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
+        <Fakta label="Jadwal resmi" nilai={jadwal} />
+        <Fakta label={item.arah === 'MASUK' ? 'Absen masuk' : 'Absen pulang'} nilai={item.jam} />
+        <Fakta label="Alasan masuk antrean" nilai={humanAlasan(item.alasan_antrean)} />
+      </dl>
+      <div className="flex flex-col gap-1 text-sm text-slate">
+        <p>{teksWajah(item)}</p>
+        <TandaKetukan item={item} />
+      </div>
+      {perluPeta && <PetaAntrean item={item} daftar={lokasi.data} />}
+      {item.ada_foto && (
+        <Button variant="outline" onClick={() => void lihatFoto()} className="self-start">
+          <Camera size={18} aria-hidden />
+          Lihat foto absen
+        </Button>
+      )}
+      {item.alasan_kru !== '' && (
+        <div>
+          <p className="text-xs font-medium text-steel">Catatan kru</p>
+          <p className="mt-1 rounded-xl bg-surface p-3 text-sm text-ink">{item.alasan_kru}</p>
+        </div>
+      )}
+      <p className="text-sm text-slate">
+        Menyetujui mencatat absen {item.arah === 'MASUK' ? 'masuk' : 'pulang'} pukul {item.jam} sebagai sah.
+      </p>
+      <FormPutusan labelSetuju="Setujui absen" sibuk={sibuk} salah={salah} nota={nota} ubahNota={setNota} putuskan={(s) => void putuskan(s)} />
+      <DialogFoto
+        foto={foto}
+        alt="Foto absen"
+        tutup={() => {
+          if (!foto) return;
+          URL.revokeObjectURL(foto.url);
+          setFoto(null);
+        }}
+      />
+    </div>
+  );
+}
+
+const NAMA_PENGAJUAN: Record<string, string> = { CUTI: 'Cuti', IZIN: 'Izin', PH: 'PH (libur pengganti)' };
+
+function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: string) => void }) {
+  const [nota, setNota] = useState('');
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+
+  const putuskan = async (setuju: boolean) => {
+    if (!setuju && nota.trim() === '') {
+      setSalah('Penolakan wajib disertai catatan.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      await klien.post(`/hris/requests/${item.id}/decision`, {
+        status: setuju ? 'DISETUJUI' : 'DITOLAK',
+        nota: nota.trim() === '' ? undefined : nota.trim(),
+      });
+      selesai(`Pengajuan ${item.nama} ${setuju ? 'disetujui' : 'ditolak'}.`);
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
+        selesai('Pengajuan ini sudah diputus. Daftar dimuat ulang.');
+        return;
+      }
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan keputusan.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const unduh = async () => {
+    try {
+      await unduhTerlindungi(`/hris/requests/${item.id}/lampiran`, item.lampiran_nama ?? `lampiran-${item.id}`);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Lampiran gagal dimuat.');
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
+        <Fakta label="Jenis" nilai={NAMA_PENGAJUAN[item.jenis] ?? item.jenis} />
+        <Fakta label="Tanggal" nilai={item.tgl_mulai === item.tgl_selesai ? item.tgl_mulai : `${item.tgl_mulai} s.d. ${item.tgl_selesai}`} />
+        <Fakta label="Lama" nilai={`${item.hari} hari`} />
+      </dl>
+      {item.alasan !== '' && (
+        <div>
+          <p className="text-xs font-medium text-steel">Alasan kru</p>
+          <p className="mt-1 rounded-xl bg-surface p-3 text-sm text-ink">{item.alasan}</p>
+        </div>
+      )}
+      {item.head_oleh !== '' && (
+        <p className="text-sm text-slate">
+          Sudah disetujui Kepala Divisi ({item.head_oleh}){item.head_nota !== '' ? `: ${item.head_nota}` : '.'}
+        </p>
+      )}
+      {item.ada_lampiran && (
+        <Button variant="outline" onClick={() => void unduh()} className="self-start">
+          <Paperclip size={18} aria-hidden />
+          Unduh bukti
+        </Button>
+      )}
+      <p className="text-sm text-slate">Menyetujui menulis jadwal kru pada tanggal itu dan memotong saldo bila berlaku.</p>
+      <FormPutusan labelSetuju="Setujui pengajuan" sibuk={sibuk} salah={salah} nota={nota} ubahNota={setNota} putuskan={(s) => void putuskan(s)} />
+    </div>
+  );
+}
+
+/** Corrections, shift changes and profile changes keep their own sheet. */
+function PanelLembar({ item, buka }: { item: ItemKeputusan; buka: () => void }) {
+  const penjelasan: Record<string, string> = {
+    koreksi: 'Menyetujui menulis absen susulan pada tanggal itu. Lembar keputusan menampilkan jadwal dan absen yang sudah tercatat.',
+    ubah: 'Menyetujui mengganti shift kru pada tanggal itu di roster. Lembar keputusan memeriksa sel roster saat ini.',
+    profil: 'Menyetujui menerapkan data baru ke akun kru. Lembar keputusan menampilkan data lama dan baru berdampingan.',
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-2">
+        <Fakta label="Permintaan" nilai={item.ringkas} />
+        {item.tanggal !== '' && <Fakta label="Tanggal kerja" nilai={item.tanggal} />}
+      </dl>
+      <p className="text-sm text-slate">{penjelasan[item.jenis]}</p>
+      <Button onClick={buka} className="self-end">Periksa dan putuskan</Button>
+    </div>
+  );
+}
+
+export function KotakKeputusan() {
+  const [params, setParams] = useSearchParams();
+  const kotak = useKotakKeputusan();
+  const tab = JENIS_URL[params.get('jenis') ?? ''] ?? 'semua';
+  const [cari, setCari] = useState('');
+  // A link from Beranda may name one item (?id=): open it straight away.
+  const [pilihanId, setPilihanId] = useState<string | null>(params.get('id'));
+  const [lembar, setLembar] = useState<ItemKeputusan | null>(null);
+  const [pesan, setPesan] = useState('');
+
+  const daftar = useMemo(() => {
+    const q = cari.trim().toLowerCase();
+    const sumber = tab === 'semua' ? kotak.semua : kotak.per[tab];
+    return q === '' ? sumber : sumber.filter((i) => `${i.nama} ${i.divisi} ${i.tanggal} ${i.ringkas}`.toLowerCase().includes(q));
+  }, [kotak.semua, kotak.per, tab, cari]);
+
+  const pilihan = daftar.find((i) => i.id === pilihanId) ?? null;
+  // Desktop always shows a panel: fall back to the first item. Phones keep
+  // the list until an item is tapped (pilihanId set).
+  const panel = pilihan ?? daftar[0] ?? null;
+
+  useEffect(() => {
+    if (pesan === '') return;
+    const t = window.setTimeout(() => setPesan(''), 6000);
+    return () => window.clearTimeout(t);
+  }, [pesan]);
+
+  const gantiTab = (j: JenisKeputusan | 'semua') => {
+    setPilihanId(null);
+    const p = new URLSearchParams(params);
+    if (j === 'semua') p.delete('jenis');
+    else p.set('jenis', j);
+    setParams(p, { replace: true });
+  };
+
+  const selesai = (teks: string) => {
+    setPesan(teks);
+    setPilihanId(null);
+    kotak.segarkan();
+  };
+
+  const tabs: { kunci: JenisKeputusan | 'semua'; label: string; n: number }[] = [
+    { kunci: 'semua', label: 'Semua', n: kotak.semua.length },
+    ...JENIS_KEPUTUSAN.map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length })),
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-[28px] font-medium tracking-tight text-ink">Kotak keputusan</h1>
+          <p className="mt-1 text-sm text-steel">
+            {kotak.memuat ? 'Memuat yang menunggu…' : `${kotak.semua.length} menunggu keputusan HR. Yang paling lama menunggu ada di atas.`}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, divisi, tanggal" aria-label="Cari di kotak keputusan" className="sm:w-72" />
+        </div>
+      </div>
+
+      <div role="group" aria-label="Jenis keputusan" className="flex gap-1 overflow-x-auto border-b border-hairline">
+        {tabs.map((t) => (
+          <button
+            key={t.kunci}
+            type="button"
+            aria-pressed={tab === t.kunci}
+            onClick={() => gantiTab(t.kunci)}
+            className={`flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium ${
+              tab === t.kunci ? 'border-ink text-ink' : 'border-transparent text-steel'
+            }`}
+          >
+            {t.label}
+            <span className="rounded-full bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">{t.n}</span>
+          </button>
+        ))}
+      </div>
+
+      <nav aria-label="Riwayat keputusan" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-steel">
+        <span>Riwayat:</span>
+        {[
+          ['/kelola/riwayat/pengajuan', 'Cuti, izin, PH'],
+          ['/kelola/riwayat/koreksi-absen', 'Koreksi absen'],
+          ['/kelola/riwayat/perubahan-profil', 'Perubahan profil'],
+          ['/kelola/roster/aktivitas', 'Perubahan roster'],
+        ].map(([ke, label]) => (
+          <Link key={ke} to={ke!} className="inline-flex min-h-11 items-center text-brand-blue underline underline-offset-2">{label}</Link>
+        ))}
+      </nav>
+
+      {pesan !== '' && <p role="status" className="rounded-xl bg-teal-light p-3 text-sm font-medium text-ink">{pesan}</p>}
+      {kotak.gagal.length > 0 && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-coral-light p-3 text-sm text-coral-dark">
+          <span>Gagal memuat: {kotak.gagal.map(labelJenis).join(', ')}. Daftar lain tetap bisa diputus.</span>
+          <Button variant="outline" size="sm" onClick={kotak.segarkan}>Coba lagi</Button>
+        </div>
+      )}
+
+      {kotak.memuat && kotak.semua.length === 0 ? (
+        <StatusAsync status="memuat" kosong={false} salah="" cobaLagi={kotak.segarkan} offline={!navigator.onLine}>{() => null}</StatusAsync>
+      ) : daftar.length === 0 ? (
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">
+            {cari.trim() !== ''
+              ? 'Tidak ada yang cocok dengan pencarian ini.'
+              : tab === 'semua'
+                ? 'Tidak ada yang menunggu keputusan. Semua sudah diputus.'
+                : `Tidak ada ${labelJenis(tab).toLowerCase()} yang menunggu.`}
+          </p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.4fr)]">
+          <section aria-label="Daftar menunggu" className={`${pilihan ? 'hidden lg:block' : ''} ${cardVariants()} p-2`}>
+            <p className="px-2 pb-2 pt-1 text-sm font-semibold text-ink">Menunggu · {daftar.length}</p>
+            <ul className="flex flex-col gap-1">
+              {daftar.map((i) => (
+                <BarisDaftar key={`${i.jenis}-${i.id}`} item={i} aktif={panel?.id === i.id && panel.jenis === i.jenis} pilih={() => setPilihanId(i.id)} />
+              ))}
+            </ul>
+          </section>
+
+          {panel && (
+            <section aria-label="Detail keputusan" className={`${pilihan ? '' : 'hidden lg:flex'} ${cardVariants()} flex flex-col gap-4`}>
+              <Button variant="ghost" size="sm" onClick={() => setPilihanId(null)} className="self-start lg:hidden">
+                <ArrowLeft size={18} aria-hidden />
+                Kembali ke daftar
+              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[22px] font-medium tracking-tight text-ink">{labelJenis(panel.jenis)}</h2>
+                <ChipJenis jenis={panel.jenis} />
+              </div>
+              <div className="flex items-center gap-3">
+                <span aria-hidden className="grid size-11 place-items-center rounded-full bg-surface text-sm font-semibold text-slate">
+                  {inisial(panel.nama)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold text-ink">{panel.nama}{panel.divisi !== '' ? ` · ${panel.divisi}` : ''}</p>
+                  <p className="text-sm text-steel">{panel.tanggal !== '' ? panel.tanggal : 'Data diri'}</p>
+                </div>
+              </div>
+              {panel.jenis === 'absen' && <PanelAbsen key={panel.id} item={panel.asli} selesai={selesai} />}
+              {panel.jenis === 'pengajuan' && <PanelPengajuan key={panel.id} item={panel.asli} selesai={selesai} />}
+              {(panel.jenis === 'koreksi' || panel.jenis === 'ubah' || panel.jenis === 'profil') && (
+                <PanelLembar item={panel} buka={() => setLembar(panel)} />
+              )}
+            </section>
+          )}
+        </div>
+      )}
+
+      <LembarPutusanKoreksi
+        id={lembar?.jenis === 'koreksi' ? lembar.id : null}
+        pemeriksa="kelola"
+        tutup={() => setLembar(null)}
+        segarkan={kotak.segarkan}
+      />
+      <LembarPutusanUbah
+        id={lembar?.jenis === 'ubah' ? lembar.id : null}
+        pemeriksa="kelola"
+        tutup={() => setLembar(null)}
+        segarkan={kotak.segarkan}
+      />
+      <LembarPutusanProfil id={lembar?.jenis === 'profil' ? lembar.id : null} tutup={() => setLembar(null)} segarkan={kotak.segarkan} />
+    </div>
+  );
+}

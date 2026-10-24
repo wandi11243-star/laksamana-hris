@@ -21,7 +21,9 @@ import {
   blokKerja,
   cekWajah,
   jamBlok,
+  keteranganPulang,
   kirimPayload,
+  msBolehPulang,
   pasanganBlok,
   siapkanPayload,
   PESAN_LAYANAN_MATI,
@@ -95,21 +97,6 @@ function keMenit(hhmm: string): number {
 function menitKini(): number {
   const k = new Date();
   return k.getHours() * 60 + k.getMinutes();
-}
-
-// "9 jam" for 540, "8 jam 30 mnt" for 510: the real target, never a fixed 9.
-function formatTarget(totalMenit: number): string {
-  const h = Math.floor(totalMenit / 60);
-  const m = Math.round(totalMenit % 60);
-  return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
-}
-
-function labelAsalTarget(asal: TodayResponse['targetAsal']): string {
-  if (asal === 'ROSTER') return 'roster saat masuk';
-  if (asal === 'PER_ORANG') return 'durasi khusus orang';
-  if (asal === 'SHIFT_BAWAAN') return 'shift bawaan saat masuk';
-  if (asal === 'CADANGAN') return 'durasi cadangan';
-  return 'aturan yang berlaku';
 }
 
 // "1 j 20 mnt" for 80, "8 j" for 480, "20 mnt" for 20.
@@ -532,10 +519,11 @@ export function Absen() {
     );
   }
 
-  const durasiMenit = konteks.masuk ? (Date.now() - konteks.masuk.waktu) / 60000 : null;
-  const target = t.targetMenit ?? null;
-  const pulangAwal = arah === 'PULANG' && durasiMenit !== null && target !== null && t.bolehPulang != null && durasiMenit < target;
-  const kurangMenit = pulangAwal && target !== null && durasiMenit !== null ? Math.max(0, Math.round(target - durasiMenit)) : 0;
+  // Early clock-out is measured against the goal itself (shift end when
+  // scheduled), never against hours since MASUK.
+  const tujuanMs = konteks.masuk ? msBolehPulang(konteks.masuk, t) : null;
+  const pulangAwal = arah === 'PULANG' && tujuanMs !== null && t.bolehPulang != null && Date.now() < tujuanMs;
+  const kurangMenit = pulangAwal && tujuanMs !== null ? Math.max(1, Math.ceil((tujuanMs - Date.now()) / 60000)) : 0;
 
   const klikKirim = () => {
     if (catatanWajib && alasan.trim() === '') {
@@ -713,12 +701,14 @@ export function Absen() {
       </LembarBawah>
 
       <LembarBawah terbuka={tanyaPulangAwal} tutup={() => setTanyaPulangAwal(false)} judul="Pulang lebih awal?">
-        {target !== null && t.bolehPulang != null && (
+        {t.bolehPulang != null && (
           <div className="flex flex-col gap-3">
             <p id="pulang-awal-rinci" className="text-sm text-steel">
-              Belum {formatTarget(target)}, kurang {formatKurang(kurangMenit)}, boleh pulang {t.bolehPulang}. Tetap Absen Pulang?
+              Boleh pulang {t.bolehPulang}, masih kurang {formatKurang(kurangMenit)}. Tetap Absen Pulang?
             </p>
-            <p className="text-sm text-steel">Sumber target: {labelAsalTarget(t.targetAsal)}. Jam pada target ini berasal dari ketukan masuk, sehingga jadwal yang dibaca sekarang tidak menggantinya.</p>
+            <p className="text-sm text-steel">
+              Patokannya {keteranganPulang(t)}. Datang lebih awal tidak memajukan jam pulang.
+            </p>
             <p className="text-sm text-steel">Pulang awal mengurangi nilai Ketepatan, tidak mengurangi uang makan.</p>
             <div className="flex gap-2" aria-describedby="pulang-awal-rinci">
               <Button

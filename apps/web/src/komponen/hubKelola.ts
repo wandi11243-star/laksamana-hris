@@ -1,121 +1,127 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
-  AddressBook,
-  Briefcase,
   Buildings,
   CalendarBlank,
   CalendarCheck,
   ChartBar,
-  ClockCounterClockwise,
   Coins,
   Compass,
-  FileText,
   Gear,
+  House,
   IdentificationCard,
   MapPin,
   Star,
   Table,
   Target,
   Ticket,
-  Timer,
   Tray,
-  TreeStructure,
   Users,
   Wallet,
   Warning,
 } from '@phosphor-icons/react';
 
-export type HubItem = {
+export type MenuItem = {
   ke: string;
   label: string;
   Ikon: Icon;
-  /** Tautan ke halaman index hub (akhir = persis, untuk Dasbor). */
+  /** Aktif hanya pada rute persis (Beranda). */
   akhir?: boolean;
   /** Hanya tampil bila lingkup bukan kru-sendiri (master org & roster). */
   perluPeran?: boolean;
+  /** Rute lain yang termasuk item ini (tab satu layar), untuk status aktif. */
+  juga?: string[];
+  /** Lencana jumlah: diisi TataLetakKelola untuk Kotak keputusan. */
+  lencana?: 'keputusan';
 };
 
-export type Hub = {
+export type GrupMenu = {
   id: string;
   judul: string;
-  deskripsi: string;
-  Ikon: Icon;
-  item: HubItem[];
+  item: MenuItem[];
+  /** Grup jarang dipakai: tertutup sampai dibuka atau berisi rute aktif. */
+  lipat?: boolean;
 };
 
-// Satu sumber kebenaran navigasi Kelola: dipakai sidebar (TataLetakKelola)
-// dan indeks hub (DasborKelola). Urutan hub = frekuensi pakai: kerja harian
-// dulu, konfigurasi yang jarang diubah paling akhir. Item pertama tiap hub
-// adalah pintu utama hub itu (dipakai Dasbor sebagai tautan judul).
-export const HUB_KELOLA: Hub[] = [
+// Satu sumber kebenaran navigasi Kelola (desain ulang Okt 2026, mockup
+// Codex 01–05): HR mulai dari keputusan yang menunggu, lalu tugas rutin;
+// fitur jarang dipakai ada di "Lainnya". Tidak ada fungsi lama yang hilang:
+// Antrean, Pengajuan, Koreksi absen, Perubahan profil dan ubah shift HR
+// pindah ke Kotak keputusan; Struktur/Divisi/Jabatan jadi tab Organisasi;
+// Shift dan Aktivitas jadi tab Roster.
+export const GRUP_KELOLA: GrupMenu[] = [
   {
-    id: 'operasi',
-    judul: 'Operasional',
-    deskripsi: 'Keputusan harian: absen, pengajuan, tiket, rekap, disiplin.',
-    Ikon: Tray,
+    id: 'mulai',
+    judul: 'Mulai',
     item: [
-      { ke: '/kelola/antrean', label: 'Antrean', Ikon: Tray },
-      { ke: '/kelola/pengajuan', label: 'Pengajuan', Ikon: FileText },
-      { ke: '/kelola/koreksi-absen', label: 'Koreksi absen', Ikon: ClockCounterClockwise },
-      { ke: '/kelola/tiket', label: 'Tiket', Ikon: Ticket },
-      { ke: '/kelola/rekap', label: 'Rekap', Ikon: Table },
-      { ke: '/kelola/disiplin', label: 'Disiplin', Ikon: Warning },
+      { ke: '/kelola', label: 'Beranda', Ikon: House, akhir: true },
+      { ke: '/kelola/keputusan', label: 'Kotak keputusan', Ikon: Tray, lencana: 'keputusan', juga: ['/kelola/riwayat'] },
     ],
   },
   {
-    id: 'organisasi',
-    judul: 'Organisasi & talenta',
-    deskripsi: 'Siapa kru kita: karyawan, struktur, divisi, jabatan, rekrutmen.',
-    Ikon: IdentificationCard,
+    id: 'tim',
+    judul: 'Tim',
     item: [
       { ke: '/kelola/karyawan', label: 'Karyawan', Ikon: IdentificationCard, perluPeran: true },
-      { ke: '/kelola/perubahan-profil', label: 'Perubahan profil', Ikon: AddressBook, perluPeran: true },
-      { ke: '/kelola/struktur', label: 'Struktur', Ikon: TreeStructure, perluPeran: true },
-      { ke: '/kelola/divisi', label: 'Divisi', Ikon: Buildings, perluPeran: true },
-      { ke: '/kelola/jabatan', label: 'Jabatan', Ikon: Briefcase, perluPeran: true },
-      { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
-      { ke: '/kelola/onboarding', label: 'Onboarding', Ikon: Compass },
+      {
+        ke: '/kelola/struktur', label: 'Organisasi', Ikon: Buildings, perluPeran: true,
+        juga: ['/kelola/divisi', '/kelola/jabatan'],
+      },
     ],
   },
   {
-    id: 'jadwal',
-    judul: 'Jadwal & kinerja',
-    deskripsi: 'Rencana dan nilai: roster, shift, kalender, KPI, penilaian.',
-    Ikon: CalendarCheck,
+    id: 'kehadiran',
+    judul: 'Kehadiran',
     item: [
-      { ke: '/kelola/roster', label: 'Roster', Ikon: CalendarCheck, perluPeran: true },
-      { ke: '/kelola/shift', label: 'Shift', Ikon: Timer, perluPeran: true },
-      { ke: '/kelola/kalender', label: 'Kalender', Ikon: CalendarBlank },
+      {
+        ke: '/kelola/roster', label: 'Roster', Ikon: CalendarCheck, perluPeran: true,
+        juga: ['/kelola/shift'],
+      },
+      { ke: '/kelola/rekap', label: 'Rekap absensi', Ikon: Table },
+      { ke: '/kelola/uang-makan', label: 'Uang makan', Ikon: Coins },
+    ],
+  },
+  {
+    id: 'aturan',
+    judul: 'Aturan',
+    item: [
+      { ke: '/kelola/pengaturan', label: 'Pengaturan absensi', Ikon: Gear },
+      { ke: '/kelola/lokasi', label: 'Lokasi', Ikon: MapPin },
+      { ke: '/kelola/kalender', label: 'Kalender libur', Ikon: CalendarBlank },
+    ],
+  },
+  {
+    id: 'lainnya',
+    judul: 'Lainnya',
+    lipat: true,
+    item: [
+      { ke: '/kelola/tiket', label: 'Tiket', Ikon: Ticket },
+      { ke: '/kelola/disiplin', label: 'Disiplin', Ikon: Warning },
+      { ke: '/kelola/saldo', label: 'Saldo', Ikon: Wallet },
+      { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
+      { ke: '/kelola/onboarding', label: 'Onboarding', Ikon: Compass },
       { ke: '/kelola/kpi', label: 'KPI', Ikon: Target },
       { ke: '/kelola/penilaian', label: 'Penilaian', Ikon: Star },
       { ke: '/kelola/skor', label: 'Skor', Ikon: ChartBar },
     ],
   },
-  {
-    id: 'hak',
-    judul: 'Hak & pengaturan',
-    deskripsi: 'Angka dan konfigurasi: saldo, uang makan, lokasi, aturan.',
-    Ikon: Gear,
-    item: [
-      { ke: '/kelola/saldo', label: 'Saldo', Ikon: Wallet },
-      { ke: '/kelola/uang-makan', label: 'Uang makan', Ikon: Coins },
-      { ke: '/kelola/lokasi', label: 'Lokasi', Ikon: MapPin },
-      { ke: '/kelola/pengaturan', label: 'Pengaturan', Ikon: Gear },
-    ],
-  },
 ];
 
-// Tab pil antar-halaman satu hub: satu klik pindah sub-bagian tanpa lewat
+/** Is `pathname` inside this menu item (its own route or one of its tabs)? */
+export function itemAktif(m: MenuItem, pathname: string): boolean {
+  if (m.akhir) return pathname === m.ke;
+  return [m.ke, ...(m.juga ?? [])].some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}
+
+// Tab pil antar-halaman satu layar: satu klik pindah sub-bagian tanpa lewat
 // sidebar dulu. NavLink (bukan Tabs) karena ini navigasi rute, bukan panel.
 export const TAB_ORGANISASI = [
-  { ke: '/kelola/karyawan', label: 'Karyawan' },
-  { ke: '/kelola/perubahan-profil', label: 'Perubahan profil' },
   { ke: '/kelola/struktur', label: 'Struktur' },
   { ke: '/kelola/divisi', label: 'Divisi' },
   { ke: '/kelola/jabatan', label: 'Jabatan' },
 ];
 
 export const TAB_JADWAL = [
-  { ke: '/kelola/roster', label: 'Roster' },
+  { ke: '/kelola/roster', label: 'Roster', akhir: true },
+  { ke: '/kelola/roster/aktivitas', label: 'Aktivitas' },
   { ke: '/kelola/shift', label: 'Shift' },
 ];

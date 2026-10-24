@@ -10,6 +10,7 @@ import {
   type PengajuanBody,
   type RosterTimResponse,
   type Shift,
+  type TodayResponse,
   type UbahShiftBody,
   type UbahShiftDetail,
 } from '@laksamana/api';
@@ -348,8 +349,11 @@ function FormKoreksi() {
   const [sibuk, setSibuk] = useState(false);
   const [terkirim, setTerkirim] = useState(false);
 
+  // The window is HR's setting (koreksiMaksHari, default 7) from me/today.
+  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const maksHari = today.data?.aturan?.koreksiMaksHari ?? 7;
   const maksTanggal = tanggalLokalMundur(0);
-  const minTanggal = tanggalLokalMundur(7);
+  const minTanggal = tanggalLokalMundur(maksHari);
 
   const kirim = async () => {
     if (tanggal === '' || arah === '' || jam === '' || alasan.trim() === '') {
@@ -381,7 +385,7 @@ function FormKoreksi() {
       <CardTitle>Koreksi absen</CardTitle>
       <CardContent className="flex flex-col gap-3">
         <p className="text-sm text-steel">
-          Lupa clock-in atau clock-out maksimal 7 hari ke belakang. Kepala divisimu
+          Lupa clock-in atau clock-out maksimal {maksHari} hari ke belakang. Kepala divisimu
           memutuskan; ketukan tercatat setelah disetujui. Untuk hari ini, absen biasa saja.
         </p>
         {terkirim && (

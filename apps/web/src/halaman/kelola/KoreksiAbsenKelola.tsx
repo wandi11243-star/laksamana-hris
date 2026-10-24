@@ -41,7 +41,7 @@ export function KoreksiAbsenKelola() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Koreksi absen</h1>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat koreksi absen</h1>
         <p className="mt-1 text-sm text-steel">Clock-in/out susulan yang diajukan kru. Persetujuan menulis ketukan tanggal itu.</p>
       </div>
 

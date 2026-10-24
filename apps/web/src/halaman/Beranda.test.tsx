@@ -111,6 +111,6 @@ describe('Beranda announcements', () => {
     queryClient.clear();
     await tampilkan(blok, { shift_sumber: 'NONE', shift_kode: '', shift_mulai: '', shift_selesai: '' }, 'CADANGAN', 540);
     expect(await screen.findByText(/Jadwal yang terbaca sekarang/)).toBeTruthy();
-    expect(screen.getByText(/target 9 jam dari durasi cadangan/)).toBeTruthy();
+    expect(screen.getByText(/9 jam sejak absen masuk/)).toBeTruthy();
   });
 });

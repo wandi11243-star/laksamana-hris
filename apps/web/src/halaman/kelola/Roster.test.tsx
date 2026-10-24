@@ -80,10 +80,11 @@ function galat(code: string, message: string, status: number): Response {
   return new Response(JSON.stringify({ error: { code, message } }), { status });
 }
 
-function pasangMock(put?: unknown) {
+function pasangMock(put?: unknown, kepala = false) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
-    if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', perhatian: [] });
+    if (u.endsWith('/hris/me/today')) return json({ lingkup: kepala ? 'divisi' : 'semua', tgl: '2026-10-05', perhatian: [] });
+    if (u.includes('/hris/kelola/roster/aktivitas')) return new Response(JSON.stringify({ data: { simpan: [] }, meta: { total: 0, page: 1, per_page: 3 } }));
     if (u.includes('/hris/roster/rekap')) return json(rekapRespon);
     if (u.includes('/hris/roster/aturan')) {
       if (init?.method === 'PUT') return json({ maksBeruntun: 5, jedaMin: 10 });
@@ -92,7 +93,7 @@ function pasangMock(put?: unknown) {
     if (u.includes('/hris/roster') && init?.method === 'PUT') {
       return json(put ?? { isi: 0, hapus: 0, peringatan: [] });
     }
-    if (u.includes('/hris/roster')) return json(gridRespon);
+    if (u.includes('/hris/roster')) return json(kepala ? { ...gridRespon, bolehDivisi: ['DAPUR'] } : gridRespon);
     if (u.includes('/hris/kelola/divisi')) {
       return json([
         { id: 3, kode: 'DAPUR', nama: 'Dapur', jenis: 'shift', urutan: 10, aktif: true, anggota: 2, kepala: [], berubah: 1 },
@@ -133,19 +134,31 @@ describe('Roster', () => {
     tampil(<Roster />);
     // Request-owned cell keeps its note visible as-is.
     expect(await screen.findByText('Cuti')).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: kosong' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
     fireEvent.change(await screen.findByLabelText('Shift'), { target: { value: 'SPLIT1' } });
     // Block shifts take master hours: time fields lock.
     expect(screen.getByLabelText('Jam mulai (opsional)')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Tampung sel' }));
     expect(await screen.findByText('1 sel belum disimpan.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Catatan untuk HR (opsional)'), { target: { value: 'Penyesuaian akhir pekan' } });
     fireEvent.click((await screen.findAllByRole('button', { name: 'Simpan 1 perubahan' }))[0]!);
     await waitFor(() => expect(panggil('PUT', '/hris/roster')).toHaveLength(1));
     const badan = JSON.parse(String(panggil('PUT', '/hris/roster')[0]?.[1]?.body ?? '{}'));
     expect(badan.isi).toEqual([{ u: 'u1', d: '2026-10-02', t: 'SPLIT1', m: '', s: '', n: '' }]);
     expect(badan.hapus).toEqual([]);
+    expect(badan.catatan).toBe('Penyesuaian akhir pekan');
     expect(await screen.findByText('Tersimpan: 1 isi, 0 hapus.')).toBeTruthy();
     expect(await screen.findByText('Andi: 8 hari masuk beruntun tanpa libur (batas 6).')).toBeTruthy();
+  });
+
+  it('mengunci tanggal yang sudah lewat untuk Kepala Divisi', async () => {
+    pasangMock(undefined, true);
+    tampil(<Roster />);
+    const lewat = await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' });
+    expect(lewat).toBeDisabled();
+    expect(screen.getByText('Tanggal yang sudah lewat hanya bisa diubah HR.')).toBeTruthy();
+    const hariIni = screen.getByRole('button', { name: 'Andi 2026-10-05: Belum diatur, tidak terjadwal' });
+    expect(hariIni).not.toBeDisabled();
   });
 
   it('pager minggu menggeser kolom tampil', async () => {

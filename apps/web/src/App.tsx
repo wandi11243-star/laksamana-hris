@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
 import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda } from './halaman/Beranda';
@@ -20,16 +20,18 @@ import { Riwayat } from './halaman/Riwayat';
 import { RosterTim } from './halaman/RosterTim';
 import { Skor } from './halaman/Skor';
 import { TiketLayar } from './halaman/Tiket';
-import { Antrean } from './halaman/kelola/Antrean';
-import { DasborKelola } from './halaman/kelola/Dasbor';
+import { AktivitasRoster } from './halaman/kelola/AktivitasRoster';
+import { BerandaKelola } from './halaman/kelola/Beranda';
 import { Disiplin } from './halaman/kelola/Disiplin';
+import { KotakKeputusan } from './halaman/kelola/KotakKeputusan';
 import { KoreksiAbsenKelola } from './halaman/kelola/KoreksiAbsenKelola';
+import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
+import { PerubahanProfilKelola } from './halaman/kelola/PerubahanProfilKelola';
 import { KalenderKelola } from './halaman/kelola/KalenderKelola';
 import { Kpi } from './halaman/kelola/Kpi';
 import { Lokasi } from './halaman/kelola/Lokasi';
 import { OnboardingKelola } from './halaman/kelola/OnboardingKelola';
 import { Penilaian } from './halaman/kelola/Penilaian';
-import { PerubahanProfilKelola } from './halaman/kelola/PerubahanProfilKelola';
 import { Rekap } from './halaman/kelola/Rekap';
 import { Rekrutmen } from './halaman/kelola/Rekrutmen';
 import { Saldo } from './halaman/kelola/Saldo';
@@ -42,7 +44,6 @@ import { Struktur } from './halaman/kelola/Struktur';
 import { Shift } from './halaman/kelola/Shift';
 import { Roster } from './halaman/kelola/Roster';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
-import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
 import { Penjaga } from './halaman/Penjaga';
 import { Siapkan } from './halaman/Siapkan';
@@ -80,10 +81,16 @@ export function App() {
                 <Route path="pengumuman" element={<Pengumuman />} />
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
-                <Route index element={<DasborKelola />} />
-                <Route path="antrean" element={<Antrean />} />
-                <Route path="pengajuan" element={<PengajuanKelola />} />
-                <Route path="koreksi-absen" element={<KoreksiAbsenKelola />} />
+                <Route index element={<BerandaKelola />} />
+                <Route path="keputusan" element={<KotakKeputusan />} />
+                {/* The five old decision screens live in the inbox now. */}
+                <Route path="antrean" element={<Navigate to="/kelola/keputusan?jenis=absen" replace />} />
+                <Route path="pengajuan" element={<Navigate to="/kelola/keputusan?jenis=pengajuan" replace />} />
+                <Route path="koreksi-absen" element={<Navigate to="/kelola/keputusan?jenis=koreksi" replace />} />
+                {/* Decision history per kind, linked from the inbox. */}
+                <Route path="riwayat/pengajuan" element={<PengajuanKelola />} />
+                <Route path="riwayat/koreksi-absen" element={<KoreksiAbsenKelola />} />
+                <Route path="riwayat/perubahan-profil" element={<PerubahanProfilKelola />} />
                 <Route path="tiket" element={<TiketKelola />} />
                 <Route path="pengaturan" element={<Pengaturan />} />
                 <Route path="lokasi" element={<Lokasi />} />
@@ -101,11 +108,12 @@ export function App() {
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<Karyawan />} />
                 <Route path="karyawan/:userId" element={<Karyawan />} />
-                <Route path="perubahan-profil" element={<PerubahanProfilKelola />} />
+                <Route path="perubahan-profil" element={<Navigate to="/kelola/keputusan?jenis=profil" replace />} />
                 <Route path="struktur" element={<Struktur />} />
                 <Route path="divisi" element={<Divisi />} />
                 <Route path="jabatan" element={<Jabatan />} />
                 <Route path="roster" element={<Roster />} />
+                <Route path="roster/aktivitas" element={<AktivitasRoster />} />
                 <Route path="shift" element={<Shift />} />
               </Route>
               <Route path="dev/kalibrasi" element={<Kalibrasi />} />
