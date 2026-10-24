@@ -334,7 +334,7 @@ describe('Absen', () => {
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByRole('dialog', { name: /pulang lebih awal/i })).toBeTruthy();
     expect(await screen.findByText(/boleh pulang 17:00/i)).toBeTruthy();
-    expect(await screen.findByText(/belum 9 jam/i)).toBeTruthy();
+    expect(await screen.findByText(/masih kurang/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /tetap absen pulang/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();

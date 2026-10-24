@@ -13,7 +13,7 @@ import { Button } from '@/komponen/ui/button';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
-import { blokKerja, jamBlok, pasanganBlok, pulangTerlewat } from '../lib/absen';
+import { blokKerja, jamBlok, keteranganPulang, pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { StripSaldo } from '../komponen/StripSaldo';
@@ -36,22 +36,6 @@ function labelSumber(shift: TodayResponse['shift']): string | null {
   if (shift.sumber === 'JADWAL') return 'Sumber: Jadwal Roster';
   if (shift.sumber === 'BAWAAN') return 'Sumber: Shift bawaan';
   return shift.sumber !== '' ? `Sumber: ${shift.sumber}` : null;
-}
-
-// "540" to "9 jam" for the punch target (P1-3): the same priority the
-// server uses — Jadwal Roster, then per-person, then default.
-function formatTarget(totalMenit: number): string {
-  const h = Math.floor(totalMenit / 60);
-  const m = Math.round(totalMenit % 60);
-  return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
-}
-
-function labelAsalTarget(asal: TodayResponse['targetAsal']): string {
-  if (asal === 'ROSTER') return 'roster saat absen masuk';
-  if (asal === 'PER_ORANG') return 'durasi khusus orang';
-  if (asal === 'SHIFT_BAWAAN') return 'shift bawaan saat absen masuk';
-  if (asal === 'CADANGAN') return 'durasi cadangan';
-  return 'aturan yang berlaku saat ini';
 }
 
 function jadwalBerbedaDariSnapshot(t: TodayResponse): boolean {
@@ -203,9 +187,7 @@ export function Beranda() {
               {t.bolehPulang != null && kerja.blok === (t.blokAktif ?? 1) && pasanganBlok(ketukan, kerja.blok).masuk != null && (
                 <li>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
-                  {t.targetMenit != null && (
-                    <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari {labelAsalTarget(t.targetAsal)})</span>
-                  )}
+                  {keteranganPulang(t) !== '' && <span className="text-charcoal"> ({keteranganPulang(t)})</span>}
                 </li>
               )}
             </ul>
@@ -225,9 +207,7 @@ export function Beranda() {
               {t.masuk && t.bolehPulang != null && (
                 <p>
                   Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
-                  {t.targetMenit != null && (
-                  <span className="text-charcoal"> (target {formatTarget(t.targetMenit)} dari {labelAsalTarget(t.targetAsal)})</span>
-                  )}
+                  {keteranganPulang(t) !== '' && <span className="text-charcoal"> ({keteranganPulang(t)})</span>}
                 </p>
               )}
               {t.pulang && (

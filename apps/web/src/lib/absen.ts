@@ -89,6 +89,45 @@ function blobKeBase64(blob: Blob): Promise<string> {
 }
 
 /** Shown when the face service is unreachable (S7): punch continues with a mandatory note. */
+// ---------------------------------------------------------------- clock-out goal
+//
+// Same rule as the server (PunchRules::tujuanPulang): with a schedule
+// snapshot (roster cell, or the fixed shift of nonshift staff) the goal is
+// the shift's end, so arriving early never moves it; without one it is
+// MASUK + target duration.
+
+function jamKeMenit(hhmm: string): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+}
+
+/** Epoch ms of the clock-out goal for one MASUK, or null without a target. */
+export function msBolehPulang(masuk: PunchItem, t: Pick<TodayResponse, 'targetAsal' | 'targetMenit'>): number | null {
+  if (t.targetAsal === 'ROSTER' || t.targetAsal === 'SHIFT_BAWAAN') {
+    const mulai = jamKeMenit(masuk.shift_mulai);
+    const selesai = jamKeMenit(masuk.shift_selesai);
+    const tengahMalam = Date.parse(`${masuk.tanggal_kerja}T00:00:00+07:00`);
+    if (mulai >= 0 && selesai >= 0 && mulai !== selesai && Number.isFinite(tengahMalam)) {
+      return tengahMalam + (selesai <= mulai ? selesai + 1440 : selesai) * 60000;
+    }
+  }
+  return t.targetMenit != null ? masuk.waktu + t.targetMenit * 60000 : null;
+}
+
+function formatDurasi(totalMenit: number): string {
+  const h = Math.floor(totalMenit / 60);
+  const m = Math.round(totalMenit % 60);
+  return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
+}
+
+/** Why the goal is what it is, for the "Boleh pulang HH:MM" line. */
+export function keteranganPulang(t: Pick<TodayResponse, 'targetAsal' | 'targetMenit'>): string {
+  if (t.targetAsal === 'ROSTER' || t.targetAsal === 'SHIFT_BAWAAN') return 'jam selesai shift';
+  if (t.targetMenit == null) return '';
+  const durasi = formatDurasi(t.targetMenit);
+  return t.targetAsal === 'PER_ORANG' ? `${durasi} sejak absen masuk, durasi khusus` : `${durasi} sejak absen masuk`;
+}
+
 export const PESAN_LAYANAN_MATI =
   'Pengenal wajah sedang tidak bisa dihubungi. Absen tetap bisa diajukan dengan alasan.';
 
