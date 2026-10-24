@@ -8,6 +8,9 @@ import {
   type Shift,
   type TodayResponse,
 } from '@laksamana/api';
+import type { MetaHalaman, RosterSimpanItem, AktivitasRosterResponse } from '@laksamana/api';
+import { Link } from 'react-router';
+import { Lock } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { CalendarCheck } from '@phosphor-icons/react';
@@ -76,6 +79,7 @@ export function Roster() {
   const [jamMulai, setJamMulai] = useState('');
   const [jamSelesai, setJamSelesai] = useState('');
   const [catatan, setCatatan] = useState('');
+  const [catatanHR, setCatatanHR] = useState('');
   const [editorAwal, setEditorAwal] = useState({ shiftKode: '', jamMulai: '', jamSelesai: '', catatan: '' });
   const [peringatan, setPeringatan] = useState<string[]>([]);
   const [salah, setSalah] = useState('');
@@ -89,6 +93,11 @@ export function Roster() {
   const rekap = useQueryAman(['roster-rekap', bulan, divisi], () =>
     klien.get<RekapRoster>(`/hris/roster/rekap?bulan=${bulan}&divisi=${encodeURIComponent(divisi)}`),
   { enabled: tab === 'rekap' && divisi !== '' });
+  const hr = grid.data?.bolehDivisi === null;
+  const aktivitasTerbaru = useQueryAman(['roster-aktivitas-terbaru', bulan, divisi], () => {
+    const p = new URLSearchParams({ bulan, divisi, page: '1', per_page: '3' });
+    return klien.halaman<AktivitasRosterResponse['data'], MetaHalaman>(`/hris/kelola/roster/aktivitas?${p}`);
+  }, { enabled: hr && divisi !== '' });
 
   const data = grid.data;
   // HR plans every shift Divisi; a head only the ones the response allows.
@@ -137,6 +146,7 @@ export function Roster() {
     setDivisi(dv);
     setMinggu(0);
     setTahap(new Map());
+    setCatatanHR('');
     setTerpilih(new Set());
     setPeringatan([]);
     setSalah('');
@@ -244,15 +254,23 @@ export function Roster() {
     setSalah('');
     setOk('');
     try {
-      const hasil = await klien.put<{ isi: number; hapus: number; peringatan: string[] }>('/hris/roster', batch);
+      const catatan = catatanHR.trim();
+      const hasil = await klien.put<{ isi: number; hapus: number; berubah?: number; peringatan: string[] }>('/hris/roster', {
+        ...batch,
+        ...(catatan ? { catatan } : {}),
+      });
       setTahap(new Map());
       setTerpilih(new Set());
       setPeringatan(hasil.peringatan ?? []);
       setOk(`Tersimpan: ${hasil.isi} isi, ${hasil.hapus} hapus.`);
+      setCatatanHR('');
       void grid.refetch();
+      void aktivitasTerbaru.refetch();
       if (tab === 'rekap') void rekap.refetch();
     } catch (e) {
-      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan roster.');
+      setSalah(e instanceof ApiError
+        ? e.code === 'tanggal_lewat' || e.code === 'periode_terkunci' ? e.message : pesanError(e.code, e.message)
+        : 'Gagal menyimpan roster.');
     } finally {
       setSibuk(false);
     }
@@ -264,6 +282,7 @@ export function Roster() {
   const kru = data?.kru ?? [];
 
   const selWarna = (kode: string): string => petaShift.get(kode)?.warna ?? '#7A756B';
+  const tanggalTerkunci = (tgl: string) => data != null && data.bolehDivisi !== null && today.data?.tgl != null && tgl < today.data.tgl;
 
   // Cell identity never rides on color alone: the tint + underline carry
   // the shift hue while the kode text names it (R-25). Staged cells get a
@@ -272,7 +291,7 @@ export function Roster() {
   const labelSel = (u: string, d: string): string => {
     const s = selEfektif(u, d);
     const nama = namaKru.get(u) ?? u;
-    if (!s) return `${nama} ${d}: kosong`;
+    if (!s) return `${nama} ${d}: Belum diatur, tidak terjadwal`;
     const def = petaShift.get(s.t);
     const jam = def && (def.blok?.length ?? 0) >= 2
       ? def.blok.map((b) => `${b.mulai}-${b.selesai}`).join(', ')
@@ -294,6 +313,7 @@ export function Roster() {
         </TabsList>
       </div>
       <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
+      <p className="text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
         <Label>
@@ -316,7 +336,7 @@ export function Roster() {
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      <p className="text-xs text-steel">Kosong = ikut Shift bawaan kru → Durasi default. Titik = belum diisi, bukan libur.</p>
+      {data != null && data.bolehDivisi !== null && <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-steel">Tanggal yang sudah lewat hanya bisa diubah HR.</p>}
       {peringatan.length > 0 && (
         <Card role="status">
           <p className="text-sm font-medium text-ink">Perhatian setelah simpan (tidak menghalangi):</p>
@@ -342,7 +362,8 @@ export function Roster() {
             <p role="status" className="text-sm text-steel">Belum ada kru di divisi ini. Tambah di Kelola → Karyawan, atau cek Divisi.</p>
           </Card>
         ) : (
-          <>
+          <div className={cn('grid gap-4', hr && 'xl:grid-cols-[minmax(0,1fr)_21rem]')}>
+          <div className="flex min-w-0 flex-col gap-4">
             {bolehTulis && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -360,6 +381,7 @@ export function Roster() {
                 )}
               </div>
             )}
+            {bolehTulis && kotor > 0 && <Label>Catatan untuk HR (opsional)<Input value={catatanHR} maxLength={255} onChange={(e) => setCatatanHR(e.target.value)} placeholder="Tambahkan konteks perubahan" /></Label>}
             {/* Week pager: phones only; desktop shows the whole month. */}
             {mingguSemua.length > 1 && (
               <div className="flex items-center justify-between gap-2 md:hidden">
@@ -388,6 +410,7 @@ export function Roster() {
                   {hari.map((h) => {
                     const d = new Date(`${h}T12:00:00`);
                     const akhirPekan = d.getDay() === 0 || d.getDay() === 6;
+                    const terkunci = tanggalTerkunci(h);
                     return (
                       <TableHead
                         key={h}
@@ -399,6 +422,7 @@ export function Roster() {
                       >
                         <span className={cn('block text-xs', akhirPekan && 'text-coral-dark')}>{namaHari(h)}</span>
                         <span className="block text-sm font-semibold text-ink">{h.slice(8).replace(/^0/, '')}</span>
+                        {terkunci && <span className="flex items-center justify-center gap-1 text-[10px] text-steel"><Lock size={12} aria-hidden />Terkunci</span>}
                       </TableHead>
                     );
                   })}
@@ -419,6 +443,7 @@ export function Roster() {
                       const warna = s ? selWarna(s.t) : null;
                       const d = new Date(`${h}T12:00:00`);
                       const akhirPekan = d.getDay() === 0 || d.getDay() === 6;
+                      const terkunci = tanggalTerkunci(h);
                       return (
                         <TableCell
                           key={h}
@@ -427,23 +452,24 @@ export function Roster() {
                           <button
                             type="button"
                             onClick={() => bolehTulis && ketukSel(k.user_id, h)}
-                            disabled={!bolehTulis}
+                            disabled={!bolehTulis || terkunci}
                             aria-label={labelSel(k.user_id, h)}
                             aria-pressed={pilihBanyak ? dipilih : undefined}
                             style={warna ? { backgroundColor: `${warna}38` } : undefined}
                             className={`grid h-14 w-full min-w-16 place-items-center rounded-xl px-1.5 text-xs leading-tight transition-colors ${
-                              s ? 'font-semibold text-ink' : 'text-pudar hover:text-steel'
-                            } ${!s && !akhirPekan ? 'bg-canvas' : ''} ${ditahap ? 'outline outline-2 outline-offset-[-2px] outline-yellow-deep' : ''} ${
+                              s ? 'font-semibold text-ink' : 'text-steel'
+                            } ${!s && !akhirPekan ? 'bg-canvas' : ''} ${terkunci ? 'cursor-not-allowed opacity-60' : ''} ${ditahap ? 'outline outline-2 outline-offset-[-2px] outline-yellow-deep' : ''} ${
                               dipilih ? 'outline outline-2 outline-offset-[-2px] outline-primary' : ''
                             } ${bolehTulis ? '' : 'cursor-default'}`}
                           >
                             {s ? (
                               <span className="flex max-w-full flex-col items-center">
-                                <span className="max-w-full truncate">{s.t}</span>
+                                <span className="max-w-full truncate">{petaShift.get(s.t)?.nama ?? s.t}</span>
+                                <span className="max-w-full truncate text-[10px] font-medium">{s.t}{petaShift.get(s.t)?.libur ? ' · Libur' : ''}</span>
                                 {s.n !== '' && <span className="max-w-full truncate text-[10px] font-normal text-steel">{s.n}</span>}
                               </span>
                             ) : (
-                              <span aria-hidden>·</span>
+                              <span className="flex flex-col text-[10px] leading-tight"><span>Belum diatur</span><span>Tidak terjadwal</span></span>
                             )}
                           </button>
                         </TableCell>
@@ -460,7 +486,7 @@ export function Roster() {
                 {(data?.shift ?? []).map((s) => (
                   <li key={s.kode} className="flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink">
                     <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: s.warna }} />
-                    {s.kode}
+                    <span className="font-medium">{s.nama} ({s.kode})</span>
                     <span className="text-steel">{s.libur ? 'libur' : `${s.mulai}-${s.selesai}`}</span>
                   </li>
                 ))}
@@ -471,7 +497,9 @@ export function Roster() {
                 {sibuk ? 'Menyimpan…' : `Simpan ${kotor} perubahan`}
               </Button>
             )}
-          </>
+          </div>
+          {hr && <aside aria-label="Aktivitas terbaru" className="hidden xl:block"><RecentRosterActivity data={aktivitasTerbaru.data?.data.simpan ?? []} loading={aktivitasTerbaru.isPending} error={aktivitasTerbaru.isError} retry={() => void aktivitasTerbaru.refetch()} /></aside>}
+          </div>
         )}
       </TabsContent>
 
@@ -569,6 +597,24 @@ export function Roster() {
   );
 }
 
+function RecentRosterActivity({ data, loading, error, retry }: { data: RosterSimpanItem[]; loading: boolean; error: boolean; retry: () => void }) {
+  return (
+    <section className={cn(cardVariants(), 'flex flex-col gap-3')}>
+      <div><h2 className="text-lg font-semibold text-ink">Aktivitas terbaru</h2><p className="text-sm text-steel">Perubahan tersimpan di divisi ini.</p></div>
+      {loading || error ? <StatusAsync status={loading ? 'memuat' : 'gagal'} kosong={false} salah={error ? 'Gagal memuat aktivitas roster.' : ''} cobaLagi={retry} offline={!navigator.onLine}>{() => null}</StatusAsync>
+        : data.length === 0 ? <p role="status" className="text-sm text-steel">Belum ada simpanan pada bulan ini.</p>
+          : <ul className="flex flex-col divide-y divide-hairline-soft">{data.slice(0, 3).map((item) => <li key={item.id} className="py-3">
+            <p className="font-medium text-ink">{item.aktor}</p>
+            <p className="text-xs text-steel">{item.peran === 'HR' ? 'HR' : 'Kepala Divisi'} · {item.tanggal_dari}–{item.tanggal_sampai}</p>
+            <p className="mt-1 text-sm text-ink">{item.jumlah_berubah} sel diubah</p>
+            {item.catatan && <p className="mt-1 text-sm text-steel">{item.catatan}</p>}
+            <time className="text-xs text-steel" dateTime={new Date(item.waktu).toISOString()}>{new Date(item.waktu).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</time>
+          </li>)}</ul>}
+      <Link className="flex min-h-11 items-center text-sm font-medium text-brand-blue underline" to="/kelola/roster/aktivitas">Lihat semua aktivitas</Link>
+    </section>
+  );
+}
+
 // Roster planning rules for HR (PUT is HR only): max consecutive working
 // days and minimum rest hours. Saved separately from the attendance
 // settings because it lives on the roster endpoint. Summary card with an
@@ -647,18 +693,12 @@ export function AturanRoster() {
   return (
     <section aria-label="Roster" className={cn(cardVariants(), 'flex flex-col gap-3')}>
       <div className="flex items-center gap-2">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-light text-ink">
-          <CalendarCheck size={20} weight="duotone" aria-hidden />
-        </span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-light text-ink"><CalendarCheck size={20} weight="duotone" aria-hidden /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-medium tracking-tight text-ink">Roster</h2>
-          <p className="text-sm text-steel">Batas peringatan saat menyimpan jadwal (tidak menghalangi).</p>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Kapan roster diberi peringatan?</h2>
+          <p className="text-sm text-steel">Peringatan jadwal tidak menghalangi penyimpanan.</p>
         </div>
-        {bolehTulis && (
-          <Button variant="outline" size="sm" onClick={bukaEditor}>
-            Ubah
-          </Button>
-        )}
+        <Button variant="outline" size="sm" onClick={bukaEditor} disabled={!bolehTulis}>Ubah</Button>
       </div>
       <dl className="grid grid-cols-1 gap-2 text-sm md:grid-cols-2">
         <div className="rounded-lg bg-surface px-3 py-2">
@@ -670,6 +710,8 @@ export function AturanRoster() {
           <dd className="font-medium text-ink">{nilai?.jedaMin ?? 10} jam</dd>
         </div>
       </dl>
+      <p className="text-sm text-ink">Contoh shift 14:00–23:00: rentang {nilai?.maksBeruntun ?? 6} hari kerja dan jeda {nilai?.jedaMin ?? 10} jam memicu peringatan.</p>
+      {!bolehTulis && <p className="text-xs text-steel">Khusus Admin HRIS.</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={buka} tutup={cegah.mintaTutup} judul="Ubah aturan roster">
         <div className="flex flex-col gap-3">

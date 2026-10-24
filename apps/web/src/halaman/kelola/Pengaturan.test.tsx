@@ -1,13 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { HrisSettings } from '@laksamana/api';
 import { Pengaturan } from './Pengaturan';
 import { PenyediaAuth } from '../../lib/auth';
-
-// Pengaturan per kategori (issue #349): six summaries, one editor at a
-// time, partial saves only, nested objects kept whole, roster on its own
-// endpoint, cancel writes nothing, failures keep the draft.
 
 const settingsAwal = {
   awalMenit: 180,
@@ -36,7 +33,7 @@ type PutMode =
   | { jenis: 'sukses' }
   | { jenis: 'gagal'; code: string; message: string; status: number };
 
-function pasangMock(putSettings: PutMode = { jenis: 'sukses' }, settings = settingsAwal) {
+function pasangMock(putSettings: PutMode = { jenis: 'sukses' }, settings: HrisSettings = settingsAwal) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -79,60 +76,97 @@ function panggilPut(akhir: string) {
   );
 }
 
-async function bukaKategori(namaKartu: string) {
-  const tab = namaKartu === 'Wajah' || namaKartu === 'Lokasi dan GPS'
-    ? 'GPS & wajah'
-    : namaKartu === 'Roster' ? 'Shift & roster' : 'Aturan absensi';
-  fireEvent.click(await screen.findByRole('tab', { name: tab }));
-  const kartu = await screen.findByText(namaKartu);
-  const section = kartu.closest('section') as HTMLElement;
-  const ubah = section.querySelector('button') as HTMLButtonElement;
-  fireEvent.click(ubah);
+async function bukaLanjutan() {
+  const summary = await screen.findByText('Lanjutan');
+  const details = summary.closest('details') as HTMLDetailsElement;
+  if (!details.open) fireEvent.click(summary);
+  return details;
 }
 
-describe('Pengaturan per kategori', () => {
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
+async function bukaKategori(namaKartu: string) {
+  if (namaKartu === 'Wajah' || namaKartu === 'Durasi kerja cadangan') {
+    const lanjutan = await bukaLanjutan();
+    fireEvent.click(within(lanjutan).getByRole('button', {
+      name: namaKartu === 'Wajah' ? 'Ubah' : 'Ubah durasi',
+    }));
+    return;
+  }
+  const pertanyaan: Record<string, string> = {
+    'Jendela absen masuk': 'Kapan kru boleh absen masuk?',
+    'Lokasi dan GPS': 'Seberapa ketat GPS?',
+    Roster: 'Kapan roster diberi peringatan?',
+  };
+  const judul = await screen.findByRole('heading', { name: pertanyaan[namaKartu] ?? namaKartu });
+  fireEvent.click(within(judul.closest('section') as HTMLElement).getByRole('button', { name: 'Ubah' }));
+}
+
+const settings = {
+  awalMenit: 120,
+  toleransiTelat: 8,
+  tanpaShiftBoleh: false,
+  pulangLewatMenit: 90,
+  koreksiMaksHari: 11,
+  akurasiMaks: 80,
+  perhatianTelatMenit: 20,
+  perhatianPulangMenit: 45,
+  durasiKerja: { default: 540, orang: {} },
+  wajahAmbang: { default: { metric: 'cosine', ambang: 0.637 } },
+};
+function setup() {
+  pasangMock({ jenis: 'sukses' }, settings);
+  return tampil();
+}
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('Pengaturan absensi', () => {
+  it('membentuk garis waktu dari nilai pengaturan tersimpan', async () => {
+    setup();
+    expect(await screen.findByText('12:00')).toBeTruthy();
+    expect(screen.getByText('14:08')).toBeTruthy();
+    expect(screen.getAllByText('23:00').length).toBeGreaterThan(0);
+    expect(screen.getByText('00:30 besok')).toBeTruthy();
+    expect(screen.getByText('11 hari ke belakang. Periode yang sudah dikunci tidak bisa dikoreksi.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Kapan roster diberi peringatan?' })).toBeTruthy();
   });
 
-  it('mengelompokkan ringkasan dalam tiga tab dan memberi sumber aturan yang jelas', async () => {
-    pasangMock();
-    tampil();
-    expect(await screen.findByText('Jendela absen masuk')).toBeTruthy();
-    expect(await screen.findByText('Pulang dan durasi kerja')).toBeTruthy();
-    expect(await screen.findByRole('tab', { name: 'Shift & roster' })).toBeTruthy();
-    expect(await screen.findByRole('tab', { name: 'Aturan absensi' })).toBeTruthy();
-    expect(await screen.findByRole('tab', { name: 'GPS & wajah' })).toBeTruthy();
-    expect(await screen.findByText('Asal target: Roster hari itu')).toBeTruthy();
-    expect(await screen.findByText(/shift bawaan → cadangan/)).toBeTruthy();
-    // Server values, not drafts.
-    expect(await screen.findByText('180 menit = 3 jam')).toBeTruthy();
-    expect(await screen.findByText('9:00')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'GPS & wajah' }));
-    expect(await screen.findByText('Lokasi dan GPS')).toBeTruthy();
-    expect(await screen.findByText('Wajah')).toBeTruthy();
-    expect(await screen.findByText('100 meter')).toBeTruthy();
-    expect(await screen.findByText('Model aktif absensi')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Shift & roster' }));
-    expect(await screen.findByRole('link', { name: /Buka master Shift/ })).toBeTruthy();
-    expect(await screen.findByRole('link', { name: /Buka Roster/ })).toBeTruthy();
-    expect(await screen.findByRole('link', { name: /Buka Karyawan/ })).toBeTruthy();
+  it('menyimpan koreksiMaksHari dari editor 1 sampai 31', async () => {
+    setup();
+    const section = (await screen.findByRole('heading', { name: 'Berapa hari kru boleh mengajukan koreksi absen?' })).closest('section') as HTMLElement;
+    fireEvent.click(within(section).getByRole('button', { name: 'Ubah' }));
+    fireEvent.change(await screen.findByLabelText('Batas pengajuan koreksi (hari)'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan batas koreksi' }));
+    await waitFor(() => {
+      const call = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((c) => c[1]?.method === 'PUT');
+      expect(call).toBeTruthy();
+      expect(JSON.parse(String(call?.[1]?.body)).data).toEqual({ koreksiMaksHari: 5 });
+    });
   });
 
-  it('tab berpindah dengan panah dan Home/End', async () => {
-    pasangMock();
-    tampil();
-    const aturan = await screen.findByRole('tab', { name: 'Aturan absensi' });
-    fireEvent.keyDown(aturan, { key: 'ArrowRight' });
-    expect(screen.getByRole('tab', { name: 'GPS & wajah' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'GPS & wajah' }), { key: 'Home' });
-    expect(screen.getByRole('tab', { name: 'Shift & roster' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Shift & roster' }), { key: 'End' });
-    expect(screen.getByRole('tab', { name: 'GPS & wajah' }).getAttribute('aria-selected')).toBe('true');
-  });
+  it('memisahkan batas pulang dan durasi kerja lanjutan saat menyimpan', async () => {
+    setup();
+    const pulang = (await screen.findByRole('heading', { name: 'Kapan dihitung pulang cepat?' })).closest('section') as HTMLElement;
+    fireEvent.click(within(pulang).getByRole('button', { name: 'Ubah' }));
+    expect(await screen.findByRole('heading', { name: 'Ubah batas pulang lewat' })).toBeTruthy();
+    expect(await screen.findByRole('spinbutton', { name: /Batas pulang lewat/ })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /Durasi default/ })).toBeNull();
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Batas pulang lewat/ }), { target: { value: '120' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
+    await waitFor(() => expect(JSON.parse(String((global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((c) => c[1]?.method === 'PUT')?.[1]?.body)).data).toEqual({ pulangLewatMenit: 120 }));
 
+    fireEvent.click(await screen.findByText('Lanjutan'));
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah durasi' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: /Durasi default/ }), { target: { value: '8:30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan durasi' }));
+    await waitFor(() => {
+      const saves = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter((c) => c[1]?.method === 'PUT');
+      expect(JSON.parse(String(saves[1]?.[1]?.body)).data).toEqual({ durasiKerja: { default: 510, orang: {} } });
+    });
+  });
+});
+
+
+describe('Regresi Pengaturan per kategori', () => {
   it('menampilkan metric threshold override model yang sedang aktif', async () => {
     pasangMock({ jenis: 'sukses' }, {
       ...settingsAwal,
@@ -142,32 +176,10 @@ describe('Pengaturan per kategori', () => {
       },
     });
     tampil();
-    fireEvent.click(await screen.findByRole('tab', { name: 'GPS & wajah' }));
-    expect(await screen.findByText('sface-2021dec-int8 · euclidean')).toBeTruthy();
-    expect(screen.getByText('0.637')).toBeTruthy();
-  });
-
-  it('simulasi dua blok BAWAAN mengabaikan override orang dan tidak menghitung jeda', async () => {
-    pasangMock();
-    tampil();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Aturan absensi' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Bentuk jadwal' }), { target: { value: 'split' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sumber jam' }), { target: { value: 'BAWAAN' } });
-    fireEvent.click(screen.getByRole('switch', { name: /Ada override durasi per orang/ }));
-    fireEvent.change(screen.getByLabelText('Absen masuk simulasi'), { target: { value: '11:20' } });
-    fireEvent.change(screen.getByLabelText('Absen pulang simulasi'), { target: { value: '15:20' } });
-    expect(await screen.findByText('Asal target: Shift bawaan')).toBeTruthy();
-    expect(screen.getByText(/Total kerja contoh 9 jam tanpa jeda/)).toBeTruthy();
-    expect(screen.getByText(/Blok 1: 4 jam kerja · dipilih dari absen masuk 11:20/)).toBeTruthy();
-    expect(screen.getByText(/Target blok pulang 15.20 · durasi 4 jam/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Absen masuk simulasi'), { target: { value: '18:20' } });
-    expect(screen.getByText(/Blok 2: 5 jam kerja · dipilih dari absen masuk 18:20/)).toBeTruthy();
-    expect(screen.getByText(/Target blok pulang 23.20 · durasi 5 jam/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Absen masuk simulasi'), { target: { value: '07:50' } });
-    expect(screen.getByText(/di luar jendela blok aktif/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Durasi orang contoh'), { target: { value: '' } });
-    expect(screen.getByText(/Isi durasi orang dalam format jam:menit/)).toBeTruthy();
-    expect(screen.queryByText(/Target blok pulang/)).toBeNull();
+    expect((await screen.findByText('Lanjutan')).closest('details')).not.toHaveAttribute('open');
+    const lanjutan = await bukaLanjutan();
+    expect(within(lanjutan).getByText('sface-2021dec-int8 · euclidean')).toBeVisible();
+    expect(within(lanjutan).getByText('0.637')).toBeVisible();
   });
 
   it('simpan masuk hanya mengirim key kategori itu', async () => {
@@ -183,22 +195,27 @@ describe('Pengaturan per kategori', () => {
     expect(await screen.findByText('Pengaturan tersimpan.')).toBeTruthy();
   });
 
-  it('simpan pulang mengirim objek durasiKerja utuh dengan orang lama', async () => {
+  it('simpan durasi mengirim objek durasiKerja utuh dengan orang lama', async () => {
     pasangMock();
     tampil();
-    await bukaKategori('Pulang dan durasi kerja');
+    await bukaKategori('Durasi kerja cadangan');
     // Existing per-person entry from the server stays visible (lookup kept).
     expect((await screen.findAllByText('Siti · 10:00')).length).toBeGreaterThan(0);
-    fireEvent.change(await screen.findByLabelText(/Batas pulang lewat/), { target: { value: '200' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: /Durasi default/ }), { target: { value: '8:30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan durasi' }));
     await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
     const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
-    expect(Object.keys(badan.data).sort()).toEqual(['durasiKerja', 'pulangLewatMenit']);
-    expect(badan.data.durasiKerja).toEqual({ default: 540, orang: { u9: 600 } });
+    expect(Object.keys(badan.data)).toEqual(['durasiKerja']);
+    expect(badan.data.durasiKerja).toEqual({ default: 510, orang: { u9: 600 } });
   });
 
-  it('simpan wajah mempertahankan metric dan model lain', async () => {
-    pasangMock();
+  it.each(['cosine', 'euclidean'] as const)('simpan wajah mempertahankan metric %s dan model lain', async (metric) => {
+    const wajahAmbang = {
+      ...settingsAwal.wajahAmbang,
+      default: { metric, ambang: metric === 'cosine' ? 0.637 : 1.2 },
+      'model-lama': { metric: 'euclidean', ambang: 1.5 },
+    };
+    pasangMock({ jenis: 'sukses' }, { ...settingsAwal, wajahAmbang });
     tampil();
     await bukaKategori('Wajah');
     fireEvent.change(await screen.findByLabelText(/Ambang wajah/), { target: { value: '0.7' } });
@@ -206,22 +223,23 @@ describe('Pengaturan per kategori', () => {
     await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
     const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
     expect(Object.keys(badan.data)).toEqual(['wajahAmbang']);
-    expect(badan.data.wajahAmbang.default).toEqual({ metric: 'cosine', ambang: 0.7 });
-    expect(badan.data.wajahAmbang['sface-2021dec-int8']).toEqual({ metric: 'cosine', ambang: 0.637 });
+    expect(badan.data.wajahAmbang).toEqual({ ...wajahAmbang, default: { metric, ambang: 0.7 } });
   });
 
   it('refetch tidak mengubah snapshot durasi saat editor terbuka', async () => {
     pasangMock();
     const qc = tampil();
-    await bukaKategori('Pulang dan durasi kerja');
+    await bukaKategori('Durasi kerja cadangan');
+    fireEvent.change(await screen.findByRole('textbox', { name: /Durasi default/ }), { target: { value: '8:45' } });
     await act(async () => {
       qc.setQueryData(['pengaturan'], { ...settingsAwal, durasiKerja: { default: 480, orang: { u8: 420 } } });
     });
     expect(screen.getAllByText('Siti · 10:00').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
+    expect(screen.getByRole('textbox', { name: /Durasi default/ })).toHaveValue('8:45');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan durasi' }));
     await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
     const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
-    expect(badan.data.durasiKerja).toEqual({ default: 540, orang: { u9: 600 } });
+    expect(badan.data.durasiKerja).toEqual({ default: 525, orang: { u9: 600 } });
   });
 
   it('refetch metric wajah tidak mengubah makna draft yang sedang diedit', async () => {
@@ -233,6 +251,7 @@ describe('Pengaturan per kategori', () => {
       qc.setQueryData(['pengaturan'], { ...settingsAwal, wajahAmbang: { default: { metric: 'euclidean', ambang: 1.2 } } });
     });
     expect(screen.getByLabelText(/Ambang wajah \(cosine\)/)).toBeTruthy();
+    expect(screen.getByLabelText(/Ambang wajah \(cosine\)/)).toHaveValue(0.7);
     fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
     await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
     const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
@@ -245,11 +264,7 @@ describe('Pengaturan per kategori', () => {
   it('simpan roster memakai endpoint sendiri tanpa pembungkus data', async () => {
     pasangMock();
     tampil();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Shift & roster' }));
-    const kartu = await screen.findByText('Roster');
-    const section = kartu.closest('section') as HTMLElement;
-    const ubah = Array.from(section.querySelectorAll('button')).find((b) => b.textContent === 'Ubah') as HTMLButtonElement;
-    fireEvent.click(ubah);
+    await bukaKategori('Roster');
     fireEvent.change(await screen.findByLabelText('Maksimal hari masuk beruntun'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan aturan' }));
     await waitFor(() => expect(panggilPut('/hris/roster/aturan')).toHaveLength(1));
@@ -268,6 +283,9 @@ describe('Pengaturan per kategori', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Buang perubahan' }));
     await waitFor(() => expect(screen.queryByLabelText(/Batas akurasi GPS/)).toBeNull());
     expect(panggilPut('/hris/settings')).toHaveLength(0);
+    await bukaKategori('Lokasi dan GPS');
+    expect(await screen.findByLabelText(/Batas akurasi GPS/)).toHaveValue(100);
+    expect(panggilPut('/hris/settings')).toHaveLength(0);
   });
 
   it('gagal simpan mempertahankan draft di editor', async () => {
@@ -280,6 +298,7 @@ describe('Pengaturan per kategori', () => {
     // Draft stays: the editor is still open with the typed value.
     expect((screen.getByLabelText(/Batas akurasi GPS/) as HTMLInputElement).value).toBe('50');
     expect(panggilPut('/hris/settings')).toHaveLength(1);
+    expect(screen.queryByText('Pengaturan tersimpan.')).toBeNull();
   });
 
   it('fallback server lama yang menolak semua key tidak memberi sukses palsu', async () => {
@@ -292,6 +311,7 @@ describe('Pengaturan per kategori', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/Tidak tersimpan di server lama/);
     expect(screen.queryByText('Pengaturan tersimpan.')).toBeNull();
     // Editor stays open with the draft.
-    expect(screen.queryByLabelText(/Batas akurasi GPS/)).not.toBeNull();
+    expect(screen.getByLabelText(/Batas akurasi GPS/)).toHaveValue(80);
+    expect(panggilPut('/hris/settings')).toHaveLength(1);
   });
 });
