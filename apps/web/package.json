@@ -13,11 +13,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dagrejs/dagre": "3.1.2",
     "@laksamana/api": "workspace:*",
     "@laksamana/wajah": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-query": "5.104.1",
     "@tanstack/react-table": "9.2.4",
+    "@xyflow/react": "12.12.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "jpeg-js": "0.4.4",

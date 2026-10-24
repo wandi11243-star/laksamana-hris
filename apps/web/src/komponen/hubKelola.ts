@@ -46,7 +46,7 @@ export type GrupMenu = {
 // Codex 01–05): HR mulai dari keputusan yang menunggu, lalu tugas rutin;
 // fitur jarang dipakai ada di "Lainnya". Tidak ada fungsi lama yang hilang:
 // Antrean, Pengajuan, Koreksi absen, Perubahan profil dan ubah shift HR
-// pindah ke Kotak keputusan; Struktur/Divisi/Jabatan jadi tab Organisasi;
+// pindah ke Kotak keputusan; Struktur/Divisi/Jabatan jadi satu halaman Organisasi;
 // Shift dan Aktivitas jadi tab Roster.
 export const GRUP_KELOLA: GrupMenu[] = [
   {
@@ -62,10 +62,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     judul: 'Tim',
     item: [
       { ke: '/kelola/karyawan', label: 'Karyawan', Ikon: IdentificationCard, perluPeran: true },
-      {
-        ke: '/kelola/struktur', label: 'Organisasi', Ikon: Buildings, perluPeran: true,
-        juga: ['/kelola/divisi', '/kelola/jabatan'],
-      },
+      { ke: '/kelola/organisasi', label: 'Organisasi', Ikon: Buildings, perluPeran: true },
     ],
   },
   {
@@ -114,12 +111,6 @@ export function itemAktif(m: MenuItem, pathname: string): boolean {
 
 // Tab pil antar-halaman satu layar: satu klik pindah sub-bagian tanpa lewat
 // sidebar dulu. NavLink (bukan Tabs) karena ini navigasi rute, bukan panel.
-export const TAB_ORGANISASI = [
-  { ke: '/kelola/struktur', label: 'Struktur' },
-  { ke: '/kelola/divisi', label: 'Divisi' },
-  { ke: '/kelola/jabatan', label: 'Jabatan' },
-];
-
 export const TAB_JADWAL = [
   { ke: '/kelola/roster', label: 'Roster', akhir: true },
   { ke: '/kelola/roster/aktivitas', label: 'Aktivitas' },
