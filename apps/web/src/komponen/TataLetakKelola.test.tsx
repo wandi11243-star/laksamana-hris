@@ -6,24 +6,15 @@ import { TataLetakKelola } from './TataLetakKelola';
 import { SegeraHadir } from '../halaman/SegeraHadir';
 import { PenyediaAuth } from '../lib/auth';
 
-// Hub Kelola: 4 hub (Operasional, Organisasi & talenta, Jadwal & kinerja,
-// Hak & pengaturan) menggantikan 22 pil datar. Judul hub sekali klik menuju
-// pintu utama hub; chevron melipat sub-daftar. Di HP grup dibaca lewat
-// tombol Menu (slideover kanan); grup berisi rute aktif mulai terbuka.
-const HUB = [
-  'Operasional',
-  'Organisasi & talenta',
-  'Jadwal & kinerja',
-  'Hak & pengaturan',
-] as const;
+// Menu Kelola (desain ulang Okt 2026): grup Mulai, Tim, Kehadiran, Aturan
+// selalu terbuka; "Lainnya" terlipat sampai dibuka atau berisi rute aktif.
+// Di HP menu dibaca lewat tombol Menu (slideover kanan).
+const GRUP = ['Mulai', 'Tim', 'Kehadiran', 'Aturan'] as const;
 
 const tautanMaster = [
   ['Karyawan', 'Karyawan'],
-  ['Struktur', 'Struktur Organisasi'],
-  ['Divisi', 'Divisi'],
-  ['Jabatan', 'Jabatan'],
+  ['Organisasi', 'Struktur Organisasi'],
   ['Roster', 'Roster'],
-  ['Shift', 'Shift'],
 ] as const;
 
 function json(data: unknown, status = 200): Response {
@@ -68,37 +59,34 @@ async function bukaMenu() {
   return screen.getByRole('dialog', { name: 'Menu Kelola' });
 }
 
-function lipat(menu: HTMLElement, hub: string) {
-  fireEvent.click(within(menu).getByRole('button', { name: new RegExp(`^(Buka|Tutup) ${hub}$`) }));
-}
-
-describe('TataLetakKelola hub', () => {
+describe('TataLetakKelola menu', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('tampil untuk administrator beserta keempat hub dan tautan master', async () => {
+  it('tampil untuk administrator beserta grup dan tautan master', async () => {
     pasangMock(true);
     tampil();
     const menu = await bukaMenu();
-    for (const hub of HUB) {
-      expect(within(menu).getByText(hub)).toBeTruthy();
+    for (const g of GRUP) {
+      expect(within(menu).getByText(g)).toBeTruthy();
     }
-    lipat(menu, 'Organisasi & talenta');
-    lipat(menu, 'Jadwal & kinerja');
     for (const [label] of tautanMaster) {
       expect(within(menu).getByRole('link', { name: new RegExp(`^${label}$`) })).toBeTruthy();
     }
+    expect(within(menu).queryByRole('link', { name: /^Tiket$/ })).toBeNull();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Lainnya' }));
+    expect(within(menu).getByRole('link', { name: /^Tiket$/ })).toBeTruthy();
   });
 
-  it('judul hub sekali klik menuju pintu utama hub', async () => {
+  it('Organisasi membuka Struktur', async () => {
     pasangMock(true);
     tampil();
     const menu = await bukaMenu();
-    fireEvent.click(within(menu).getByRole('link', { name: /Organisasi & talenta/ }));
-    expect(await screen.findByRole('heading', { name: 'Karyawan' })).toBeTruthy();
+    fireEvent.click(within(menu).getByRole('link', { name: /^Organisasi$/ }));
+    expect(await screen.findByRole('heading', { name: 'Struktur Organisasi' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu Kelola' })).toBeNull());
   });
 
@@ -115,11 +103,10 @@ describe('TataLetakKelola hub', () => {
     expect(await screen.findByText('Beranda kru.')).toBeTruthy();
   });
 
-  it('tautan hub membuka halaman lalu menutup menu', async () => {
+  it('tautan menu membuka halaman lalu menutup menu', async () => {
     pasangMock(true);
     tampil();
     let menu = await bukaMenu();
-    lipat(menu, 'Organisasi & talenta');
     fireEvent.click(within(menu).getByRole('link', { name: /^Karyawan$/ }));
     expect(await screen.findByRole('heading', { name: 'Karyawan' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu Kelola' })).toBeNull());

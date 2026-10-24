@@ -3119,6 +3119,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/kelola/roster/aktivitas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roster activity: one row per roster save by a Kepala Divisi or HR, newest first; the cells of one save are kelola/roster/riwayat?simpan_id= (HRIS module admin only) */
+        get: operations["getApiV1HrisKelolaRosterAktivitas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/kelola/roster/riwayat": {
         parameters: {
             query?: never;
@@ -13214,6 +13231,50 @@ export interface operations {
             };
         };
     };
+    getApiV1HrisKelolaRosterAktivitas: {
+        parameters: {
+            query?: {
+                bulan?: string;
+                divisi?: string;
+                peran?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not an HRIS module admin) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiV1HrisKelolaRosterRiwayat: {
         parameters: {
             query?: {
@@ -13225,6 +13286,7 @@ export interface operations {
                 user?: string;
                 q?: string;
                 sumber?: string;
+                simpan_id?: string;
                 page?: number;
                 per_page?: number;
             };

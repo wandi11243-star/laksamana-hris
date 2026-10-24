@@ -97,6 +97,8 @@ export interface AturanAbsen {
   awalMenit?: number;
   pulangLewatMenit?: number;
   toleransiTelat?: number;
+  /** How many days back crew may file a correction (setting koreksiMaksHari). */
+  koreksiMaksHari?: number;
 }
 
 export interface TodayResponse {
@@ -1017,12 +1019,35 @@ export interface RosterEventItem {
   sel_lama: SelPotret | null;
   sel_baru: SelPotret | null;
   ref_pengajuan_id: string | null;
+  /** The roster save (hris_roster_simpan) this cell change belongs to. */
+  simpan_id?: string | null;
   diajukan_oleh: string | null;
   diajukan_at: number | null;
   diputus_oleh: string | null;
   diputus_at: number | null;
   catatan: string | null;
   berubah: number;
+}
+
+/** One roster save by HR or a Kepala Divisi (published directly, logged for HR). */
+export interface RosterSimpanItem {
+  id: string;
+  waktu: number;
+  aktor: string;
+  aktor_user_id: string;
+  peran: 'HR' | 'KEPALA';
+  divisi: string[];
+  tanggal_dari: string;
+  tanggal_sampai: string;
+  jumlah_isi: number;
+  jumlah_hapus: number;
+  jumlah_berubah: number;
+  catatan: string | null;
+}
+
+export interface AktivitasRosterResponse {
+  data: { simpan: RosterSimpanItem[] };
+  meta: MetaHalaman;
 }
 
 export interface RiwayatRosterResponse {
