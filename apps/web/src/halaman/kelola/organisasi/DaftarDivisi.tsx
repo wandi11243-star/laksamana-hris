@@ -11,15 +11,8 @@ import { KonfirmasiBuang, useTanyaBuang } from '../../../komponen/KonfirmasiBuan
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import type { PropsDaftarDivisi } from './kontrak';
+import { tintDivisi } from './warna';
 
-const tint = [
-  'bg-yellow-light',
-  'bg-teal-light',
-  'bg-coral-light',
-  'bg-rose-light',
-  'bg-brand-orange-light',
-  'bg-surface',
-];
 
 export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
@@ -101,7 +94,7 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
       ) : (
         <>
           <ul className="space-y-1">
-            {aktif.map((d, i) => (
+            {aktif.map((d) => (
               <li key={d.id}>
                 <button
                   type="button"
@@ -114,7 +107,7 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
                     (terpilih === d.id ? 'bg-yellow-light ring-1 ring-yellow-deep' : 'hover:bg-surface')
                   }
                 >
-                  <span aria-hidden className={`h-9 w-9 shrink-0 rounded-lg ${tint[i % tint.length]}`} />
+                  <span aria-hidden className={`h-9 w-9 shrink-0 rounded-lg ${tintDivisi(d.nama)}`} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-ink">{d.nama}</span>
                     <span className="block truncate text-xs text-steel">
