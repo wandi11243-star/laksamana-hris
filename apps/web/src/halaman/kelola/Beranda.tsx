@@ -1,5 +1,132 @@
-// Beranda Kelola (mockup 01): what waits for a decision today, then routine
-// tasks. Built in the Kelola redesign.
+import { Link } from 'react-router';
+import { ArrowRight, CalendarCheck, CaretRight, Coins, IdentificationCard, Info } from '@phosphor-icons/react';
+import { Button } from '@/komponen/ui/button';
+import { cardVariants } from '@/komponen/ui/card';
+import { StatusAsync } from '../../komponen/StatusAsync';
+import { JENIS_KEPUTUSAN, labelJenis, tintJenis, useKotakKeputusan } from '../../lib/keputusan';
+
+// Beranda Kelola (mockup 01): HR opens Kelola to decide, so the page leads
+// with what waits for a decision today, per kind and the five oldest items,
+// then the routine tasks of the month. The kind tints match the inbox.
+
+const TUGAS = [
+  { ke: '/kelola/roster', judul: 'Roster bulan depan', teks: 'Lihat jadwal per divisi dan aktivitas Kepala Divisi', Ikon: CalendarCheck },
+  { ke: '/kelola/uang-makan', judul: 'Rekap uang makan', teks: 'Periksa lalu kunci periode bulan lalu', Ikon: Coins },
+  { ke: '/kelola/karyawan', judul: 'Karyawan', teks: 'Tambah kru dan ubah data kru', Ikon: IdentificationCard },
+];
+
+function tanggalHariIni(): string {
+  return new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date());
+}
+
 export function BerandaKelola() {
-  return <h1 className="text-[22px] font-medium tracking-tight text-ink">Perlu keputusan hari ini</h1>;
+  const kotak = useKotakKeputusan();
+  const teratas = kotak.semua.slice(0, 5);
+  const n = kotak.semua.length;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm text-steel">{tanggalHariIni()}</p>
+          <h1 className="text-[32px] font-medium leading-tight tracking-tight text-ink">Perlu keputusan hari ini</h1>
+          <p className="mt-1 text-sm text-slate">
+            {kotak.memuat ? 'Memuat yang menunggu…' : n === 0 ? 'Tidak ada yang menunggu. Semua sudah diputus.' : `${n} menunggu diperiksa.`}
+          </p>
+        </div>
+        <Button asChild>
+          <Link to="/kelola/keputusan">
+            Buka kotak keputusan
+            <ArrowRight size={18} weight="bold" aria-hidden />
+          </Link>
+        </Button>
+      </div>
+
+      {kotak.gagal.length > 0 && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-coral-light p-3 text-sm text-coral-dark">
+          <span>Gagal memuat: {kotak.gagal.map(labelJenis).join(', ')}.</span>
+          <Button variant="outline" size="sm" onClick={kotak.segarkan}>Coba lagi</Button>
+        </div>
+      )}
+
+      <ul aria-label="Menunggu per jenis" className="grid grid-cols-2 overflow-hidden rounded-2xl border border-hairline sm:grid-cols-3 lg:grid-cols-5">
+        {JENIS_KEPUTUSAN.map((j) => (
+          <li key={j.jenis} className={j.tint}>
+            <Link
+              to={`/kelola/keputusan?jenis=${j.jenis}`}
+              className="baris-tekan flex min-h-24 flex-col items-center justify-center gap-1 px-3 py-4 text-center"
+            >
+              <span className="text-[32px] font-semibold leading-none text-ink">{kotak.memuat ? '…' : kotak.per[j.jenis].length}</span>
+              <span className="text-sm text-ink">{j.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <section aria-labelledby="judul-teratas" className={`${cardVariants()} p-0`}>
+        <h2 id="judul-teratas" className="px-5 pb-3 pt-5 text-[22px] font-medium tracking-tight text-ink">Yang paling lama menunggu</h2>
+        {kotak.memuat && n === 0 ? (
+          <div className="px-5 pb-5">
+            <StatusAsync status="memuat" kosong={false} salah="" cobaLagi={kotak.segarkan} offline={!navigator.onLine}>{() => null}</StatusAsync>
+          </div>
+        ) : teratas.length === 0 ? (
+          <p role="status" className="px-5 pb-5 text-sm text-steel">Tidak ada yang menunggu keputusan.</p>
+        ) : (
+          <ul className="divide-y divide-hairline-soft border-t border-hairline">
+            {teratas.map((i) => (
+              <li key={`${i.jenis}-${i.id}`}>
+                <Link
+                  to={`/kelola/keputusan?jenis=${i.jenis}&id=${encodeURIComponent(i.id)}`}
+                  className="baris-tekan flex min-h-16 items-center gap-3 px-5 py-3 hover:bg-surface"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-ink">
+                      {i.nama}{i.divisi !== '' ? <span className="font-normal text-steel"> · {i.divisi}</span> : null}
+                    </span>
+                    <span className="block truncate text-xs text-slate">{i.ringkas}</span>
+                  </span>
+                  <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-xs font-medium text-ink sm:inline ${tintJenis(i.jenis)}`}>
+                    {labelJenis(i.jenis)}
+                  </span>
+                  <span className="hidden w-40 shrink-0 text-sm text-slate md:block">{i.tanggal}</span>
+                  <CaretRight size={18} aria-hidden className="shrink-0 text-steel" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {n > teratas.length && (
+          <Link to="/kelola/keputusan" className="flex min-h-11 items-center gap-1 border-t border-hairline px-5 text-sm font-medium text-ink">
+            Lihat semua {n}
+            <ArrowRight size={16} aria-hidden />
+          </Link>
+        )}
+      </section>
+
+      <section aria-labelledby="judul-tugas" className="flex flex-col gap-3">
+        <h2 id="judul-tugas" className="text-[22px] font-medium tracking-tight text-ink">Tugas rutin</h2>
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {TUGAS.map((t) => (
+            <li key={t.ke}>
+              <Link to={t.ke} className={`${cardVariants()} baris-tekan flex min-h-20 items-center gap-3`}>
+                <t.Ikon size={26} weight="duotone" aria-hidden className="shrink-0 text-ink" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink">{t.judul}</span>
+                  <span className="block text-xs text-steel">{t.teks}</span>
+                </span>
+                <CaretRight size={18} aria-hidden className="shrink-0 text-steel" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="flex items-start gap-2 text-sm text-slate">
+          <Info size={18} aria-hidden className="mt-0.5 shrink-0" />
+          <span>
+            Roster diterbitkan langsung oleh Kepala Divisi. HR memantau perubahannya di{' '}
+            <Link to="/kelola/roster/aktivitas" className="text-brand-blue underline underline-offset-2">Aktivitas roster</Link>.
+          </span>
+        </p>
+      </section>
+    </div>
+  );
 }

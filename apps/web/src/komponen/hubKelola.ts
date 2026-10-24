@@ -54,7 +54,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     judul: 'Mulai',
     item: [
       { ke: '/kelola', label: 'Beranda', Ikon: House, akhir: true },
-      { ke: '/kelola/keputusan', label: 'Kotak keputusan', Ikon: Tray, lencana: 'keputusan' },
+      { ke: '/kelola/keputusan', label: 'Kotak keputusan', Ikon: Tray, lencana: 'keputusan', juga: ['/kelola/riwayat'] },
     ],
   },
   {

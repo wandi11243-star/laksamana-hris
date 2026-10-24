@@ -94,7 +94,7 @@ export function PerubahanProfilKelola() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Perubahan profil</h1>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat perubahan profil</h1>
         <p className="mt-1 text-sm text-steel">Usulan kontak kru. Setujui seluruh perubahan atau tolak dengan alasan.</p>
       </div>
 
@@ -201,12 +201,12 @@ export function PerubahanProfilKelola() {
         </>
       )}
 
-      <LembarPutusan id={detailId} tutup={() => setDetailId(null)} segarkan={() => { segarkanAntrean(); void daftar.refetch(); }} />
+      <LembarPutusanProfil id={detailId} tutup={() => setDetailId(null)} segarkan={() => { segarkanAntrean(); void daftar.refetch(); }} />
     </div>
   );
 }
 
-function LembarPutusan({ id, tutup, segarkan }: { id: string | null; tutup: () => void; segarkan: () => void }) {
+export function LembarPutusanProfil({ id, tutup, segarkan }: { id: string | null; tutup: () => void; segarkan: () => void }) {
   const [item, setItem] = useState<PengajuanProfil | null>(null);
   const [memuat, setMemuat] = useState(false);
   const [galatMuat, setGalatMuat] = useState('');

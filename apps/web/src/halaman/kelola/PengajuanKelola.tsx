@@ -24,7 +24,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 const bantu = legacyCreateColumnHelper<Pengajuan>();
 
 export function PengajuanKelola() {
-  const [tahap, setTahap] = useState('MENUNGGU');
+  const [tahap, setTahap] = useState('');
   const daftar = useQueryAman(['kelola-pengajuan', tahap], () =>
     klien.get<Pengajuan[]>(`/hris/requests${tahap === '' ? '' : `?status=${tahap}`}`),
   );
@@ -140,7 +140,7 @@ export function PengajuanKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Persetujuan pengajuan</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat cuti, izin, PH</h1>
       <Pilih
         label="Tahap"
         nilai={tahap}

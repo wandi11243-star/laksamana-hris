@@ -24,6 +24,9 @@ import { AktivitasRoster } from './halaman/kelola/AktivitasRoster';
 import { BerandaKelola } from './halaman/kelola/Beranda';
 import { Disiplin } from './halaman/kelola/Disiplin';
 import { KotakKeputusan } from './halaman/kelola/KotakKeputusan';
+import { KoreksiAbsenKelola } from './halaman/kelola/KoreksiAbsenKelola';
+import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
+import { PerubahanProfilKelola } from './halaman/kelola/PerubahanProfilKelola';
 import { KalenderKelola } from './halaman/kelola/KalenderKelola';
 import { Kpi } from './halaman/kelola/Kpi';
 import { Lokasi } from './halaman/kelola/Lokasi';
@@ -84,6 +87,10 @@ export function App() {
                 <Route path="antrean" element={<Navigate to="/kelola/keputusan?jenis=absen" replace />} />
                 <Route path="pengajuan" element={<Navigate to="/kelola/keputusan?jenis=pengajuan" replace />} />
                 <Route path="koreksi-absen" element={<Navigate to="/kelola/keputusan?jenis=koreksi" replace />} />
+                {/* Decision history per kind, linked from the inbox. */}
+                <Route path="riwayat/pengajuan" element={<PengajuanKelola />} />
+                <Route path="riwayat/koreksi-absen" element={<KoreksiAbsenKelola />} />
+                <Route path="riwayat/perubahan-profil" element={<PerubahanProfilKelola />} />
                 <Route path="tiket" element={<TiketKelola />} />
                 <Route path="pengaturan" element={<Pengaturan />} />
                 <Route path="lokasi" element={<Lokasi />} />
