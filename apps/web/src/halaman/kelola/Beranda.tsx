@@ -1,9 +1,13 @@
 import { Link } from 'react-router';
+import { type HrisSettings, type RosterRingkasan, type TodayResponse } from '@laksamana/api';
 import { ArrowRight, CalendarCheck, CaretRight, Coins, IdentificationCard, Info } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { JENIS_KEPUTUSAN, labelJenis, tintJenis, useKotakKeputusan } from '../../lib/keputusan';
+import { klien } from '../../lib/api';
+import { useQueryAman } from '../../lib/query-aman';
+import { bulanSasaran, dalamJendelaBeranda, urutPersenTerendah } from './roster-kelengkapan';
 
 // Beranda Kelola (mockup 01): HR opens Kelola to decide, so the page leads
 // with what waits for a decision today, per kind and the five oldest items,
@@ -20,6 +24,12 @@ function tanggalHariIni(): string {
 }
 
 export function BerandaKelola() {
+  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const settings = useQueryAman(['pengaturan'], () => klien.get<HrisSettings>('/hris/settings'));
+  const hariMulai = Number(settings.data?.rosterHariMulai ?? 20);
+  const tanggal = today.data?.tgl ?? '';
+  const bulan = tanggal ? bulanSasaran(tanggal, hariMulai) : '';
+  const roster = useQueryAman(['roster-ringkasan', bulan], () => klien.get<RosterRingkasan>(`/hris/kelola/roster/ringkasan?bulan=${bulan}`), { enabled: today.data?.lingkup === 'semua' && bulan !== '' && dalamJendelaBeranda(tanggal, hariMulai) });
   const kotak = useKotakKeputusan();
   const teratas = kotak.semua.slice(0, 5);
   const n = kotak.semua.length;
@@ -127,6 +137,30 @@ export function BerandaKelola() {
           </span>
         </p>
       </section>
+      {today.data?.lingkup === 'semua' && tanggal !== '' && dalamJendelaBeranda(tanggal, hariMulai) && roster.data && (
+        <section aria-labelledby="judul-roster-ringkas" className={`${cardVariants()} flex flex-col gap-3`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="judul-roster-ringkas" className="text-lg font-semibold text-ink">
+                Roster {new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 'UTC' }).format(new Date(`${bulan}-01T12:00:00Z`))}
+              </h2>
+              <p className="text-sm text-steel">
+                {roster.data.divisi.filter((d) => d.selesai).length}/{roster.data.divisi.length} Divisi selesai · tenggat{' '}
+                {new Date(`${roster.data.tenggat}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long' })}
+              </p>
+            </div>
+            <Button asChild variant="outline"><Link to={`/kelola/roster?bulan=${bulan}&tampilan=ringkasan`}>Buka Ringkasan roster</Link></Button>
+          </div>
+          <ul className="flex flex-col divide-y divide-hairline-soft">
+            {urutPersenTerendah(roster.data.divisi).slice(0, 3).map((d) => (
+              <li key={d.divisi_id} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <span className="font-medium text-ink">{d.divisi}</span>
+                <span className="text-steel">{d.persen}%</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -269,15 +269,32 @@ export function Beranda() {
         <section aria-label="Perlu perhatian" className={cardVariants()}>
           <CardTitle>Perlu perhatian</CardTitle>
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
-            {t.perhatian.map((p) => (
-              <li key={p.kode} className="py-3 first:pt-1 last:pb-0">
-                <p className="text-sm font-medium text-ink">
-                  {p.tingkat === 'penting' && <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brand-coral" />}
-                  {p.judul}
-                </p>
-                <p className="mt-0.5 text-sm text-steel">{p.pesan}</p>
-              </li>
-            ))}
+            {t.perhatian.map((p, i) => {
+              const isi = (
+                <>
+                  <span className="block text-sm font-medium text-ink">
+                    {p.tingkat === 'penting' && <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brand-coral" />}
+                    {p.judul}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-steel">{p.pesan}</span>
+                </>
+              );
+              // A head can lead several Divisi, so one kode may repeat.
+              return (
+                <li key={`${p.kode}-${i}`} className="py-3 first:pt-1 last:pb-0">
+                  {p.kode === 'roster_bulan_depan' ? (
+                    <TautanLayar
+                      ke={p.layar || '/kelola/roster'}
+                      className="block min-h-11 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+                    >
+                      {isi}
+                    </TautanLayar>
+                  ) : (
+                    isi
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

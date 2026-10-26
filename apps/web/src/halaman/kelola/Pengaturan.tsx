@@ -463,6 +463,7 @@ export function Pengaturan() {
             {kartuPertanyaan('Seberapa ketat GPS?', <>Akurasi GPS maksimum {s.akurasiMaks ?? 100} meter.</>, garis([{ waktu: `${Math.min(35, Number(s.akurasiMaks ?? 100))} m`, label: 'Contoh diterima' }, { waktu: `${s.akurasiMaks ?? 100} m`, label: 'Batas akurasi tersimpan' }, { waktu: `>${s.akurasiMaks ?? 100} m`, label: 'Masuk antrean' }]), 'lokasi', <Link className="mt-1 inline-block min-h-11 py-2 text-sm text-brand-blue underline" to="/kelola/lokasi">Atur radius lokasi</Link>)}
             {kartuPertanyaan('Kapan kru diingatkan?', <>Belum masuk: {padananMenit(Number(s.perhatianTelatMenit ?? 15))} setelah mulai. Belum pulang: {padananMenit(Number(s.perhatianPulangMenit ?? 60))} setelah selesai.</>, garis([{ waktu: '14:00', label: 'Mulai shift' }, { waktu: labelJam(14 * 60 + Number(s.perhatianTelatMenit ?? 15)), label: 'Ingatkan masuk' }, { waktu: '23:00', label: 'Selesai shift' }, { waktu: labelJam(23 * 60 + Number(s.perhatianPulangMenit ?? 60)), label: 'Ingatkan pulang' }]), 'pengingat')}
             <AturanRoster />
+            <PengaturanMulaiRoster nilai={Number(s.rosterHariMulai ?? 20)} bolehTulis={bolehTulis} />
             <details className="rounded-xl border border-hairline bg-canvas p-4">
               <summary className="min-h-11 cursor-pointer font-semibold text-ink">Lanjutan</summary>
               <div className="mt-3 flex flex-col gap-4">
@@ -705,5 +706,47 @@ export function Pengaturan() {
         )}
       </LembarBawah>
     </div>
+  );
+}
+
+function PengaturanMulaiRoster({ nilai, bolehTulis }: { nilai: number; bolehTulis: boolean }) {
+  const q = useQueryAman(['pengaturan'], () => klien.get<HrisSettings>('/hris/settings'));
+  const [hari, setHari] = useState(String(nilai));
+  const [sibuk, setSibuk] = useState(false);
+  const [pesan, setPesan] = useState('');
+  useEffect(() => setHari(String(q.data?.rosterHariMulai ?? nilai)), [q.data?.rosterHariMulai, nilai]);
+  const simpan = async () => {
+    const n = bulat(hari);
+    if (!dalamBatas(n, 1, 28)) {
+      setPesan('Tanggal mulai harus angka bulat 1-28.');
+      return;
+    }
+    setSibuk(true);
+    setPesan('');
+    try {
+      await klien.put('/hris/settings', { data: { rosterHariMulai: n } });
+      setPesan('Tanggal mulai roster tersimpan.');
+      void q.refetch();
+    } catch (e) {
+      setPesan(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan tanggal mulai roster.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+  return (
+    <section className={cn(cardVariants(), 'grid gap-4 xl:grid-cols-[minmax(14rem,0.85fr)_minmax(0,1.5fr)_auto] xl:items-center')}>
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight text-ink">Mulai tanggal berapa kepala Divisi mengisi roster bulan depan?</h2>
+        <p className="mt-1 text-sm text-steel">Tenggatnya selalu hari terakhir bulan itu. Kepala Divisi mendapat pengingat di Beranda, dan pengumuman otomatis terbit di tanggal ini.</p>
+      </div>
+      <Label className="max-w-28">
+        Tanggal mulai
+        <Input aria-label="Tanggal mulai roster" type="number" min={1} max={28} value={hari} onChange={(e) => setHari(e.target.value)} disabled={!bolehTulis} />
+      </Label>
+      <Button onClick={() => void simpan()} disabled={!bolehTulis || sibuk}>
+        {sibuk ? 'Menyimpan…' : 'Simpan'}
+      </Button>
+      {pesan !== '' && <p role={pesan.includes('tersimpan') ? 'status' : 'alert'} className="text-sm text-steel xl:col-span-3">{pesan}</p>}
+    </section>
   );
 }

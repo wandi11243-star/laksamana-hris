@@ -7,9 +7,12 @@ import {
   type RosterBulan,
   type Shift,
   type TodayResponse,
+  type RosterRingkasan,
+  type RosterSelesaiResponse,
 } from '@laksamana/api';
 import type { MetaHalaman, RosterSimpanItem, AktivitasRosterResponse } from '@laksamana/api';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/komponen/ui/dialog';
 import { Lock } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -28,6 +31,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabHub } from '../../komponen/TabHub';
 import { RiwayatRoster } from './RiwayatRoster';
 import { TAB_JADWAL } from '../../komponen/hubKelola';
+import { bulanSasaran, statusKelengkapan } from './roster-kelengkapan';
 import {
   bagiMinggu,
   kunciSel,
@@ -43,7 +47,7 @@ import {
 // per week so the page itself never scrolls sideways. Heads plan their own
 // Divisi (the server enforces it); crew is refused by the API.
 
-type Tab = 'grid' | 'rekap' | 'riwayat';
+type Tab = 'ringkasan' | 'grid' | 'rekap' | 'riwayat';
 
 const HARI_NAMA = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
@@ -53,11 +57,6 @@ function namaHari(tgl: string): string {
   return HARI_NAMA[d.getDay()] ?? '';
 }
 
-function bulanIni(): string {
-  const k = new Date();
-  return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
-}
-
 function labelMinggu(minggu: string[]): string {
   if (minggu.length === 0) return '';
   const potong = (t: string): string => t.slice(8).replace(/^0/, '');
@@ -65,11 +64,13 @@ function labelMinggu(minggu: string[]): string {
 }
 
 export function Roster() {
+  const [searchParams] = useSearchParams();
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
-  const bolehTulis = today.data != null && today.data.lingkup !== 'sendiri';
-  const [tab, setTab] = useState<Tab>('grid');
-  const [bulan, setBulan] = useState(bulanIni());
-  const [divisi, setDivisi] = useState('');
+  const [tab, setTab] = useState<Tab>(searchParams.get('tampilan') === 'ringkasan' ? 'ringkasan' : 'grid');
+  const [bulan, setBulan] = useState(searchParams.get('bulan') ?? '');
+  const [konfirmasiSelesai, setKonfirmasiSelesai] = useState(false);
+  const [divisiKonfirmasi, setDivisiKonfirmasi] = useState<RosterRingkasan['divisi'][number] | null>(null);
+  const [divisi, setDivisi] = useState(searchParams.get('divisi') ?? '');
   const [minggu, setMinggu] = useState(0);
   const [tahap, setTahap] = useState<StagedRoster>(new Map());
   const [pilihBanyak, setPilihBanyak] = useState(false);
@@ -86,20 +87,34 @@ export function Roster() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
 
+  useEffect(() => {
+    if (searchParams.has('tampilan') || today.data == null) return;
+    setTab(today.data.lingkup === 'semua' ? 'ringkasan' : 'grid');
+  }, [searchParams, today.data?.lingkup]);
+
   const divisiSemua = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
-  const grid = useQueryAman(['roster', bulan, divisi], () =>
-    klien.get<RosterBulan>(`/hris/roster?bulan=${bulan}&divisi=${encodeURIComponent(divisi)}`),
+  const pengaturan = useQueryAman(['pengaturan'], () => klien.get<Record<string, unknown>>('/hris/settings'));
+  const bulanAwal = bulanSasaran(today.data?.tgl ?? new Date().toISOString().slice(0, 10), Number(pengaturan.data?.rosterHariMulai ?? 20));
+  const bulanAktif = bulan || bulanAwal;
+  const ringkasan = useQueryAman(['roster-ringkasan', bulanAktif], () =>
+    klien.get<RosterRingkasan>(`/hris/kelola/roster/ringkasan?bulan=${bulanAktif}`),
+  );
+  const bolehTulis = today.data != null && today.data.lingkup !== 'sendiri' && ringkasan.data?.terkunci !== true;
+  const grid = useQueryAman(['roster', bulanAktif, divisi], () =>
+    klien.get<RosterBulan>(`/hris/roster?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}`),
   { enabled: divisi !== '' });
-  const rekap = useQueryAman(['roster-rekap', bulan, divisi], () =>
-    klien.get<RekapRoster>(`/hris/roster/rekap?bulan=${bulan}&divisi=${encodeURIComponent(divisi)}`),
+  const rekap = useQueryAman(['roster-rekap', bulanAktif, divisi], () =>
+    klien.get<RekapRoster>(`/hris/roster/rekap?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}`),
   { enabled: tab === 'rekap' && divisi !== '' });
   const hr = grid.data?.bolehDivisi === null;
-  const aktivitasTerbaru = useQueryAman(['roster-aktivitas-terbaru', bulan, divisi], () => {
-    const p = new URLSearchParams({ bulan, divisi, page: '1', per_page: '3' });
+  const aktivitasTerbaru = useQueryAman(['roster-aktivitas-terbaru', bulanAktif, divisi], () => {
+    const p = new URLSearchParams({ bulan: bulanAktif, divisi, page: '1', per_page: '3' });
     return klien.halaman<AktivitasRosterResponse['data'], MetaHalaman>(`/hris/kelola/roster/aktivitas?${p}`);
   }, { enabled: hr && divisi !== '' });
 
   const data = grid.data;
+  const ringkasanTerpilih = ringkasan.data?.divisi.find((d) => d.kode === divisi);
+  const HR = today.data?.lingkup === 'semua';
   // HR plans every shift Divisi; a head only the ones the response allows.
   const opsiDivisi = useMemo(() => {
     const boleh = data?.bolehDivisi;
@@ -151,6 +166,23 @@ export function Roster() {
     setPeringatan([]);
     setSalah('');
     setOk('');
+  };
+
+  const ubahSelesai = async (selesai: boolean, target = ringkasanTerpilih) => {
+    if (!target || !ringkasan.data || ringkasan.data.terkunci) return;
+    try {
+      await klien.post<RosterSelesaiResponse>('/hris/kelola/roster/selesai', {
+        bulan: bulanAktif,
+        divisi_id: target.divisi_id,
+        selesai,
+        berubah: grid.data?.berubah,
+      });
+      setKonfirmasiSelesai(false);
+      setDivisiKonfirmasi(null);
+      void ringkasan.refetch();
+    } catch (e) {
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengubah tanda selesai.');
+    }
   };
 
   const bukaEditor = (u: string, d: string) => {
@@ -265,6 +297,7 @@ export function Roster() {
       setOk(`Tersimpan: ${hasil.isi} isi, ${hasil.hapus} hapus.`);
       setCatatanHR('');
       void grid.refetch();
+      void ringkasan.refetch();
       void aktivitasTerbaru.refetch();
       if (tab === 'rekap') void rekap.refetch();
     } catch (e) {
@@ -307,6 +340,7 @@ export function Roster() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
         <TabsList aria-label="Tampilan roster" className="gap-1">
+          <TabsTrigger id="ringkasan">Ringkasan</TabsTrigger>
           <TabsTrigger id="grid">Jadwal</TabsTrigger>
           <TabsTrigger id="rekap">Rekap</TabsTrigger>
           <TabsTrigger id="riwayat">Riwayat</TabsTrigger>
@@ -315,14 +349,14 @@ export function Roster() {
       <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
       <p className="text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
+      {tab !== 'ringkasan' && <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
         <Label>
           Bulan
-          <Input type="month" value={bulan} onChange={(e) => gantiBulanDivisi(e.target.value, divisi)} />
+          <Input type="month" value={bulanAktif} onChange={(e) => gantiBulanDivisi(e.target.value, divisi)} />
         </Label>
         <Label>
           Divisi
-          <NativeSelect value={divisi} onChange={(e) => gantiBulanDivisi(bulan, e.target.value)}>
+          <NativeSelect value={divisi} onChange={(e) => gantiBulanDivisi(bulanAktif, e.target.value)}>
             {opsiDivisi.map((d) => (
               <option key={d.id} value={d.kode}>{d.nama}</option>
             ))}
@@ -333,9 +367,10 @@ export function Roster() {
             {kotor} sel belum disimpan.
           </p>
         )}
-      </div>
+      </div>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {ringkasan.data?.terkunci && <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-steel">Periode terkunci</p>}
       {data != null && data.bolehDivisi !== null && <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-steel">Tanggal yang sudah lewat hanya bisa diubah HR.</p>}
       {peringatan.length > 0 && (
         <Card role="status">
@@ -348,7 +383,89 @@ export function Roster() {
         </Card>
       )}
 
+      <TabsContent id="ringkasan">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-ink">Kelengkapan {new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${bulanAktif}-01T12:00:00Z`))}</h2>
+              {ringkasan.data && <p className="mt-1 text-sm text-steel">
+                Tenggat {new Date(`${ringkasan.data.tenggat}T12:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}.{' '}
+                {ringkasan.data.divisi.filter((d) => d.selesai).length} dari {ringkasan.data.divisi.length} Divisi selesai.
+              </p>}
+            </div>
+            <Label className="w-48">Bulan<Input type="month" value={bulanAktif} onChange={(e) => setBulan(e.target.value)} /></Label>
+          </div>
+          {ringkasan.isPending || ringkasan.isError || !ringkasan.data ? (
+            <StatusAsync status={ringkasan.isPending ? 'memuat' : 'gagal'} kosong={false} salah="Gagal memuat ringkasan roster." cobaLagi={() => void ringkasan.refetch()} offline={!navigator.onLine}>{() => null}</StatusAsync>
+          ) : ringkasan.data.divisi.length === 0 ? (
+            <Card asChild><p role="status" className="text-sm text-steel">Belum ada Divisi roster.</p></Card>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-hairline bg-canvas">
+              <Table className="min-w-[58rem]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Divisi</TableHead><TableHead>Kepala</TableHead><TableHead>Kelengkapan</TableHead>
+                    <TableHead>Peringatan</TableHead><TableHead>Simpan terakhir</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>{ringkasan.data.divisi.map((d) => <TableRow key={d.divisi_id}>
+                  <TableCell className="font-medium">{d.divisi}</TableCell>
+                  <TableCell>{d.kepala.map((k) => k.nama).join(', ') || '—'}</TableCell>
+                  <TableCell>
+                    <div className="min-w-36">
+                      <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label={`Kelengkapan ${d.divisi}`} aria-valuenow={d.persen} aria-valuemin={0} aria-valuemax={100}>
+                        <span className="block h-full bg-moss-dark" style={{ width: `${d.persen}%` }} />
+                      </div>
+                      <p className="mt-1 text-xs text-steel">{d.persen}% · {d.sel_kosong} sel kosong</p>
+                    </div>
+                  </TableCell>
+                  <TableCell>{d.peringatan}</TableCell>
+                  <TableCell>
+                    {d.simpan_terakhir ? <>
+                      <time dateTime={new Date(d.simpan_terakhir.at).toISOString()}>
+                        {new Intl.RelativeTimeFormat('id-ID', { numeric: 'auto' }).format(-Math.floor((Date.now() - d.simpan_terakhir.at) / 86400000), 'day')}
+                      </time>
+                      <span className="block text-xs text-steel">oleh {d.simpan_terakhir.oleh}</span>
+                    </> : 'Belum ada'}
+                  </TableCell>
+                  <TableCell>
+                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${!ringkasan.data.terkunci && !d.selesai && today.data?.tgl != null && today.data.tgl > ringkasan.data.tenggat ? 'bg-coral-light text-coral-dark' : 'bg-surface text-ink'}`}>
+                      {ringkasan.data.terkunci ? 'Periode terkunci' : statusKelengkapan(d, ringkasan.data.tenggat, today.data?.tgl ?? '')}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => { gantiBulanDivisi(bulanAktif, d.kode); setTab('grid'); }}>Buka roster</Button>
+                      {!ringkasan.data.terkunci && <Button variant="ghost" size="sm" onClick={() => {
+                        if (d.selesai) void ubahSelesai(false, d);
+                        else if (d.sel_kosong > 0) { setDivisiKonfirmasi(d); setKonfirmasiSelesai(true); }
+                        else void ubahSelesai(true, d);
+                      }}>{d.selesai ? 'Batalkan selesai' : 'Tandai selesai'}</Button>}
+                    </div>
+                  </TableCell>
+                </TableRow>)}</TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
+      </TabsContent>
+
       <TabsContent id="grid">
+        {!HR && today.data != null && ringkasanTerpilih && (
+          <Card className="mb-4 flex flex-col gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-ink">{ringkasanTerpilih.divisi} · {ringkasanTerpilih.persen}% lengkap</h2>
+                <p className="text-sm text-steel">{ringkasanTerpilih.sel_kosong} sel kosong · {ringkasanTerpilih.peringatan} peringatan</p>
+              </div>
+              {ringkasan.data?.terkunci ? <span className="text-sm text-steel">Periode terkunci</span>
+                : ringkasanTerpilih.selesai ? <Button variant="outline" onClick={() => void ubahSelesai(false)}>Batalkan tanda selesai</Button>
+                  : <Button onClick={() => ringkasanTerpilih.sel_kosong > 0 ? setKonfirmasiSelesai(true) : void ubahSelesai(true)}>Tandai selesai</Button>}
+            </div>
+            {ringkasanTerpilih.selesai && <p className="text-sm text-moss-dark">Selesai dicek {new Date(ringkasanTerpilih.selesai.at).toLocaleString('id-ID')}</p>}
+            {!ringkasan.data?.terkunci && <p className="text-xs text-steel">Perubahan roster berikutnya akan menghapus tanda selesai.</p>}
+          </Card>
+        )}
         {memuat || gagal || !data ? (
           <StatusAsync
             status={memuat ? 'memuat' : 'gagal'}
@@ -593,6 +710,12 @@ export function Roster() {
           </Button>
         </div>
       </LembarBawah>
+      <Dialog isOpen={konfirmasiSelesai} onOpenChange={setKonfirmasiSelesai} tombolTutup={false} className="flex flex-col gap-4">
+        <DialogHeader className="pr-0"><DialogTitle>Tandai roster selesai?</DialogTitle>
+          <DialogDescription>Masih ada {(divisiKonfirmasi ?? ringkasanTerpilih)?.sel_kosong ?? 0} sel kosong. Kru tanpa jadwal akan tercatat 'Belum dijadwalkan' di rekap. Tetap tandai selesai?</DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-2"><Button onClick={() => void ubahSelesai(true, divisiKonfirmasi ?? ringkasanTerpilih)} className="flex-1">Tetap tandai selesai</Button><DialogClose onPress={() => setDivisiKonfirmasi(null)}>Batal</DialogClose></div>
+      </Dialog>
     </Tabs>
   );
 }

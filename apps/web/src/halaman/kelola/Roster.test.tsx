@@ -84,6 +84,10 @@ function pasangMock(put?: unknown, kepala = false) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
     if (u.endsWith('/hris/me/today')) return json({ lingkup: kepala ? 'divisi' : 'semua', tgl: '2026-10-05', perhatian: [] });
+    if (u.endsWith('/hris/settings') && init?.method === 'PUT') return json({ rosterHariMulai: 21 });
+    if (u.endsWith('/hris/settings')) return json({ rosterHariMulai: 20 });
+    if (u.includes('/hris/kelola/roster/ringkasan')) return json({ bulan: '2026-10', mulai: '2026-10-20', tenggat: '2026-10-31', terkunci: false, divisi: [{ divisi_id: '3', divisi: 'Dapur', kode: 'DAPUR', kepala: [{ user_id: 'k1', nama: 'Rina' }], kru: 2, sel_wajib: 20, sel_terisi: 8, persen: 40, sel_kosong: 12, simpan_terakhir: null, selesai: null, peringatan: 2 }] });
+    if (u.endsWith('/hris/kelola/roster/selesai') && init?.method === 'POST') return json({ bulan: '2026-10', divisi_id: '3', selesai: { at: 1791190800000, oleh_id: 'k1', oleh: 'Rina' }, sel_kosong: 12, berubah: 1 });
     if (u.includes('/hris/kelola/roster/aktivitas')) return new Response(JSON.stringify({ data: { simpan: [] }, meta: { total: 0, page: 1, per_page: 3 } }));
     if (u.includes('/hris/roster/rekap')) return json(rekapRespon);
     if (u.includes('/hris/roster/aturan')) {
@@ -122,6 +126,11 @@ function panggil(method: string, akhir: string) {
   );
 }
 
+async function bukaJadwal() {
+  await screen.findByRole('heading', { name: /Kelengkapan/ });
+  fireEvent.click(screen.getByRole('tab', { name: 'Jadwal' }));
+}
+
 describe('Roster', () => {
   afterEach(() => {
     cleanup();
@@ -132,6 +141,7 @@ describe('Roster', () => {
   it('isi sel lalu simpan batch menampilkan peringatan', async () => {
     pasangMock({ isi: 1, hapus: 0, peringatan: ['Andi: 8 hari masuk beruntun tanpa libur (batas 6).'] });
     tampil(<Roster />);
+    await bukaJadwal();
     // Request-owned cell keeps its note visible as-is.
     expect(await screen.findByText('Cuti')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
@@ -164,6 +174,7 @@ describe('Roster', () => {
   it('pager minggu menggeser kolom tampil', async () => {
     pasangMock();
     tampil(<Roster />);
+    await bukaJadwal();
     await waitFor(() => expect(screen.getByText('Andi')).toBeTruthy());
     expect(screen.getByText('Tgl 1–7')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Minggu depan' }));
@@ -173,12 +184,31 @@ describe('Roster', () => {
   it('tab rekap menampilkan hitungan per shift', async () => {
     pasangMock();
     tampil(<Roster />);
+    await bukaJadwal();
     await waitFor(() => expect(screen.getByText('Andi')).toBeTruthy());
     fireEvent.click(screen.getByRole('tab', { name: 'Rekap' }));
     const tabel = await screen.findByRole('table');
     const sel = within(tabel).getAllByText('3');
     expect(sel).toHaveLength(2);
     expect(within(tabel).getByText('7')).toBeTruthy();
+  });
+
+  it('HR melihat persentase ringkasan dan dapat membuka grid Divisi', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Ringkasan' }));
+    expect(await screen.findByText('40% · 12 sel kosong')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Buka roster' }));
+    expect(await screen.findByText('Andi')).toBeTruthy();
+  });
+
+  it('Kepala Divisi mengonfirmasi sel kosong dan mengirim tanda selesai', async () => {
+    pasangMock(undefined, true);
+    tampil(<Roster />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tandai selesai' }));
+    expect(await screen.findByText(/Masih ada 12 sel kosong/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tetap tandai selesai' }));
+    await waitFor(() => expect(panggil('POST', '/hris/kelola/roster/selesai')).toHaveLength(1));
   });
 
   it('aturan roster tersimpan dari Pengaturan', async () => {

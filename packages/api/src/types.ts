@@ -816,6 +816,7 @@ export interface RosterBulan {
   shift: Shift[];
   aturan: RosterAturan;
   bolehDivisi: string[] | null;
+  berubah?: number;
 }
 
 export interface RekapRosterKru extends RosterKru {
@@ -830,6 +831,37 @@ export interface RekapRoster {
   divisi: string;
   shift: Shift[];
   kru: RekapRosterKru[];
+}
+
+export interface RosterRingkasanDivisi {
+  divisi_id: string;
+  divisi: string;
+  kode: string;
+  kepala: { user_id: string; nama: string }[];
+  kru: number;
+  sel_wajib: number;
+  sel_terisi: number;
+  persen: number;
+  sel_kosong: number;
+  simpan_terakhir: { at: number; oleh: string } | null;
+  selesai: { at: number; oleh_id: string; oleh: string } | null;
+  peringatan: number;
+}
+
+export interface RosterRingkasan {
+  bulan: string;
+  mulai: string;
+  tenggat: string;
+  terkunci: boolean;
+  divisi: RosterRingkasanDivisi[];
+}
+
+export interface RosterSelesaiResponse {
+  bulan: string;
+  divisi_id: string;
+  selesai: RosterRingkasanDivisi['selesai'];
+  sel_kosong: number;
+  berubah: number;
 }
 
 export interface JadwalSayaItem {

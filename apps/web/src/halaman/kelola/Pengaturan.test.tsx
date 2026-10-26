@@ -273,6 +273,18 @@ describe('Regresi Pengaturan per kategori', () => {
     expect(panggilPut('/hris/settings')).toHaveLength(0);
   });
 
+  it('menyimpan tanggal mulai roster bulan depan di pengaturan HR', async () => {
+    pasangMock();
+    tampil();
+    const pertanyaan = await screen.findByRole('heading', { name: 'Mulai tanggal berapa kepala Divisi mengisi roster bulan depan?' });
+    const section = pertanyaan.closest('section') as HTMLElement;
+    fireEvent.change(within(section).getByLabelText('Tanggal mulai roster'), { target: { value: '22' } });
+    fireEvent.click(within(section).getByRole('button', { name: 'Simpan' }));
+    await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
+    const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
+    expect(badan).toEqual({ data: { rosterHariMulai: 22 } });
+  });
+
   it('batal membuang draft tanpa menulis', async () => {
     pasangMock();
     tampil();
