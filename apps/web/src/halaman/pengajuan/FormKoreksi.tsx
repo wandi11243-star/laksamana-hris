@@ -1,5 +1,14 @@
-import { useState } from 'react';
-import { pesanError, type ArahKoreksi, type KoreksiAbsenBody, type JadwalSayaItem, type ProfilResponse, type PunchesResponse, type TodayResponse } from '@laksamana/api';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import {
+  pesanError,
+  type ArahKoreksi,
+  type KoreksiAbsenBody,
+  type JadwalSayaItem,
+  type ProfilResponse,
+  type PunchesResponse,
+  type TodayResponse,
+} from '@laksamana/api';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -11,16 +20,28 @@ import { Terkirim } from './Terkirim';
 import { Tinjau } from './Tinjau';
 import { kunciBaru, segarkanRiwayat, tanggalLokalMundur } from './bersama';
 
-export function FormKoreksi({ lihatPengajuan = () => undefined }: { lihatPengajuan?: () => void }) {
+export function FormKoreksi({ lihatPengajuan }: { lihatPengajuan?: () => void } = {}) {
+  const lokasi = useLocation();
+  const navigasi = useNavigate();
+  const lihatSaya = lihatPengajuan ?? (() => navigasi('/pengajuan/saya'));
   const [tanggal, setTanggal] = useState('');
   const [arah, setArah] = useState<ArahKoreksi | ''>('');
   const [jam, setJam] = useState('');
   const [alasan, setAlasan] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
-  const [langkah, setLangkah] = useState<LangkahPengajuan>(1);
+  const langkah = (Number(new URLSearchParams(lokasi.search).get('langkah')) || 1) as LangkahPengajuan;
+  const setLangkah = (nomor: LangkahPengajuan) => navigasi({ search: nomor === 1 ? '' : `?langkah=${nomor}` });
   const [terkirim, setTerkirim] = useState(false);
   const [blok, setBlok] = useState<number | undefined>();
+  useEffect(() => {
+    const kotor = Boolean(tanggal || arah || jam || alasan || blok != null);
+    const cegahMuatUlang = (event: BeforeUnloadEvent) => {
+      if (!terkirim && kotor) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', cegahMuatUlang);
+    return () => window.removeEventListener('beforeunload', cegahMuatUlang);
+  }, [terkirim, tanggal, arah, jam, alasan, blok]);
   const profil = useQueryAman(['profil'], () => klien.get<ProfilResponse>('/hris/me/profile'));
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const maksHari = today.data?.aturan?.koreksiMaksHari ?? 7;
@@ -35,6 +56,10 @@ export function FormKoreksi({ lihatPengajuan = () => undefined }: { lihatPengaju
   );
   const blokJadwal = jadwalTanggal.data?.[0]?.blok ?? [];
   const blokTampil = Array.from({ length: Math.max(1, jumlahBlok) }, (_, indeks) => indeks + 1);
+  useEffect(() => {
+    if (langkah >= 2 && (!tanggal || tanggal < minTanggal || tanggal > maksTanggal)) setLangkah(1);
+    if (langkah === 3 && (!arah || !jam || !alasan.trim() || (jumlahBlok >= 2 && blok == null))) setLangkah(1);
+  }, [langkah, tanggal, minTanggal, maksTanggal, arah, jam, alasan, jumlahBlok, blok]);
   const gantiTanggal = (nilai: string) => {
     setTanggal(nilai);
     setBlok(undefined);
@@ -75,10 +100,13 @@ export function FormKoreksi({ lihatPengajuan = () => undefined }: { lihatPengaju
   };
   const tanggalRingkas = tanggal ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(`${tanggal}T00:00:00`)) : '';
   const arahTeks = arah === 'MASUK' ? 'Masuk' : 'Pulang';
-  if (terkirim) return <Terkirim ringkasan={`Koreksi absen · ${tanggalRingkas} · ${arahTeks} ${jam}`} lihat={lihatPengajuan} />;
+  if (terkirim) return <Terkirim ringkasan={`Koreksi absen · ${tanggalRingkas} · ${arahTeks} ${jam}`} lihat={lihatSaya} />;
 
   return (
-    <AlurPengajuan judul="Koreksi absen" kembali={() => setLangkah(1)} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
+    <AlurPengajuan judul="Koreksi absen" kembali={() => {
+      if (!tanggal && !arah && !jam && !alasan && blok == null) navigasi('/pengajuan');
+      else if (window.confirm('Buang isian pengajuan ini?')) navigasi('/pengajuan');
+    }} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
       {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
         <CardContent className="flex flex-col gap-4">
           {langkah === 1 && <>

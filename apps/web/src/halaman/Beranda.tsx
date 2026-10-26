@@ -234,7 +234,7 @@ export function Beranda() {
             ajukan koreksi dengan jam yang benar.
           </p>
           <Button asChild className="mt-3 w-full">
-            <TautanLayar ke="/pengajuan">Ajukan koreksi absen</TautanLayar>
+            <TautanLayar ke="/pengajuan/koreksi">Ajukan koreksi absen</TautanLayar>
           </Button>
         </section>
       )}

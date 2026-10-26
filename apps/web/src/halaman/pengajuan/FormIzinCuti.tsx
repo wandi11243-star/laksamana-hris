@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { pesanError, type JenisPengajuan, type KalenderHari, type JadwalSayaItem, type PengajuanBody, type ProfilResponse } from '@laksamana/api';
 import { CalendarBlank, CaretRight } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
@@ -16,7 +17,10 @@ import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Tinjau } from './Tinjau';
 import { Terkirim } from './Terkirim';
 
-export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan; lihatPengajuan: () => void }) {
+export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan; lihatPengajuan?: () => void }) {
+  const lokasi = useLocation();
+  const navigasi = useNavigate();
+  const lihatSaya = lihatPengajuan ?? (() => navigasi('/pengajuan/saya'));
   const saldo = useSaldo();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [dari, setDari] = useState('');
@@ -26,8 +30,26 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [motoTerbuka, setMotoTerbuka] = useState(false);
-  const [langkah, setLangkah] = useState<LangkahPengajuan>(1);
+  const validTanggal = Boolean(dari) && (sampai === '' || sampai >= dari);
+  const validDetail = Boolean(alasan.trim()) && (jenis !== 'IZIN' || lampiran !== null);
+  const langkah = (Number(new URLSearchParams(lokasi.search).get('langkah')) || 1) as LangkahPengajuan;
+  const setLangkah = (nomor: LangkahPengajuan) => {
+    const q = new URLSearchParams(lokasi.search);
+    if (nomor === 1) q.delete('langkah'); else q.set('langkah', String(nomor));
+    navigasi({ search: q.toString() ? `?${q}` : '' });
+  };
+  useEffect(() => {
+    if ((langkah >= 2 && !validTanggal) || (langkah === 3 && !validDetail)) setLangkah(1);
+  }, [langkah, validTanggal, validDetail]);
   const [terkirim, setTerkirim] = useState(false);
+  useEffect(() => {
+    const kotor = Boolean(dari || sampai || alasan || lampiran);
+    const cegahMuatUlang = (event: BeforeUnloadEvent) => {
+      if (!terkirim && kotor) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', cegahMuatUlang);
+    return () => window.removeEventListener('beforeunload', cegahMuatUlang);
+  }, [terkirim, dari, sampai, alasan, lampiran]);
   const profil = useQueryAman(['profil'], () => klien.get<ProfilResponse>('/hris/me/profile'));
   const [bulan, setBulan] = useState(() => {
     const hari = new Date();
@@ -109,7 +131,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
     : 'Pilih tanggal';
   const judul = jenis === 'IZIN' ? 'Izin tidak masuk' : jenis === 'PH' ? 'Libur pengganti / PH' : 'Cuti';
   const ringkasanTanggal = `${tanggalRingkas(dari)}${sampai && sampai !== dari ? ` – ${tanggalRingkas(sampai)}` : ''}`;
-  if (terkirim) return <Terkirim ringkasan={`${judul} · ${ringkasanTanggal} · ${alasan.trim()}`} lihat={lihatPengajuan} />;
+  if (terkirim) return <Terkirim ringkasan={`${judul} · ${ringkasanTanggal} · ${alasan.trim()}`} lihat={lihatSaya} />;
 
   const moto = async () => {
     const video = videoRef.current;
@@ -135,7 +157,10 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   return (
     <AlurPengajuan
       judul={judul}
-      kembali={() => setLangkah(1)}
+      kembali={() => {
+        if (!dari && !sampai && !alasan && !lampiran) navigasi('/pengajuan');
+        else if (window.confirm('Buang isian pengajuan ini?')) navigasi('/pengajuan');
+      }}
       langkah={langkah}
       keLangkah={setLangkah}
       lanjut={langkah < 3 ? lanjut : undefined}

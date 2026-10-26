@@ -32,6 +32,11 @@ describe('TataLetakKru', () => {
     expect(screen.getByRole('link', { name: 'Pengajuan' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('tab bar disembunyikan pada route formulir pengajuan', () => {
+    tampil('/pengajuan/cuti');
+    expect(screen.queryByRole('navigation', { name: 'Utama' })).toBeNull();
+  });
+
   it('absen tanpa header dan tab, lalu tab pulih saat meninggalkan absen', () => {
     tampil('/');
     fireEvent.click(screen.getByRole('link', { name: 'Absen' }));

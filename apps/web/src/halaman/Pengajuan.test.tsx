@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Ref } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Pengajuan } from './Pengajuan';
@@ -40,15 +40,15 @@ const shiftMaster = [
   },
 ];
 
-function tampil() {
+function tampil(path = '/pengajuan') {
   localStorage.setItem('hris_token', 't');
   localStorage.setItem('hris_nama', 'Kru Uji');
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <MemoryRouter initialEntries={['/pengajuan']}>
+    <MemoryRouter initialEntries={[path]}>
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
-          <Pengajuan />
+          <Routes><Route path="/pengajuan/*" element={<Pengajuan />} /><Route path="/" element={<p>Beranda utama</p>} /></Routes>
         </PenyediaAuth>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -81,20 +81,39 @@ describe('Pengajuan empat jenis', () => {
     tampil();
 
     for (const label of ['Izin tidak masuk', 'Cuti', 'Libur pengganti', 'Ubah shift', 'Koreksi absen']) {
-      expect(await screen.findByRole('button', { name: label })).toBeTruthy();
+      expect(await screen.findByRole('link', { name: label })).toBeTruthy();
     }
     expect(await screen.findByRole('heading', { name: 'Pengajuan terakhir' })).toBeTruthy();
     expect(await screen.findByText(/Sakit/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /foto bukti/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Izin tidak masuk' }));
-    fireEvent.change(screen.getByLabelText('Dari'), { target: { value: '2026-10-28' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
-    expect(screen.getByRole('button', { name: /foto bukti/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Cuti' })).toHaveAttribute('href', '/pengajuan/cuti');
+    expect(screen.getByRole('link', { name: 'Izin tidak masuk' })).toHaveAttribute('href', '/pengajuan/izin');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cuti' }));
-    expect(await screen.findByRole('heading', { name: 'Cuti' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /foto bukti/i })).toBeNull();
+  it('kartu cuti membuka layar langkah pertama tanpa kartu beranda', async () => {
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
+    expect(await screen.findByRole('region', { name: 'Alur pengajuan' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tanggal' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.queryByRole('region', { name: 'Pilih jenis pengajuan' })).toBeNull();
+  });
+
+  it('panah kembali dari langkah pertama menuju beranda pengajuan', async () => {
+    tampil('/pengajuan/cuti');
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembali' }));
+    expect(await screen.findByRole('heading', { name: 'Mau mengajukan apa?' })).toBeTruthy();
+  });
+
+  it('langkah 2 di URL kembali ke langkah 1 bila tanggal belum valid', async () => {
+    tampil('/pengajuan/cuti?langkah=2');
+    expect(await screen.findByRole('region', { name: 'Alur pengajuan' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tanggal' })).toHaveAttribute('aria-current', 'step'));
+  });
+
+  it('route pengajuan yang tidak dikenal kembali ke beranda pengajuan', async () => {
+    tampil('/pengajuan/xyz');
+    expect(await screen.findByRole('heading', { name: 'Mau mengajukan apa?' })).toBeTruthy();
   });
 
   it('form ubah shift menampilkan konteks jadwal dan mengirim sekali setelah tinjau', async () => {
@@ -124,7 +143,7 @@ describe('Pengajuan empat jenis', () => {
     kirim.mockResolvedValue({});
     tampil();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ubah shift' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Ubah shift' }));
     const pilihanHari = within(screen.getByLabelText('Tanggal 14 hari')).getAllByRole('button')[0];
     fireEvent.click(pilihanHari!);
     expect(await screen.findByRole('region', { name: 'Jadwal saat ini' })).toBeTruthy();
@@ -157,7 +176,7 @@ describe('Pengajuan empat jenis', () => {
       return Promise.resolve([]);
     });
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Ubah shift' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Ubah shift' }));
     const hari = within(screen.getByLabelText('Tanggal 14 hari')).getAllByRole('button');
     expect(hari).toHaveLength(14);
     fireEvent.click(hari[0]!);
@@ -177,7 +196,7 @@ describe('Pengajuan empat jenis', () => {
     });
     kirim.mockResolvedValue({});
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Cuti' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
     pilihTanggalKalender(28);
     pilihTanggalKalender(30);
     expect(await screen.findByText('3 hari kerja')).toBeTruthy();
@@ -200,7 +219,7 @@ describe('Pengajuan empat jenis', () => {
       return Promise.resolve([]);
     });
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Cuti' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
     pilihTanggalKalender(28);
     pilihTanggalKalender(30);
     expect(await screen.findByText('3 hari kerja')).toBeTruthy();
@@ -238,7 +257,7 @@ describe('Pengajuan empat jenis', () => {
     });
     kirim.mockResolvedValue({});
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Izin tidak masuk' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Izin tidak masuk' }));
     fireEvent.change(screen.getByLabelText('Dari'), { target: { value: '2026-10-28' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sakit' }));
@@ -268,7 +287,7 @@ describe('Pengajuan empat jenis', () => {
       return Promise.resolve([]);
     });
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Cuti' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
     pilihTanggalKalender(28);
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.change(screen.getByLabelText(/^alasan/i), { target: { value: 'Acara keluarga' } });
@@ -288,7 +307,7 @@ describe('Pengajuan empat jenis', () => {
     });
     kirim.mockResolvedValue({});
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Cuti' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
     pilihTanggalKalender(28);
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.change(screen.getByLabelText(/^alasan/i), { target: { value: 'Acara keluarga' } });
@@ -297,7 +316,7 @@ describe('Pengajuan empat jenis', () => {
     expect(await screen.findByRole('heading', { name: 'Pengajuan terkirim' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Kembali ke Beranda' })).toHaveAttribute('href', '/');
     fireEvent.click(screen.getByRole('button', { name: 'Lihat pengajuan saya' }));
-    expect(await screen.findByRole('heading', { name: 'Pengajuan terakhir' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Pengajuan saya' })).toBeTruthy();
   });
 
   it('riwayat bisa disaring jenis dan status', async () => {
@@ -328,6 +347,7 @@ describe('Pengajuan empat jenis', () => {
     expect(screen.getAllByText('Sedang diterapkan').length).toBeGreaterThan(0);
     const barisShift = screen.getByRole('heading', { name: 'Ubah shift' }).closest('li');
     expect(barisShift).not.toBeNull();
+    expect(within(barisShift as HTMLElement).getByText('PAGI → MALAM')).toBeTruthy();
     expect(within(barisShift as HTMLElement).queryByRole('button', { name: 'Batalkan' })).toBeNull();
     expect(screen.queryByText(/sakit/i)).toBeNull();
 
@@ -352,7 +372,7 @@ describe('Pengajuan empat jenis', () => {
     kirim.mockResolvedValue({});
     tampil();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Koreksi absen' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Koreksi absen' }));
     expect(await screen.findByText(/maksimal 7 hari ke belakang/i)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/tanggal kerja/i), { target: { value: '2026-10-25' } });
@@ -389,7 +409,7 @@ describe('Pengajuan empat jenis', () => {
     kirim.mockResolvedValue({});
     tampil();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Koreksi absen' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Koreksi absen' }));
     fireEvent.change(screen.getByLabelText(/tanggal kerja/i), { target: { value: '2026-10-25' } });
     expect(await screen.findByRole('region', { name: 'Ringkasan absensi' })).toBeTruthy();
     expect(await screen.findByText('Blok 2 · 18:00–23:00')).toBeTruthy();
@@ -412,7 +432,7 @@ describe('Pengajuan empat jenis', () => {
       if (String(url).startsWith('/hris/tim/koreksi-absen')) {
         return Promise.resolve([{
           id: 'k1', user_id: 'u-1', nama: 'Kru Uji', divisi: null, tanggal_kerja: '2026-10-25',
-          arah: 'PULANG', jam: '18:05', status: 'MENUNGGU', alasan: 'Lupa',
+          arah: 'PULANG', jam: '18:05', blok: 2, status: 'MENUNGGU', alasan: 'Lupa',
           diajukan_oleh: 'Kru Uji', diajukan_at: 1, diputus_oleh: null, diputus_at: null,
           catatan: null, berubah: 3,
         }]);
@@ -429,6 +449,7 @@ describe('Pengajuan empat jenis', () => {
 
     const baris = screen.getByRole('heading', { name: 'Koreksi absen' }).closest('li');
     expect(baris).not.toBeNull();
+    expect(within(baris as HTMLElement).getByText('Pulang 18:05 · Blok 2')).toBeTruthy();
     fireEvent.click(within(baris as HTMLElement).getByRole('button', { name: 'Batalkan' }));
     await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen/k1/batal', { berubah: 3 }));
   });

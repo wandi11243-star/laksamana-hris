@@ -17,7 +17,7 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { segarkanRiwayat, waktuKeTanggal } from './bersama';
+import { kodeSnapshot, segarkanRiwayat, waktuKeTanggal } from './bersama';
 
 type BarisRiwayat =
   | { macam: 'izin'; p: Pengajuan }
@@ -73,14 +73,14 @@ function catatan(baris: BarisRiwayat) {
   return baris.p.catatan;
 }
 
-export function DaftarPengajuan() {
+export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) {
   const daftar = useQueryAman(['pengajuan'], () => klien.get<Pengajuan[]>('/hris/requests'));
   const ubah = useQueryAman(['ubah-shift'], () => klien.get<UbahShiftDetail[]>('/hris/tim/ubah-shift?per_page=20'));
   const koreksi = useQueryAman(['koreksi-absen'], () => klien.get<KoreksiAbsenDetail[]>('/hris/tim/koreksi-absen?per_page=20'));
   const [statusFilter, setStatusFilter] = useState('');
   const [jenisFilter, setJenisFilter] = useState('');
   const [salahBatal, setSalahBatal] = useState('');
-  const [tampilkanSemua, setTampilkanSemua] = useState(false);
+  const [tampilkanSemua, setTampilkanSemua] = useState(awalSemua);
 
   const baris: BarisRiwayat[] = [
     ...(daftar.data ?? []).map((p): BarisRiwayat => ({ macam: 'izin', p })),
@@ -154,6 +154,11 @@ export function DaftarPengajuan() {
                         <h3 className="font-semibold text-ink">{judul(b)}</h3>
                         <p className="mt-1 text-sm text-slate">{tanggal(b)}</p>
                         <p className="mt-1 text-sm text-slate">{durasi(b)} hari · {b.p.alasan}</p>
+                        {b.macam === 'ubah' && <p className="mt-1 text-sm text-slate">{kodeSnapshot(b.p.shift_lama)} → {kodeSnapshot(b.p.shift_baru)}</p>}
+                        {b.macam === 'koreksi' && <p className="mt-1 text-sm text-slate">
+                          {b.p.arah === 'MASUK' ? 'Masuk' : 'Pulang'} {b.p.jam}
+                          {b.p.blok != null && b.p.blok > 1 ? ` · Blok ${b.p.blok}` : ''}
+                        </p>}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">
                         <LencanaStatus status={b.p.status} />

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { pesanError, type ProfilResponse, type RosterTimResponse, type Shift, type UbahShiftBody } from '@laksamana/api';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
 import { Label } from '@/komponen/ui/label';
@@ -10,14 +11,26 @@ import { Terkirim } from './Terkirim';
 import { Tinjau } from './Tinjau';
 import { jamPratinjau, kunciBaru, segarkanRiwayat } from './bersama';
 
-export function FormUbahShift({ lihatPengajuan = () => undefined }: { lihatPengajuan?: () => void }) {
+export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void } = {}) {
+  const lokasi = useLocation();
+  const navigasi = useNavigate();
+  const lihatSaya = lihatPengajuan ?? (() => navigasi('/pengajuan/saya'));
   const [tanggal, setTanggal] = useState('');
   const [tujuan, setTujuan] = useState('');
   const [alasan, setAlasan] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
-  const [langkah, setLangkah] = useState<LangkahPengajuan>(1);
+  const langkah = (Number(new URLSearchParams(lokasi.search).get('langkah')) || 1) as LangkahPengajuan;
+  const setLangkah = (nomor: LangkahPengajuan) => navigasi({ search: nomor === 1 ? '' : `?langkah=${nomor}` });
   const [terkirim, setTerkirim] = useState(false);
+  useEffect(() => {
+    const kotor = Boolean(tanggal || tujuan || alasan);
+    const cegahMuatUlang = (event: BeforeUnloadEvent) => {
+      if (!terkirim && kotor) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', cegahMuatUlang);
+    return () => window.removeEventListener('beforeunload', cegahMuatUlang);
+  }, [terkirim, tanggal, tujuan, alasan]);
   const [tanggalAcuan, setTanggalAcuan] = useState(() => {
     const sekarang = new Date();
     return new Date(sekarang.getFullYear(), sekarang.getMonth(), sekarang.getDate());
@@ -37,6 +50,10 @@ export function FormUbahShift({ lihatPengajuan = () => undefined }: { lihatPenga
   const saya = (konteks.data?.hari[0]?.kru ?? []).find((k) => k.milik_sendiri);
   const shiftLama = saya?.shift;
   const kodeAsal = shiftLama && !shiftLama.libur ? shiftLama.kode : null;
+  useEffect(() => {
+    if (langkah >= 2 && (!tanggal || kodeAsal == null)) setLangkah(1);
+    if (langkah === 3 && (!tujuan || !alasan.trim())) setLangkah(1);
+  }, [langkah, tanggal, kodeAsal, tujuan, alasan]);
   const opsi = useMemo(() => {
     const divisi = saya?.divisi?.kode ?? '';
     return (shiftMaster.data ?? []).filter((s) => s.aktif && !s.libur && !['OFF', 'CUTI', 'IZIN'].includes(s.kode)
@@ -86,10 +103,13 @@ export function FormUbahShift({ lihatPengajuan = () => undefined }: { lihatPenga
       : jamPratinjau(shift.mulai, shift.selesai, shift.lintas_hari);
   const namaShift = (shift: { nama: string; kode: string; mulai: string; selesai: string; lintas_hari?: boolean }) =>
     `${shift.nama} (${shift.kode}) · ${jamPratinjau(shift.mulai, shift.selesai, shift.lintas_hari)}`;
-  if (terkirim) return <Terkirim ringkasan={`Ubah shift · ${tanggalRingkas} · ${shiftBaru?.nama ?? tujuan}`} lihat={lihatPengajuan} />;
+  if (terkirim) return <Terkirim ringkasan={`Ubah shift · ${tanggalRingkas} · ${shiftBaru?.nama ?? tujuan}`} lihat={lihatSaya} />;
 
   return (
-    <AlurPengajuan judul="Ubah shift" kembali={() => setLangkah(1)} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
+    <AlurPengajuan judul="Ubah shift" kembali={() => {
+      if (!tanggal && !tujuan && !alasan) navigasi('/pengajuan');
+      else if (window.confirm('Buang isian pengajuan ini?')) navigasi('/pengajuan');
+    }} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
       {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
         <CardContent className="flex flex-col gap-4">
           {langkah === 1 && <>

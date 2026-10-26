@@ -39,6 +39,7 @@ export function TataLetakKru() {
   const lokasi = useLocation();
   const beranda = lokasi.pathname === '/';
   const fokusAbsen = lokasi.pathname === '/absen' || lokasi.pathname === '/daftar-wajah';
+  const formulirPengajuan = /^\/pengajuan\/(izin|cuti|ph|ubah-shift|koreksi)$/.test(lokasi.pathname);
   // Active tab by path: the sliding pill follows this index, and the
   // transition direction comes from index order (right = from the right).
   const indeksAktif = TAB.findIndex((t) =>
@@ -116,7 +117,7 @@ export function TataLetakKru() {
         <Outlet />
       </main>
 
-      {!fokusAbsen && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
+      {!fokusAbsen && !formulirPengajuan && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
         <div className="tab-bar mx-auto grid max-w-xl grid-cols-5 px-2 py-2">
           <span
             aria-hidden
