@@ -225,6 +225,7 @@ export function Shift() {
   const baris = daftar.data ?? [];
   const memuat = daftar.isPending || today.isPending;
   const gagal = daftar.isError || today.isError;
+  const splitBelumLengkap = baris.filter((s) => s.aktif && `${s.kode} ${s.nama}`.toUpperCase().includes('SPLIT') && s.blok.length < 2);
 
   return (
     <div className="flex flex-col gap-4">
@@ -238,6 +239,16 @@ export function Shift() {
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && lembar === null && tawarNonaktif === '' && (
         <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>
+      )}
+      {splitBelumLengkap.length > 0 && (
+        <section role="alert" className="rounded-xl border border-yellow-dark/30 bg-surface-yellow p-3">
+          <p className="text-sm font-medium text-ink">
+            Shift SPLIT belum punya 2 blok. Kru akan tercatat satu shift panjang {splitBelumLengkap[0]?.mulai}–{splitBelumLengkap[0]?.selesai}. Atur jam Blok 1 dan Blok 2.
+          </p>
+          <Button variant="outline" className="mt-2" onClick={() => buka('ubah', splitBelumLengkap[0] ?? null)}>
+            Atur {splitBelumLengkap[0]?.kode}
+          </Button>
+        </section>
       )}
 
       {memuat || gagal ? (
@@ -268,6 +279,11 @@ export function Shift() {
                 {` · ${s.divisi.length === 0 ? 'Semua divisi' : s.divisi.join(', ')}`}
                 {s.terkunci ? ' · Terkunci' : ''}
               </p>
+              {s.aktif && `${s.kode} ${s.nama}`.toUpperCase().includes('SPLIT') && s.blok.length < 2 && (
+                <p role="note" className="mt-2 text-sm font-medium text-yellow-dark">
+                  Jam blok split belum diatur. Kru tercatat satu shift panjang.
+                </p>
+              )}
               {tawarNonaktif === s.kode ? (
                 <div role="alert" className="mt-2 flex flex-col gap-2">
                   <p className="text-sm font-medium text-ink">{salah !== '' ? salah : 'Shift sudah pernah dipakai di jadwal.'}</p>

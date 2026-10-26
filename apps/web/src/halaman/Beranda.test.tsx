@@ -103,6 +103,8 @@ describe('Beranda announcements', () => {
 
     await tampilkan(blok);
     expect(screen.queryByText(/Jadwal yang terbaca sekarang/)).toBeNull();
+    expect(screen.getByText('SPLIT · 2 blok')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Absen Pulang Blok 1' })).toBeTruthy();
     cleanup();
     queryClient.clear();
     await tampilkan([{ mulai: '11:30', selesai: '15:00' }, blok[1]!]);
@@ -112,5 +114,9 @@ describe('Beranda announcements', () => {
     await tampilkan(blok, { shift_sumber: 'NONE', shift_kode: '', shift_mulai: '', shift_selesai: '' }, 'CADANGAN', 540);
     expect(await screen.findByText(/Jadwal yang terbaca sekarang/)).toBeTruthy();
     expect(screen.getByText(/9 jam sejak absen masuk/)).toBeTruthy();
+    cleanup();
+    queryClient.clear();
+    await tampilkan([]);
+    expect(await screen.findByText('Jam blok split belum diatur HR. Absen tetap tercatat.')).toBeTruthy();
   });
 });

@@ -1,16 +1,24 @@
 import type { StatusKetukan, StatusPengajuan } from '@laksamana/api';
+import { CheckCircle, Clock, Prohibit, XCircle } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 
 // Status pills use dark-on-tint pairs from the palette (AA-safe); labels
 // stay in Indonesian exactly as the crew knows them.
 export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengajuan | string }) {
+  const Ikon = status === 'DISETUJUI' || status === 'VALID'
+    ? CheckCircle
+    : status === 'DITOLAK'
+      ? XCircle
+      : status === 'DIBATALKAN'
+        ? Prohibit
+        : Clock;
   const varian =
     status === 'VALID' || status === 'DISETUJUI'
       ? 'sukses'
       : status === 'DITOLAK' || status === 'DIBATALKAN'
         ? 'tolak'
         : status === 'MENUNGGU_HRD'
-          ? 'info'
+          ? 'tunggu'
         : status === 'APPLYING'
           ? 'tunggu'
           : 'tunggu';
@@ -32,5 +40,5 @@ export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengaj
           : status === 'APPLYING'
             ? 'Sedang diterapkan'
                   : status;
-  return <Badge variant={varian}>{label}</Badge>;
+  return <Badge variant={status === 'DIBATALKAN' ? 'netral' : varian}><Ikon size={16} weight="fill" aria-hidden />{label}</Badge>;
 }

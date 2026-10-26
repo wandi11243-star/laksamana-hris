@@ -1,0 +1,294 @@
+import { useState, useRef } from 'react';
+import { pesanError, type JenisPengajuan, type KalenderHari, type JadwalSayaItem, type PengajuanBody, type ProfilResponse } from '@laksamana/api';
+import { CalendarBlank, CaretRight } from '@phosphor-icons/react';
+import { Button } from '@/komponen/ui/button';
+import { CardContent, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { Textarea } from '@/komponen/ui/textarea';
+import { ApiError, klien } from '../../lib/api';
+import { useQueryAman } from '../../lib/query-aman';
+import { jepret, Kamera } from '../../lib/wajah/Kamera';
+import { useSaldo } from '../../komponen/StripSaldo';
+import { hitungHariKerja, sisaSaldo } from './ringkas-hari';
+import { segarkanRiwayat } from './bersama';
+import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
+import { Tinjau } from './Tinjau';
+import { Terkirim } from './Terkirim';
+
+export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan; lihatPengajuan: () => void }) {
+  const saldo = useSaldo();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [dari, setDari] = useState('');
+  const [sampai, setSampai] = useState('');
+  const [alasan, setAlasan] = useState('');
+  const [lampiran, setLampiran] = useState<{ base64: string; nama: string } | null>(null);
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [motoTerbuka, setMotoTerbuka] = useState(false);
+  const [langkah, setLangkah] = useState<LangkahPengajuan>(1);
+  const [terkirim, setTerkirim] = useState(false);
+  const profil = useQueryAman(['profil'], () => klien.get<ProfilResponse>('/hris/me/profile'));
+  const [bulan, setBulan] = useState(() => {
+    const hari = new Date();
+    return new Date(hari.getFullYear(), hari.getMonth(), 1);
+  });
+  const awalBulan = `${bulan.getFullYear()}-${String(bulan.getMonth() + 1).padStart(2, '0')}-01`;
+  const tanggalAkhirBulan = new Date(bulan.getFullYear(), bulan.getMonth() + 1, 0).getDate();
+  const akhirBulan = `${bulan.getFullYear()}-${String(bulan.getMonth() + 1).padStart(2, '0')}-${String(tanggalAkhirBulan).padStart(2, '0')}`;
+  const kalender = useQueryAman(['cuti-kalender', awalBulan], () =>
+    klien.get<KalenderHari[]>(`/hris/calendar?dari=${awalBulan}&sampai=${akhirBulan}`), { enabled: jenis === 'CUTI' || jenis === 'PH' },
+  );
+  const jadwal = useQueryAman(['cuti-jadwal', awalBulan], () =>
+    klien.get<JadwalSayaItem[]>(`/hris/me/jadwal?dari=${awalBulan}&sampai=${akhirBulan}`), { enabled: jenis === 'CUTI' || jenis === 'PH' },
+  );
+  const bukanHariKerja = new Set([
+    ...(jadwal.data ?? []).filter((hari) => hari.libur).map((hari) => hari.tanggal),
+    ...(kalender.data ?? []).filter((hari) => hari.jenis === 'NASIONAL').map((hari) => hari.tanggal),
+  ]);
+  const liburNasional = (kalender.data ?? []).filter((hari) => hari.jenis === 'NASIONAL');
+  const hariKerja = hitungHariKerja(dari, sampai || dari, bukanHariKerja);
+  const offsetAwal = (new Date(bulan.getFullYear(), bulan.getMonth(), 1).getDay() + 6) % 7;
+  const gridBulan = Array.from({ length: 42 }, (_, indeks) => new Date(bulan.getFullYear(), bulan.getMonth(), indeks - offsetAwal + 1));
+  const namaBulan = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(bulan);
+  const pilihTanggal = (tanggal: string) => {
+    if (dari === '' || sampai !== '') {
+      setDari(tanggal);
+      setSampai('');
+    } else if (tanggal < dari) {
+      setDari(tanggal);
+    } else {
+      setSampai(tanggal);
+    }
+  };
+
+  const kirim = async () => {
+    setSibuk(true);
+    setSalah('');
+    try {
+      const body: PengajuanBody = { jenis, dari, alasan: alasan.trim() };
+      if (sampai !== '') body.sampai = sampai;
+      if (lampiran) {
+        body.lampiran = lampiran.base64;
+        body.lampiran_nama = lampiran.nama;
+      }
+      await klien.post('/hris/requests', body);
+      setTerkirim(true);
+      segarkanRiwayat();
+      void saldo.refetch();
+    } catch (e) {
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengirim pengajuan.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const lanjut = () => {
+    setSalah('');
+    if (langkah === 1) {
+      if (!dari || (sampai !== '' && sampai < dari)) {
+        setSalah('Pilih tanggal mulai dan rentang tanggal yang benar.');
+        return;
+      }
+      setLangkah(2);
+      return;
+    }
+    if (!alasan.trim()) {
+      setSalah('Isi tanggal mulai dan alasan.');
+      return;
+    }
+    if (jenis === 'IZIN' && !lampiran) {
+      setSalah('IZIN wajib melampirkan bukti foto.');
+      return;
+    }
+    setLangkah(3);
+  };
+
+  const tanggalRingkas = (tanggal: string) => tanggal
+    ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(`${tanggal}T00:00:00`))
+    : 'Pilih tanggal';
+  const judul = jenis === 'IZIN' ? 'Izin tidak masuk' : jenis === 'PH' ? 'Libur pengganti / PH' : 'Cuti';
+  const ringkasanTanggal = `${tanggalRingkas(dari)}${sampai && sampai !== dari ? ` – ${tanggalRingkas(sampai)}` : ''}`;
+  if (terkirim) return <Terkirim ringkasan={`${judul} · ${ringkasanTanggal} · ${alasan.trim()}`} lihat={lihatPengajuan} />;
+
+  const moto = async () => {
+    const video = videoRef.current;
+    if (!video) {
+      setSalah('Kamera belum siap.');
+      return;
+    }
+    try {
+      const { blob } = await jepret(video);
+      const base64: string = await new Promise((selesai, gagal) => {
+        const baca = new FileReader();
+        baca.onload = () => selesai(String(baca.result ?? '').split(',').pop() ?? '');
+        baca.onerror = () => gagal(new Error('Foto gagal dibaca.'));
+        baca.readAsDataURL(blob);
+      });
+      setLampiran({ base64, nama: `bukti-${dari || 'tanpa-tanggal'}.jpg` });
+      setMotoTerbuka(false);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Foto gagal dibuat.');
+    }
+  };
+
+  return (
+    <AlurPengajuan
+      judul={judul}
+      kembali={() => setLangkah(1)}
+      langkah={langkah}
+      keLangkah={setLangkah}
+      lanjut={langkah < 3 ? lanjut : undefined}
+    >
+      {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
+      <CardContent className="flex flex-col gap-3">
+        {langkah === 1 && <>
+        {jenis === 'IZIN' && <div className="grid grid-cols-2 gap-2">
+          <Label>Dari<Input type="date" value={dari} onChange={(e) => setDari(e.target.value)} /></Label>
+          <Label>Sampai<Input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} /></Label>
+        </div>}
+        {(jenis === 'CUTI' || jenis === 'PH') && (
+          <section aria-label="Kalender tanggal pengajuan" className="rounded-2xl border border-hairline p-3">
+            <div className="mb-3 flex items-center justify-between">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label="Bulan sebelumnya"
+                onClick={() => setBulan((nilai) => new Date(nilai.getFullYear(), nilai.getMonth() - 1, 1))}
+              >
+                ‹
+              </Button>
+              <h2 className="font-semibold capitalize text-ink">{namaBulan}</h2>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label="Bulan berikutnya"
+                onClick={() => setBulan((nilai) => new Date(nilai.getFullYear(), nilai.getMonth() + 1, 1))}
+              >
+                ›
+              </Button>
+            </div>
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((hari) => <span key={hari} className="py-1 text-xs text-steel">{hari}</span>)}
+              {gridBulan.map((hari) => {
+                const tanggal = `${hari.getFullYear()}-${String(hari.getMonth() + 1).padStart(2, '0')}-${String(hari.getDate()).padStart(2, '0')}`;
+                const dalamBulan = hari.getMonth() === bulan.getMonth();
+                const dalamRentang = dari !== '' && tanggal >= dari && (sampai === '' ? tanggal === dari : tanggal <= sampai);
+                const nasional = liburNasional.some((item) => item.tanggal === tanggal);
+                const libur = (jadwal.data ?? []).some((item) => item.tanggal === tanggal && item.libur);
+                const nonKerja = libur || nasional;
+                return (
+                  <button key={tanggal} type="button" disabled={!dalamBulan} aria-pressed={dalamRentang}
+                    aria-label={`${hari.getDate()} ${namaBulan}${nasional ? ', libur nasional' : ''}${libur ? ', hari libur' : ''}`}
+                    onClick={() => pilihTanggal(tanggal)}
+                    className={`relative grid min-h-10 place-items-center rounded-full text-sm ${dalamRentang ? 'bg-brand-yellow font-semibold text-ink' : nonKerja ? 'text-muted' : 'text-ink'} ${!dalamBulan ? 'text-muted' : ''}`}
+                  >
+                    {hari.getDate()}
+                    {(nasional || libur) && <span aria-hidden className={`absolute bottom-1 size-1.5 rounded-full ${nasional ? 'bg-coral-dark' : 'bg-steel'}`} />}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-4 text-xs text-steel">
+              <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-coral-dark" />Libur nasional</span>
+              <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-steel" />Hari libur</span>
+            </div>
+          </section>
+        )}
+        {(jenis === 'CUTI' || jenis === 'PH') && dari !== '' && (
+          <div className="flex items-center gap-3 rounded-xl border border-hairline bg-canvas px-4 py-3">
+            <CalendarBlank size={24} aria-hidden />
+            <p className="flex-1 font-semibold text-ink">{tanggalRingkas(dari)}{sampai && sampai !== dari ? ` – ${tanggalRingkas(sampai)}` : ''}</p>
+            <CaretRight size={20} className="text-steel" aria-hidden />
+          </div>
+        )}
+        {(jenis === 'IZIN' || jenis === 'CUTI' || jenis === 'PH') && dari !== '' && (
+          <div className="rounded-xl bg-surface-yellow p-3" role="status">
+            <p className="font-semibold text-ink">{hariKerja} hari kerja</p>
+            {saldo.data && jenis === 'CUTI' && <p className="text-sm text-steel">Sisa jadi {sisaSaldo(saldo.data.CUTI.saldo, hariKerja)} hari</p>}
+            {saldo.data && jenis === 'PH' && <p className="text-sm text-steel">Sisa jadi {sisaSaldo(saldo.data.PH.saldo, hariKerja)} hari</p>}
+            {liburNasional.length > 0 && <p className="mt-1 text-xs text-steel">Libur nasional: {liburNasional.map((hari) => hari.nama).join(', ')}</p>}
+          </div>
+        )}
+        {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+        </>}
+        {langkah === 2 && <>
+        {jenis === 'IZIN' && (
+          <div role="group" aria-label="Pilih alasan" className="flex flex-wrap gap-2">
+            {['Sakit', 'Keperluan keluarga', 'Lainnya'].map((opsi) => (
+              <Button key={opsi} type="button" size="sm" variant={alasan === opsi ? 'default' : 'outline'}
+                aria-pressed={alasan === opsi} onClick={() => setAlasan(opsi)}>
+                {opsi}
+              </Button>
+            ))}
+          </div>
+        )}
+        <Label>
+          {jenis === 'IZIN' ? 'Alasan tidak masuk' : 'Alasan'}
+          <Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} />
+        </Label>
+        {jenis === 'IZIN' && (
+          <div className="flex flex-col gap-2">
+            {lampiran ? (
+              <p className="text-sm text-steel">
+                Bukti terpasang: {lampiran.nama}{' '}
+                <Button variant="link" onClick={() => setLampiran(null)}>
+                  Ganti
+                </Button>
+              </p>
+            ) : motoTerbuka ? (
+              <div className="flex flex-col gap-2">
+                <Kamera videoRef={videoRef} />
+                <Button variant="outline" onClick={() => void moto()}>
+                  Jepret bukti
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
+                Foto bukti
+              </Button>
+            )}
+          </div>
+        )}
+        {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+        </>}
+      </CardContent>
+    </section>
+      }
+      {langkah === 3 && <Tinjau
+        baris={[
+          { label: 'Jenis', nilai: judul },
+          { label: 'Tanggal', nilai: `${ringkasanTanggal} · ${hariKerja} hari kerja` },
+          { label: 'Alasan', nilai: alasan.trim() },
+          ...(jenis === 'IZIN'
+            ? [{
+                label: 'Bukti foto',
+                nilai: lampiran && (
+                  <img
+                    src={`data:image/jpeg;base64,${lampiran.base64}`}
+                    alt={lampiran.nama}
+                    className="size-16 rounded-lg object-cover"
+                  />
+                ),
+              }]
+            : []),
+          ...(jenis === 'CUTI' ? [{
+            label: 'Saldo setelah diajukan',
+            nilai: saldo.data ? `${sisaSaldo(saldo.data.CUTI.saldo, hariKerja)} hari` : 'Memuat saldo…',
+          }] : []),
+          ...(jenis === 'PH' ? [{
+            label: 'Saldo setelah diajukan',
+            nilai: saldo.data ? `${sisaSaldo(saldo.data.PH.saldo, hariKerja)} hari` : 'Memuat saldo…',
+          }] : []),
+        ]}
+        pemutus={profil.data?.pemutus}
+        kirim={kirim}
+        sibuk={sibuk}
+        salah={salah}
+      />}
+    </AlurPengajuan>
+  );
+}
+

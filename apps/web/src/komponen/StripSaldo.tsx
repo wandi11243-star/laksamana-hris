@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { klien, pesanError, sesiMati } from '../lib/api';
 import type { SaldoMe } from '@laksamana/api';
 import { StatusAsync } from './StatusAsync';
+import { CalendarBlank, Gift } from '@phosphor-icons/react';
 
 export function useSaldo() {
   return useQuery({
@@ -36,20 +37,25 @@ export function StripSaldo() {
   const cuti = q.data.CUTI;
   const dekat = ph.hangus_dekat[0];
   return (
-    <div className="grid grid-cols-2 gap-2" aria-label="Saldo cuti dan PH">
-      <div className="rounded-2xl border border-hairline-soft bg-canvas p-3">
-        <p className="text-xs text-steel">PH tersisa</p>
-        <p className="text-xl font-semibold text-ink">{ph.saldo} hari</p>
+    <div className="grid grid-cols-2 rounded-2xl border border-brand-yellow bg-surface-yellow p-3" aria-label="Saldo cuti dan PH">
+      <div className="flex items-center gap-3 border-r border-brand-yellow px-2">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-yellow/20 text-yellow-dark"><CalendarBlank size={24} weight="duotone" aria-hidden /></span>
+        <div>
+        <p className="text-sm text-ink">Cuti</p>
+        <p className="text-lg font-semibold text-ink">{cuti.saldo} hari</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-3 px-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-yellow/20 text-yellow-dark"><Gift size={24} weight="duotone" aria-hidden /></span>
+        <div>
+        <p className="text-sm text-ink">PH</p>
+        <p className="text-lg font-semibold text-ink">{ph.saldo} hari</p>
         {dekat && (
           <p className="mt-1 text-xs text-steel">
             {dekat.sisa} hangus {dekat.kedaluwarsa ?? dekat.tanggal}
           </p>
         )}
-      </div>
-      <div className="rounded-2xl border border-hairline-soft bg-canvas p-3">
-        <p className="text-xs text-steel">Cuti tersisa</p>
-        <p className="text-xl font-semibold text-ink">{cuti.saldo} hari</p>
-        <p className="mt-1 text-xs text-steel">Jatah {cuti.jatah_tahunan} hari/tahun</p>
+        </div>
       </div>
     </div>
   );

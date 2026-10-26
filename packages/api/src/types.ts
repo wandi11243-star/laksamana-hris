@@ -924,6 +924,11 @@ export interface ProfilResponse {
   editable_fields: string[];
   revisi_profil: string;
   pengajuan_aktif: PengajuanProfilAktif | null;
+  pemutus?: {
+    divisi: { id: string; nama: string } | null;
+    kepala: { user_id: string; nama: string }[];
+    hr_pengganti: boolean;
+  };
 }
 
 export interface PengajuanProfil {
@@ -1157,6 +1162,7 @@ export interface KoreksiAbsenRingkas {
 export interface KoreksiAbsenDetail extends KoreksiAbsenRingkas {
   alasan: string;
   catatan: string | null;
+  blok?: number;
 }
 
 /** POST /hris/tim/koreksi-absen body. */
@@ -1166,6 +1172,7 @@ export interface KoreksiAbsenBody {
   jam: string;
   alasan: string;
   idempotency_key: string;
+  blok?: number;
 }
 
 /** GET /hris/kelola/koreksi-absen: every correction plus the HR fallback queue. */

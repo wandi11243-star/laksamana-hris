@@ -121,6 +121,15 @@ describe('Shift', () => {
     expect((screen.getByLabelText('Selesai 2') as HTMLInputElement).value).toBe('');
   });
 
+  it('shows an active SPLIT warning and opens that shift editor', async () => {
+    const legacy = { ...split, kode: 'SPLIT', nama: 'Split', mulai: '11:00', selesai: '23:00', blok: [{ mulai: '11:00', selesai: '23:00' }] };
+    pasangMock(undefined, [legacy]);
+    tampil();
+    expect(await screen.findByText(/Shift SPLIT belum punya 2 blok/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Atur SPLIT' }));
+    expect(await screen.findByRole('heading', { name: 'Ubah Split' })).toBeTruthy();
+  });
+
   it('daftar menampilkan tiap blok dan cakupan divisi', async () => {
     pasangMock();
     tampil();

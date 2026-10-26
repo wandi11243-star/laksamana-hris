@@ -64,6 +64,9 @@ function IsiHari({ item }: { item: JadwalSayaItem | undefined }) {
           {item.mulai}–{item.selesai}
         </p>
       )}
+      {blok.length < 2 && `${item.kode} ${item.nama}`.toUpperCase().includes('SPLIT') && (
+        <p className="mt-1 text-xs text-yellow-dark">Jam blok split belum diatur HR. Absen tetap tercatat.</p>
+      )}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { Button } from '@/komponen/ui/button';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
-import { blokKerja, jamBlok, keteranganPulang, pasanganBlok, pulangTerlewat } from '../lib/absen';
+import { blokKerja, keteranganPulang, pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { StripSaldo } from '../komponen/StripSaldo';
@@ -104,7 +104,6 @@ export function Beranda() {
   const punyaBlok = blokList.length >= 2;
   const ketukan = t.ketukanHariIni ?? [];
   const kerja = blokKerja(t.shift, t.blokAktif ?? 1, ketukan);
-  const jamKerja = punyaBlok ? jamBlok(t.shift, kerja.blok) : null;
   // Every tile below points at a shipped crew route (R-24); the last tile
   // offers face enrollment only while it is still missing.
   // Only mature crew features are tiled for now (absensi first); the
@@ -123,24 +122,27 @@ export function Beranda() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Jadwal shift hari ini" className={cardVariants({ variant: 'kuning' })}>
-        <p className="text-center text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
-        <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
+          {punyaBlok && t.shift !== false && t.shift !== null && (
+            <span className="rounded-full bg-canvas/70 px-3 py-1 text-sm font-semibold">
+              {t.shift.kode} · {blokList.length} blok
+            </span>
+          )}
+        </div>
+        {!punyaBlok && <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>}
+        {!punyaBlok && t.shift !== false && t.shift !== null && t.shift.kode.toUpperCase().includes('SPLIT') && (
+          <p className="mt-1 text-center text-xs text-charcoal">Jam blok split belum diatur HR. Absen tetap tercatat.</p>
+        )}
         {labelSumber(t.shift) != null && (
           <p className="mt-1 text-center text-sm text-charcoal">{labelSumber(t.shift)}</p>
-        )}
-        {punyaBlok && jamKerja != null && (
-          <p className="mt-1 text-center text-sm">
-            {kerja.selesai ? 'Semua blok sudah selesai.' : `Blok ${kerja.blok} · ${jamKerja.mulai}–${jamKerja.selesai}`}
-          </p>
         )}
         {teksBesok !== '' && <p className="mt-1 text-center text-sm">{teksBesok}</p>}
         <div className="mt-4 flex gap-2" role="group" aria-label="Pilih absen masuk atau absen pulang">
           <Button asChild className="flex-1">
-            <TautanLayar ke="/absen?arah=masuk">Absen Masuk</TautanLayar>
-          </Button>
-          {/* On the yellow card the outline edge is primary: stone on yellow is under 3:1. */}
-          <Button asChild variant="outline" className="flex-1 border-primary">
-            <TautanLayar ke="/absen?arah=pulang">Absen Pulang</TautanLayar>
+            <TautanLayar ke={`/absen?arah=${punyaBlok && pasanganBlok(ketukan, kerja.blok).masuk ? 'pulang' : 'masuk'}`}>
+              {punyaBlok ? `${pasanganBlok(ketukan, kerja.blok).masuk ? 'Absen Pulang' : 'Absen Masuk'} Blok ${kerja.blok}` : 'Absen Masuk'}
+            </TautanLayar>
           </Button>
         </div>
         {t.shift === null && (
@@ -155,9 +157,8 @@ export function Beranda() {
                 const telat = p.masuk?.status === 'VALID' && (p.masuk.telat_menit ?? 0) > 0;
                 return (
                   <li key={nomor}>
-                    <p className="font-medium">
-                      Blok {nomor} <span className="font-normal text-charcoal">· {b.mulai}–{b.selesai}</span>
-                    </p>
+                    <div className={`rounded-xl border p-3 ${kerja.blok === nomor ? 'border-moss-dark bg-teal-light/40' : 'border-hairline-soft bg-canvas'}`}>
+                    <p className="font-medium">Blok {nomor} <span className="font-normal text-charcoal">· {b.mulai}–{b.selesai}</span></p>
                     <p className="text-charcoal">
                       {p.masuk ? (
                         <>
@@ -165,7 +166,7 @@ export function Beranda() {
                           <LencanaStatus status={p.masuk.status} />
                         </>
                       ) : (
-                        'Belum absen masuk'
+                        'Belum mulai'
                       )}
                       {' · '}
                       {p.pulang ? (
@@ -174,19 +175,18 @@ export function Beranda() {
                           <LencanaStatus status={p.pulang.status} />
                         </>
                       ) : (
-                        'Belum absen pulang'
+                        p.masuk ? 'Pulang —' : 'Belum mulai'
                       )}
                     </p>
                     {telat && <p className="text-coral-dark">Telat {Math.round(p.masuk?.telat_menit ?? 0)} mnt</p>}
-                    {pulangTerlewat(ketukan, nomor) && (
-                      <p className="text-coral-dark">Pulang blok {nomor} terlewat</p>
-                    )}
+                    {pulangTerlewat(ketukan, nomor) && <p className="text-coral-dark">Pulang terlewat</p>}
+                    </div>
                   </li>
                 );
               })}
               {t.bolehPulang != null && kerja.blok === (t.blokAktif ?? 1) && pasanganBlok(ketukan, kerja.blok).masuk != null && (
                 <li>
-                  Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
+                  Boleh pulang <span className="font-semibold">{t.bolehPulang}</span> (akhir blok {kerja.blok})
                   {keteranganPulang(t) !== '' && <span className="text-charcoal"> ({keteranganPulang(t)})</span>}
                 </li>
               )}
