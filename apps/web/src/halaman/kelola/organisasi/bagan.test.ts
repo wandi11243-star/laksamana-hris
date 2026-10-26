@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeStruktur } from '@laksamana/api';
-import { alasanTolak, sorotan, tataLetak, turunan } from './bagan';
+import { alasanTolak, cabangAwalTerlipat, ID_AKAR_VIRTUAL, LEBAR_KARTU, sorotan, tataLetak, turunan } from './bagan';
+import { saringDivisi } from '../pohon';
 
 const n = (user_id: string, atasan_user_id: string | null, extra: Partial<NodeStruktur> = {}): NodeStruktur => ({
   user_id, nama: user_id.toUpperCase(), jabatan: 'Staf', level_urutan: 1, divisi_id: 1, divisi: 'Bar',
@@ -33,6 +34,35 @@ describe('tataLetak', () => {
     expect(simpul.map((s) => s.id).sort()).toEqual(['kb', 'kc', 'kk', 'mo']);
     expect(garis.some((g) => g.dari === 'kb')).toBe(false);
     expect(simpul.find((s) => s.id === 'kb')!.jumlahBawahan).toBe(2);
+  });
+
+  it('menumpuk 12 bawahan daun dalam dua kolom', () => {
+    const orang = [n('kepala', null), ...Array.from({ length: 12 }, (_, i) => n(`staf${i}`, 'kepala'))];
+    const { simpul } = tataLetak(orang, new Set());
+    const xs = simpul.filter((s) => s.id.startsWith('staf')).map((s) => s.x);
+    expect(Math.max(...xs) - Math.min(...xs) + LEBAR_KARTU).toBeLessThanOrEqual(3 * LEBAR_KARTU);
+  });
+
+  it('menambah akar virtual hanya untuk banyak akar dan menolak drop ke sana', () => {
+    expect(tataLetak([n('a', null)], new Set()).simpul.some((s) => s.id === ID_AKAR_VIRTUAL)).toBe(false);
+    const banyakAkar = [n('a', null), n('b', null)];
+    expect(tataLetak(banyakAkar, new Set()).simpul.some((s) => s.id === ID_AKAR_VIRTUAL)).toBe(true);
+    expect(alasanTolak(banyakAkar, 'a', ID_AKAR_VIRTUAL)).toBe('Pilih orang sebagai atasan.');
+  });
+
+  it('satu garis per relasi, termasuk dari akar virtual', () => {
+    const { garis } = tataLetak(semua.concat(n('solo', null)), new Set());
+    expect(new Set(garis.map((g) => g.id)).size).toBe(garis.length);
+    expect(garis.filter((g) => g.dari === ID_AKAR_VIRTUAL).map((g) => g.ke).sort()).toEqual(['mo', 'solo']);
+  });
+
+  it('melipat awal atasan dengan lebih dari delapan bawahan langsung', () => {
+    const orang = [n('kepala', null), ...Array.from({ length: 9 }, (_, i) => n(`staf${i}`, 'kepala'))];
+    expect(cabangAwalTerlipat(orang).has('kepala')).toBe(true);
+  });
+
+  it('Divisi mempertahankan rantai atasannya', () => {
+    expect([...saringDivisi(semua, '2')].sort()).toEqual(['kc', 'kk', 'mo']);
   });
 });
 

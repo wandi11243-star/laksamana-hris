@@ -61,7 +61,12 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
     }
   };
   const baris = daftar.data ?? [];
-  const aktif = baris.filter((d) => d.aktif);
+  const aktif = baris.filter((d) => d.aktif && d.anggota > 0);
+  const kosong = baris.filter((d) => d.aktif && d.anggota === 0);
+  const inisialDivisi = (teks: string) => {
+    const bagian = teks.trim().split(/\s+/);
+    return (bagian.length > 1 ? bagian.map((x) => x[0]).join('') : bagian[0]?.slice(0, 2) ?? '').slice(0, 2).toUpperCase();
+  };
   const nonaktif = baris.filter((d) => !d.aktif);
   return (
     <section aria-labelledby="judul-daftar-divisi" className="border-b border-hairline pb-3">
@@ -107,11 +112,11 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
                     (terpilih === d.id ? 'bg-yellow-light ring-1 ring-yellow-deep' : 'hover:bg-surface')
                   }
                 >
-                  <span aria-hidden className={`h-9 w-9 shrink-0 rounded-lg ${tintDivisi(d.nama)}`} />
+                  <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xs font-semibold text-ink ${tintDivisi(d.nama, d.id)}`}>{inisialDivisi(d.nama)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-ink">{d.nama}</span>
                     <span className="block truncate text-xs text-steel">
-                      {d.kepala.map((k) => k.nama).join(', ') || 'Belum ada kepala'}
+                      {d.kepala.length > 1 ? `${d.kepala[0]?.nama} +${d.kepala.length - 1}` : d.kepala[0]?.nama || 'Belum ada kepala'}
                     </span>
                   </span>
                   <span className="text-sm font-semibold text-ink">{d.anggota}</span>
@@ -119,6 +124,26 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
               </li>
             ))}
           </ul>
+          {kosong.length > 0 && (
+            <div className="mt-3 border-t border-hairline pt-2">
+              <h3 className="px-3 pb-1 text-xs font-medium text-steel">Belum ada anggota</h3>
+              <ul className="space-y-1">
+                {kosong.map((d) => (
+                  <li key={d.id}>
+                    <button
+                      type="button"
+                      aria-pressed={terpilih === d.id}
+                      onClick={() => pilih(terpilih === d.id ? null : d.id)}
+                      className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-steel hover:bg-surface"
+                    >
+                      <span>{d.nama}</span>
+                      <span>0</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {nonaktif.length > 0 && (
             <div className="mt-2 px-3">
               <button

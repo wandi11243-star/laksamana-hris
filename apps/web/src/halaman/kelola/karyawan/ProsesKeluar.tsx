@@ -133,7 +133,7 @@ export function ProsesKeluar({ karyawan, terbuka, tutup, tersimpan }: PropsProse
                 <ul className="mt-2 flex flex-col divide-y divide-hairline-soft rounded-lg bg-canvas">
                   {bawahan.map((b) => (
                     <li key={b.user_id} className="flex items-center gap-3 px-3 py-2">
-                      <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink ${tintDivisi(b.divisi)}`}>
+                      <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink ${tintDivisi(b.divisi, b.divisi_id)}`}>
                         {inisial(b.nama)}
                       </span>
                       <span className="min-w-0 flex-1">

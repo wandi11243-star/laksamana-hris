@@ -11,7 +11,7 @@ const divisi = {
   urutan: 10,
   aktif: true,
   anggota: 2,
-  kepala: [{ user_id: 'u1', nama: 'Andi' }],
+  kepala: [{ user_id: 'u1', nama: 'Andi' }, { user_id: 'u2', nama: 'Mella Chairunnissa' }],
   berubah: 4,
 };
 function json(data: unknown) {
@@ -57,6 +57,13 @@ describe('DaftarDivisi', () => {
     );
     fireEvent.click((await screen.findByText('Dapur')).closest('button')!);
     expect(pilih).toHaveBeenLastCalledWith(null);
+  });
+  it('menampilkan inisial divisi dan ringkasan beberapa kepala', async () => {
+    mock();
+    renderPanel();
+    await screen.findByText('Dapur');
+    expect(screen.getByText('DA')).toBeInTheDocument();
+    expect(screen.getByText('Andi +1')).toBeInTheDocument();
   });
   it('menambah divisi dengan nama dan jenis', async () => {
     mock();

@@ -82,7 +82,7 @@ function Simpul({
         >
           <span
             aria-hidden
-            className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', tintDivisi(node.divisi))}
+            className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', tintDivisi(node.divisi, node.divisi_id))}
           >
             {inisial(node.nama)}
           </span>

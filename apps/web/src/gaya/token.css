@@ -38,6 +38,15 @@
   --color-brand-orange-light: #ffe6cd;
   --color-brand-red: #fbd4d4;
   --color-brand-red-dark: #e3c5c5;
+
+  /* Extra Divisi tints (Organisasi): ~12 Divisi need distinct pastels, and
+   * the six above collide. All keep dark ink text at AA. */
+  --color-sky-light: #d8ebff;
+  --color-mint-light: #d3f3dc;
+  --color-lilac-light: #e4dcff;
+  --color-sand-light: #efe5d3;
+  --color-lime-light: #e6f5bf;
+  --color-steel-light: #e2e7ee;
   --color-success-accent: #00b473;
 
   --color-canvas: #ffffff;

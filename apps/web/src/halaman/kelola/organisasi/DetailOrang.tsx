@@ -45,7 +45,7 @@ export function DetailOrang({
         </Button>
       </div>
       <div className="flex items-center gap-3">
-        <span aria-hidden className={cn('grid size-14 place-items-center rounded-full text-lg font-semibold text-ink', tintDivisi(o.divisi))}>
+        <span aria-hidden className={cn('grid size-14 place-items-center rounded-full text-lg font-semibold text-ink', tintDivisi(o.divisi, o.divisi_id))}>
           {inisial(o.nama)}
         </span>
         <p className="text-xl font-medium text-ink">{o.nama}</p>
@@ -56,7 +56,7 @@ export function DetailOrang({
         <dt className="text-slate">Divisi</dt>
         <dd>
           {o.divisi ? (
-            <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium text-ink', tintDivisi(o.divisi))}>{o.divisi}</span>
+            <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>{o.divisi}</span>
           ) : (
             <span className="text-ink">Tanpa divisi</span>
           )}

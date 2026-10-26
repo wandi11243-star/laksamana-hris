@@ -1,6 +1,7 @@
 // Person card identity shared by the canvas, the phone tree and the panels:
 // initials (no photos exist in the API, so none is invented) and a pastel
-// hashed from the Divisi name so one Divisi keeps one tint everywhere.
+// picked by Divisi id (hash of the name when no id is known) so one
+// Divisi keeps one tint everywhere and neighbours rarely collide.
 // Dark ink text passes AA on every pair (DESIGN.md).
 const WARNA = [
   'bg-yellow-light',
@@ -9,9 +10,16 @@ const WARNA = [
   'bg-rose-light',
   'bg-brand-orange-light',
   'bg-surface-pricing',
+  'bg-sky-light',
+  'bg-mint-light',
+  'bg-lilac-light',
+  'bg-sand-light',
+  'bg-lime-light',
+  'bg-steel-light',
 ];
 
-export function tintDivisi(divisi: string | null): string {
+export function tintDivisi(divisi: string | null, indeks?: number | null): string {
+  if (indeks != null && Number.isFinite(indeks)) return WARNA[((indeks % WARNA.length) + WARNA.length) % WARNA.length] ?? WARNA[0]!;
   const s = divisi ?? '';
   let h = 0;
   for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) % 997;

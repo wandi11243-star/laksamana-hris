@@ -72,9 +72,9 @@ function Kelengkapan({ k }: { k: Karyawan }) {
   );
 }
 
-function ChipDivisi({ nama }: { nama: string | null | undefined }) {
+function ChipDivisi({ nama, id }: { nama: string | null | undefined; id?: number | null }) {
   if (!nama) return <span className="text-sm text-steel">Belum dipetakan</span>;
-  return <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(nama))}>{nama}</span>;
+  return <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(nama, id))}>{nama}</span>;
 }
 
 export function DaftarKaryawan() {
@@ -246,7 +246,7 @@ export function DaftarKaryawan() {
               <li key={k.user_id}>
                 <Link to={`/kelola/karyawan/${k.user_id}`} className={cn(cardVariants(), 'baris-tekan flex flex-col gap-3')}>
                   <span className="flex items-center gap-3">
-                    <span aria-hidden className={cn('grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', tintDivisi(k.divisi?.nama ?? null))}>
+                    <span aria-hidden className={cn('grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', tintDivisi(k.divisi?.nama ?? null, k.divisi?.id))}>
                       {inisial(k.nama)}
                     </span>
                     <span className="min-w-0 flex-1">
@@ -256,7 +256,7 @@ export function DaftarKaryawan() {
                     <CaretRight size={18} aria-hidden className="shrink-0 text-steel" />
                   </span>
                   <span className="flex flex-wrap gap-2">
-                    <ChipDivisi nama={k.divisi?.nama} />
+                    <ChipDivisi nama={k.divisi?.nama} id={k.divisi?.id} />
                     {k.status_kerja && (
                       <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
                     )}
@@ -297,13 +297,13 @@ export function DaftarKaryawan() {
                 <TableRow key={k.user_id} onClick={() => buka(k)} className="cursor-pointer hover:bg-surface">
                   <TableCell>
                     <Link to={`/kelola/karyawan/${k.user_id}`} className="flex min-h-11 items-center gap-3 font-semibold text-ink">
-                      <span aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink', tintDivisi(k.divisi?.nama ?? null))}>
+                      <span aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink', tintDivisi(k.divisi?.nama ?? null, k.divisi?.id))}>
                         {inisial(k.nama)}
                       </span>
                       {k.nama}
                     </Link>
                   </TableCell>
-                  <TableCell><ChipDivisi nama={k.divisi?.nama} /></TableCell>
+                  <TableCell><ChipDivisi nama={k.divisi?.nama} id={k.divisi?.id} /></TableCell>
                   <TableCell>{k.jabatan?.nama ?? <span className="text-steel">Belum dipetakan</span>}</TableCell>
                   <TableCell>
                     {k.tanggal_keluar ? (
