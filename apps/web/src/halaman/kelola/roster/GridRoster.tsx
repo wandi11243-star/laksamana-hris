@@ -1,98 +1,268 @@
 import type { RosterBulan } from '@laksamana/api';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { Lock } from '@phosphor-icons/react';
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useDndContext,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { cn } from '@/lib/utils';
+import { inisial, tintDivisi } from '../organisasi/warna';
+import { hitungCakupan } from './cakupan';
+import { warnaShift } from './warna-shift';
 import type { SelRoster, StagedRoster } from '../roster-batch';
 
 interface GridRosterProps {
   data: RosterBulan;
+  today?: string;
   visibleDays: string[];
   editable: boolean;
   multiSelect: boolean;
   selected: Set<string>;
+  activeCell?: string;
   staged: StagedRoster;
   keyOf: (u: string, d: string) => string;
   effective: (u: string, d: string) => SelRoster | undefined;
   label: (u: string, d: string) => string;
   locked: (d: string) => boolean;
+  allowRestrictedTarget?: boolean;
   onCellClick: (u: string, d: string) => void;
   onPointerDown: (event: PointerEvent<HTMLButtonElement>, u: string, d: string) => void;
   onPointerEnter: (u: string, d: string) => void;
   onPointerUp: () => void;
   onCellKeyDown: (event: KeyboardEvent<HTMLButtonElement>, u: string, d: string) => void;
+  onDragDrop: (sumber: { u: string; d: string }, tujuan: { u: string; d: string }) => void;
+  onPaletteDrop: (kode: string, tujuan: { u: string; d: string }) => void;
 }
 
 const HARI_NAMA = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export function GridRoster(props: GridRosterProps) {
   const shifts = new Map(props.data.shift.map((shift) => [shift.kode, shift]));
+  const kruIds = props.data.kru.map((crew) => crew.user_id);
+  const cakupan = hitungCakupan(props.data.hari, kruIds, props.data.shift, props.effective);
+  const kelompokMinggu = props.data.hari.reduce<string[][]>((kelompok, hari, indeks) => {
+    const minggu = Math.floor(indeks / 7);
+    if (!kelompok[minggu]) kelompok[minggu] = [];
+    kelompok[minggu]?.push(hari);
+    return kelompok;
+  }, []);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor),
+  );
+  const selesaiDrag = (event: DragEndEvent) => {
+    const source = event.active.data.current as { u: string; d: string } | undefined;
+    const target = event.over?.data.current as { u: string; d: string } | undefined;
+    if (source && target) props.onDragDrop(source, target);
+  };
   return (
-    <>
-      <Table>
-        <TableHeader><TableRow>
-          <TableHead className="sticky left-0 z-10 min-w-32 bg-canvas">Kru</TableHead>
-          {props.data.hari.map((day) => {
-            const date = new Date(`${day}T12:00:00`);
-            const weekend = date.getDay() === 0 || date.getDay() === 6;
-            const hidden = !props.visibleDays.includes(day);
-            return <TableHead key={day} className={cn('px-1 text-center', weekend && 'bg-surface', hidden && 'hidden md:table-cell')}>
-              <span className={cn('block text-xs', weekend && 'text-coral-dark')}>{HARI_NAMA[date.getDay()]}</span>
-              <span className="block text-sm font-semibold text-ink">{day.slice(8).replace(/^0/, '')}</span>
-              {props.locked(day) && <span className="flex items-center justify-center gap-1 text-[10px] text-steel"><Lock size={12} aria-hidden />Terkunci</span>}
-            </TableHead>;
-          })}
-        </TableRow></TableHeader>
-        <TableBody>{props.data.kru.map((crew) => <TableRow key={crew.user_id}>
-          <TableHead scope="row" className="sticky left-0 z-10 min-w-32 bg-canvas align-middle whitespace-normal text-ink">
-            {crew.nama}{crew.jabatan != null && crew.jabatan !== '' && <span className="block font-normal text-steel">{crew.jabatan}</span>}
-          </TableHead>
-          {props.data.hari.map((day) => {
-            const key = props.keyOf(crew.user_id, day);
-            const cell = props.effective(crew.user_id, day);
-            const definition = cell ? shifts.get(cell.t) : undefined;
-            const selected = props.selected.has(key);
-            const changed = props.staged.has(key);
-            const date = new Date(`${day}T12:00:00`);
-            const weekend = date.getDay() === 0 || date.getDay() === 6;
-            const isLocked = props.locked(day);
-            return <TableCell key={day} className={cn('p-0.5 text-center align-middle', weekend && 'bg-surface', !props.visibleDays.includes(day) && 'hidden md:table-cell')}>
-              <button
-                type="button"
-                onClick={() => props.onCellClick(crew.user_id, day)}
-                onPointerDown={(event) => props.onPointerDown(event, crew.user_id, day)}
-                onPointerEnter={() => props.onPointerEnter(crew.user_id, day)}
-                onPointerUp={props.onPointerUp}
-                onKeyDown={(event) => props.onCellKeyDown(event, crew.user_id, day)}
-                data-roster-cell
-                tabIndex={0}
-                disabled={!props.editable || isLocked}
-                aria-label={props.label(crew.user_id, day)}
-                aria-pressed={props.multiSelect ? selected : undefined}
-                style={definition ? { backgroundColor: `${definition.warna}38` } : undefined}
-                className={`grid h-14 w-full min-w-16 place-items-center rounded-xl px-1.5 text-xs leading-tight transition-colors ${
-                  cell ? 'font-semibold text-ink' : 'text-steel'
-                } ${!cell && !weekend ? 'bg-canvas' : ''} ${isLocked ? 'cursor-not-allowed opacity-60' : ''} ${changed ? 'outline outline-2 outline-offset-[-2px] outline-yellow-deep' : ''} ${
-                  selected ? 'outline outline-2 outline-offset-[-2px] outline-primary' : ''
-                } ${props.editable ? '' : 'cursor-default'}`}
+    <DndContext sensors={sensors} onDragEnd={selesaiDrag}>
+    <div className="overflow-auto rounded-xl border border-hairline bg-canvas">
+      <Table className="min-w-[76rem] border-separate border-spacing-0">
+        <TableHeader>
+          <TableRow>
+            <TableHead rowSpan={3} className="sticky left-0 z-20 min-w-48 bg-surface">Kru</TableHead>
+            {kelompokMinggu.map((week, index) => <TableHead
+              key={`minggu-${index}`}
+              colSpan={week.length}
+              className={cn('bg-surface text-left text-xs font-semibold', !week.some((day) => props.visibleDays.includes(day)) && 'hidden md:table-cell')}
+            >
+              Minggu {index + 1}
+            </TableHead>)}
+          </TableRow>
+          <TableRow>
+            {props.data.hari.map((day) => {
+              const date = new Date(`${day}T12:00:00`);
+              const weekend = date.getDay() === 0 || date.getDay() === 6;
+              const isToday = day === props.today;
+              return <TableHead
+                key={day}
+                className={cn('min-w-20 px-1 text-center', weekend && 'bg-yellow-light/50', isToday && 'bg-yellow-light', !props.visibleDays.includes(day) && 'hidden md:table-cell')}
               >
-                {cell ? <span className="flex max-w-full flex-col items-center">
-                  <span className="max-w-full truncate">{definition?.nama ?? cell.t}</span>
-                  <span className="max-w-full truncate text-[10px] font-medium">{cell.t}{definition?.libur ? ' · Libur' : ''}</span>
-                  {cell.n !== '' && <span className="max-w-full truncate text-[10px] font-normal text-steel">{cell.n}</span>}
-                </span> : <span className="flex flex-col text-[10px] leading-tight"><span>Belum diatur</span><span>Tidak terjadwal</span></span>}
-              </button>
-            </TableCell>;
-          })}
-        </TableRow>)}</TableBody>
+                <span className="block text-xs text-steel">{HARI_NAMA[date.getDay()]}</span>
+                <span className="block text-sm font-semibold text-ink">{date.getDate()}</span>
+                <span className="block text-[11px] text-steel">{date.toLocaleDateString('id-ID', { month: 'short' })}</span>
+                {isToday && <span className="sr-only">Hari ini</span>}
+                {props.locked(day) && (
+                  <span className="flex items-center justify-center gap-1 text-[10px] text-steel">
+                    <Lock size={12} aria-hidden />Terkunci
+                  </span>
+                )}
+              </TableHead>;
+            })}
+          </TableRow>
+          <TableRow aria-label="Cakupan per shift">
+            {cakupan.map(({ hari, jumlah }) => <TableHead
+              key={hari}
+              className={cn('min-w-20 px-1 text-center text-[11px] font-medium text-steel', !props.visibleDays.includes(hari) && 'hidden md:table-cell')}
+            >
+              {jumlah.filter((j) => j.jumlah > 0).map((j, index) => <span key={j.kode}>{index > 0 ? ' · ' : ''}{j.kode.slice(0, 1)} {j.jumlah}</span>)}
+            </TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {props.data.kru.map((crew) => <TableRow key={crew.user_id}>
+            <TableHead scope="row" className="sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink">
+              {(() => {
+                const assignments = props.data.hari.flatMap((day) => {
+                  const cell = props.effective(crew.user_id, day);
+                  return cell ? [cell] : [];
+                });
+                const hours = assignments.reduce((total, cell) => {
+                  const shift = shifts.get(cell.t);
+                  if (!shift || shift.libur) return total;
+                  const toMinutes = (value: string) => { const [h = 0, m = 0] = value.split(':').map(Number); return h * 60 + m; };
+                  const blocks = shift.blok.length > 0 ? shift.blok : [{ mulai: shift.mulai || cell.m, selesai: shift.selesai || cell.s }];
+                  return total + blocks.reduce((sum, block) => {
+                    if (!block.mulai || !block.selesai) return sum;
+                    let span = toMinutes(block.selesai) - toMinutes(block.mulai);
+                    if (span < 0) span += 1440;
+                    return sum + span / 60;
+                  }, 0);
+                }, 0);
+                const days = assignments.filter((cell) => !shifts.get(cell.t)?.libur).length;
+                return <span className="block pl-11 text-[10px] font-normal text-steel">{hours} jam · {days} hari</span>;
+              })()}
+              <div className="flex items-center gap-2">
+                <span className={cn('grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold', tintDivisi(props.data.divisi))}>
+                  {inisial(crew.nama)}
+                </span>
+                <span>
+                  {crew.nama}
+                  {crew.jabatan != null && crew.jabatan !== '' && (
+                    <span className="block text-xs font-normal text-steel">{crew.jabatan}</span>
+                  )}
+                </span>
+              </div>
+            </TableHead>
+            {props.data.hari.map((day) => {
+              const key = props.keyOf(crew.user_id, day);
+              const cell = props.effective(crew.user_id, day);
+              const definition = cell ? shifts.get(cell.t) : undefined;
+              const selected = props.selected.has(key) || props.activeCell === key;
+              const changed = props.staged.has(key);
+              const date = new Date(`${day}T12:00:00`);
+              const weekend = date.getDay() === 0 || date.getDay() === 6;
+              const isLocked = props.locked(day);
+              const isToday = day === props.today;
+              const restricted = !!cell && /cuti|izin|ph|request/i.test(`${cell.t} ${cell.n}`);
+              const tint = cell ? warnaShift(cell.t, definition?.libur) : null;
+              const jam = definition?.libur
+                ? ''
+                : definition && definition.mulai
+                  ? `${definition.mulai}–${definition.selesai}`
+                  : [cell?.m, cell?.s].filter(Boolean).join('–');
+              return <TableCell
+                key={day}
+                className={cn('p-1 text-center align-middle', weekend && 'bg-yellow-light/25', isToday && 'bg-yellow-light/50', !props.visibleDays.includes(day) && 'hidden md:table-cell')}
+              >
+                <TargetCell u={crew.user_id} d={day} enabled={props.editable && !isLocked} draggable={cell != null && !restricted} kode={cell?.t ?? ''}>
+                <button
+                  type="button"
+                  onClick={() => props.onCellClick(crew.user_id, day)}
+                  onPointerDown={(event) => props.onPointerDown(event, crew.user_id, day)}
+                  onPointerEnter={() => props.onPointerEnter(crew.user_id, day)}
+                  onPointerUp={props.onPointerUp}
+                  onKeyDown={(event) => props.onCellKeyDown(event, crew.user_id, day)}
+                  onDragOver={(event) => { if (event.dataTransfer.types.includes('text/roster-shift')) event.preventDefault(); }}
+                  onDrop={(event) => {
+                    const kode = event.dataTransfer.getData('text/roster-shift');
+                    if (kode) { event.preventDefault(); props.onPaletteDrop(kode, { u: crew.user_id, d: day }); }
+                  }}
+                  data-roster-cell
+                  data-roster-user={crew.user_id}
+                  data-roster-date={day}
+                  tabIndex={0}
+                  disabled={!props.editable || isLocked || (restricted && !props.allowRestrictedTarget)}
+                  aria-label={props.label(crew.user_id, day)}
+                  aria-pressed={props.multiSelect ? selected : undefined}
+                  className={cn(
+                    'grid h-14 w-full min-w-16 place-content-center rounded-lg border px-1 text-xs leading-tight transition-colors',
+                    tint ? `${tint.latar} ${tint.teks} border-transparent` : 'border-dashed border-hairline-strong bg-canvas text-steel',
+                    isLocked && 'cursor-not-allowed opacity-60',
+                    restricted && 'cursor-not-allowed bg-[repeating-linear-gradient(135deg,#f7f8fa,#f7f8fa_5px,#e8ebef_5px,#e8ebef_9px)] text-steel',
+                    changed && 'outline outline-2 outline-offset-[-2px] outline-yellow-deep',
+                    isToday && 'ring-1 ring-inset ring-yellow-deep/60',
+                    selected && 'outline outline-2 outline-offset-[-2px] outline-primary',
+                    props.editable && !isLocked && !restricted && 'hover:border-yellow-deep',
+                  )}
+                >
+                  {restricted ? (
+                    <>
+                      <Lock size={15} aria-hidden />
+                      <span className="max-w-20 truncate">{cell?.n || cell?.t}</span>
+                    </>
+                  ) : cell ? (
+                    <>
+                      <span className="text-base font-bold leading-none">
+                        {definition?.libur ? 'OFF' : cell.t.slice(0, 2)}
+                      </span>
+                      {jam && (
+                        <>
+                          <span className="mt-1 hidden max-w-20 truncate text-[10px] md:block">{jam}</span>
+                          <span className="mt-1 max-w-20 truncate text-[10px] md:hidden">
+                            {jam.replace(/:00/g, '')}
+                          </span>
+                        </>
+                      )}
+                      {cell.n && <span className="sr-only">{cell.n}</span>}
+                    </>
+                  ) : (
+                    <span className="text-[10px]">kosong</span>
+                  )}
+                </button>
+                </TargetCell>
+              </TableCell>;
+            })}
+          </TableRow>)}
+        </TableBody>
       </Table>
-      {props.data.shift.length > 0 && <ul aria-label="Keterangan warna shift" className="flex flex-wrap gap-2">
-        {props.data.shift.map((shift) => <li key={shift.kode} className="flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink">
-          <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: shift.warna }} />
-          <span className="font-medium">{shift.nama} ({shift.kode})</span>
-          <span className="text-steel">{shift.libur ? 'libur' : `${shift.mulai}-${shift.selesai}`}</span>
-        </li>)}
-      </ul>}
-    </>
+    </div>
+    <GhostShift />
+    </DndContext>
+  );
+}
+
+function TargetCell({ u, d, enabled, draggable, kode, children }: {
+  u: string;
+  d: string;
+  enabled: boolean;
+  draggable: boolean;
+  kode: string;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef: setTargetRef, isOver } = useDroppable({ id: `target|${u}|${d}`, data: { u, d }, disabled: !enabled });
+  const drag = useDraggable({ id: `shift|${u}|${d}`, data: { u, d, kode }, disabled: !enabled || !draggable });
+  const setRef = (node: HTMLDivElement | null) => { setTargetRef(node); drag.setNodeRef(node); };
+  return <div
+    ref={setRef}
+    {...drag.attributes}
+    {...drag.listeners}
+    className={cn(isOver && 'rounded-lg outline outline-2 outline-yellow-deep', drag.isDragging && 'opacity-40')}
+  >
+    {children}
+  </div>;
+}
+
+function GhostShift() {
+  const { active } = useDndContext();
+  const kode = (active?.data.current as { kode?: string } | undefined)?.kode;
+  return (
+    <DragOverlay dropAnimation={null}>
+      {kode ? (
+        <div className="rounded-lg border border-yellow-deep bg-yellow-light px-5 py-3 text-base font-bold text-ink">
+          {kode}
+        </div>
+      ) : null}
+    </DragOverlay>
   );
 }

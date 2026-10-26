@@ -11,8 +11,6 @@ interface AlatIsiProps {
   redo: () => void;
   langkahUndo: number;
   langkahRedo: number;
-  salinMinggu: () => void;
-  salinBulan: () => void;
   salin: () => void;
   pola: () => void;
   simpan: () => void;
@@ -27,12 +25,11 @@ export function AlatIsi(props: AlatIsiProps) {
         <Button variant={props.kuas ? 'default' : 'outline'} onClick={props.kuas ? props.selesaiKuas : props.mulaiKuas}>
           {props.kuas ? 'Selesai kuas' : 'Kuas'}
         </Button>
-        <Button variant="outline" onClick={props.salinMinggu}>Salin minggu</Button>
-        <Button variant="outline" onClick={props.salinBulan}>Salin bulan lalu</Button>
-        <Button variant="outline" onClick={props.pola}>Pola</Button>
-        <Button variant="outline" onClick={props.undo} disabled={props.langkahUndo === 0}>Urungkan ({props.langkahUndo})</Button>
-        <Button variant="outline" onClick={props.redo} disabled={props.langkahRedo === 0}>Ulangi ({props.langkahRedo})</Button>
-        <Button onClick={props.simpan} disabled={props.sibuk || props.perubahan === 0}>
+        <Button variant="outline" onClick={props.salin}>Salin</Button>
+        <Button variant="outline" onClick={props.pola}>Pola 5/2</Button>
+        <Button variant="outline" onClick={props.undo} disabled={props.langkahUndo === 0}>Urungkan</Button>
+        <Button variant="outline" onClick={props.redo} disabled={props.langkahRedo === 0}>Ulangi</Button>
+        <Button className="bg-primary text-on-primary" onClick={props.simpan} disabled={props.sibuk || props.perubahan === 0}>
           {props.sibuk ? 'Menyimpan…' : `Simpan ${props.perubahan} perubahan`}
         </Button>
       </div>
@@ -45,12 +42,12 @@ export function AlatIsi(props: AlatIsiProps) {
           ))}
         </div>
       )}
-      <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-hairline bg-canvas p-2 md:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-hairline bg-canvas p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
         <Button className="min-h-11 px-1 text-xs" variant={props.kuas ? 'default' : 'outline'} onClick={props.kuas ? props.selesaiKuas : props.mulaiKuas}>{props.kuas ? 'Selesai' : 'Kuas'}</Button>
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.salin}>Salin</Button>
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.pola}>Pola</Button>
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.undo} disabled={props.langkahUndo === 0}>Urungkan</Button>
-        <Button className="min-h-11 px-1 text-xs" onClick={props.simpan} disabled={props.sibuk || props.perubahan === 0}>Simpan</Button>
+        <Button className="min-h-11 bg-brand-yellow px-1 text-xs text-ink" onClick={props.simpan} disabled={props.sibuk || props.perubahan === 0}>Simpan</Button>
       </div>
     </>
   );

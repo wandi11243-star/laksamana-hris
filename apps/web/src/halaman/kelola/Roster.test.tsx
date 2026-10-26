@@ -150,10 +150,10 @@ describe('Roster', () => {
     // Request-owned cell keeps its note visible as-is.
     expect(await screen.findByText('Cuti')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
-    fireEvent.change(await screen.findByLabelText('Shift'), { target: { value: 'SPLIT1' } });
+    fireEvent.click(await screen.findByRole('radio', { name: /Split 1/ }));
     // Block shifts take master hours: time fields lock.
     expect(screen.getByLabelText('Jam mulai (opsional)')).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Tampung sel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
     expect(await screen.findByText('1 sel belum disimpan.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Catatan untuk HR (opsional)'), { target: { value: 'Penyesuaian akhir pekan' } });
     fireEvent.click((await screen.findAllByRole('button', { name: 'Simpan 1 perubahan' }))[0]!);
@@ -163,7 +163,68 @@ describe('Roster', () => {
     expect(badan.hapus).toEqual([]);
     expect(badan.catatan).toBe('Penyesuaian akhir pekan');
     expect(await screen.findByText('Tersimpan: 1 isi, 0 hapus.')).toBeTruthy();
-    expect(await screen.findByText('Andi: 8 hari masuk beruntun tanpa libur (batas 6).')).toBeTruthy();
+    expect((await screen.findAllByText('Andi: 8 hari masuk beruntun tanpa libur (batas 6).')).length).toBeGreaterThan(0);
+  });
+
+  it('peringatan dengan nama kru dan tanggal membuka serta memfokuskan sel', async () => {
+    pasangMock({ isi: 1, hapus: 0, peringatan: ['Andi kekurangan staf pada 2 Okt 2026.'] });
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Office/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Simpan 1 perubahan' }))[0]!);
+    const warning = await screen.findByRole('button', { name: 'Andi kekurangan staf pada 2 Okt 2026.' });
+    fireEvent.click(warning);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('aria-label', expect.stringContaining('Andi 2026-10-02')));
+  });
+
+  it('pindah lewat pilihan target menstage satu aksi dan undo memulihkan sumber', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Budi 2026-10-01: Belum diatur, tidak terjadwal' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Office/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Budi 2026-10-01: Office' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pindah' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Budi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    expect(await screen.findByRole('button', { name: 'Budi 2026-10-02: Office' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Budi 2026-10-01: Belum diatur, tidak terjadwal' })).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole('button', { name: /Urungkan/ }))[0]!);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Budi 2026-10-01: Office' })).toBeTruthy());
+  });
+
+  it('menolak target cuti dengan alasan tanpa staging', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Budi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Office/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Budi 2026-10-02: Office' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pindah' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Andi 2026-10-01: Office (Cuti)' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('cuti · tidak bisa diisi');
+    expect(screen.getByRole('button', { name: 'Budi 2026-10-02: Office' })).toBeTruthy();
+  });
+
+  it('meminta konfirmasi sebelum menukar dua shift', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    for (const [nama, tanggal, kode] of [['Budi', '2026-10-01', 'OFFICE'], ['Andi', '2026-10-02', 'SPLIT1']]) {
+      fireEvent.click(await screen.findByRole('button', { name: `${nama} ${tanggal}: Belum diatur, tidak terjadwal` }));
+      fireEvent.click(await screen.findByRole('radio', { name: kode === 'OFFICE' ? /Office/ : /Split 1/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Budi 2026-10-01: Office' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tukar dengan…' }));
+    fireEvent.click(screen.getByRole('button', { name: /Andi 2026-10-02: Split 1/ }));
+    expect(await screen.findByRole('heading', { name: 'Tukar shift' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tukar' }));
+    expect(await screen.findByRole('button', { name: /Budi 2026-10-01: Split 1/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Andi 2026-10-02: Office/ })).toBeTruthy();
   });
 
   it('mengunci tanggal yang sudah lewat untuk Kepala Divisi', async () => {
@@ -181,9 +242,9 @@ describe('Roster', () => {
     tampil(<Roster />);
     await bukaJadwal();
     await waitFor(() => expect(screen.getByText('Andi')).toBeTruthy());
-    expect(screen.getByText('Tgl 1–7')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Minggu depan' }));
-    expect(await screen.findByText('Tgl 8–10')).toBeTruthy();
+    expect(screen.getByText(/1\s+–\s+7 Okt/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Minggu berikutnya' }));
+    expect(await screen.findByText(/8\s+–\s+10 Okt/)).toBeTruthy();
   });
 
   it('kuas mengecat beberapa sel dan satu undo memulihkannya', async () => {
@@ -205,7 +266,7 @@ describe('Roster', () => {
     pasangMock();
     tampil(<Roster />);
     await bukaJadwal();
-    fireEvent.click(await screen.findByRole('button', { name: 'Salin' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Salin' }))[0]!);
     fireEvent.click(await screen.findByRole('button', { name: 'Salin bulan lalu' }));
     expect(await screen.findByText(/Akan mengisi 1 sel/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Terapkan salinan' }));
@@ -217,7 +278,7 @@ describe('Roster', () => {
     pasangMock();
     tampil(<Roster />);
     await bukaJadwal();
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Pola' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Pola 5/2' }))[0]!);
     expect(await screen.findByText(/Pola 5\/2: 20 sel, 2 kru/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Terapkan pola' }));
     expect(await screen.findByText('19 sel belum disimpan.')).toBeTruthy();
@@ -240,7 +301,7 @@ describe('Roster', () => {
     pasangMock();
     tampil(<Roster />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Ringkasan' }));
-    expect(await screen.findByText('40% · 12 sel kosong')).toBeTruthy();
+    expect(await screen.findByText('40% · 8/20 shift')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Buka roster' }));
     expect(await screen.findByText('Andi')).toBeTruthy();
   });
