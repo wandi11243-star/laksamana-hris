@@ -336,6 +336,7 @@ export function Roster() {
   const gagal = grid.isError || divisiSemua.isError || today.isError;
 
   return (
+    <>
     <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k as Tab)}>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
@@ -710,13 +711,25 @@ export function Roster() {
           </Button>
         </div>
       </LembarBawah>
-      <Dialog isOpen={konfirmasiSelesai} onOpenChange={setKonfirmasiSelesai} tombolTutup={false} className="flex flex-col gap-4">
-        <DialogHeader className="pr-0"><DialogTitle>Tandai roster selesai?</DialogTitle>
-          <DialogDescription>Masih ada {(divisiKonfirmasi ?? ringkasanTerpilih)?.sel_kosong ?? 0} sel kosong. Kru tanpa jadwal akan tercatat 'Belum dijadwalkan' di rekap. Tetap tandai selesai?</DialogDescription>
-        </DialogHeader>
-        <div className="flex gap-2"><Button onClick={() => void ubahSelesai(true, divisiKonfirmasi ?? ringkasanTerpilih)} className="flex-1">Tetap tandai selesai</Button><DialogClose onPress={() => setDivisiKonfirmasi(null)}>Batal</DialogClose></div>
-      </Dialog>
     </Tabs>
+    {/* Outside <Tabs>: react-aria renders Tabs children twice to build its
+        collection, which would mount two modals that hide each other. */}
+    <Dialog isOpen={konfirmasiSelesai} onOpenChange={setKonfirmasiSelesai} tombolTutup={false} className="flex flex-col gap-4">
+      <DialogHeader className="pr-0">
+        <DialogTitle>Tandai roster selesai?</DialogTitle>
+        <DialogDescription>
+          Masih ada {(divisiKonfirmasi ?? ringkasanTerpilih)?.sel_kosong ?? 0} sel kosong. Kru tanpa jadwal akan tercatat
+          'Belum dijadwalkan' di rekap. Tetap tandai selesai?
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex gap-2">
+        <Button onClick={() => void ubahSelesai(true, divisiKonfirmasi ?? ringkasanTerpilih)} className="flex-1">
+          Tetap tandai selesai
+        </Button>
+        <DialogClose onPress={() => setDivisiKonfirmasi(null)}>Batal</DialogClose>
+      </div>
+    </Dialog>
+    </>
   );
 }
 
