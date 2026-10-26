@@ -54,6 +54,8 @@ describe('Rekap absensi', () => {
   it('filters rows and summary by Divisi and name', async () => {
     mount();
     const sel = await screen.findByRole('combobox', { name: 'Filter Divisi' });
+    // A value only sticks once its option exists, so wait for the Divisi list.
+    await screen.findByRole('option', { name: 'Bar' });
     fireEvent.change(sel, { target: { value: '2' } });
     await waitFor(() => expect(screen.queryByText('Ayu')).toBeNull());
     expect(screen.getByText('Bima')).toBeTruthy();
