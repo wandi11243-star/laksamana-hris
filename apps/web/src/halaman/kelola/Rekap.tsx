@@ -124,10 +124,10 @@ export function Rekap() {
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-steel">{baris.length} orang · ringkasan sesuai filter aktif</p>
+          <p id="rekap-filter-aktif" className="text-sm text-steel">{baris.length} orang · ringkasan dan ekspor sesuai filter aktif</p>
           <div className="flex flex-wrap gap-2">
             <Button variant={kalender ? 'default' : 'outline'} onClick={() => setKalender((v) => !v)} aria-pressed={kalender}>Tampilan kalender</Button>
-            <Button variant="outline" onClick={ekspor} title="Ekspor hanya baris yang sesuai filter aktif">Ekspor XLSX</Button>
+            <Button variant="outline" onClick={ekspor} aria-describedby="rekap-filter-aktif">Ekspor XLSX</Button>
             {bolehKunci && !rekap.data.terkunci && <Button onClick={() => setDialogKunci(true)}>Kunci periode</Button>}
           </div>
         </div>
