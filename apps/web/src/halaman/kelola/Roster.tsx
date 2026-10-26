@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   pesanError,
   type Divisi,
@@ -13,7 +13,6 @@ import {
 import type { MetaHalaman, RosterSimpanItem, AktivitasRosterResponse } from '@laksamana/api';
 import { Link, useSearchParams } from 'react-router';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/komponen/ui/dialog';
-import { Lock } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { CalendarCheck } from '@phosphor-icons/react';
@@ -40,6 +39,12 @@ import {
   type SelRoster,
   type StagedRoster,
 } from './roster-batch';
+import { reduksiRiwayat, riwayatAwal } from './roster/riwayat-edit';
+import { buatPola } from './roster/pola';
+import { rencanaSalin } from './roster/salin';
+import { AlatIsi } from './roster/AlatIsi';
+import { GridRoster } from './roster/GridRoster';
+import { EditorSelRoster } from './roster/EditorSelRoster';
 
 // Monthly roster grid (ADR-0012 J6-J8): crew rows, date columns, shift
 // cells. Edits stage locally and save once as a batch; warnings never
@@ -48,14 +53,6 @@ import {
 // Divisi (the server enforces it); crew is refused by the API.
 
 type Tab = 'ringkasan' | 'grid' | 'rekap' | 'riwayat';
-
-const HARI_NAMA = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-
-function namaHari(tgl: string): string {
-  const d = new Date(`${tgl}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return '';
-  return HARI_NAMA[d.getDay()] ?? '';
-}
 
 function labelMinggu(minggu: string[]): string {
   if (minggu.length === 0) return '';
@@ -72,7 +69,16 @@ export function Roster() {
   const [divisiKonfirmasi, setDivisiKonfirmasi] = useState<RosterRingkasan['divisi'][number] | null>(null);
   const [divisi, setDivisi] = useState(searchParams.get('divisi') ?? '');
   const [minggu, setMinggu] = useState(0);
-  const [tahap, setTahap] = useState<StagedRoster>(new Map());
+  const [riwayat, kirimRiwayat] = useReducer(reduksiRiwayat, riwayatAwal);
+  const tahap = riwayat.kini;
+  const sapuanAktif = useRef(false);
+  const setTahap = useCallback((next: StagedRoster | ((prev: StagedRoster) => StagedRoster)) => {
+    sapuanAktif.current = false;
+    const hasil = typeof next === 'function' ? next(riwayat.kini) : next;
+    const perubahan = [...hasil].filter(([key, value]) => !riwayat.kini.has(key) || riwayat.kini.get(key) !== value);
+    const buang = [...riwayat.kini.keys()].filter((key) => !hasil.has(key));
+    if (perubahan.length > 0 || buang.length > 0) kirimRiwayat({ tipe: 'apply', sel: perubahan, buang });
+  }, [riwayat.kini]);
   const [pilihBanyak, setPilihBanyak] = useState(false);
   const [terpilih, setTerpilih] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<{ u: string; d: string } | 'massal' | null>(null);
@@ -86,6 +92,29 @@ export function Roster() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [kuas, setKuas] = useState('');
+  const [sedangCat, setSedangCat] = useState(false);
+  const sapuanKuas = useRef<Map<string, SelRoster>>(new Map());
+  const selCutiKuas = useRef<Set<string>>(new Set());
+  const tahanKlikKuas = useRef(false);
+  const [lewatiCuti, setLewatiCuti] = useState(0);
+  const [alatDialog, setAlatDialog] = useState<'pilihSalin' | 'salin' | 'pola' | null>(null);
+  const [sumberSalin, setSumberSalin] = useState<RosterBulan | null>(null);
+  const [hariSalin, setHariSalin] = useState<string[]>([]);
+  const [bulanSumberSalin, setBulanSumberSalin] = useState('');
+  const [samakanHari, setSamakanHari] = useState(true);
+  const [salinMingguMode, setSalinMingguMode] = useState(false);
+  const [mingguSumber, setMingguSumber] = useState(0);
+  const [mingguTujuan, setMingguTujuan] = useState<number[]>([]);
+  const [salinRencana, setSalinRencana] = useState<ReturnType<typeof rencanaSalin> | null>(null);
+  const [timpaTerisi, setTimpaTerisi] = useState(false);
+  const [polaKerja, setPolaKerja] = useState(5);
+  const [polaLibur, setPolaLibur] = useState(2);
+  const [polaShiftKerja, setPolaShiftKerja] = useState('');
+  const [polaShiftLibur, setPolaShiftLibur] = useState('');
+  const [polaMulai, setPolaMulai] = useState('');
+  const [polaPosisi, setPolaPosisi] = useState(0);
+  const [pilihPolaKru, setPilihPolaKru] = useState<string[]>([]);
 
   useEffect(() => {
     if (searchParams.has('tampilan') || today.data == null) return;
@@ -145,6 +174,8 @@ export function Roster() {
     }
     return n;
   }, [tahap, baseline]);
+  const batchTahap = useMemo(() => susunBatch(baseline, tahap), [baseline, tahap]);
+  const kruBerubah = useMemo(() => new Set([...batchTahap.isi, ...batchTahap.hapus].map((sel) => sel.u)).size, [batchTahap]);
 
   // Leaving with unsaved cells warns first (web beforeunload).
   useEffect(() => {
@@ -154,13 +185,54 @@ export function Roster() {
     };
     window.addEventListener('beforeunload', jaga);
     return () => window.removeEventListener('beforeunload', jaga);
-  }, [kotor]);
+  }, [kotor, riwayat.lalu.length, riwayat.depan.length]);
+
+  useEffect(() => {
+    if (kuas === '') return;
+    const keluar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setKuas('');
+      sapuanAktif.current = false;
+      sapuanKuas.current.clear();
+    };
+    window.addEventListener('keydown', keluar);
+    return () => window.removeEventListener('keydown', keluar);
+  }, [kuas]);
+
+  useEffect(() => {
+    const berhenti = () => {
+      setSedangCat(false);
+      if (sapuanKuas.current.size > 0) {
+        kirimRiwayat({ tipe: 'apply', sel: [...sapuanKuas.current], lanjutan: sapuanAktif.current });
+        sapuanAktif.current = true;
+        sapuanKuas.current.clear();
+        tahanKlikKuas.current = true;
+      }
+    };
+    window.addEventListener('pointerup', berhenti);
+    return () => window.removeEventListener('pointerup', berhenti);
+  }, [setTahap]);
+
+  useEffect(() => {
+    if (kotor === 0 && riwayat.lalu.length === 0 && riwayat.depan.length === 0) return;
+    const jalan = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+      const target = e.target as HTMLElement | null;
+      if (target?.matches('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      sapuanAktif.current = false;
+      kirimRiwayat({ tipe: e.shiftKey ? 'redo' : 'undo' });
+    };
+    window.addEventListener('keydown', jalan);
+    return () => window.removeEventListener('keydown', jalan);
+  }, [kotor, riwayat.lalu.length, riwayat.depan.length]);
 
   const gantiBulanDivisi = (b: string, dv: string) => {
     setBulan(b);
     setDivisi(dv);
     setMinggu(0);
-    setTahap(new Map());
+    kirimRiwayat({ tipe: 'reset' });
+    sapuanAktif.current = false;
     setCatatanHR('');
     setTerpilih(new Set());
     setPeringatan([]);
@@ -291,7 +363,8 @@ export function Roster() {
         ...batch,
         ...(catatan ? { catatan } : {}),
       });
-      setTahap(new Map());
+      kirimRiwayat({ tipe: 'reset' });
+      sapuanAktif.current = false;
       setTerpilih(new Set());
       setPeringatan(hasil.peringatan ?? []);
       setOk(`Tersimpan: ${hasil.isi} isi, ${hasil.hapus} hapus.`);
@@ -309,12 +382,127 @@ export function Roster() {
     }
   };
 
+  const pasangSalin = (asal: RosterBulan, sasaran: string[], sourceMonth: string, hariKerja: boolean, overwrite = false) => {
+    setSumberSalin(asal);
+    setHariSalin(sasaran);
+    setBulanSumberSalin(sourceMonth);
+    setSamakanHari(hariKerja);
+    setSalinMingguMode(false);
+    const baselineTarget = new Map((data?.sel ?? []).map((s) => [`${s.u}|${s.d}`, { t: s.t, m: s.m, s: s.s, n: s.n }]));
+    const sumber = asal.sel.map((s) => ({ u: s.u, d: s.d, nilai: { t: s.t, m: s.m, s: s.s, n: s.n } }));
+    const target = kru.flatMap((k) => sasaran.map((d) => {
+      const key = kunciSel(k.user_id, d);
+      const nilai = tahap.has(key) ? tahap.get(key) ?? undefined : baselineTarget.get(key);
+      return { u: k.user_id, d, nilai };
+    }));
+    setSalinRencana(rencanaSalin(sumber, target, sourceMonth, { timpa: overwrite, hariKerja }));
+    setAlatDialog('salin');
+  };
+
+  const salinBulanLalu = async () => {
+    const [tahun, bulanNomor] = bulanAktif.split('-').map(Number);
+    const tanggalLalu = new Date(Date.UTC(tahun!, bulanNomor! - 2, 1));
+    const bulanLalu = `${tanggalLalu.getUTCFullYear()}-${String(tanggalLalu.getUTCMonth() + 1).padStart(2, '0')}`;
+    try {
+      const asal = await klien.get<RosterBulan>(`/hris/roster?bulan=${bulanLalu}&divisi=${encodeURIComponent(divisi)}`);
+      setTimpaTerisi(false);
+      pasangSalin(asal, hari.filter((d) => !tanggalTerkunci(d)), bulanLalu, true, false);
+    } catch (e) {
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal memuat roster bulan lalu.');
+    }
+  };
+
+  const hitungSalinMinggu = (sourceIndex: number, targetIndices: number[], overwrite: boolean) => {
+    if (!data) return;
+    const sumber = new Map(data.sel.map((s) => [`${s.u}|${s.d}`, { t: s.t, m: s.m, s: s.s, n: s.n }]));
+    const weekSource = mingguSemua[sourceIndex] ?? [];
+    const isi: Array<{ u: string; d: string; nilai: SelRoster }> = [];
+    let timpa = 0; let cuti = 0;
+    for (const targetIndex of targetIndices) for (const k of kru) for (const [i, d] of (mingguSemua[targetIndex] ?? []).entries()) {
+      if (tanggalTerkunci(d)) continue;
+      const sourceDate = weekSource[i];
+      const nilai = sourceDate ? sumber.get(`${k.user_id}|${sourceDate}`) : undefined;
+      if (!nilai) continue;
+      const existing = tahap.has(kunciSel(k.user_id, d)) ? tahap.get(kunciSel(k.user_id, d)) : data.sel.find((s) => s.u === k.user_id && s.d === d);
+      const kode = existing?.t ?? '';
+      if (/cuti|izin|ph|request/i.test(kode) || /cuti|izin|permintaan|permohonan|request/i.test(existing?.n ?? '')) { cuti += 1; continue; }
+      if (existing && !overwrite) continue;
+      if (existing) timpa += 1;
+      isi.push({ u: k.user_id, d, nilai });
+    }
+    setSalinRencana({ isi, timpa, cuti });
+  };
+
+  const salinMinggu = () => {
+    if (!data || mingguAktif.length === 0) return;
+    const targets = mingguSemua.map((_, i) => i).filter((i) => i !== minggu);
+    setMingguSumber(minggu);
+    setMingguTujuan(targets);
+    setSumberSalin(data);
+    setBulanSumberSalin(bulanAktif);
+    setSalinMingguMode(true);
+    hitungSalinMinggu(minggu, targets, false);
+    setTimpaTerisi(false);
+    setAlatDialog('salin');
+  };
+
+  const ubahOpsiSalin = (overwrite: boolean, weekdays: boolean) => {
+    setTimpaTerisi(overwrite);
+    setSamakanHari(weekdays);
+    if (!sumberSalin) return;
+    if (salinMingguMode) {
+      hitungSalinMinggu(mingguSumber, mingguTujuan, overwrite);
+      return;
+    }
+    const sumber = sumberSalin.sel.map((s) => ({ u: s.u, d: s.d, nilai: { t: s.t, m: s.m, s: s.s, n: s.n } }));
+    const baselineTarget = new Map((data?.sel ?? []).map((s) => [`${s.u}|${s.d}`, { t: s.t, m: s.m, s: s.s, n: s.n }]));
+    const target = kru.flatMap((k) => hariSalin.map((d) => {
+      const key = kunciSel(k.user_id, d);
+      const nilai = tahap.has(key) ? tahap.get(key) ?? undefined : baselineTarget.get(key);
+      return { u: k.user_id, d, nilai };
+    }));
+    setSalinRencana(rencanaSalin(sumber, target, bulanSumberSalin, { timpa: overwrite, hariKerja: weekdays }));
+  };
+
+  const bukaPola = () => {
+    setPolaShiftKerja(data?.shift.find((s) => !s.libur)?.kode ?? '');
+    setPolaShiftLibur(data?.shift.find((s) => s.libur)?.kode ?? 'OFF');
+    setPolaMulai(hari[0] ?? '');
+    setPilihPolaKru(kru.map((k) => k.user_id));
+    setAlatDialog('pola');
+  };
+
+  const terapkanRencana = () => {
+    if (salinRencana?.isi.length) setTahap((prev) => new Map([...prev, ...salinRencana.isi.map((s) => [kunciSel(s.u, s.d), s.nilai] as const)]));
+    setAlatDialog(null);
+  };
+
+  const pasangKuas = (u: string, d: string, kode = kuas, sapuan = false) => {
+    if (!kode || !data) return;
+    const existing = selEfektif(u, d);
+    if (existing && (/cuti|izin|ph|request/i.test(existing.t) || /cuti|izin|permintaan|permohonan|request/i.test(existing.n))) {
+      const key = kunciSel(u, d);
+      if (!selCutiKuas.current.has(key)) {
+        selCutiKuas.current.add(key);
+        setLewatiCuti(selCutiKuas.current.size);
+      }
+      return;
+    }
+    if (existing?.t === kode) return;
+    const nilai = { t: kode, m: '', s: '', n: '' };
+    if (sapuan) sapuanKuas.current.set(kunciSel(u, d), nilai);
+    else {
+      kirimRiwayat({ tipe: 'apply', sel: [[kunciSel(u, d), nilai]], lanjutan: sapuanAktif.current });
+      sapuanAktif.current = true;
+    }
+  };
+
   const hari = data?.hari ?? [];
   const mingguSemua = useMemo(() => bagiMinggu(hari), [hari]);
   const mingguAktif = mingguSemua[Math.min(minggu, Math.max(mingguSemua.length - 1, 0))] ?? [];
   const kru = data?.kru ?? [];
+  const hasilPola = buatPola(pilihPolaKru, hari, polaKerja, polaLibur, polaShiftKerja, polaShiftLibur, polaMulai, polaPosisi);
 
-  const selWarna = (kode: string): string => petaShift.get(kode)?.warna ?? '#7A756B';
   const tanggalTerkunci = (tgl: string) => data != null && data.bolehDivisi !== null && today.data?.tgl != null && tgl < today.data.tgl;
 
   // Cell identity never rides on color alone: the tint + underline carry
@@ -481,7 +669,7 @@ export function Roster() {
           </Card>
         ) : (
           <div className={cn('grid gap-4', hr && 'xl:grid-cols-[minmax(0,1fr)_21rem]')}>
-          <div className="flex min-w-0 flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-4 pb-20 md:pb-0">
             {bolehTulis && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -499,6 +687,28 @@ export function Roster() {
                 )}
               </div>
             )}
+            {bolehTulis && (
+              <AlatIsi
+                shift={data.shift}
+                kuas={kuas}
+                setKuas={setKuas}
+                mulaiKuas={() => { setKuas(data.shift[0]?.kode ?? ''); sapuanAktif.current = false; sapuanKuas.current.clear(); setLewatiCuti(0); selCutiKuas.current.clear(); }}
+                selesaiKuas={() => { setKuas(''); sapuanAktif.current = false; sapuanKuas.current.clear(); }}
+                undo={() => { sapuanAktif.current = false; kirimRiwayat({ tipe: 'undo' }); }}
+                redo={() => { sapuanAktif.current = false; kirimRiwayat({ tipe: 'redo' }); }}
+                langkahUndo={riwayat.lalu.length}
+                langkahRedo={riwayat.depan.length}
+                salinMinggu={salinMinggu}
+                salinBulan={salinBulanLalu}
+                salin={() => setAlatDialog('pilihSalin')}
+                pola={bukaPola}
+                simpan={() => void simpan()}
+                perubahan={kotor}
+                sibuk={sibuk}
+              />
+            )}
+            {lewatiCuti > 0 && <p role="status" className="text-sm text-steel">{lewatiCuti} sel cuti dilewati</p>}
+            {kotor > 0 && <p className="text-sm text-steel">Simpan {kotor} perubahan untuk {kruBerubah} kru</p>}
             {bolehTulis && kotor > 0 && <Label>Catatan untuk HR (opsional)<Input value={catatanHR} maxLength={255} onChange={(e) => setCatatanHR(e.target.value)} placeholder="Tambahkan konteks perubahan" /></Label>}
             {/* Week pager: phones only; desktop shows the whole month. */}
             {mingguSemua.length > 1 && (
@@ -516,100 +726,37 @@ export function Roster() {
                 </Button>
               </div>
             )}
-            {/* Calendar grid: full-colour shift cells (the API carries each
-                shift's warna), weekend columns tinted, empty cells quiet.
-                Full-bleed colour needs dark text, so the kode renders in ink
-                over the tint at 22% alpha; the kode text keeps the
-                colour-never-alone rule. */}
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="sticky left-0 z-10 min-w-32 bg-canvas">Kru</TableHead>
-                  {hari.map((h) => {
-                    const d = new Date(`${h}T12:00:00`);
-                    const akhirPekan = d.getDay() === 0 || d.getDay() === 6;
-                    const terkunci = tanggalTerkunci(h);
-                    return (
-                      <TableHead
-                        key={h}
-                        className={cn(
-                          'px-1 text-center',
-                          akhirPekan && 'bg-surface',
-                          !mingguAktif.includes(h) && 'hidden md:table-cell',
-                        )}
-                      >
-                        <span className={cn('block text-xs', akhirPekan && 'text-coral-dark')}>{namaHari(h)}</span>
-                        <span className="block text-sm font-semibold text-ink">{h.slice(8).replace(/^0/, '')}</span>
-                        {terkunci && <span className="flex items-center justify-center gap-1 text-[10px] text-steel"><Lock size={12} aria-hidden />Terkunci</span>}
-                      </TableHead>
-                    );
-                  })}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {kru.map((k) => (
-                  <TableRow key={k.user_id}>
-                    <TableHead scope="row" className="sticky left-0 z-10 min-w-32 bg-canvas align-middle whitespace-normal text-ink">
-                      {k.nama}
-                      {k.jabatan != null && k.jabatan !== '' && <span className="block font-normal text-steel">{k.jabatan}</span>}
-                    </TableHead>
-                    {hari.map((h) => {
-                      const kunci = kunciSel(k.user_id, h);
-                      const s = selEfektif(k.user_id, h);
-                      const ditahap = tahap.has(kunci);
-                      const dipilih = terpilih.has(kunci);
-                      const warna = s ? selWarna(s.t) : null;
-                      const d = new Date(`${h}T12:00:00`);
-                      const akhirPekan = d.getDay() === 0 || d.getDay() === 6;
-                      const terkunci = tanggalTerkunci(h);
-                      return (
-                        <TableCell
-                          key={h}
-                          className={cn('p-0.5 text-center align-middle', akhirPekan && 'bg-surface', !mingguAktif.includes(h) && 'hidden md:table-cell')}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => bolehTulis && ketukSel(k.user_id, h)}
-                            disabled={!bolehTulis || terkunci}
-                            aria-label={labelSel(k.user_id, h)}
-                            aria-pressed={pilihBanyak ? dipilih : undefined}
-                            style={warna ? { backgroundColor: `${warna}38` } : undefined}
-                            className={`grid h-14 w-full min-w-16 place-items-center rounded-xl px-1.5 text-xs leading-tight transition-colors ${
-                              s ? 'font-semibold text-ink' : 'text-steel'
-                            } ${!s && !akhirPekan ? 'bg-canvas' : ''} ${terkunci ? 'cursor-not-allowed opacity-60' : ''} ${ditahap ? 'outline outline-2 outline-offset-[-2px] outline-yellow-deep' : ''} ${
-                              dipilih ? 'outline outline-2 outline-offset-[-2px] outline-primary' : ''
-                            } ${bolehTulis ? '' : 'cursor-default'}`}
-                          >
-                            {s ? (
-                              <span className="flex max-w-full flex-col items-center">
-                                <span className="max-w-full truncate">{petaShift.get(s.t)?.nama ?? s.t}</span>
-                                <span className="max-w-full truncate text-[10px] font-medium">{s.t}{petaShift.get(s.t)?.libur ? ' · Libur' : ''}</span>
-                                {s.n !== '' && <span className="max-w-full truncate text-[10px] font-normal text-steel">{s.n}</span>}
-                              </span>
-                            ) : (
-                              <span className="flex flex-col text-[10px] leading-tight"><span>Belum diatur</span><span>Tidak terjadwal</span></span>
-                            )}
-                          </button>
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {/* Shift colour legend: the kode text repeats in each cell, the
-                legend maps the hue to the full name once per screen. */}
-            {(data?.shift ?? []).length > 0 && (
-              <ul aria-label="Keterangan warna shift" className="flex flex-wrap gap-2">
-                {(data?.shift ?? []).map((s) => (
-                  <li key={s.kode} className="flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink">
-                    <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: s.warna }} />
-                    <span className="font-medium">{s.nama} ({s.kode})</span>
-                    <span className="text-steel">{s.libur ? 'libur' : `${s.mulai}-${s.selesai}`}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <GridRoster
+              data={data}
+              visibleDays={mingguAktif}
+              editable={bolehTulis}
+              multiSelect={pilihBanyak}
+              selected={terpilih}
+              staged={tahap}
+              keyOf={kunciSel}
+              effective={selEfektif}
+              label={labelSel}
+              locked={tanggalTerkunci}
+              onCellClick={(u, d) => {
+                if (kuas && tahanKlikKuas.current) tahanKlikKuas.current = false;
+                else if (kuas) pasangKuas(u, d);
+                else ketukSel(u, d);
+              }}
+              onPointerDown={(event, u, d) => { if (kuas && event.pointerType !== 'touch') { setSedangCat(true); pasangKuas(u, d, kuas, true); } }}
+              onPointerEnter={(u, d) => { if (kuas && sedangCat) pasangKuas(u, d, kuas, true); }}
+              onPointerUp={() => setSedangCat(false)}
+              onCellKeyDown={(event, u, d) => {
+                const keys = [...document.querySelectorAll<HTMLButtonElement>('[data-roster-cell]')];
+                const index = keys.indexOf(event.currentTarget);
+                const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' ? hari.length : event.key === 'ArrowUp' ? -hari.length : 0;
+                if (delta !== 0 && keys[index + delta]) { event.preventDefault(); keys[index + delta]?.focus(); }
+                if (event.key === 'Escape') { setKuas(''); sapuanAktif.current = false; }
+                if (kuas && event.key.length === 1) {
+                  const shift = data.shift.find((item) => item.kode.toLowerCase().startsWith(event.key.toLowerCase()));
+                  if (shift) { setKuas(shift.kode); pasangKuas(u, d, shift.kode); }
+                }
+              }}
+            />
             {bolehTulis && kotor > 0 && (
               <Button onClick={() => void simpan()} disabled={sibuk} className="w-full md:w-auto">
                 {sibuk ? 'Menyimpan…' : `Simpan ${kotor} perubahan`}
@@ -668,49 +815,24 @@ export function Roster() {
         )}
       </TabsContent>
 
-      <LembarBawah pusat ukuran="ringkas" terbuka={editor !== null} tutup={cegahEditor.mintaTutup} judul={editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Isi sel'}>
-        <div className="flex flex-col gap-3">
-          <Label>
-            Shift
-            <NativeSelect value={shiftKode} onChange={(e) => setShiftKode(e.target.value)}>
-              <option value="">Pilih shift</option>
-              {(data?.shift ?? []).map((s) => (
-                <option key={s.kode} value={s.kode}>
-                  {`${s.kode} (${s.libur ? 'libur' : `${s.mulai}-${s.selesai}`})`}
-                </option>
-              ))}
-            </NativeSelect>
-          </Label>
-          <div className="grid grid-cols-2 gap-2">
-            <Label>
-              Jam mulai (opsional)
-              <Input type="time" value={jamMulai} onChange={(e) => setJamMulai(e.target.value)} disabled={berblok} />
-            </Label>
-            <Label>
-              Jam selesai (opsional)
-              <Input type="time" value={jamSelesai} onChange={(e) => setJamSelesai(e.target.value)} disabled={berblok} />
-            </Label>
-          </div>
-          {berblok && <p className="text-xs text-steel">Shift berblok memakai jam master; isian jam diabaikan.</p>}
-          <Label>
-            Catatan (opsional)
-            <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} maxLength={120} placeholder="Misal lembur 2 jam" />
-          </Label>
-          {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-          {cegahEditor.tanya && <KonfirmasiBuang lanjut={cegahEditor.lanjut} buang={cegahEditor.buang} />}
-          <div className="flex gap-2">
-            <Button onClick={terapkanEditor} className="flex-1">
-              {editor === 'massal' ? `Isi ${terpilih.size} sel` : 'Tampung sel'}
-            </Button>
-            <Button variant="outline" onClick={kosongkanEditor}>
-              Kosongkan
-            </Button>
-          </div>
-          <Button variant="ghost" onClick={cegahEditor.mintaTutup} className="w-full">
-            Tutup editor
-          </Button>
-        </div>
-      </LembarBawah>
+      <EditorSelRoster
+        terbuka={editor !== null}
+        banyak={editor === 'massal' ? terpilih.size : 0}
+        shift={data?.shift ?? []}
+        shiftKode={shiftKode}
+        setShiftKode={setShiftKode}
+        jamMulai={jamMulai}
+        setJamMulai={setJamMulai}
+        jamSelesai={jamSelesai}
+        setJamSelesai={setJamSelesai}
+        catatan={catatan}
+        setCatatan={setCatatan}
+        berblok={berblok}
+        salah={salah}
+        cegah={cegahEditor}
+        terapkan={terapkanEditor}
+        kosongkan={kosongkanEditor}
+      />
     </Tabs>
     {/* Outside <Tabs>: react-aria renders Tabs children twice to build its
         collection, which would mount two modals that hide each other. */}
@@ -728,6 +850,81 @@ export function Roster() {
         </Button>
         <DialogClose onPress={() => setDivisiKonfirmasi(null)}>Batal</DialogClose>
       </div>
+    </Dialog>
+    <Dialog isOpen={alatDialog === 'salin'} onOpenChange={(open) => { if (!open) setAlatDialog(null); }} tombolTutup={false} className="flex max-h-[85dvh] flex-col gap-4 overflow-y-auto">
+      <DialogHeader className="pr-0">
+        <DialogTitle>Pratinjau salin roster</DialogTitle>
+        <DialogDescription>
+          Akan mengisi {salinRencana?.isi.length ?? 0} sel, menimpa {salinRencana?.timpa ?? 0} sel yang sudah terisi, melewati {salinRencana?.cuti ?? 0} sel cuti.
+        </DialogDescription>
+      </DialogHeader>
+      <Label className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" checked={!timpaTerisi} onChange={(e) => ubahOpsiSalin(!e.target.checked, samakanHari)} />
+        Jangan timpa sel yang sudah terisi
+      </Label>
+      {salinMingguMode && <>
+        <Label>Minggu sumber<NativeSelect value={mingguSumber} onChange={(e) => {
+          const source = Number(e.target.value);
+          setMingguSumber(source);
+          const targets = mingguTujuan.filter((index) => index !== source);
+          setMingguTujuan(targets);
+          hitungSalinMinggu(source, targets, timpaTerisi);
+        }}>{mingguSemua.map((week, index) => <option key={index} value={index}>Minggu {index + 1}, tgl {labelMinggu(week)}</option>)}</NativeSelect></Label>
+        <fieldset className="flex flex-col gap-1"><legend className="mb-1 text-sm font-medium text-ink">Minggu tujuan</legend>
+          {mingguSemua.map((week, index) => index === mingguSumber ? null : <Label key={index} className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={mingguTujuan.includes(index)} onChange={(e) => {
+              const targets = e.target.checked ? [...mingguTujuan, index].sort((a, b) => a - b) : mingguTujuan.filter((target) => target !== index);
+              setMingguTujuan(targets);
+              hitungSalinMinggu(mingguSumber, targets, timpaTerisi);
+            }} />Minggu {index + 1}, tgl {labelMinggu(week)}
+          </Label>)}
+        </fieldset>
+      </>}
+      {!salinMingguMode && <Label className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" checked={samakanHari} onChange={(e) => ubahOpsiSalin(timpaTerisi, e.target.checked)} />
+        Samakan hari (Senin ke Senin)
+      </Label>}
+      <div className="flex gap-2">
+        <Button onClick={terapkanRencana} disabled={!salinRencana || salinRencana.isi.length === 0} className="flex-1">Terapkan salinan</Button>
+        <Button variant="outline" onClick={() => setAlatDialog(null)}>Batal</Button>
+      </div>
+    </Dialog>
+    <Dialog isOpen={alatDialog === 'pilihSalin'} onOpenChange={(open) => { if (!open) setAlatDialog(null); }} tombolTutup={false} className="flex flex-col gap-4">
+      <DialogHeader className="pr-0"><DialogTitle>Salin jadwal</DialogTitle>
+        <DialogDescription>Pilih sumber jadwal yang akan disalin.</DialogDescription>
+      </DialogHeader>
+      <Button onClick={() => salinMinggu()}>Salin minggu</Button>
+      <Button variant="outline" onClick={() => void salinBulanLalu()}>Salin bulan lalu</Button>
+    </Dialog>
+    <Dialog isOpen={alatDialog === 'pola'} onOpenChange={(open) => { if (!open) setAlatDialog(null); }} tombolTutup={false} className="flex max-h-[85dvh] flex-col gap-4 overflow-y-auto">
+      <DialogHeader className="pr-0"><DialogTitle>Pola kru</DialogTitle>
+        <DialogDescription>Pratinjau jadwal sebelum perubahan masuk ke roster.</DialogDescription>
+      </DialogHeader>
+      <div className="grid grid-cols-2 gap-2">
+        <Label>Hari kerja<Input type="number" min={1} max={31} value={polaKerja} onChange={(e) => setPolaKerja(Number(e.target.value))} /></Label>
+        <Label>Hari libur<Input type="number" min={1} max={31} value={polaLibur} onChange={(e) => setPolaLibur(Number(e.target.value))} /></Label>
+        <Label>Shift kerja<NativeSelect value={polaShiftKerja} onChange={(e) => setPolaShiftKerja(e.target.value)}>{data?.shift.filter((s) => !s.libur).map((s) => <option key={s.kode} value={s.kode}>{s.kode}</option>)}</NativeSelect></Label>
+        <Label>Shift libur<NativeSelect value={polaShiftLibur} onChange={(e) => setPolaShiftLibur(e.target.value)}>{data?.shift.filter((s) => s.libur).map((s) => <option key={s.kode} value={s.kode}>{s.kode}</option>)}</NativeSelect></Label>
+        <Label>Mulai tanggal<NativeSelect value={polaMulai} onChange={(e) => setPolaMulai(e.target.value)}>{hari.map((d) => <option key={d} value={d}>{d}</option>)}</NativeSelect></Label>
+        <Label>Posisi awal siklus<Input type="number" min={0} value={polaPosisi} onChange={(e) => setPolaPosisi(Number(e.target.value))} /></Label>
+      </div>
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 text-sm font-medium text-ink">Kru yang diisi</legend>
+        {kru.map((k) => <Label key={k.user_id} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={pilihPolaKru.includes(k.user_id)} onChange={(e) => setPilihPolaKru((ids) => e.target.checked ? [...ids, k.user_id] : ids.filter((id) => id !== k.user_id))} />{k.nama}</Label>)}
+      </fieldset>
+      <p role="status" className="text-sm text-steel">Pola {polaKerja}/{polaLibur}: {hasilPola.length} sel, {new Set(hasilPola.map((s) => s.u)).size} kru.</p>
+      <p className="text-sm text-steel">Urutan: {polaShiftKerja} × {polaKerja}, {polaShiftLibur} × {polaLibur}</p>
+      {hasilPola.length > 0 && <ol aria-label="Contoh jadwal pola" className="flex flex-wrap gap-2 text-xs text-ink">
+        {hasilPola.slice(0, polaKerja + polaLibur).map((item) => <li key={`${item.u}|${item.d}`} className="rounded-md bg-surface px-2 py-1">{item.d.slice(8)} · {item.nilai.t}</li>)}
+      </ol>}
+      <div className="flex gap-2"><Button onClick={() => {
+        const eligible = hasilPola.filter((item) => {
+          const current = selEfektif(item.u, item.d);
+          return !current || (!/cuti|izin|ph|request/i.test(current.t) && !/cuti|izin|permintaan|permohonan|request/i.test(current.n));
+        });
+        setTahap((prev) => new Map([...prev, ...eligible.map((s) => [kunciSel(s.u, s.d), s.nilai] as const)]));
+        setAlatDialog(null);
+      }} disabled={hasilPola.length === 0} className="flex-1">Terapkan pola</Button><Button variant="outline" onClick={() => setAlatDialog(null)}>Batal</Button></div>
     </Dialog>
     </>
   );

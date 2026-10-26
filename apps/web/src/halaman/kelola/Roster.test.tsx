@@ -52,6 +52,10 @@ const shiftSplit = {
   blok: [{ mulai: '11:00', selesai: '15:00' }, { mulai: '18:00', selesai: '23:00' }],
   libur: false, divisi: ['DAPUR'], aktif: true, urutan: 20, terkunci: false,
 };
+const shiftOff = {
+  kode: 'OFF', nama: 'Libur', warna: '#8e91a0', mulai: '', selesai: '', blok: [],
+  libur: true, divisi: ['DAPUR'], aktif: true, urutan: 30, terkunci: false,
+};
 const gridRespon = {
   bulan: '2026-10',
   divisi: 'DAPUR',
@@ -61,14 +65,14 @@ const gridRespon = {
     { user_id: 'u2', nama: 'Budi', jabatan: null },
   ],
   sel: [{ u: 'u1', d: '2026-10-01', t: 'OFFICE', m: '', s: '', n: 'Cuti' }],
-  shift: [shiftOffice, shiftSplit],
+  shift: [shiftOffice, shiftSplit, shiftOff],
   aturan: { maksBeruntun: 6, jedaMin: 10 },
   bolehDivisi: null,
 };
 const rekapRespon = {
   bulan: '2026-10',
   divisi: 'DAPUR',
-  shift: [shiftOffice, shiftSplit],
+  shift: [shiftOffice, shiftSplit, shiftOff],
   kru: [{ user_id: 'u1', nama: 'Andi', jabatan: 'Koki', per_shift: { OFFICE: 3 }, hari_kerja: 3, hari_libur: 0, kosong: 7 }],
 };
 
@@ -97,6 +101,7 @@ function pasangMock(put?: unknown, kepala = false) {
     if (u.includes('/hris/roster') && init?.method === 'PUT') {
       return json(put ?? { isi: 0, hapus: 0, peringatan: [] });
     }
+    if (u.includes('/hris/roster') && u.includes('bulan=2026-09')) return json({ ...gridRespon, bulan: '2026-09', hari: Array.from({ length: 10 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`), sel: [{ u: 'u1', d: '2026-09-04', t: 'SPLIT1', m: '', s: '', n: '' }] });
     if (u.includes('/hris/roster')) return json(kepala ? { ...gridRespon, bolehDivisi: ['DAPUR'] } : gridRespon);
     if (u.includes('/hris/kelola/divisi')) {
       return json([
@@ -179,6 +184,44 @@ describe('Roster', () => {
     expect(screen.getByText('Tgl 1–7')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Minggu depan' }));
     expect(await screen.findByText('Tgl 8–10')).toBeTruthy();
+  });
+
+  it('kuas mengecat beberapa sel dan satu undo memulihkannya', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Kuas' }))[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: /SPLIT1 · Split 1/ }));
+    for (const tanggal of ['2026-10-02', '2026-10-03', '2026-10-04']) {
+      fireEvent.click(screen.getByRole('button', { name: `Andi ${tanggal}: Belum diatur, tidak terjadwal` }));
+    }
+    expect(await screen.findByText('3 sel belum disimpan.')).toBeTruthy();
+    fireEvent.click((await screen.findAllByRole('button', { name: /Urungkan/ }))[0]!);
+    await waitFor(() => expect(screen.queryByText('3 sel belum disimpan.')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' })).toBeTruthy();
+  });
+
+  it('salin bulan lalu menampilkan hitungan dan menerapkan isi', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Salin' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Salin bulan lalu' }));
+    expect(await screen.findByText(/Akan mengisi 1 sel/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Terapkan salinan' }));
+    expect(await screen.findByText('1 sel belum disimpan.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Andi 2026-10-02: Split 1/ })).toBeTruthy();
+  });
+
+  it('pola 5/2 menstage shift kerja dan OFF', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Pola' }))[0]!);
+    expect(await screen.findByText(/Pola 5\/2: 20 sel, 2 kru/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Terapkan pola' }));
+    expect(await screen.findByText('19 sel belum disimpan.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Budi 2026-10-01: Office' })).toBeTruthy();
   });
 
   it('tab rekap menampilkan hitungan per shift', async () => {
