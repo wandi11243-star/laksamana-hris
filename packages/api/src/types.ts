@@ -226,6 +226,51 @@ export interface PunchesResponse {
   ketukan: PunchItem[];
 }
 
+export type StatusRekapAbsensi =
+  | 'HADIR' | 'TELAT' | 'TIDAK_LENGKAP' | 'ALFA' | 'CUTI' | 'PH' | 'IZIN'
+  | 'LIBUR' | 'BELUM_DIJADWALKAN' | 'AKAN_DATANG';
+
+export interface HariRekapAbsensi {
+  status: StatusRekapAbsensi;
+  shift: string | null;
+  masuk: string | null;
+  pulang: string | null;
+  telat_menit: number;
+}
+
+export interface TotalRekapAbsensi {
+  hadir: number;
+  telat: number;
+  tidak_lengkap: number;
+  alfa: number;
+  cuti: number;
+  ph: number;
+  izin: number;
+  libur: number;
+  belum_dijadwalkan: number;
+  akan_datang: number;
+  telat_menit: number;
+}
+
+export interface BarisRekapAbsensi {
+  user_id: string;
+  nama: string;
+  divisi_id: string;
+  divisi: string;
+  jabatan: string | null;
+  hari: Record<string, HariRekapAbsensi>;
+  total: TotalRekapAbsensi;
+}
+
+export interface RekapAbsensi {
+  bulan: string;
+  terkunci: boolean;
+  dikunci_oleh: string | null;
+  dikunci_at: number | null;
+  tanggal: string[];
+  baris: BarisRekapAbsensi[];
+}
+
 export interface QueueItem extends PunchItem {}
 
 export interface DecisionRequest {

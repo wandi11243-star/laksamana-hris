@@ -63,6 +63,7 @@ export function UangMakan() {
   };
 
   const kunci = async () => {
+    if (!window.confirm('Mengunci periode akan membekukan Uang makan dan Rekap absensi bulan ini. Setelah dikunci, perubahan absensi dan persetujuan terkait untuk tanggal di bulan ini akan ditolak. Lanjutkan?')) return;
     setSalah('');
     setOk('');
     try {

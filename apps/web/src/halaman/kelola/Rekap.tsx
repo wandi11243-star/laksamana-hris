@@ -1,167 +1,192 @@
-import { useState } from 'react';
-import { humanCuriga, type HrisSettings, type PunchesResponse } from '@laksamana/api';
+import { useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
+import { pesanError, type Divisi, type RekapAbsensi, type TodayResponse, type BarisRekapAbsensi } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
-import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
+import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '../../komponen/ui/dialog';
+import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
-import { PilihPengguna } from '../../komponen/PilihPengguna';
+import { useQueryAman } from '../../lib/query-aman';
+import { barisHarian, barisRingkasan, DAFTAR_STATUS, jumlahTotal, KODE_STATUS, LABEL_STATUS } from './rekap-absensi';
 
-function keMenit(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return -1;
-  return (h as number) * 60 + (m as number);
+function bulanAwal(): string {
+  const kini = new Date();
+  return `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function bulanBerjalan(): { bulan: string; dari: string; sampai: string } {
-  const k = new Date();
-  const bulan = `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
-  const akhir = new Date(k.getFullYear(), k.getMonth() + 1, 0).getDate();
-  return { bulan, dari: `${bulan}-01`, sampai: `${bulan}-${String(akhir).padStart(2, '0')}` };
+function tanggalLokal(ms: number | null): string {
+  if (ms === null) return '';
+  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(ms));
 }
 
-interface BarisRekap {
-  user_id: string;
-  nama: string;
-  hadir: number;
-  telat: number;
-  pulangAwal: number;
-  menunggu: number;
-  ditolak: number;
-  curiga: Set<string>;
-}
+const statistik = [
+  ['hadir', 'Hadir'], ['telat', 'Telat'], ['tidak_lengkap', 'Tidak lengkap'], ['alfa', 'ALFA'],
+  ['cuti', 'Cuti'], ['ph', 'PH'], ['izin', 'Izin'], ['belum_dijadwalkan', 'Belum dijadwalkan'],
+] as const;
 
-// Attendance recap: client aggregation over the month's punches. Only
-// VALID counts as hadir; lateness prefers the server's telat_menit and
-// falls back to shift start + toleransi on old servers.
 export function Rekap() {
-  const { bulan: bulanAwal, dari: dariAwal, sampai: sampaiAwal } = bulanBerjalan();
-  const [bulan, setBulan] = useState(bulanAwal);
-  const [dari, setDari] = useState(dariAwal);
-  const [sampai, setSampai] = useState(sampaiAwal);
-  const [user, setUser] = useState('');
-  const [jalan, setJalan] = useState(false);
-  const [baris, setBaris] = useState<BarisRekap[] | null>(null);
+  const [bulan, setBulan] = useState(bulanAwal());
+  const [divisi, setDivisi] = useState('');
+  const [cari, setCari] = useState('');
+  const [kalender, setKalender] = useState(false);
+  const [terbuka, setTerbuka] = useState<string | null>(null);
+  const [dialogKunci, setDialogKunci] = useState(false);
   const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [urut, setUrut] = useState<{ kunci: keyof BarisRekapAbsensi['total'] | 'nama'; arah: 1 | -1 }>({ kunci: 'nama', arah: 1 });
+  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const bolehKunci = today.data?.lingkup === 'semua';
+  const divisiQ = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'), { enabled: bolehKunci });
+  const rekap = useQueryAman(['kelola-rekap-absensi', bulan, divisi], () => {
+    const q = new URLSearchParams({ bulan });
+    if (divisi !== '') q.set('divisi_id', divisi);
+    return klien.get<RekapAbsensi>(`/hris/kelola/rekap?${q}`);
+  });
 
-  const tarik = async () => {
-    setJalan(true);
+  const baris = useMemo(() => {
+    const q = cari.trim().toLocaleLowerCase('id');
+    return (rekap.data?.baris ?? []).filter((b) => `${b.nama} ${b.divisi} ${b.jabatan ?? ''}`.toLocaleLowerCase('id').includes(q));
+  }, [rekap.data, cari]);
+  const total = useMemo(() => jumlahTotal(baris), [baris]);
+  const terurut = useMemo(() => [...baris].sort((a, b) => {
+    const aNilai = urut.kunci === 'nama' ? a.nama : a.total[urut.kunci];
+    const bNilai = urut.kunci === 'nama' ? b.nama : b.total[urut.kunci];
+    return (typeof aNilai === 'string' ? aNilai.localeCompare(String(bNilai), 'id') : aNilai - Number(bNilai)) * urut.arah;
+  }), [baris, urut]);
+
+  const ubahUrut = (kunci: typeof urut.kunci) => setUrut((s) => ({ kunci, arah: s.kunci === kunci ? (s.arah === 1 ? -1 : 1) : 1 }));
+
+  const ekspor = () => {
+    if (!rekap.data) return;
+    const buku = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRingkasan(baris)), 'Ringkasan');
+    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisHarian(baris, rekap.data.tanggal)), 'Harian');
+    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))), 'Keterangan');
+    XLSX.writeFile(buku, `rekap-absensi-${bulan}.xlsx`);
+  };
+
+  const kunci = async () => {
+    setSibuk(true);
     setSalah('');
     try {
-      const q = user.trim() === '' ? '' : `&user=${encodeURIComponent(user.trim())}`;
-      const d = await klien.get<PunchesResponse>(`/hris/punches?from=${dari}&to=${sampai}${q}`);
-      const s = await klien.get<HrisSettings>('/hris/settings');
-      const toleransi = typeof s.toleransiTelat === 'number' ? s.toleransiTelat : 5;
-      const peta = new Map<string, BarisRekap>();
-      for (const k of d.ketukan) {
-        let b = peta.get(k.user_id);
-        if (!b) {
-          b = { user_id: k.user_id, nama: k.nama, hadir: 0, telat: 0, pulangAwal: 0, menunggu: 0, ditolak: 0, curiga: new Set() };
-          peta.set(k.user_id, b);
-        }
-        for (const c of k.curiga ?? []) b.curiga.add(c);
-        if (k.status === 'MENUNGGU') {
-          b.menunggu++;
-          continue;
-        }
-        if (k.status === 'DITOLAK') {
-          b.ditolak++;
-          continue;
-        }
-        if (k.arah !== 'MASUK') {
-          if (k.pulang_awal === true) b.pulangAwal++;
-          continue;
-        }
-        b.hadir++;
-        if (k.telat_menit !== undefined && k.telat_menit !== null) {
-          if (k.telat_menit > 0) b.telat++;
-          continue;
-        }
-        const mulai = keMenit(k.shift_mulai);
-        if (mulai >= 0 && keMenit(k.jam) > mulai + toleransi) b.telat++;
-      }
-      setBaris([...peta.values()]);
-    } catch {
-      setSalah('Gagal menarik rekap. Periksa rentang tanggal.');
-      setBaris(null);
+      await klien.post(`/hris/kelola/periode/${bulan}/kunci`, {});
+      setDialogKunci(false);
+      void rekap.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? pesanError((e as { code?: string }).code ?? '', e.message) : 'Gagal mengunci periode.');
     } finally {
-      setJalan(false);
+      setSibuk(false);
     }
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Rekap kehadiran</h1>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Label>
-          Bulan
-          <Input
-            type="month"
-            value={bulan}
-            onChange={(e) => {
-              const b = e.target.value;
-              setBulan(b);
-              if (/^\d{4}-\d{2}$/.test(b)) {
-                const [th, bl] = b.split('-').map(Number);
-                const akhir = new Date(th as number, bl as number, 0).getDate();
-                setDari(`${b}-01`);
-                setSampai(`${b}-${String(akhir).padStart(2, '0')}`);
-              }
-            }}
-          />
-        </Label>
-        <PilihPengguna nilai={user} ubah={setUser} label="Orang" semuaLabel="Semua kru" />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] font-medium tracking-tight text-ink">Rekap absensi</h1>
+          <p className="mt-1 text-sm text-steel">Kehadiran harian seluruh tim untuk satu periode.</p>
+        </div>
+        {rekap.data && <span className={`rounded-full border px-3 py-1.5 text-sm font-medium ${rekap.data.terkunci ? 'border-hairline bg-surface text-ink' : 'border-hairline-strong bg-canvas text-steel'}`}>
+          {rekap.data.terkunci ? `Terkunci oleh ${rekap.data.dikunci_oleh ?? 'HR'} · ${tanggalLokal(rekap.data.dikunci_at)}` : 'Belum dikunci'}
+        </span>}
       </div>
-      <Button onClick={() => void tarik()} disabled={jalan} className="max-w-md">
-        {jalan ? 'Menarik…' : 'Tarik rekap'}
-      </Button>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_16rem_minmax(14rem,1fr)]">
+        <Label>Bulan<Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} /></Label>
+        {bolehKunci && <Label>Divisi
+          <NativeSelect value={divisi} onChange={(e) => setDivisi(e.target.value)} aria-label="Filter Divisi">
+            <option value="">Semua Divisi</option>
+            {(divisiQ.data ?? []).map((d) => <option key={d.id} value={String(d.id)}>{d.nama}</option>)}
+          </NativeSelect>
+        </Label>}
+        <Label>Cari nama<Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Nama, divisi, atau jabatan" /></Label>
+      </div>
+
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      {baris === null ? (
-        <Card asChild>
-          <p role="status" className="text-sm text-steel">
-            Pilih bulan lalu tarik rekap. Hanya absen VALID yang dihitung hadir.
-          </p>
-        </Card>
+      {rekap.isPending || rekap.isError ? (
+        <StatusAsync status={rekap.isPending ? 'memuat' : 'gagal'} kosong={false}
+          salah={rekap.error ? pesanError((rekap.error as { code?: string }).code ?? '', 'Rekap absensi belum dapat dimuat.') : ''}
+          cobaLagi={() => void rekap.refetch()} offline={!navigator.onLine}>{() => null}</StatusAsync>
       ) : baris.length === 0 ? (
-        <Card asChild>
-          <p role="status" className="text-sm text-steel">Tidak ada ketukan pada rentang ini.</p>
-        </Card>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nama</TableHead>
-              <TableHead>Hadir</TableHead>
-              <TableHead>Telat</TableHead>
-              <TableHead>Pulang awal</TableHead>
-              <TableHead>Menunggu</TableHead>
-              <TableHead>Ditolak</TableHead>
-              <TableHead>Tanda curiga</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {baris.map((b) => (
-              <TableRow key={b.user_id}>
-                <TableCell>{b.nama}</TableCell>
-                <TableCell>{b.hadir}</TableCell>
-                <TableCell>{b.telat}</TableCell>
-                <TableCell>{b.pulangAwal}</TableCell>
-                <TableCell>{b.menunggu}</TableCell>
-                <TableCell>{b.ditolak}</TableCell>
-                <TableCell>{humanCuriga([...b.curiga]) || '–'}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {!navigator.onLine && (
-        <Card asChild>
-          <p role="status" className="text-sm text-ink">
-            Tidak ada koneksi internet. Rekap ditarik saat online.
-          </p>
-        </Card>
-      )}
+        <section role="status" className="rounded-2xl border border-hairline bg-surface p-6 text-sm text-steel">
+          {rekap.data.baris.length === 0 ? 'Belum ada data absensi untuk bulan ini.' : 'Tidak ada nama yang cocok dengan pencarian.'}
+        </section>
+      ) : <>
+        <section aria-label="Ringkasan absensi" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {statistik.map(([key, label]) => <article key={key} className={`rounded-xl border p-4 ${key === 'alfa' || key === 'belum_dijadwalkan' ? 'border-coral-dark/30 bg-brand-red' : 'border-hairline bg-canvas'}`}>
+            <p className="text-xs font-medium text-steel">{label}</p>
+            <p className="mt-1 text-2xl font-semibold text-ink">{total[key]}</p>
+            {key === 'telat' && <p className="text-xs text-steel">{total.telat_menit} menit total</p>}
+          </article>)}
+        </section>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-steel">{baris.length} orang · ringkasan sesuai filter aktif</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant={kalender ? 'default' : 'outline'} onClick={() => setKalender((v) => !v)} aria-pressed={kalender}>Tampilan kalender</Button>
+            <Button variant="outline" onClick={ekspor} title="Ekspor hanya baris yang sesuai filter aktif">Ekspor XLSX</Button>
+            {bolehKunci && !rekap.data.terkunci && <Button onClick={() => setDialogKunci(true)}>Kunci periode</Button>}
+          </div>
+        </div>
+
+        {kalender ? <div className="max-w-full overflow-x-auto rounded-xl border border-hairline">
+          <table className="min-w-max border-collapse text-sm">
+            <thead><tr><th className="sticky left-0 z-10 min-w-56 bg-surface p-2 text-left">Nama</th>
+              {rekap.data.tanggal.map((tgl) => <th key={tgl} className="min-w-10 bg-surface px-1 py-2 text-center">{tgl.slice(-2)}</th>)}</tr></thead>
+            <tbody>{terurut.map((b) => <tr key={b.user_id} className="border-t border-hairline-soft">
+              <th scope="row" className="sticky left-0 z-[1] bg-canvas px-3 py-2 text-left"><span className="font-medium">{b.nama}</span><span className="block text-xs font-normal text-steel">{b.divisi} · {b.jabatan ?? 'Tanpa jabatan'}</span></th>
+              {rekap.data.tanggal.map((tgl) => <td key={tgl} className="px-1 py-2 text-center"><SelHari baris={b} tanggal={tgl} /></td>)}
+            </tr>)}</tbody>
+          </table>
+        </div> : <Table>
+          <TableHeader><TableRow>
+            <TableHead><button type="button" onClick={() => ubahUrut('nama')} className="font-semibold">Nama ↕</button></TableHead>
+            {(['hadir', 'telat', 'tidak_lengkap', 'alfa', 'cuti', 'ph', 'izin', 'belum_dijadwalkan'] as const).map((key) => <TableHead key={key}><button type="button" onClick={() => ubahUrut(key)}>{statistik.find((s) => s[0] === key)?.[1]} ↕</button></TableHead>)}
+          </TableRow></TableHeader>
+          <TableBody>{terurut.map((b) => <RowPerson key={b.user_id} baris={b} tanggal={rekap.data.tanggal} terbuka={terbuka === b.user_id} toggle={() => setTerbuka(terbuka === b.user_id ? null : b.user_id)} />)}</TableBody>
+        </Table>}
+
+        <div aria-label="Keterangan kode absensi" className="flex flex-wrap gap-x-4 gap-y-2 rounded-xl border border-hairline bg-surface p-3 text-xs">
+          {DAFTAR_STATUS.map((s) => <span key={s}><strong className="mr-1 text-ink">{KODE_STATUS[s]}</strong>{LABEL_STATUS[s]}</span>)}
+        </div>
+      </>}
+
+      <Dialog isOpen={dialogKunci} onOpenChange={setDialogKunci} isDismissable={!sibuk} isKeyboardDismissDisabled={sibuk} tombolTutup={false} className="flex w-[min(34rem,calc(100vw-3rem))] flex-col gap-4">
+        <DialogHeader className="pr-0"><DialogTitle>Kunci periode {bulan}</DialogTitle>
+          <DialogDescription>Mengunci periode akan membekukan Rekap absensi dan Uang makan bulan ini. Setelah dikunci, koreksi absen, roster, ubah shift, keputusan antrean absen, serta persetujuan cuti, PH, dan izin untuk tanggal di bulan ini akan ditolak.</DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-2"><Button onClick={() => void kunci()} disabled={sibuk} className="flex-1">{sibuk ? 'Mengunci…' : 'Ya, kunci periode'}</Button><DialogClose disabled={sibuk}>Batal</DialogClose></div>
+      </Dialog>
     </div>
   );
+}
+
+function SelHari({ baris, tanggal }: { baris: BarisRekapAbsensi; tanggal: string }) {
+  const h = baris.hari[tanggal];
+  const status = h?.status ?? 'AKAN_DATANG';
+  const rincian = [LABEL_STATUS[status], h?.shift, h?.masuk && h?.pulang ? `${h.masuk}–${h.pulang}` : h?.masuk ?? h?.pulang, h?.telat_menit ? `${h.telat_menit} menit telat` : null].filter(Boolean).join(' · ');
+  // Tint by what HR must act on; the code letter and label carry the meaning.
+  const warna: Record<string, string> = {
+    ALFA: 'bg-brand-red text-ink',
+    BELUM_DIJADWALKAN: 'bg-brand-red text-ink',
+    TELAT: 'bg-brand-orange-light text-ink',
+    TIDAK_LENGKAP: 'bg-yellow-light text-ink',
+    HADIR: 'bg-teal-light text-ink',
+    CUTI: 'bg-surface-pricing text-ink',
+    PH: 'bg-surface-pricing text-ink',
+    IZIN: 'bg-surface-pricing text-ink',
+  };
+  return <span title={rincian} aria-label={`${tanggal}: ${rincian}`} className={`inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-1 text-xs font-semibold ${warna[status] ?? 'bg-surface text-steel'}`}>{KODE_STATUS[status]}</span>;
+}
+
+function RowPerson({ baris, tanggal, terbuka, toggle }: { baris: BarisRekapAbsensi; tanggal: string[]; terbuka: boolean; toggle: () => void }) {
+  return <>
+    <TableRow><TableCell><button type="button" aria-expanded={terbuka} onClick={toggle} className="rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"><span className="font-medium text-ink">{baris.nama}</span><span className="block text-xs text-steel">{baris.divisi} · {baris.jabatan ?? 'Tanpa jabatan'}</span></button></TableCell>
+      <TableCell>{baris.total.hadir}</TableCell><TableCell>{baris.total.telat}<span className="block text-xs text-steel">{baris.total.telat_menit} mnt</span></TableCell>
+      <TableCell>{baris.total.tidak_lengkap}</TableCell><TableCell className="font-semibold">{baris.total.alfa}</TableCell><TableCell>{baris.total.cuti}</TableCell><TableCell>{baris.total.ph}</TableCell><TableCell>{baris.total.izin}</TableCell><TableCell>{baris.total.belum_dijadwalkan}</TableCell></TableRow>
+    {terbuka && <TableRow><TableCell colSpan={9}><div className="max-w-full overflow-x-auto"><div className="grid min-w-[64rem] grid-cols-[repeat(31,minmax(2rem,1fr))] gap-1">{tanggal.map((tgl) => <div key={tgl} className="text-center"><span className="mb-1 block text-[10px] text-steel">{tgl.slice(-2)}</span><SelHari baris={baris} tanggal={tgl} /></div>)}</div></div></TableCell></TableRow>}
+  </>;
 }
