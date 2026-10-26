@@ -35,6 +35,6 @@ describe('KalenderKelola impor', () => {
     expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({ libur: expect.arrayContaining([
       { tanggal: '2027-01-01', nama: 'Tahun Baru 2027 Masehi', jenis: 'NASIONAL' },
     ]) });
-    expect(await screen.findByRole('status')).toHaveTextContent('18 libur baru, 0 diperbarui');
+    expect(await screen.findByText('18 libur baru, 0 diperbarui')).toHaveAttribute('role', 'status');
   });
 });
