@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { pesanError, type KalenderHari } from '@laksamana/api';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/komponen/ui/button';
 import { Card, CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -9,10 +10,13 @@ import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { ImporLibur } from './ImporLibur';
 
-// HR holiday calendar: add/remove days. National import lives server-side.
+// HR holiday calendar: add/remove days, or import a list (ImporLibur).
 export function KalenderKelola() {
+  const queryClient = useQueryClient();
   const [tahun, setTahun] = useState(String(new Date().getFullYear()));
+  const today = useQueryAman(['today'], () => klien.get<{ lingkup: string }>('/hris/me/today'));
   const daftar = useQueryAman(['kelola-kalender', tahun], () =>
     klien.get<KalenderHari[]>(`/hris/calendar?dari=${tahun}-01-01&sampai=${tahun}-12-31`),
   );
@@ -21,6 +25,8 @@ export function KalenderKelola() {
   const [jenis, setJenis] = useState('NASIONAL');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [impor, setImpor] = useState(false);
+  const [hasilImpor, setHasilImpor] = useState('');
 
   const tambah = async () => {
     if (tanggal === '' || nama.trim() === '') {
@@ -53,7 +59,21 @@ export function KalenderKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
+        {today.data?.lingkup === 'semua' && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setHasilImpor('');
+              setImpor(true);
+            }}
+          >
+            Impor libur
+          </Button>
+        )}
+      </div>
+      {hasilImpor && <p role="status" className="text-sm font-medium text-moss-dark">{hasilImpor}</p>}
       <Label className="max-w-48">
         Tahun
         <Input type="number" value={tahun} onChange={(e) => setTahun(e.target.value)} />
@@ -111,6 +131,16 @@ export function KalenderKelola() {
           ))}
         </ul>
       )}
+      <ImporLibur
+        terbuka={impor}
+        tutup={() => setImpor(false)}
+        selesai={(hasil) => {
+          setHasilImpor(`${hasil.dibuat} libur baru, ${hasil.diperbarui} diperbarui`);
+          setImpor(false);
+          void queryClient.invalidateQueries({ queryKey: ['kelola-kalender'] });
+          void queryClient.invalidateQueries({ queryKey: ['kelola-kalender-impor'] });
+        }}
+      />
     </div>
   );
 }

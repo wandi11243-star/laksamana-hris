@@ -1,0 +1,11 @@
+@media (max-width: 767px) {
+  [aria-label='Impor libur'].lembar {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  [aria-label='Impor libur'].lembar .lembar-isi {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
