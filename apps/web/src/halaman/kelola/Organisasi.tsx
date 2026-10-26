@@ -7,6 +7,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { sorotan } from './organisasi/bagan';
+import { saringDivisi } from './pohon';
 import { BaganOrganisasi } from './organisasi/BaganOrganisasi';
 import { DaftarDivisi } from './organisasi/DaftarDivisi';
 import { DetailDivisi } from './organisasi/DetailDivisi';
@@ -41,6 +42,11 @@ export function Organisasi() {
           : null,
     [semua, fokus],
   );
+  const orangBagan = useMemo(() => {
+    if (fokus?.jenis !== 'divisi') return semua;
+    const terlihat = saringDivisi(semua, String(fokus.divisiId));
+    return semua.filter((n) => terlihat.has(n.user_id));
+  }, [semua, fokus]);
   const hasilCari = useMemo(() => {
     const q = cari.trim().toLowerCase();
     if (q === '') return [];
@@ -132,9 +138,10 @@ export function Organisasi() {
         ) : (
           <section aria-label="Bagan struktur" className="min-w-0">
             <BaganOrganisasi
-              semua={semua}
+              semua={orangBagan}
               terpilih={fokus?.jenis === 'orang' ? fokus.userId : null}
               sorot={sorot}
+              fokusDivisi={fokus?.jenis === 'divisi'}
               bolehUbah={bolehUbah}
               pilih={pilihOrang}
               usulAtasan={(userId, atasanId) => setUsulan({ userId, atasanId, pakaiPemilih: false })}

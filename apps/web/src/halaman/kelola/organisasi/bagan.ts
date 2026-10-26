@@ -9,6 +9,14 @@ import { susunPohon, type PohonNode } from '../pohon';
 
 export const LEBAR_KARTU = 232;
 export const TINGGI_KARTU = 96;
+export const MAKS_BARIS_TUMPUK = 6;
+export const ID_AKAR_VIRTUAL = '__laksamana__';
+
+export function cabangAwalTerlipat(semua: NodeStruktur[]): Set<string> {
+  const jumlah = new Map<string, number>();
+  for (const n of semua) if (n.atasan_user_id) jumlah.set(n.atasan_user_id, (jumlah.get(n.atasan_user_id) ?? 0) + 1);
+  return new Set([...jumlah].filter(([id, banyak]) => id !== ID_AKAR_VIRTUAL && banyak > 8).map(([id]) => id));
+}
 
 export interface SimpulBagan {
   id: string;
@@ -27,28 +35,66 @@ export interface GarisBagan {
 
 export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { simpul: SimpulBagan[]; garis: GarisBagan[] } {
   const hutan = susunPohon(semua);
+  const akarVirtual = hutan.length > 1;
+  const virtual: PohonNode | null = akarVirtual ? {
+    user_id: ID_AKAR_VIRTUAL, nama: 'Laksamana', jabatan: 'Organisasi', level_urutan: Number.MAX_SAFE_INTEGER,
+    divisi_id: null, divisi: null, atasan_user_id: null, atasan_otomatis: false, anak: hutan,
+  } : null;
   const g = new Graph();
   g.setGraph({ rankdir: 'TB', nodesep: 32, ranksep: 64, marginx: 24, marginy: 24 });
   g.setDefaultEdgeLabel(() => ({}));
   const orang = new Map<string, PohonNode>();
   const garis: GarisBagan[] = [];
+  const kelompok = new Map<string, PohonNode[]>();
   const kunjungi = (n: PohonNode) => {
     orang.set(n.user_id, n);
     g.setNode(n.user_id, { width: LEBAR_KARTU, height: TINGGI_KARTU });
     if (tutup.has(n.user_id)) return;
-    for (const a of n.anak) {
+    const daun = n.anak.filter((a) => a.anak.length === 0);
+    const lain = n.anak.filter((a) => a.anak.length > 0);
+    if (daun.length > 0) {
+      const id = `__daun:${n.user_id}`;
+      const kolom = Math.ceil(daun.length / MAKS_BARIS_TUMPUK);
+      const baris = Math.min(daun.length, MAKS_BARIS_TUMPUK);
+      g.setNode(id, { width: kolom * LEBAR_KARTU + (kolom - 1) * 16, height: baris * TINGGI_KARTU + (baris - 1) * 12 });
+      g.setEdge(n.user_id, id);
+      kelompok.set(id, daun);
+      for (const a of daun) orang.set(a.user_id, a);
+    }
+    for (const a of lain) {
       kunjungi(a);
       g.setEdge(n.user_id, a.user_id);
       garis.push({ id: `${n.user_id}->${a.user_id}`, dari: n.user_id, ke: a.user_id });
     }
   };
-  for (const akar of hutan) kunjungi(akar);
+  if (virtual) kunjungi(virtual);
+  else for (const akar of hutan) kunjungi(akar);
   layout(g);
   const simpul: SimpulBagan[] = [];
   for (const [id, o] of orang) {
+    if (id === ID_AKAR_VIRTUAL || o.anak.length === 0 && [...kelompok.values()].some((xs) => xs.includes(o))) continue;
     const p = g.node(id);
     // dagre gives centres; React Flow positions are top-left corners.
     simpul.push({ id, x: p.x - LEBAR_KARTU / 2, y: p.y - TINGGI_KARTU / 2, orang: o, jumlahBawahan: o.anak.length });
+  }
+  for (const [groupId, daun] of kelompok) {
+    const p = g.node(groupId);
+    const kolom = Math.ceil(daun.length / MAKS_BARIS_TUMPUK);
+    const lebar = kolom * LEBAR_KARTU + (kolom - 1) * 16;
+    const kiri = p.x - lebar / 2 + 24;
+    const atas = p.y - (Math.min(daun.length, MAKS_BARIS_TUMPUK) * TINGGI_KARTU + (Math.min(daun.length, MAKS_BARIS_TUMPUK) - 1) * 12) / 2;
+    const induk = groupId.slice('__daun:'.length);
+    for (const [i, o] of daun.entries()) {
+      const kolomIndex = Math.floor(i / MAKS_BARIS_TUMPUK);
+      const baris = i % MAKS_BARIS_TUMPUK;
+      simpul.push({ id: o.user_id, x: kiri + kolomIndex * (LEBAR_KARTU + 16), y: atas + baris * (TINGGI_KARTU + 12), orang: o, jumlahBawahan: 0 });
+      garis.push({ id: `${induk}->${o.user_id}`, dari: induk, ke: o.user_id });
+    }
+  }
+  if (virtual) {
+    const p = g.node(ID_AKAR_VIRTUAL);
+    // kunjungi(virtual) already drew the edges to every root.
+    simpul.push({ id: ID_AKAR_VIRTUAL, x: p.x - LEBAR_KARTU / 2, y: p.y - TINGGI_KARTU / 2, orang: virtual, jumlahBawahan: semua.length });
   }
   return { simpul, garis };
 }
@@ -75,6 +121,7 @@ export function turunan(semua: NodeStruktur[], id: string): Set<string> {
  * can. The server checks again on save; this only guides the drag.
  */
 export function alasanTolak(semua: NodeStruktur[], orangId: string, targetId: string): string | null {
+  if (targetId === ID_AKAR_VIRTUAL) return 'Pilih orang sebagai atasan.';
   const nama = (id: string) => semua.find((n) => n.user_id === id)?.nama ?? id;
   if (orangId === targetId) return 'Tidak bisa menjadi atasan diri sendiri.';
   if (!semua.some((n) => n.user_id === targetId)) return 'Atasan ini tidak aktif. Pilih karyawan aktif.';

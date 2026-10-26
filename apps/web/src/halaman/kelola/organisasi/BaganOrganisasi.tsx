@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Handle,
-  MiniMap,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -18,7 +17,7 @@ import type { NodeStruktur } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cn } from '@/lib/utils';
 import type { PohonNode } from '../pohon';
-import { alasanTolak, tataLetak } from './bagan';
+import { alasanTolak, cabangAwalTerlipat, ID_AKAR_VIRTUAL, tataLetak } from './bagan';
 import { inisial, tintDivisi } from './warna';
 
 // The org-chart canvas (mockups 01–03): pan and zoom like a whiteboard,
@@ -46,10 +45,12 @@ type NodeKartu = Node<DataKartu, 'orang'>;
 
 function KartuOrang({ data }: NodeProps<NodeKartu>) {
   const o = data.orang;
+  const virtual = o.user_id === ID_AKAR_VIRTUAL;
   return (
     <div
       className={cn(
         'relative w-[232px] rounded-2xl border bg-canvas transition-opacity',
+        virtual && 'border-hairline-strong bg-surface shadow-sm',
         data.terpilih ? 'border-yellow-deep bg-surface-yellow ring-2 ring-brand-yellow' : 'border-hairline',
         data.disorot && !data.terpilih && 'border-yellow-deep',
         data.target === 'sah' && 'border-moss-dark ring-2 ring-teal-light',
@@ -60,19 +61,19 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
       <Handle type="target" position={Position.Top} isConnectable={false} className="!opacity-0" />
       <button
         type="button"
-        onClick={() => data.pilih(o.user_id)}
+        onClick={() => { if (!virtual) data.pilih(o.user_id); }}
         aria-label={`${o.nama}, ${o.jabatan ?? 'tanpa jabatan'}${o.divisi ? `, ${o.divisi}` : ''}`}
         aria-pressed={data.terpilih}
-        className={cn('flex w-full items-center gap-3 rounded-2xl p-3 text-left', data.bolehSeret ? 'cursor-grab' : 'cursor-pointer')}
+        className={cn('flex w-full items-center gap-3 rounded-2xl p-3 text-left', virtual ? 'cursor-default' : data.bolehSeret ? 'cursor-grab' : 'cursor-pointer')}
       >
-        <span aria-hidden className={cn('grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', tintDivisi(o.divisi))}>
-          {inisial(o.nama)}
+        <span aria-hidden className={cn('grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', virtual ? 'bg-surface-soft' : tintDivisi(o.divisi, o.divisi_id))}>
+          {virtual ? 'L' : inisial(o.nama)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ink">{o.nama}</span>
           <span className="block truncate text-xs text-slate">{o.jabatan ?? 'Tanpa jabatan'}</span>
-          {o.divisi && (
-            <span className={cn('mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium text-ink', tintDivisi(o.divisi))}>
+          {virtual ? <span className="block truncate text-xs text-slate">{data.jumlahBawahan} orang</span> : o.divisi && (
+            <span className={cn('mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>
               {o.divisi}
             </span>
           )}
@@ -84,7 +85,7 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
           Atasan otomatis
         </p>
       )}
-      {data.jumlahBawahan > 0 && (
+      {data.jumlahBawahan > 0 && !virtual && (
         <button
           type="button"
           onClick={() => data.lipat(o.user_id)}
@@ -138,18 +139,33 @@ interface PropsBagan {
   terpilih: string | null;
   /** People to highlight (Divisi or Jabatan focus); others are dimmed. */
   sorot: Set<string> | null;
+  fokusDivisi?: boolean;
   bolehUbah: boolean;
   pilih: (userId: string) => void;
   /** A valid drop: ask the page to confirm the new superior. */
   usulAtasan: (userId: string, atasanId: string) => void;
 }
 
-function Kanvas({ semua, terpilih, sorot, bolehUbah, pilih, usulAtasan }: PropsBagan) {
+function Kanvas({ semua, terpilih, sorot, fokusDivisi = false, bolehUbah, pilih, usulAtasan }: PropsBagan) {
   const { fitView, getIntersectingNodes } = useReactFlow();
-  const [tutup, setTutup] = useState<Set<string>>(new Set());
+  const [tutup, setTutup] = useState<Set<string>>(() => cabangAwalTerlipat(semua));
   const [geser, setGeser] = useState<{ id: string; x: number; y: number } | null>(null);
   const [target, setTarget] = useState<Target>(null);
   const { simpul, garis } = useMemo(() => tataLetak(semua, tutup), [semua, tutup]);
+
+  useEffect(() => {
+    if (terpilih === null && sorot === null) return;
+    const targetIds = terpilih ? [terpilih] : [...(sorot ?? [])];
+    const atasan = new Map(semua.map((n) => [n.user_id, n.atasan_user_id]));
+    setTutup((sebelumnya) => {
+      const berikut = new Set(sebelumnya);
+      for (const id of targetIds) {
+        let jalan = atasan.get(id);
+        while (jalan) { berikut.delete(jalan); jalan = atasan.get(jalan); }
+      }
+      return berikut;
+    });
+  }, [terpilih, sorot, semua]);
 
   const lipat = (id: string) =>
     setTutup((t) => {
@@ -163,7 +179,7 @@ function Kanvas({ semua, terpilih, sorot, bolehUbah, pilih, usulAtasan }: PropsB
     id: s.id,
     type: 'orang',
     position: geser?.id === s.id ? { x: geser.x, y: geser.y } : { x: s.x, y: s.y },
-    draggable: bolehUbah,
+    draggable: bolehUbah && s.id !== ID_AKAR_VIRTUAL,
     zIndex: geser?.id === s.id ? 10 : 0,
     data: {
       orang: s.orang,
@@ -174,7 +190,7 @@ function Kanvas({ semua, terpilih, sorot, bolehUbah, pilih, usulAtasan }: PropsB
       disorot: sorot !== null && sorot.has(s.id),
       target: target?.id === s.id ? (target.alasan === null ? 'sah' : 'tolak') : null,
       alasan: target?.id === s.id ? target.alasan : null,
-      bolehSeret: bolehUbah,
+      bolehSeret: bolehUbah && s.id !== ID_AKAR_VIRTUAL,
       pilih,
       lipat,
     },
@@ -190,8 +206,8 @@ function Kanvas({ semua, terpilih, sorot, bolehUbah, pilih, usulAtasan }: PropsB
   // A Divisi or Jabatan focus zooms onto its people.
   useEffect(() => {
     if (sorot === null || sorot.size === 0) return;
-    void fitView({ nodes: [...sorot].map((id) => ({ id })), padding: 0.3, duration: 300 });
-  }, [sorot, fitView]);
+    void fitView({ nodes: (fokusDivisi ? simpul.map((s) => s.id) : [...sorot]).map((id) => ({ id })), padding: 0.3, duration: 300 });
+  }, [sorot, fokusDivisi, simpul, fitView]);
 
   const onNodesChange = (changes: NodeChange<NodeKartu>[]) => {
     for (const c of changes) {
@@ -225,7 +241,6 @@ function Kanvas({ semua, terpilih, sorot, bolehUbah, pilih, usulAtasan }: PropsB
       aria-label="Bagan struktur organisasi"
     >
       <KontrolZoom />
-      <MiniMap pannable zoomable className="!rounded-xl !border !border-hairline" nodeColor="#e0e2e8" maskColor="rgba(247,248,250,0.7)" />
     </ReactFlow>
   );
 }
@@ -237,7 +252,7 @@ export function BaganOrganisasi(props: PropsBagan) {
         <Kanvas {...props} />
       </ReactFlowProvider>
       {props.bolehUbah && (
-        <p className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-canvas/90 px-3 py-1 text-xs text-slate">
+        <p className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-hairline bg-canvas/90 px-3 py-1 text-xs text-slate">
           Seret orang ke atasan baru
         </p>
       )}

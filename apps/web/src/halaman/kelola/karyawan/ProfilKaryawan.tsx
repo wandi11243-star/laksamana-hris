@@ -250,7 +250,7 @@ export function ProfilKaryawan() {
       <div
         aria-hidden="true"
         className={`flex size-16 items-center justify-center rounded-full text-xl font-semibold text-ink ${
-          tintDivisi(d.divisi?.nama ?? null)
+          tintDivisi(d.divisi?.nama ?? null, d.divisi?.id)
         }`}
       >
         {inisial(d.nama)}
