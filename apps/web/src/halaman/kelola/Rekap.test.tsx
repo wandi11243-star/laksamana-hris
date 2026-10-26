@@ -57,8 +57,11 @@ describe('Rekap absensi', () => {
     // A value only sticks once its option exists, so wait for the Divisi list.
     await screen.findByRole('option', { name: 'Bar' });
     fireEvent.change(sel, { target: { value: '2' } });
-    await waitFor(() => expect(screen.queryByText('Ayu')).toBeNull());
-    expect(screen.getByText('Bima')).toBeTruthy();
+    // The refetch shows a loading state first, so wait for both conditions.
+    await waitFor(() => {
+      expect(screen.getByText('Bima')).toBeTruthy();
+      expect(screen.queryByText('Ayu')).toBeNull();
+    });
     const cari = screen.getByPlaceholderText('Nama, divisi, atau jabatan');
     fireEvent.change(cari, { target: { value: 'xyz' } });
     expect(await screen.findByText('Tidak ada nama yang cocok dengan pencarian.')).toBeTruthy();
