@@ -206,7 +206,8 @@ describe('Roster', () => {
     pasangMock(undefined, true);
     tampil(<Roster />);
     fireEvent.click(await screen.findByRole('button', { name: 'Tandai selesai' }));
-    expect(await screen.findByText(/Masih ada 12 sel kosong/)).toBeTruthy();
+    // The dialog repeats the warning in its title and body.
+    expect((await screen.findAllByText(/Masih ada 12 sel kosong/)).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Tetap tandai selesai' }));
     await waitFor(() => expect(panggil('POST', '/hris/kelola/roster/selesai')).toHaveLength(1));
   });
