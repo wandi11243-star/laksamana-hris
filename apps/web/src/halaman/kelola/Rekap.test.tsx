@@ -7,6 +7,12 @@ import type { RekapAbsensi } from '@laksamana/api';
 import { PenyediaAuth } from '../../lib/auth';
 import { Rekap } from './Rekap';
 
+// ESM namespaces cannot be spied on; wrap the real module instead.
+vi.mock('xlsx', async (impor) => {
+  const asli = await impor<typeof import('xlsx')>();
+  return { ...asli, writeFile: vi.fn(), utils: { ...asli.utils, book_append_sheet: vi.fn(asli.utils.book_append_sheet) } };
+});
+
 const payload: RekapAbsensi = {
   bulan: '2026-10', terkunci: false, dikunci_oleh: null, dikunci_at: null,
   tanggal: ['2026-10-01', '2026-10-02'],
@@ -21,7 +27,12 @@ function mount(lingkup = 'semua') {
     const url = String(input);
     if (url.endsWith('/hris/me/today')) return new Response(JSON.stringify({ data: { lingkup } }));
     if (url.includes('/hris/kelola/divisi')) return new Response(JSON.stringify({ data: [{ id: 1, nama: 'Dapur' }, { id: 2, nama: 'Bar' }] }));
-    if (url.includes('/hris/kelola/rekap')) return new Response(JSON.stringify({ data: payload }));
+    if (url.includes('/hris/kelola/rekap')) {
+      // The Divisi filter is applied by the server.
+      const divisi = new URL(url, 'http://x').searchParams.get('divisi_id');
+      const baris = divisi ? payload.baris.filter((b) => b.divisi_id === divisi) : payload.baris;
+      return new Response(JSON.stringify({ data: { ...payload, baris } }));
+    }
     if (url.includes('/hris/kelola/periode/')) return new Response(JSON.stringify({ data: payload }));
     return new Response(JSON.stringify({ error: { code: 'unknown', message: 'Unknown' } }), { status: 500 });
   }) as never;
@@ -34,7 +45,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe('Rekap absensi', () => {
   it('renders server totals and a text label for ALFA', async () => {
     mount();
-    expect(await screen.findByText('Rekap absensi')).toBeTruthy();
+    expect(await screen.findByText('Ayu')).toBeTruthy();
     expect(screen.getByText('ALFA', { selector: 'p' })).toBeTruthy();
     expect(screen.getByText('3', { selector: 'p.text-2xl' })).toBeTruthy();
     expect(screen.getByText('Ayu')).toBeTruthy();
@@ -44,8 +55,8 @@ describe('Rekap absensi', () => {
     mount();
     const sel = await screen.findByRole('combobox', { name: 'Filter Divisi' });
     fireEvent.change(sel, { target: { value: '2' } });
-    expect(await screen.findByText('Bima')).toBeTruthy();
-    expect(screen.queryByText('Ayu')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Ayu')).toBeNull());
+    expect(screen.getByText('Bima')).toBeTruthy();
     const cari = screen.getByPlaceholderText('Nama, divisi, atau jabatan');
     fireEvent.change(cari, { target: { value: 'xyz' } });
     expect(await screen.findByText('Tidak ada nama yang cocok dengan pencarian.')).toBeTruthy();
@@ -64,8 +75,10 @@ describe('Rekap absensi', () => {
   });
 
   it('exports three sheets with filtered row counts', async () => {
-    const addSheet = vi.spyOn(XLSX.utils, 'book_append_sheet');
-    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
+    const addSheet = vi.mocked(XLSX.utils.book_append_sheet);
+    const writeFile = vi.mocked(XLSX.writeFile);
+    addSheet.mockClear();
+    writeFile.mockClear();
     mount();
     await screen.findByText('Ayu');
     fireEvent.change(screen.getByPlaceholderText('Nama, divisi, atau jabatan'), { target: { value: 'Ayu' } });
