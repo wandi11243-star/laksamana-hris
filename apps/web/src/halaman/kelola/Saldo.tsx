@@ -19,8 +19,7 @@ import {
   barisRingkasanSaldo,
   filterMutasi,
   filterSaldo,
-  hitungHangusDekat,
-  kedaluwarsaTerdekat,
+  hitunganHangus,
   urutSaldo,
   validasiAdjust,
   type KunciUrutSaldo,
@@ -140,11 +139,18 @@ export function Saldo() {
   const ekspor = () => {
     const buku = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRingkasanSaldo(terurut)), 'Ringkasan');
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRiwayatSaldo(mutasiTampil)), 'Riwayat');
+    const pemilik =
+      riwayatQ.data != null
+        ? { user_id: riwayatQ.data.user_id, nama: riwayatQ.data.nama }
+        : riwayatUser !== null
+          ? { user_id: riwayatUser, nama: '' }
+          : undefined;
+    const namaSheetRiwayat = pemilik ? `Riwayat-${pemilik.user_id}`.slice(0, 31) : 'Riwayat';
+    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRiwayatSaldo(mutasiTampil, pemilik)), namaSheetRiwayat);
     const keterangan: { kode: string; arti: string }[] = [
       { kode: 'PH', arti: 'Libur pengganti, +1 per masuk valid di hari libur, kedaluwarsa libur +3 bulan' },
       { kode: 'CUTI', arti: 'Jatah tahunan 12 hari, tanpa kedaluwarsa di versi ini' },
-      { kode: 'hangus_dekat', arti: 'PH yang kedaluwarsa ≤14 hari (server mengirim ambang 1 bulan, badge menyaring 14 hari)' },
+      { kode: 'hangus_dekat', arti: 'PH yang kedaluwarsa 0–14 hari dari hari ini WIB; ringkasan, badge, dan label memakai hitungan yang sama (server mengirim ambang 1 bulan)' },
       { kode: 'sumber', arti: 'PENGAJUAN / PENGEMBALIAN / KEDALUWARSA / PENYESUAIAN / JADWAL_LAMA / JATAH' },
     ];
     if (terpotong) {
@@ -153,7 +159,9 @@ export function Saldo() {
     XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(keterangan), 'Keterangan');
     const kini = new Date();
     const tanggal = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
-    const nama = terpotong ? `saldo-sebagian-${tanggal}.xlsx` : `saldo-${tanggal}.xlsx`;
+    const dasar = terpotong ? `saldo-sebagian-${tanggal}` : `saldo-${tanggal}`;
+    const idAman = (pemilik?.user_id ?? '').replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    const nama = pemilik && idAman !== '' ? `${dasar}-${idAman}.xlsx` : `${dasar}.xlsx`;
     XLSX.writeFile(buku, nama);
   };
 
@@ -193,10 +201,10 @@ export function Saldo() {
   };
 
   const lencanaHangus = (r: SaldoRow) => {
-    const dekat = hitungHangusDekat(r, 14);
-    if (dekat.length === 0) return null;
-    const t = kedaluwarsaTerdekat(r) ?? '';
-    return <Badge variant={dekat.length > 0 && t !== '' ? 'tunggu' : 'netral'}>{`${dekat.length} hangus ${t}`}</Badge>;
+    const { daftar, terdekat } = hitunganHangus(r, 14);
+    if (daftar.length === 0) return null;
+    const t = terdekat ?? '';
+    return <Badge variant={daftar.length > 0 && t !== '' ? 'tunggu' : 'netral'}>{`${daftar.length} hangus ${t}`}</Badge>;
   };
 
   return (
