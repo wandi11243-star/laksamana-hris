@@ -21,6 +21,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      # Contract gate: drift vs laksamana-api fails (exit 1); missing backend
+      # spec in this repo only warns (exit 2) — set OPENAPI_SRC to enforce.
+      - run: pnpm --filter @laksamana/api gen:api:check || [ $? -eq 2 ]
       - run: pnpm --filter web build
         env:
           VITE_API_BASE_URL: https://dev-api.laksamanamuda.id/api/v1

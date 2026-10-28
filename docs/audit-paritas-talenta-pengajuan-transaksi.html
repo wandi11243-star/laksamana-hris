@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit Paritas Pengajuan &amp; Transaksi — laksamana-hris vs Talenta</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#5b5b5b;--line:#e2e2e2;--card:#f7f7f5;--acc:#0b5fff;--ok:#0a7c2e;--warn:#b25e09;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Inter",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 22px 90px}
+h1{font-size:28px;line-height:1.25;margin:6px 0 4px}h2{font-size:21px;margin:38px 0 10px;padding-top:14px;border-top:2px solid var(--line)}h3{font-size:16.5px;margin:22px 0 8px}h4{font-size:15px;margin:16px 0 6px}
+p,li{max-width:88ch}.meta{color:var(--mut);font-size:13px}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:18px 0}
+nav.toc ol{margin:6px 0;padding-left:22px}nav.toc a{color:var(--acc);text-decoration:none}nav.toc a:hover{text-decoration:underline}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13.5px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#f0f0ee}code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.8px;background:#f3f3f1;padding:1px 5px;border-radius:5px}
+pre{background:#111;color:#eee;padding:14px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.55}pre code{background:none;padding:0;color:inherit}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;margin-right:6px}.b-ok{background:#e3f3e8;color:var(--ok)}.b-warn{background:#fdf0dc;color:var(--warn)}.b-bad{background:#fbe4e1;color:var(--bad)}.b-info{background:#e5efff;color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+ul.tight li,ol.tight li{margin:3px 0}
+footer{margin-top:44px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<p class="meta">laksamana-hris · audit paritas vs Talenta · Bahasa Indonesia · untuk dibaca agen lain</p>
+<h1>Audit Paritas Pengajuan &amp; Transaksi: laksamana-hris vs Talenta</h1>
+<p class="meta">Dibuat: 26 Okt 2026 · Status Absensi: selesai (A10–A26, W1–W8, P1–P5, S1–S12) · Kelola: layar lengkap, refining · Cakupan dokumen ini: sistem pengajuan cuti/izin/PH + ubah-shift + koreksi-absen + transaksi/saldo + inbox approval + delegasi + policy engine + laporan. Talenta = baseline pasar (deadline internal Maret 2027 disingkirkan dari dokumen ini atas permintaan owner; fokus ke fitur berikutnya setelah Absensi).</p>
+<p><span class="badge b-bad">GAP BESAR: policy engine + transaksi</span><span class="badge b-warn">GAP SEDANG: bulk + delegasi + team visibility</span><span class="badge b-ok">DEKAT: alur dasar kepala→HR + ledger saldo</span></p>
+
+<nav class="toc" aria-label="Daftar isi">
+<strong>Daftar isi</strong>
+<ol>
+<li><a href="#ringkas">0. Ringkasan eksekutif (baca 3 menit)</a></li>
+<li><a href="#metode">1. Metodologi, sumber &amp; batasan bukti</a></li>
+<li><a href="#talenta">2. Cara kerja Talenta end-to-end + logika di balik tiap fitur</a></li>
+<li><a href="#rea">3. Bukti statis dari APK Talenta (XAPK 2.124.2)</a></li>
+<li><a href="#kita">4. Sistem kita hari ini (laksamana-hris + laksamana-api)</a></li>
+<li><a href="#kelola">5. Audit halaman Kelola transaksi (ada vs hilang per halaman)</a></li>
+<li><a href="#paritas">6. Tabel paritas lengkap (acceptance-test ready)</a></li>
+<li><a href="#gap">7. Gap analysis + ranking “paling biasa saja”</a></li>
+<li><a href="#integrasi">8. Rencana integrasi ke aplikasi &amp; API kita (fase P0/P1/P2)</a></li>
+<li><a href="#ref">9. Referensi (URL + path kode + dokumen)</a></li>
+<li><a href="#lampiran">Lampiran A–D: daftar kelas, endpoint, string UI, skema data</a></li>
+</ol>
+</nav>
+
+<h2 id="ringkas">0. Ringkasan eksekutif</h2>
+<div class="card">
+<p><strong>Fondasi kita sudah benar dan lebih disiplin dari rata-rata:</strong> potong-saat-approve + cek ganda, PH FIFO kedaluwarsa-terdekat, ledger append-only anti-balapan (<code>HrisBalanceService.php</code>), CAS fingerprint roster untuk ubah-shift. Pertahankan.</p>
+<p><strong>Gap terbesar ada di policy engine yang masih hardcode</strong> (3 jenis kaku CUTI/PH/IZIN, satuan hari integer, kuota flat 12 grant manual, tanpa prorate/carry cuti, tanpa half-day/hourly) dan <strong>halaman Transaksi/Saldo yang paling tipis di seluruh Kelola</strong> (140 baris, 1 filter id-eksak, bug bentuk <code>mutasi</code>, tanpa sort/pagination/bulk/ekspor/audit/FIFO/kedaluwarsa). Tiap aturan baru (cuti bersama, sakit+SKD, block leave) hari ini butuh ubah kode, bukan setting.</p>
+<p><strong>Talenta menang di alat skala:</strong> policy builder generik (fixed/roster/unlimited × annually/monthly/anniversary × prorate/rounding/carry/expired/negative/block-leave/compensation), request 1-klik dengan deskripsi policy + validasi depan, approval multitier generik + auto-approve/reject by cut-off, inbox bulk 10+ tipe, delegasi cuti, timeline approval, Team Time Off, peringatan kedaluwarsa 30 hari, laporan export + balance overview/log.</p>
+<p><strong>Urutan yang diusulkan:</strong> (P0) betulkan Saldo + FIFO/hangus + picker nama + filter/jenis/cari/sort/pagination/ekspor + dialog kaya + Batal/Refund HR; (P1) half-day + guard tumpang-tindih/hari-libur + ambang PH 14 hari + sort Kotak + kartu saldo di Beranda + validasi adjust; (P2) policy builder generik + prorate + carry cuti + delegasi + bulk + kalender tim + laporan. Detail tiap item ada di §8 dengan acuan file:line.</p>
+</div>
+
+<h2 id="metode">1. Metodologi, sumber &amp; batasan bukti</h2>
+<h3>1.1 Tiga jalur pencarian</h3>
+<ol class="tight">
+<li><strong>Audit kode kita</strong> — <code>laksamana-hris</code> (PWA React: <code>apps/web/src/halaman/Pengajuan.tsx</code>, <code>Persetujuan.tsx</code>, <code>kelola/Saldo.tsx</code>, <code>kelola/PengajuanKelola.tsx</code>, <code>kelola/KotakKeputusan.tsx</code>, <code>lib/keputusan.ts</code>, <code>kelola/Beranda.tsx</code>, <code>kelola/Rekap.tsx</code>, <code>kelola/UangMakan.tsx</code>, <code>packages/api/src/types.ts</code>) + <code>laksamana-api</code> (modul <code>Hris</code>: <code>HrisRequestService.php</code>, <code>HrisBalanceService.php</code>, <code>HrisUbahShiftService.php</code>, <code>HrisKoreksiAbsenService.php</code>, <code>routes/v1.php</code>, <code>docs/api/hris.md</code>, <code>docs/modules/hris.md</code>, <code>CONTEXT.md</code> istilah “Pengajuan Jadwal”).</li>
+<li><strong>Riset web Talenta</strong> — Help Center (<code>help-center.talenta.co</code> ID+EN), halaman produk (<code>mekari.com/produk/talenta</code>), blog aturan cuti. Semua klaim perilaku Talenta di §2 mengacu ke URL di §9.</li>
+<li><strong>Bedah statis APK Talenta</strong> — <code>Talenta_2.124.2_APKPure.xapk</code> (103 MB, sha256 <code>4384c9ae…0e7b</code>, isi <code>co.talenta.apk</code> 45 MB + <code>config.arm64_v8a.apk</code> + <code>config.*</code>), 10 dex, 12.953 kelas <code>Lco/talenta/*</code>. REA MCP <code>inspect_android_package</code>/<code>decode_android_resources</code> <strong>gagal</strong> (mesin tanpa <code>jadx</code>/<code>apktool</code>; tidak ada instalasi dilakukan). Pengganti: pemindaian <code>python3+zipfile+regex</code> langsung pada dex + <code>resources.arsc</code> + <code>libapp.so</code> Flutter. Hasilnya di §3.</li>
+</ol>
+<h3>1.2 Tingkat keyakinan</h3>
+<ul class="tight">
+<li><span class="badge b-ok">OBSERVED</span> nama kelas / string / endpoint benar ada di byte APK; atau baris kode kita yang dibaca langsung.</li>
+<li><span class="badge b-info">DOCS</span> perilaku menurut Help Center / docs repo (bukan runtime).</li>
+<li><span class="badge b-warn">UNKNOWN</span> tidak ditemukan secara statis — <strong>bukan bukti tidak ada</strong> (bisa di web-only, obfuscated, atau butuh sniffing API).</li>
+<li>Tidak ada klaim eksekusi/runtime aplikasi Talenta di dokumen ini. Skema JSON detail tiap endpoint butuh sniffing API (di luar cakupan).</li>
+</ul>
+
+<h2 id="talenta">2. Cara kerja Talenta end-to-end + logika di balik tiap fitur</h2>
+<p class="meta">Sumber perilaku: Help Center + halaman produk (URL di §9). Logika “kenapa begitu” adalah inferensi integrasi yang ditandai [LOGIKA].</p>
+
+<h3>2.1 Arsitektur 3 lapis (inti yang harus ditiru)</h3>
+<p><strong>Policy → Transaction → Request/Inbox/Balance History</strong>, semuanya menempel ke satu employee database dan terintegrasi ke Attendance, Shift/Roster, Payroll. [LOGIKA] Pemisahan ini membuat aturan (policy) bisa diubah HR tanpa ubah kode, penyaluran saldo (transaction) tercatat sebagai peristiwa audit, dan operasional harian (request/inbox) hanya membaca policy + saldo. Inilah yang belum kita punya: policy kita masih hardcode di kode + setting flat.</p>
+
+<h3>2.2 Policy builder (mesin aturan generik)</h3>
+<ul class="tight">
+<li><strong>Tipe alokasi:</strong> <code>Fixed balance</code> (umum, periodik) vs <code>Roster leave</code> (dapat cuti setelah kerja N hari — pola tambang; satu karyawan max 1 roster policy) vs <code>unlimited</code>.</li>
+<li><strong>Frekuensi:</strong> <code>Annually</code> (pilih tgl-bln renewal) / <code>Monthly</code> (pilih tanggal atau Anniversary per join-date) / <code>Anniversary</code> (per ulang tahun kerja). Annually &amp; Anniversary memunculkan opsi <code>Block leave</code>.</li>
+<li><strong>Awal &amp; jumlah:</strong> <code>On renewal date</code> / <code>Upon working a certain month</code> (waiting period + pembulatan join-date <code>Enable rounding… join on/before day X = 1 bulan</code>) / <code>Upon changing employment status</code> / <code>On the date contract signed</code>; <code>Base balance</code> (mis. 12, reset tiap periode) + <code>Balance is automatically given when joining</code> vs <code>Based on reference date</code> (length of service).</li>
+<li><strong>Prorate:</strong> <code>No proration</code> vs <code>With proration</code> (dari join-date/waiting s.d. renewal), <code>Always prorate through first year</code> vs <code>calculated from reference date</code>; <code>Balance Rounding</code>: No / Round up / Round down / Custom. [LOGIKA] Prorate menjawab karyawan masuk tengah tahun; rounding menjawab pecahan hari agar payroll tidak berdebat sen per hari.</li>
+<li><strong>Expired:</strong> <code>No expiration</code> / <code>In month (N)</code> / <code>On selected date</code> (+ toleransi N bulan). <strong>Carry-over:</strong> <code>Maximum to carry over</code> + <code>Expiration of carry over</code>. <strong>Kompensasi:</strong> <code>Time Off Compensation</code> = sisa diuangkan saat resign/PHK.</li>
+<li><strong>Policy rules (toggle):</strong> <code>Show in request form</code>, <code>Full-day / Half-day / Hourly</code> (+ <code>New schedule for half-day</code> wajib isi in/out; <code>Hourly</code>: N jam = 1 hari, kelipatan 30 menit, End auto-hitung), <code>Maximum days per request</code>, <code>Attachment mandatory</code>, <code>Balance reduction on day off</code> (cuti di hari libur potong atau tidak), <code>Negative balance</code> (hutang cuti + max minus), <code>Include Day Off</code>, <code>Code/Name/Duration</code>, <code>Set as default</code>, <code>Emerge at join</code>.</li>
+<li><strong>Block leave:</strong> cuti wajib berturut-turut min N hari (default contoh 5 hari; umum jasa keuangan/perbankan), dikustom di <code>Time off taken</code>.</li>
+<li><strong>Assign:</strong> pilih manual (kiri-kanan) + <code>Filter</code> (Branch/Organization/Job Level/Position/Employment Status/SBU) + <code>Set balance allocation based on criteria &gt; Set criteria &gt; Add rules</code> (mis. hanya Permanent) + Reference date + Length of service; <code>Make this the default for new employees + Add criteria</code> (mis. Branch Pusat) → auto-assign karyawan baru yang cocok; <code>Effective date</code> per policy + <code>Set assignment end date</code> per karyawan + <code>Adjust balance</code> (+/- dengan Effective/Expiration date per orang) + <code>Import balance</code> massal. Ada wizard 4 langkah (Policy information → Balance information → Policy rules → Assign employee) + <code>Simulate your setup</code>.</li>
+<li>[LOGIKA] Setiap toggle di atas adalah jawaban atas satu konflik operasional nyata: half-day/hourly untuk shift split; max-per-request untuk cegah borongan; mandatory-attachment untuk audit SKD; negative-balance untuk kasbon cuti; reduction-on-day-off untuk cuti di hari libur; block-leave untuk compliance perbankan. Integrasi ke aplikasi kita = tiru sebagai kolom policy, bukan if-else di kode.</li>
+</ul>
+
+<h3>2.3 Alur request dari sisi karyawan (mobile-first, 1-klik)</h3>
+<ol class="tight">
+<li>Buka <code>Request &gt; Time Off</code> (mobile) / <code>Employee profile &gt; Time Management &gt; Time Off &gt; Request Time Off</code> (web); Super Admin bisa ajukan untuk karyawan dari <code>Time off requests &gt; Request time off</code>.</li>
+<li>Form: (1) <code>Time off policy</code> — deskripsi policy otomatis tampil (mis. 1,5 hari/bulan, expired 12 bulan) agar karyawan paham sebelum submit; (2) <code>Time off date</code> (catatan: bila karyawan punya &gt;1 shift/hari, opsi half-day/hourly hilang — cegah ambiguitas); (3) <code>Duration type</code>: Full / Half (before/after break) / Hourly (pilih Shift + Start + Duration kelipatan 30 mnt, End auto-hitung); (4) <code>Reason</code>; (5) <code>Delegate approval to (optional)</code> — tunjuk pengganti selama ia cuti (kunci delegasi level-request); (6) <code>Attach file</code> bila policy wajib; (7) Submit → bisa lihat <code>history time off</code> + sisa sendiri tanpa tanya HR.</li>
+<li>[LOGIKA] Deskripsi + validasi di depan (cek saldo/maks/lampiran sebelum submit) memangkas request cacat; pilihan delegate di form memutus rantai “atasan cuti → semua macet”.</li>
+</ol>
+
+<h3>2.4 Approval engine (generik, multitier, guard tanggal, auto by cut-off)</h3>
+<ul class="tight">
+<li>Konfigurasi di <code>Settings &gt; ESS &gt; Approval</code> per jenis request (Time Off, Overtime, Change Shift, Attendance, Add Employee, …). <strong>Scoping berlapis:</strong> <code>All Employee / Job / Organization / Job Level / Employee ID / Branch / SBU / Employment Status</code>, dibaca atas→bawah (spesifik di atas, umum di bawah), bisa reorder Up/Down; <code>Copy</code> antar tipe, <code>New</code> untuk jalur beda, <code>No Approval</code> khusus Add Employee.</li>
+<li><strong>Multilayer:</strong> <code>Add more</code> (mis. GA Staff → layer1 HRD&amp;GA Supervisor → layer2 HRD&amp;GA Manager); <code>Rule</code>: <code>Upper Job Position / Employee ID / Consultant</code>; <code>Request Type</code>: <code>Requested</code> (bisa request sendiri) vs <code>Requester</code>; <code>Auto Ascend</code> bila jabatan kosong naik ke layer atas.</li>
+<li><strong>Guard tanggal:</strong> <code>Enable minimum/maximum date</code> (mis. max H-7), <code>restriction for backdate</code> + <code>Maximum backdate days</code> (mis. max H-3), <code>restriction for postdate</code> + max days, <code>Restrict based on cut off</code> (tidak bisa backdate lewat payroll cut-off lalu). Backdate dan min/max tidak bisa aktif bersamaan.</li>
+<li><strong>Auto by cut-off:</strong> <code>Auto approve / Auto reject</code> beracuan <code>Cut off attendance / Cut off payroll / Custom date</code> + <code>Exact date / Before / After</code>. [LOGIKA] Ini mencegah request gantung lewat periode gaji — beda dari eskalasi SLA per orang (Talenta tidak punya auto-eskalasi bila approver diam selain mekanisme ini + delegasi + Auto Ascend).</li>
+<li><strong>Eksekusi harian:</strong> atasan buka <code>Inbox &gt; Needs My Approval &gt; Time off</code> → filter + search + centang massal → bulk Approve/Reject; klik item lihat nama/tanggal/durasi/jenis/sisa cuti/alur approval/kolom Note; status <code>Awaiting / Approved / Rejected</code>; <code>Super Admin Approve</code> dari <code>Time off requests &gt; Actions</code> = bypass semua layer (tercatat); reject wajib Note.</li>
+<li><strong>Delegasi inbox:</strong> <code>Inbox &gt; Delegation</code> — karyawan di jalur approval ajukan delegasi, calon pengganti (temporary line/superadmin/admin) terima notif, bisa Accept/Reject + bulk via checklist; filter All/Pending/Approved/Rejected + Latest/Oldest.</li>
+<li><strong>Notifikasi:</strong> <code>Settings &gt; Module (ESS) &gt; Notify when any pending request</code> + <code>Settings &gt; Notifications &gt; Time management: Request requires approval</code> + <code>Email &amp; Push Approval Reminder</code>.</li>
+</ul>
+
+<h3>2.5 Aturan khusus Indonesia (wajib ditiru isinya)</h3>
+<ul class="tight">
+<li>Cuti tahunan 12 hari setelah 12 bulan terus-menerus (diset via base 12 + Annually/Anniversary + waiting 12 bln / prorate 1/bln). Dasar: UU 13/2003 Psl 79(2c), UU Cipta Kerja 11/2020 &amp; 6/2023 Psl 79. Sanksi: &lt;12 hari bisa kurungan 1 bln–1 thn + denda 10–100 jt; tak bayar upah saat cuti 1 bln–4 thn + 10–400 jt. Uang pengganti cuti belum diambil yang belum gugur (Psl 156(4)): prorata mis. resign Oktober dari jatah 12 Jan–Des = 10/12×12 = 10 hari.</li>
+<li>Cuti bersama: swasta memotong tahunan (SE Menaker 3/2022; dulu SE 70/2018). Di Talenta via <code>Time &gt; Attendance &gt; edit tanggal &gt; Time Off</code> + <code>Special Holiday</code> dengan checkbox <code>Deduct time off balance on this special holiday</code>.</li>
+<li>Cuti besar/istirahat panjang: 6 thn → 1 bln di thn ke-7 &amp; 8 (UU lama), kini fleksibel via PK/PP; di Talenta via <code>Based on reference date</code> length of service.</li>
+<li>Mapping Psl 93 dkk di halaman produk: sakit (maks 12 bln sesuai dokter), melahirkan 1,5+1,5=3 bln (Psl 82), keguguran 1,5 bln/surat dokter, suami 2 hari saat istri melahirkan, haji/umrah sekali selama kerja (praktik 50 hari/kesepakatan), menikah 3 hari, menikahkan anak 2 hari, khitan/baptis anak 2 hari, keluarga inti meninggal 2 hari, serumah meninggal 1 hari, haid hari 1–2 (Psl 81, upah penuh).</li>
+<li>Unpaid Leave = komponen potong gaji harian; sisa tahunan yang diuangkan masuk payroll saat resign.</li>
+</ul>
+
+<h3>2.6 Kalender tim, cegah bentrok, integrasi payroll &amp; roster</h3>
+<ul class="tight">
+<li>Kalender: visualisasi siapa cuti + <code>Who's on leave</code> di Dashboard + setting ESS <code>Other time off: Show</code>. <strong>Cegah bentrok = visibilitas + approval manusia, bukan hard-block sistem.</strong> Tidak ditemukan quota “max N orang cuti bersamaan per tim” — ini justru peluang pembeda untuk kita (limit per divisi/shift + warning + override atasan).</li>
+<li>Payroll: klaim terintegrasi langsung; kompensasi cuti otomatis. Praktik umum Indonesia: potong proporsional harian untuk unpaid.</li>
+<li>Roster: <code>Roster leave</code> untuk pola bergilir; <code>Include Day Off</code> + <code>Balance reduction on day off</code> menentukan apakah cuti di jadwal off memotong saldo; <code>CheckMultipleShift</code> untuk validasi hourly/multi-shift.</li>
+</ul>
+
+<h3>2.7 Laporan &amp; analitik HR</h3>
+<ul class="tight">
+<li><code>Time off requests</code>: filter Period/Status/All filters (policy s.d. SBU), Adjust column, Search, Export (attachment vs request) → spreadsheet berisi Request ID, Employee ID/Name, Job Position, Branch, Organization, Employment Status, SBU, Policy Code/Name, Start/End Date, Start/End Time (hourly), Request Date, Approval Date, Block Leave Reason, Time Off Type, Balance Used, Hourly Duration, Request Status. Bulk Approve/Reject Pending + View details.</li>
+<li><code>Transaction</code> (Assign/Adjust/Set end date): View detail, Edit, Delete + Save. <code>Balance history</code>: tab <code>Overview Balance</code> (filter periode+policy+Status/Branch/Org/Position/Level, hover Taken/Adjustment/Expired/Carry, View detail, Export Excel, Search) + tab <code>Log Balance</code> (per mutasi) + tab <code>Block Leave</code> (<code>Employees have taken / need to take / % have taken / Non-eligible</code> + Update latest data + View approval line).</li>
+<li>Jenis mutasi tercatat: <code>Time off request</code> (dipakai), <code>Transaction</code> (adjust admin), <code>Import balance</code>, <code>Generated</code> (otomatis periodik), <code>Carry forward</code>, <code>Expired</code> (otomatis + carry expired), <code>Edit attendance</code> (admin assign via attendance/import).</li>
+<li>Catatan versi: New UI diaktifkan via <code>Settings &gt; Talenta Labs</code>; UI lama tetap fallback. Roster leave halaman terpisah — jangan dicampur.</li>
+</ul>
+
+<h2 id="rea">3. Bukti statis dari APK Talenta (XAPK 2.124.2)</h2>
+<div class="card">
+<p><strong>Artefak:</strong> <code>Talenta_2.124.2_APKPure.xapk</code> (Zip, 103 MB) → <code>co.talenta.apk</code> (45 MB, 10 dex) + <code>config.arm64_v8a.apk</code> (52 MB, berisi <code>libapp.so</code> Flutter ±37 MB) + <code>config.in/xxhdpi/zh.apk</code> + <code>manifest.json</code>. Total 12.953 kelas <code>Lco/talenta/*</code>, 1.290 cocok kata kunci, ±30 ribu string UI dex, ±20 ribu string <code>resources.arsc</code>, 795 string Flutter. Semua di bawah <span class="badge b-ok">OBSERVED</span> (nama/string benar ada). Tanpa dekompilasi, tanpa runtime.</p>
+<p><strong>Endpoint basis observed:</strong> <code>https://api-mobile.talenta.co/api/v1/</code>, <code>https://api.mekari.com/internal/talenta-mobile/v1/</code>, <code>https://api.mekari.com/internal/talenta-timesheet/api/v2/</code>, <code>https://tapi.talenta.co/api/v1/kpi/mobile/</code>, <code>https://account.mekari.com</code>, <code>https://hr.talenta.co</code>.</p>
+</div>
+<h3>3.1 Modul time-off (nama kelas observed)</h3>
+<ul class="tight">
+<li>UI: <code>feature_timeoff/presentation/timeoffindex/*</code> (Request/Detail/History), <code>feature_timeoff/presentation/historybalance/TimeOffBalance{Activity,Adapter,Contract,Presenter}</code>, <code>feature_timeoff/presentation/detailtimeoff/*</code>, <code>RequestTimeOffActivity</code>, <code>DetailRequestTimeOffActivity</code>, <code>DetailDelegationTimeOffActivity</code>, <code>RequestTimeOffIndexFragment</code>, <code>DelegationTimeOffIndexFragment</code>, <code>LogTimelineTimeOffFragment</code>, <code>OverlappingTimeOffBottomSheet</code> (+<code>OverlappingTimeOffListItem</code>), <code>SelectTimeOffEmployeeDialog</code>, <code>HourlyTimeOffViewHolder/Adapter</code> (+ live-attendance <code>LiveAttendanceItemTimeOffHourlyBinding</code>).</li>
+<li>Domain: <code>domain/repository/TimeOffRepository</code>, usecase <code>CancelRequestTimeOff</code>, <code>GetDetailTimeOff</code>, <code>GetHistoryDelegationTimeOff</code>, <code>GetHistoryRequestTimeOff</code>, <code>GetTimeOffSubordinateEmployeeList</code>, <code>GetTimeOffBalanceHistory</code>, <code>CheckTakenTimeOffHistoryCache</code>, <code>GetTimeOffInfo</code>; entity <code>timeoff/balance/TimeOffBalance{Detail,History,HistoryCached,Section}</code>, <code>TimeOffSectionType</code>, <code>timeoff/index/{DetailRequestTimeOffData,IndexDelegationTimeOffData,IndexTimeOffRequestData}</code>, <code>TakenTimeOffParams</code>.</li>
+<li>Data: <code>data/service/api/TimeOffApi</code> (retrofit), response <code>TimeOffBalance{Adjustment,CarryForward,Detail,Expired,Generic,Taken,History}</code>, <code>TimeOffPolicy{,Short}</code>, <code>CheckMultipleShiftTimeOffResponse(isMultipleShift)</code>, <code>TimeOffRequestResponse</code>, <code>RequestTimeOffResponse(policyId…)</code>, <code>history/index/{DetailRequestTimeOffResponse,RequestIndexResponse,DelegationIndexResponse,TimelineDetailResponse}</code>, <code>inbox/TimeOffNotificationInboxCountResponse</code>.</li>
+<li>Balance-expiry UI: <code>TimeOffExpireBottomSheet</code>, <code>TimeOffNearExpiredAdapter</code>.</li>
+</ul>
+<h3>3.2 Field &amp; flag kunci (observed)</h3>
+<pre><code>allowHalfDay, halfDayFlag, halfDayType, useHalfDay, HalfDays
+checkConflictTimeOff, CHECK_CONFLICT_TIME_OFF
+DUPLICATE_REQUEST_TIME_OFF, ERROR_TYPE_DUPLICATE_TIME_OFF_REQUEST
+CONFLICT_BULK_APPROVAL_TIME_OFF
+APPROVE_BULK_TIMEOFF / REJECT_BULK_TIMEOFF / APPROVE_SINGLE_TIMEOFF / REJECT_SINGLE_TIMEOFF
+BALANCE_DETAIL_TIMEOFF, timeoffPolicies, timeOffCode/Name/Type
+DELEGATION_TIME_OFF_HISTORY / DELEGATION_TIME_OFF_INFO
+DIRECTREPORT_TIMEOFF, LIVE_ATTENDANCE_TIMEOFF
+showTeamTimeOffRequest, showTeamTimeOffRequest, teamTimeOffManager
+TimeOffPolicyShortMapper, TimeOffTakenMapper, TimelineDetailMapper
+isEnableRevampTimeOffRequest, isEnableRevampTimeOffRequestDetail,
+isEnableRequestTimeOffPolicyDescription, isShowTimeOff / isShowTimeOffRequest
+IS_AUTO_APPROVE_REJECT, isAutoApproveReject, isAutoRejectApprove
+carryForward | carryOver | carry_forward | CARRY_FORWARD, getCarryForward/setCarryForward,
+expireCarryOverBalance, carry_forward_last_year
+enableProrate, useProrate, prorateFlag/Date, prorateOnFirstYear,
+flagProrateJoinDate / flagProrateEmergeDate   (hanya di Flutter libapp.so; NOL di dex native)
+Block leave: time_off_label_block_leave_*, TimeOffErrorBlockLeaveResponse,
+  "Block leave is a mandatory policy…", "Insufficient balance for block leave"
+Team: "Team Time Off", "Team Overtime", "Request team time off",
+  "On leave | %s", "On time off today", TeamTimeOffOvertimeMenuType, /tm/page/team-time-off
+Expiry strings: "Beginning balance", "Current %1$s balance: %2$s",
+  "Remaining balance", "Unused balance", "Expires on", "Expiring soon",
+  "Expired leave/balance", "Time off will expire within 30 days:",
+  "My time off balances", "hasNearlyExpiredBalance",
+  "Automatically every day there will be an adjustment to your balance."</code></pre>
+<h3>3.3 Endpoint/path observed (string di dex)</h3>
+<pre><code>time-off/balance-detail
+time-off/taken-list
+time-off/taken-list/{policy_id}
+history-request/timeoff
+history-request/timeoff/{id}
+history-request/timeoff/delegation/{id}
+time-off-request/delegation-list
+approval-request/{timeoff-bulk, bulk-overtime, bulk-time-sheet,
+  attendance-bulk, change-data-bulk, change-shift-bulk,
+  bulk-add-employee, bulk-employee-transfer,
+  bulk-reimbursement, bulk-company-task, bulk-overtime-planning}
+approval/custom-form-bulk
+/inbox/index</code></pre>
+<h3>3.4 Inbox / bulk / delegasi / timeline (observed)</h3>
+<ul class="tight">
+<li>Status: <code>ApprovalStatus{ACTIVE,PENDING,APPROVED,REJECTED,CANCELED,EXPIRED,SUBMITTED,CLAIMED,UNCLAIMED,INVALID,REJECT_OVERTIME_PLANNING}</code>.</li>
+<li>UI: <code>ApprovalTimelineAdapter</code> (+<code>sortApprovalTimeline</code>), layout <code>item_approval_timeline[_pixel]</code>, <code>ItemInboxApproval{Info,Menu}</code>, <code>NeedApprovalInbox{Adapter,Fragment,PagingAdapter}</code>, <code>TimeOffNeedApprovalActivity</code>, <code>AttendanceNeedApprovalActivity</code>, <code>OvertimeNeedApprovalActivity</code>, <code>MpApprovalListBottomSheet</code>, <code>ViewApproveReject</code>; inbox-count per tipe (Attendance, ChangeData, Reimbursement, CustomForm, ExpenseManagement, Goals, Overtime, TimeOff, Shift).</li>
+<li>Bulk: <code>BulkApprovalRepositoryImpl</code>, <code>BulkApprovalApi</code>, <code>Bulk{Data,ApprovalData,DataResponse,ApprovalProgressBar}</code>, <code>SelectAllApproval{Mapper,Response}</code>, <code>BulkRequestInfo{INVALID,LOCKED,OVERLAPPED}</code>, <code>InvalidRequestBulkInboxPixelBottomSheet</code>, layout <code>view_bulk_approval_process</code>, <code>dialog_bulk_approval_processing</code>; 10 usecase bulk (TimeOff, OvertimeRequest, OvertimePlanning, Attendance, ChangeData, ChangeShift, Reimbursement, Task, Form, TimeSheet + SelectAll). Label tombol “bulk approve/reject” literal tidak ditemukan (hanya <code>actionBulkApprove</code>, “Bulk Approval/ Rejection Result”, “Bulk approval failed. Please try again.”).</li>
+<li>Auto: string “System automatically approved/rejected this request” (native) / “Automatically approved/rejected by system” (Flutter) → auto-approve/reject TERBUKTI ada.</li>
+<li>Delegasi: 105 kelas (<code>TimeOffDelegations</code>, <code>UserTimeOffDelegate</code>, <code>TimeOffPoliciesDelegate</code>, <code>DelegationParams</code>, <code>DelegateTo</code>, …); string “Delegate to (optional)”, “You can delegate to your colleagues when taking time off.”, “Approval delegation”, “Your delegation request will appear here.” Alur persetujuan atas delegasi tidak ditemukan.</li>
+<li>Timeline: <code>LogTimelineTimeOffFragment</code> (+ overtime), <code>TimelineDetailMapper</code>, layout <code>time_off_fragment_log_timeline</code>.</li>
+</ul>
+<h3>3.5 Yang TIDAK ditemukan (unknown — bukan bukti tidak ada)</h3>
+<p>Konsep “time-off transaction” (yang ada = commerce/expense + <code>reimburse*</code>); “import balance”; “export” laporan/saldo cuti (satu “Export PDF” hanya konteks expense); “kuota cuti” (12 kelas <code>quota*</code> semuanya kuota device portal); cut-off khusus cuti (cut-off hanya konteks payroll); label literal “bulk approve/reject”, “who's on leave”, “team calendar”; skema JSON detail tiap endpoint.</p>
+
+<h2 id="kita">4. Sistem kita hari ini (laksamana-hris + laksamana-api)</h2>
+<h3>4.1 Jenis pengajuan + endpoint</h3>
+<table>
+<tr><th>Jenis</th><th>Endpoint buat</th><th>Body</th><th>Catatan</th></tr>
+<tr><td><code>IZIN</code></td><td><code>POST /hris/requests</code></td><td><code>jenis, dari, sampai?, alasan, lampiran, lampiran_nama</code> (<code>types.ts:349-357</code>)</td><td>Bukti <strong>wajib</strong> (foto kamera langsung <code>Pengajuan.tsx:91-94,158-180</code>; JPEG 720px q0.7, tanpa file picker)</td></tr>
+<tr><td><code>CUTI</code></td><td><code>POST /hris/requests</code></td><td>sama, lampiran opsional</td><td>Tampilkan <code>StripSaldo</code> (<code>Pengajuan.tsx:142</code>)</td></tr>
+<tr><td><code>PH</code></td><td><code>POST /hris/requests</code></td><td>sama, lampiran opsional</td><td>Label “Libur pengganti (PH)”</td></tr>
+<tr><td><code>UBAH_SHIFT</code></td><td><code>POST /hris/tim/ubah-shift</code></td><td><code>tanggal_kerja, shift_baru, alasan, idempotency_key</code> (<code>types.ts:1069-1075</code>)</td><td>1 tanggal per pengajuan + pratinjau sebelum/setelah (<code>Pengajuan.tsx:199-328</code>)</td></tr>
+<tr><td><code>KOREKSI_ABSEN</code></td><td><code>POST /hris/tim/koreksi-absen</code></td><td><code>tanggal_kerja, arah (MASUK/PULANG), jam (HH:MM WIB), alasan, idempotency_key</code> (<code>types.ts:1162-1169</code>)</td><td>Batas <code>koreksiMaksHari</code> (<code>Pengajuan.tsx:353-356</code>)</td></tr>
+</table>
+<p>Aturan submit bersama (<code>HrisRequestService.php:109-165</code>): <code>sampai</code> default = <code>dari</code>; <code>sampai&lt;dari</code> ditukar diam-diam; <code>hari</code> = inclusive calendar-day; <strong>maks 31 hari</strong>; <code>alasan</code> wajib max 500; IZIN tanpa lampiran → 422; CUTI/PH dicek saldo ≥ hari <strong>saat pengajuan</strong> tapi <strong>tidak mengunci/mengurangi</strong>. Batas ubah-shift (<code>HrisUbahShiftService.php:138-180</code>): tidak lampau, ada sel jadwal shift kerja, target shift kerja aktif (bukan OFF/CUTI/IZIN, bukan shift sama), shift asal/tujuan belum mulai, belum ada ketukan, cek divisi-terbatas. Batas koreksi (<code>HrisKoreksiAbsenService.php:134-149</code>): hanya tanggal lampau, max <code>koreksiMaksHari</code> (default 7), tidak di periode terkunci, arah MASUK/PULANG, jam HH:MM, alasan wajib; ketukan non-DITOLAK untuk tanggal+arah itu → <code>422 sudah_ada_ketukan</code>.</p>
+<h3>4.2 Alur approval</h3>
+<p><strong>CUTI/PH/IZIN — dua tahap:</strong> <code>MENUNGGU → MENUNGGU_HRD → DISETUJUI/DITOLAK</code> (+<code>DIBATALKAN</code>; <code>types.ts:300-305</code>). Satu endpoint <code>POST /hris/requests/{id}/decision {status, nota?}</code> (<code>routes/v1.php:95</code>). Tahap <code>MENUNGGU</code> = langkah kepala divisi (tidak boleh putus sendiri, <code>HrisRequestService.php:536-556</code>); disetuju → <code>MENUNGGU_HRD</code>; ditolak → final. Tahap <code>MENUNGGU_HRD</code> = HRD saja; <code>DISETUJUI</code> memanggil <code>approve()</code> (potong saldo + tulis sel Jadwal). Pengecualian: divisi tanpa kepala → HR ambil langkah kepala juga (tercatat dua keputusan). <span class="badge b-warn">INKONSISTENSI</span> <code>Persetujuan.tsx:175</code> menulis “IZIN langsung final”, tapi <code>decideLocked:296-307</code> memindahkan semua jenis ke <code>MENUNGGU_HRD</code> — perlu diputuskan satu.</p>
+<p><strong>Ubah-shift — satu tahap final kepala</strong> (<code>MENUNGGU/APPLYING/DISETUJUI/DITOLAK/DIBATALKAN</code>; <code>APPLYING</code> = “Sedang diterapkan”). Antrean kepala satu divisi; fallback HR bila tanpa kepala/pemohon = kepala. <code>putuskan</code> kunci <code>APPLYING</code> + CAS fingerprint sel; konflik → 409. Batal hanya pemilik + hanya <code>MENUNGGU</code> + wajib <code>berubah</code>.</p>
+<p><strong>Koreksi — satu tahap final kepala</strong> (<code>MENUNGGU/DISETUJUI/DITOLAK/DIBATALKAN</code>; satu transaksi tulis ketukan + finalisasi). Ketukan muncul di antara pengajuan–putusan → <code>409 sudah_ada_ketukan</code>. Ketukan hasil persetujuan berstatus <code>VALID</code> + <code>alasan_kru</code> + pemutus + snapshot roster.</p>
+<p><strong>Pembatalan CUTI/PH/IZIN:</strong> pemohon boleh batal selama menunggu; <strong>HR boleh batal kapan saja bahkan setelah DISETUJUI</strong> (refund + hapus sel Jadwal + hapus lampiran). UI: tombol Batal hanya saat <code>MENUNGGU/MENUNGGU_HRD</code> (izin) dan <code>MENUNGGU</code> (ubah/koreksi) — kemampuan refund HR mati di UI. Versi optimistis: ubah/koreksi/batal wajib <code>berubah</code>; konflik → 409 + “Sudah diputus. Daftar dimuat ulang.”</p>
+<h3>4.3 Saldo/kuota (ledger append-only — bagian terbaik kita)</h3>
+<ul class="tight">
+<li><code>saldo = SUM(delta)</code> (<code>HrisBalanceService.php:66-71</code>). Potong <strong>saat APPROVE</strong> (<code>HrisRequestService.php:18-27</code>); <code>IZIN</code> tak pernah potong. Cek ganda saat submit + approve; <code>saldo_kurang</code> → 422 tetap menunggu (details <code>{saldo, butuh}</code>).</li>
+<li>PH dapat <code>+1</code> per MASUK VALID di hari libur kalender (termasuk antrean yang belakangan VALID), kedaluwarsa = libur + 3 bulan; pakai <strong>FIFO kedaluwarsa-terdekat</strong> (<code>batchFIFO</code>); hangus via job <code>hris:harian 01:10</code> (tidak idempoten-ganda via <code>KEDALUWARSA</code>); PH resign <strong>tidak dicairkan</strong>; refund baris earn penyeimbang per chunk (batch hangus → kedaluwarsa baru +3 bulan).</li>
+<li>Adjust manual <code>POST /hris/balances/adjust {user, jenis, delta, catatan}</code> (catatan wajib; negatif di luar saldo → 422). Kuota cuti <code>jatahCuti</code> default 12 <strong>sama untuk semua, grant manual HR</strong> (<code>TODO(mentor)</code>); aturan kontrak kedua/probation/anniversary masih spesifikasi. <code>GET /hris/balances/me</code> → <code>{PH: {saldo, hangus_dekat}, CUTI: {saldo, jatah_tahunan}}</code>. Efek approve ke roster: CUTI→CUTI, IZIN→IZIN, PH→OFF + catatan.</li>
+<li>Belum ada: cuti tahunan otomatis, cuti bersama, sakit+SKD, setengah-hari/per-jam, OFF/TUKAR 2-orang, validasi tumpang-tindih &amp; hari libur untuk requests (guard <code>sudah_menunggu</code> hanya di ubah-shift/koreksi), pengingat PH H-14 (kode masih ambang 30 hari placeholder), lampiran CUTI/PH di UI (backend dukung, UI sembunyikan), <code>idempotency_key</code> untuk requests (hanya tombol disabled).</li>
+</ul>
+
+<h2 id="kelola">5. Audit halaman Kelola transaksi (ada vs hilang per halaman)</h2>
+<h3>5.1 <code>kelola/Saldo.tsx</code> (140 baris) — paling tipis <span class="badge b-bad">PRIORITAS 1</span></h3>
+<table>
+<tr><th>Dimensi</th><th>Ada (file:line)</th><th>Hilang / lemah</th></tr>
+<tr><td>Filter/search</td><td><code>cari</code> → <code>GET /hris/balances?user=</code> (<code>14-17</code>), input (<code>57-63</code>)</td><td>Hanya <strong>exact <code>user_id</code></strong> (“Cari id user”), bukan nama. Tanpa picker <code>/hris/pengguna</code>, tanpa debounce, tanpa filter <code>jenis</code> (backend kenal PH/CUTI).</td></tr>
+<tr><td>Sort / pagination</td><td>—</td><td>Tidak ada (bandingkan <code>Rekap.tsx:39,60 ubahUrut</code>; <code>KoreksiAbsenKelola.tsx:29-35,105-120 page/per_page+Total</code>). Backend loop <code>scope ?? [self]</code> bisa besar; UI render semua.</td></tr>
+<tr><td>Bulk / ekspor</td><td>—</td><td>Nol. <code>adjust</code> 1 user 1 panggil (<code>30-52</code>). Tanpa CSV/top-up massal (padahal <code>syncCutiJadwalLama():605-648</code> butuh). Tanpa ekspor (bandingkan <code>Rekap.tsx:62-69</code> 3-sheet, <code>UangMakan.tsx:78-94</code>).</td></tr>
+<tr><td>Riwayat/audit</td><td>Expand “Lihat riwayat” per user (<code>109-133</code>) → <code>mutations?user=</code> (<code>26-28</code>)</td><td><strong>Kemungkinan bug bentuk:</strong> <code>HrisBalanceController.php:66-75</code> balikan <code>{user_id,nama,mutasi:[]}</code> tapi UI <code>get&lt;MutasiItem[]&gt;</code> lalu <code>map</code> langsung (<code>26,125</code>) — <code>object.map</code> crash/kosong. Baris <code>127</code> buang <code>kedaluwarsa</code> padahal ada di <code>types.ts:319-327</code>. Tak tampil <code>hangus_dekat/jatah_tahunan/sisaBatch</code>. Audit <code>saldo_disesuaikan</code> tanpa UI.</td></tr>
+<tr><td>Validasi</td><td>Cek kosong user/delta/catatan (<code>31</code>)</td><td><code>Number(delta)</code> tanpa guard NaN/min/max; backend batasi ±365 (<code>HrisBalanceController.php:97</code>) tapi UI tak cegah dini; tanpa konfirmasi delta negatif besar; <code>jenis</code> hardcode CUTI/PH tanpa penjelasan PH +3 bulan.</td></tr>
+<tr><td>Empty/loading/error</td><td><code>StatusAsync</code> (<code>96-102</code>), “Belum ada mutasi” (<code>122</code>)</td><td>Daftar kosong render <code>&lt;ul&gt;</code> kosong tanpa <code>Card role=status</code> pembeda (bandingkan <code>PengajuanKelola:168-172</code>); riwayat gagal tanpa <code>cobaLagi</code>.</td></tr>
+<tr><td>Mobile/desktop</td><td><code>md:grid-cols-2</code> (<code>65-67</code>)</td><td>Satu pola kartu semua lebar; tanpa pola <code>ul md:hidden + Table hidden md:block</code> (<code>PengajuanKelola:175-196</code>) / kalender+tabel (<code>Rekap:135-150</code>).</td></tr>
+<tr><td>Aksi backend tak terekspos</td><td><code>adjust</code> saja</td><td><code>earn/gunakan/kembalikan/hanguskan/batchFIFO/sisaBatch</code> tanpa UI: tak bisa lihat batch FIFO, pratinjau kedaluwarsa, picu/lihat hanguskan 01:10, <code>kembalikan/PENGEMBALIAN</code> manual.</td></tr>
+</table>
+<h3>5.2 <code>kelola/PengajuanKelola.tsx</code> (238 baris) — biasa kedua <span class="badge b-warn">PRIORITAS 2</span></h3>
+<table>
+<tr><th>Dimensi</th><th>Ada</th><th>Hilang / lemah</th></tr>
+<tr><td>Filter</td><td>Tahap via <code>Pilih</code> 6 opsi (<code>144-156,27-30</code>)</td><td>Hanya <code>status</code>. API dukung <code>?user&amp;status&amp;jenis</code> (<code>HrisRequestController:33-45</code>). Tanpa filter jenis CUTI/PH/IZIN, tanpa cari nama/tanggal/alasan.</td></tr>
+<tr><td>Search/sort/pagination/bulk/ekspor</td><td>Unduh lampiran per item (<code>101-108</code>)</td><td>Kolom statis; tanpa <code>ubahUrut</code>, tanpa cari, tanpa pagination (backend <code>limit(500)</code> → 500 baris di DOM), tanpa bulk, tanpa ekspor rekap.</td></tr>
+<tr><td>Riwayat/audit</td><td><code>LencanaStatus</code>, dialog Putuskan, tangani <code>version_conflict/already_decided</code> + refetch, KonfirmasiBuang nota</td><td>Dialog hanya nama·jenis·tanggal·alasan (<code>216</code>). Hilang: <code>hari, head_oleh/head_nota, hrd_oleh/hrd_nota, berubah/version, user_id</code> (ada di <code>shape():194-209</code>). Panel <code>KotakKeputusan:259-283</code> justru lebih kaya. Tanpa trail <code>diputus_kepala/hrd/dikembalikan</code>. Tanpa persist filter di URL (bandingkan Kotak <code>?jenis=&amp;id=</code>).</td></tr>
+<tr><td>Aksi refund/batal</td><td>—</td><td><code>DELETE /requests/{id}</code> (HR boleh pasca-approve + refund + hapus sel) nol tombol di UI.</td></tr>
+<tr><td>Validasi keputusan</td><td>Penolakan wajib nota (<code>75-78</code>)</td><td>Tanpa pratinjau saldo (approve potong FIFO bisa <code>saldo_kurang</code>); tanpa cegah putus-pengajuan-sendiri di UI (baru 403).</td></tr>
+</table>
+<h3>5.3 <code>kelola/KotakKeputusan.tsx</code> + <code>lib/keputusan.ts</code> — paling matang <span class="badge b-ok">PERTAHANKAN</span></h3>
+<p>Ada: inbox 5 antrean, tab+count (<code>347-381</code>), tint <code>JENIS_KEPUTUSAN</code>, cari nama/divisi/tanggal, urut tertua dulu, <code>lamaMenunggu</code>, deep-link, <code>BarisDaftar</code>, <code>PanelAbsen</code> (jadwal/jam/alasan + <code>PetaAntrean</code> + foto + catatan), <code>PanelPengajuan</code> (jenis/tanggal/lama + alasan + <code>head_oleh</code> + bukti + dampak saldo), <code>FormPutusan</code>, <code>PanelLembar</code>, <code>gagal[]</code> per sumber, empty spesifik, responsif <code>grid lg:[300px_1fr]</code>. Hilang khusus transaksi: sort pakai tanggal mulai cuti bukan waktu ajukan (<code>keputusan.ts:62-68 divisi:''</code>); tanpa filter sub-jenis; tanpa sisa/FIFO/kedaluwarsa/<code>jatahCuti</code>; batas <code>per_page</code> tak konsisten (<code>89-98</code>); tanpa bulk/ekspor/audit.</p>
+<h3>5.4 <code>kelola/Beranda.tsx</code> — pintu yang melupakan saldo</h3>
+<p>Ada: judul tanggal, CTA kotak keputusan, ubin 5 jenis + count, 5 tertua + deep-link, tugas rutin roster/uang-makan/karyawan, ringkasan roster, <code>gagal[]</code>. Hilang: <code>TUGAS</code> tanpa Saldo/Riwayat pengajuan; tanpa ubin <code>PH hangus dekat</code> (data ada di <code>ringkas()['PH']['hangus_dekat']</code>); tanpa sinyal <code>saldo_kurang</code>/periode terkunci.</p>
+<h3>5.5 Pembanding matang (standar yang harus disamakan)</h3>
+<p><code>Rekap.tsx</code>: filter bulan+divisi+cari, sort <code>ubahUrut</code>, 8 kartu stat + <code>telat_menit</code>, toggle kalender + Ekspor XLSX + Kunci periode, badge terkunci, workbook 3-sheet + Keterangan, dialog kunci lintas-modul, empty beda, legenda, <code>SelHari</code> tint + aria. <code>UangMakan.tsx</code>: bulan+tarif+rekap, total + (draf) + per-user, CRUD tarif, kunci + confirm, ekspor -draft. <code>KoreksiAbsenKelola.tsx</code>: seksi Menunggu HR, filter tahap reset halaman, pagination + Total, <code>LembarPutusanKoreksi</code>. <code>Roster.tsx</code>: tab ringkasan/grid/rekap/riwayat, batch stage + undo, <code>LembarBawah</code>, <code>TabHub</code>.</p>
+
+<h2 id="paritas">6. Tabel paritas lengkap (1 baris = 1 acceptance test)</h2>
+<table>
+<tr><th>#</th><th>Kemampuan</th><th>Talenta</th><th>Kita</th><th>Paritas</th></tr>
+<tr><td>1</td><td>Policy builder generik (code/name/duration)</td><td>Ada (wizard 4 langkah + Simulate)</td><td>Hardcode 3 jenis</td><td><span class="badge b-bad">0%</span></td></tr>
+<tr><td>2</td><td>Fixed vs Roster vs Unlimited</td><td>Ada</td><td>Tidak ada</td><td><span class="badge b-bad">0%</span></td></tr>
+<tr><td>3</td><td>Annually/Monthly/Anniversary + renewal date</td><td>Ada</td><td>Flat, grant manual</td><td><span class="badge b-bad">0%</span></td></tr>
+<tr><td>4</td><td>Waiting period + prorate + rounding</td><td>Ada (flag observed di Flutter)</td><td>Tidak ada</td><td><span class="badge b-bad">0%</span></td></tr>
+<tr><td>5</td><td>Expired + carry-over + kompensasi resign</td><td>Ada (carry observed; PH kita mirip)</td><td>Hanya PH (+3 bln, hangus harian); cuti tanpa carry/expired/kompensasi</td><td><span class="badge b-warn">30%</span></td></tr>
+<tr><td>6</td><td>Full / Half / Hourly + max/request + mandatory attachment + negative + reduction-on-day-off + include-day-off + block-leave</td><td>Ada (half/hourly/overlap observed)</td><td>Hari integer; IZIN wajib lampiran; tanpa sisanya</td><td><span class="badge b-bad">15%</span></td></tr>
+<tr><td>7</td><td>Assign per filter + default karyawan baru + effective/end date + adjust +/- + import massal</td><td>Ada (web)</td><td>Hanya adjust 1 user</td><td><span class="badge b-bad">15%</span></td></tr>
+<tr><td>8</td><td>Request 1-klik + deskripsi policy + validasi depan + delegate-to + riwayat sendiri</td><td>Ada</td><td>Form 5 jenis ada; tanpa deskripsi policy, tanpa delegate, validasi saldo hanya server</td><td><span class="badge b-warn">45%</span></td></tr>
+<tr><td>9</td><td>Approval multitier generik + scoping + Auto Ascend + guard backdate/postdate + auto by cut-off</td><td>Ada</td><td>Hardcode kepala→HR + fallback; tanpa guard tanggal/cut-off</td><td><span class="badge b-warn">35%</span></td></tr>
+<tr><td>10</td><td>Inbox bulk approve/reject + select-all + progress + INVALID/LOCKED/OVERLAPPED</td><td>Ada (10 tipe bulk)</td><td>Nol (per baris saja)</td><td><span class="badge b-bad">10%</span></td></tr>
+<tr><td>11</td><td>Delegasi (level request + inbox) + notif</td><td>Ada</td><td>Nol</td><td><span class="badge b-bad">0%</span></td></tr>
+<tr><td>12</td><td>Timeline approval + log timeline + audit mutasi (Request/Transaction/Import/Generated/Carry/Expired/Edit-attendance)</td><td>Ada</td><td>Audit server ada; UI nol untuk saldo/pengajuan</td><td><span class="badge b-warn">25%</span></td></tr>
+<tr><td>13</td><td>Team Time Off / On-leave visibility + kalender</td><td>Ada parsial</td><td>Nol (RosterTim = jadwal, bukan cuti)</td><td><span class="badge b-bad">10%</span></td></tr>
+<tr><td>14</td><td>Peringatan kedaluwarsa (30 hari) + Beginning/Remaining/Unused balance</td><td>Ada</td><td>Data <code>hangus_dekat</code> ada, UI sembunyikan; ambang PH masih 30 (janji 14)</td><td><span class="badge b-warn">40%</span></td></tr>
+<tr><td>15</td><td>Aturan Indonesia (12 hari, cuti bersama potong tahunan, Psl 93, hamil/keguguran/ayah/haid/haji, unpaid potong harian, prorata resign)</td><td>Ada (konten + setting)</td><td>Sebagian di roster/PH; tanpa cuti bersama/sakit-SKD/mapping Psl</td><td><span class="badge b-warn">30%</span></td></tr>
+<tr><td>16</td><td>Laporan export + Balance overview/log + Block-leave compliance</td><td>Ada (web)</td><td>Rekap/UangMakan ada ekspor; Saldo/Pengajuan nol</td><td><span class="badge b-warn">30%</span></td></tr>
+<tr><td>17</td><td>Guard duplikat/konflik/overlap + cek multi-shift</td><td>Ada (<code>DUPLICATE/CONFLICT/OVERLAP</code> + bottom sheet)</td><td>Hanya ubah-shift/koreksi (<code>sudah_menunggu/409</code>); requests tanpa guard</td><td><span class="badge b-warn">40%</span></td></tr>
+<tr><td>18</td><td>ESS mandiri (saldo, slip, pengajuan, update profil)</td><td>Ada</td><td>Parsial (StripSaldo, Profil change-request, Pengajuan kru ada)</td><td><span class="badge b-ok">65%</span></td></tr>
+</table>
+
+<h2 id="gap">7. Gap analysis + ranking</h2>
+<h3>7.1 Apakah beda jauh? Ya — di 3 titik</h3>
+<ol class="tight">
+<li><strong>Policy engine (terjauh):</strong> generik vs hardcode. Dampak: tiap aturan baru butuh ubah kode + migrasi, bukan setting HR.</li>
+<li><strong>Transaction depth:</strong> 6 aksi vs 1 aksi; FIFO/batch/expiry/refund ada di backend tapi mati di UI; bug <code>mutasi</code> + ambang 30 vs janji 14.</li>
+<li><strong>Alat skala:</strong> bulk + delegasi + timeline + team visibility + laporan export = 0% di kita.</li>
+</ol>
+<h3>7.2 Ranking halaman “paling biasa saja” (1 = paling perlu kerja)</h3>
+<ol class="tight">
+<li><strong><code>Saldo.tsx</code></strong> — jarak ke <code>Rekap/UangMakan</code> paling jauh.</li>
+<li><strong><code>PengajuanKelola.tsx</code></strong> — kalah dari <code>KoreksiAbsenKelola</code> + panel Kotak sendiri.</li>
+<li><strong><code>BerandaKelola</code></strong> (urusan saldo) — buta sinyal hangus/kunci.</li>
+<li><strong><code>KotakKeputusan</code></strong> — sudah matang; tinggal kesadaran-saldo.</li>
+</ol>
+
+<h2 id="integrasi">8. Rencana integrasi ke aplikasi &amp; API kita (fase P0/P1/P2)</h2>
+<div class="card"><strong>Prinsip:</strong> jangan meniru nama Talenta mentah-mentah; tiru <em>kemampuan + logika</em> dengan istilah domain kita (<code>CONTEXT.md</code>: Pengajuan Jadwal, Ketukan Absen, Roster, Divisi, Kepala Divisi, Lingkup, Saldo, Sesi, Akses). Backend tetap Laravel <code>app/Modules/Hris</code>, frontend tetap pola <code>useApi/useToken/definePageMeta({access})/Blok*</code>, pesan error Indonesia disalin persis.</div>
+<h3>8.1 P0 — betulkan fondasi Transaction (tanpa skema baru; 1–2 sprint)</h3>
+<ol class="tight">
+<li><strong>Betulkan riwayat Saldo + tampilkan kedaluwarsa.</strong> <code>Saldo.tsx:26-28</code> → <code>klien.get&lt;{mutasi:MutasiItem[]}&gt;</code> sesuai <code>HrisBalanceController.php:66-75</code>; render <code>data.mutasi</code>; tampilkan <code>m.kedaluwarsa</code> + <code>hangus_dekat + jatah_tahunan</code> dari <code>ringkas()</code>. Kriteria: tidak ada crash <code>object.map</code>; kolom Sisa·Kedaluwarsa·Tanggal terlihat.</li>
+<li><strong>Tabel batch FIFO + badge ≤14 hari.</strong> Kolom dari <code>batchFIFO():84-102</code>; badge merah bila ≤14 hari (selaraskan janji B4; ubah placeholder 30 di <code>ringkas():327</code>). Tampilkan <code>CUTI.jatah_tahunan</code>.</li>
+<li><strong>Picker nama + filter jenis + cari + sort + pagination + ekspor.</strong> Ganti input id-eksak dengan picker <code>GET /hris/pengguna</code> (+combobox ala <code>Rekap:99-103</code>); tambah filter <code>jenis</code> (API sudah dukung), cari nama, <code>ubahUrut</code>, pagination <code>page/per_page+Total</code> ala <code>KoreksiAbsenKelola</code>, ekspor XLSX ala <code>Rekap:62-69</code>. Untuk Saldo desktop: pola <code>Table + kartu mobile</code>.</li>
+<li><strong>Dialog Pengajuan kaya + Batal/Refund HR.</strong> Tampilkan <code>hari, head_oleh/head_nota, hrd_oleh/hrd_nota, berubah</code> (ada di <code>shape()</code>) + pratinjau sisa-vs-butuh (cerminkan <code>approve():341-349</code> agar <code>saldo_kurang</code> tak mengejutkan); tambah tombol <code>DELETE /requests/{id}</code> dengan dialog ala kunci <code>Rekap:157-162</code> (jelaskan refund + hapus sel).</li>
+<li><strong>Selaraskan finalitas IZIN.</strong> Putuskan satu: IZIN ikut dua tahap (ubah teks <code>Persetujuan.tsx:175</code>) atau satu tahap (ubah <code>decideLocked</code>). Tulis di <code>docs/api/hris.md</code> + uji Pest + uji <code>.test.tsx</code>.</li>
+<li><strong>Validasi adjust.</strong> Tolak NaN/0/di luar ±365 dini (cerminkan <code>HrisBalanceController:94-99</code>), pratinjau saldo→sisa, konfirmasi delta negatif besar, tampilkan <code>saldo_kurang details</code> ramah.</li>
+</ol>
+<h3>8.2 P1 — samakan perilaku inti cuti (sentuh aturan; perlu keputusan owner)</h3>
+<ol class="tight">
+<li><strong>Half-day + guard tumpang-tindih/hari-libur.</strong> Tambah <code>durasi: FULL/HALF (+sesi)</code> untuk requests (migrasi: kolom baru nullable, default FULL; tanpa migrasi destruktif; baca <code>docs/db</code> + <code>docs/deploy.md</code>). Tolak/ingatkan rentang tumpang-tindih pengajuan menunggu lain + hari libur kalender (tiruan <code>DUPLICATE/CONFLICT/OVERLAP</code> + bottom sheet ala Talenta). Kriteria: double-submit + overlap + cuti-di-hari-libur tertolak/berperingatan dengan pesan Indonesia persis.</li>
+<li><strong>Idempotency untuk requests.</strong> Tambah <code>idempotency_key</code> wajib (max 64) seperti ubah-shift/koreksi; kunci sama + payload sama → baris lama; beda → 409. Frontend bangkitkan UUID per submit.</li>
+<li><strong>Lampiran CUTI/PH di UI.</strong> Buka kolom lampiran (sekarang hanya IZIN) bila kebijakan meminta bukti; backend sudah dukung.</li>
+<li><strong>Sort Kotak + filter sub-jenis + kartu saldo di Beranda.</strong> Simpan <code>diajukan_at</code> untuk sort (jangan tanggal mulai cuti); tampilkan divisi; samakan <code>per_page</code>; tambah pratinjau saldo di <code>PanelPengajuan</code>; tambah kartu “Saldo perlu perhatian: N menunggu HRD · M PH hangus ≤14 hari” + link ke <code>/kelola/saldo</code> &amp; riwayat.</li>
+<li><strong>Audit trail + persist filter.</strong> Tampilkan <code>saldo_disesuaikan/diputus/dikembalikan</code>; simpan filter di URL (<code>?status&amp;jenis&amp;q</code>); bedakan empty; tambah <code>cobaLagi</code>.</li>
+</ol>
+<h3>8.3 P2 — policy engine generik + skala (perlu desain; tiruan Talenta lapis demi lapis)</h3>
+<ol class="tight">
+<li><strong>Tabel <code>hris_timeoff_policies</code> (baru, greenfield seperti menu/news):</strong> <code>code/name/duration, allocation_type (FIXED/ROSTER/UNLIMITED), frequency (ANNUALLY/MONTHLY/ANNIVERSARY), renewal_rule (json), waiting_months, rounding (NONE/UP/DOWN/CUSTOM), base_balance, prorate (bool + first_year_mode), carry_max + carry_expiry, compensation_on_exit (bool), allow_half/hourly + hourly_hours_per_day, max_per_request, attachment_required, reduction_on_dayoff, allow_negative + negative_max, include_dayoff, block_leave_min, show_in_form, default_for_new + criteria (json), effective_from</code>. Assignment di <code>hris_timeoff_assignments {policy_id,user_id,effective_from,effective_to}</code>; saldo tetap di ledger lama (tambah <code>policy_id</code> nullable pada mutasi agar kompatibel mundur).</li>
+<li><strong>Transaction API (web-HR dulu):</strong> <code>POST /hris/kelola/timeoff/assign</code>, <code>POST /hris/kelola/timeoff/adjust</code> (perluas adjust lama + expiration per baris), <code>POST /hris/kelola/timeoff/end-assignment</code>, <code>POST /hris/kelola/timeoff/import</code> (CSV massal, dry-run + pratinjau + idempotency batch), <code>GET /hris/kelola/timeoff/overview|log|block-leave</code> (filter periode/policy/Branch/Org/Position/Level + export XLSX). Samakan semantik mutasi Talenta: Request/Transaction/Import/Generated/Carry/Expired/Edit-attendance.</li>
+<li><strong>Approval generik bertahap:</strong> mulai dari guard tanggal (min/max, backdate/postdate max, restrict-by-payroll-cutoff) + auto-approve/reject by cut-off; lalu scoping spesifik→umum + multilayer + Auto Ascend; terakhir bulk per tipe + select-all + progress + INVALID/LOCKED/OVERLAPPED. Bedakan <code>isAdminBypass</code> (admin approve = bypass line tercatat) vs approver accept (ikut line).</li>
+<li><strong>Delegasi + team visibility:</strong> <code>delegate_to</code> di form + <code>Inbox &gt; Delegation</code> (ajukan→Accept/Reject + bulk + filter) + <code>Team Time Off</code> (siapa cuti hari ini + kalender) + opsi <strong>pembeda</strong>: limit N orang cuti bersamaan per divisi/shift (warning + override atasan) — yang Talenta tidak hard-block.</li>
+<li><strong>Aturan Indonesia sebagai data, bukan kode:</strong> seed policy (Tahunan 12, Sakit+SKD, Melahirkan, Keguguran, Ayah, Menikah, Kematian, Haid, Haji/Umrah, Ibadah, Cuti Bersama potong tahunan, Unpaid potong harian, PH FIFO) + flag <code>Special Holiday: deduct balance</code> + kompensasi resign prorata. Cuti bersama tahunan impor sekali klik (pembeda: Talenta masih manual per tanggal via Attendance).</li>
+<li><strong>Pengujian &amp; rilis:</strong> Pest per modul (<code>php artisan test tests/Feature/Hris</code> — jangan full suite), Vitest per halaman, XLSX export e2e, job hangus 01:10 di staging, flag transisi untuk policy baru (kompatibel mundur seperti <code>HRIS_FACE_BUKTI_WAJIB</code>), owner merge di jam sepi, audit <code>docs/api/hris.md</code> + <code>docs/modules/hris.md</code> + <code>openapi.json</code> regenerate (<code>pnpm gen:api</code>).</li>
+</ol>
+<div class="card"><strong>Yang sengaja TIDAK ditiru mentah-mentah:</strong> roster-leave dicampur ke transaction (di Talenta halaman terpisah); label Inggris (“who's on leave”, “bulk approve”) — pakai Indonesia persis (“Siapa cuti”, “Setujui massal”); auto-eskalasi SLA per orang (Talenta tidak punya — pakai delegasi + cut-off); impor/ekspor di mobile (tetap web-HR).</div>
+
+<h2 id="ref">9. Referensi</h2>
+<h3>9.1 Sumber Talenta (perilaku)</h3>
+<ul class="tight">
+<li>Kebijakan cuti (view setting): <a href="https://help-center.talenta.co/hc/id/articles/11610339340185-Bagaimana-Cara-Mengelola-Pengaturan-Kebijakan-Cuti">11610339340185</a></li>
+<li>Buat policy baru (4 wizard): <a href="https://help-center.talenta.co/hc/id/articles/33275713080601-Bagaimana-Cara-Membuat-Time-Off-Policy-Kebijakan-Cuti-Karyawan-Tampilan-Baru">33275713080601</a></li>
+<li>Request time off: <a href="https://help-center.talenta.co/hc/id/articles/9133833983641-Bagaimana-Cara-Melakukan-Request-Time-Off">9133833983641</a></li>
+<li>Kelola request (new UI): <a href="https://help-center.talenta.co/hc/id/articles/57466197041817-Bagaimana-Cara-Mengelola-Halaman-Time-Off-Request-Tampilan-Baru">57466197041817</a></li>
+<li>Approval line: <a href="https://help-center.talenta.co/hc/en-us/articles/11371231766425-How-to-Set-or-Change-Approval">11371231766425</a> · Needs approval: <a href="https://help-center.talenta.co/hc/id/articles/11339374459945-Bagaimana-Cara-Mengelola-Time-Off-pada-Needs-My-Approval">11339374459945</a></li>
+<li>Delegasi inbox: <a href="https://help-center.talenta.co/hc/en-us/articles/9170113068185-How-to-Manage-Delegation-on-the-Inbox-Menu">9170113068185</a> · Reminder: <a href="https://help-center.talenta.co/hc/en-us/articles/11347538262417-How-to-Set-Up-Email-Push-Notif-Approval-Reminder">11347538262417</a> · ESS view: <a href="https://help-center.talenta.co/hc/en-us/articles/9657647377497-How-to-Manage-Employee-ESS-View-Settings">9657647377497</a></li>
+<li>Transaction (new UI): <a href="https://help-center.talenta.co/hc/en-us/articles/56365711888409-How-to-Manage-the-Time-Off-Transaction-Page-New-Interface">56365711888409</a> · Balance history: <a href="https://help-center.talenta.co/hc/en-us/articles/11385525956889-How-to-Manage-the-Time-Off-Balance-History-Page-New-UI">11385525956889</a> · Roster leave: <a href="https://help-center.talenta.co/hc/en-us/articles/11224807788249-How-to-Manage-Roster-Leave">11224807788249</a> · Labs: <a href="https://help-center.talenta.co/hc/en-us/articles/23572876725913">23572876725913</a></li>
+<li>Cuti bersama potong tahunan: <a href="https://help-center.talenta.co/hc/id/articles/11677115343897-Bagaimana-Cara-Mengelola-Cuti-Bersama-Yang-Memotong-Cuti-Tahunan">11677115343897</a> · Roster overview: <a href="https://help-center.talenta.co/hc/en-us/articles/9320114953625-Roster-Leave-Overview">9320114953625</a></li>
+<li>Produk + aturan cuti: <a href="https://mekari.com/produk/talenta/cuti-karyawan/">mekari.com/produk/talenta/cuti-karyawan</a> · <a href="https://www.talenta.co/blog/aturan-cuti-karyawan/">talenta.co/blog/aturan-cuti</a></li>
+<li>Fitur pasar pembanding: <a href="https://nusawork.com/blog/fitur-wajib-aplikasi-hris-di-indonesia/">Nusawork</a> · <a href="https://www.talenta.co/blog/fitur-software-hris-perusahaan/">Talenta 10 fitur</a> · <a href="https://resources-workable-com.translate.goog/tutorial/hris-software-features?_x_tr_sl=en&_x_tr_tl=id&_x_tr_hl=id&_x_tr_pto=tc">Workable</a> · <a href="https://mekari.com/blog/mengenal-pengertian-hris-adalah/">Mekari HRIS</a></li>
+</ul>
+<h3>9.2 Kode kita (fakta)</h3>
+<ul class="tight">
+<li>Web: <code>apps/web/src/halaman/Pengajuan.tsx</code>, <code>Persetujuan.tsx</code>, <code>kelola/{Saldo,PengajuanKelola,KotakKeputusan,Beranda,Rekap,UangMakan,KoreksiAbsenKelola,Roster}.tsx</code>, <code>lib/{keputusan.ts,absen.ts,daftar.ts,sidik.ts}</code>, <code>komponen/{hubKelola.ts,LencanaStatus.tsx,LembarBawah.tsx}</code>, <code>packages/api/src/types.ts</code>, <code>App.tsx</code> (routing).</li>
+<li>API: <code>app/Modules/Hris/Services/{HrisRequestService,HrisBalanceService,HrisUbahShiftService,HrisKoreksiAbsenService}.php</code>, <code>Http/V1/{HrisRequestController,HrisBalanceController,HrisTimController}.php</code>, <code>routes/v1.php</code>, <code>docs/api/hris.md</code> (B2,J,K; balances 336-391), <code>docs/modules/hris.md</code> (L1–L9), <code>docs/modules/README.md</code>, <code>CONTEXT.md:181-183</code> (Pengajuan Jadwal).</li>
+<li>Rencana: <code>docs/rencana-absensi-lokasi.md</code> (A10–A26), <code>docs/rencana-wajah-peta-sheet.md</code> (W1–W8,P1–P5,S1–S3), <code>docs/rencana-wajah-server.md</code> (S1–S12), <code>docs/talenta-sistem-lokasi.md</code>, <code>docs/rencana-unduh-data.md</code>, <code>docs/rencana-animasi.md</code>.</li>
+<li>Artefak REA: <code>/home/dwipapap/Projek/laksamana/Talenta_2.124.2_APKPure.xapk</code> → <code>/tmp/opencode/talenta-apk/co.talenta.apk</code>; git log <code>laksamana-hris</code> 21–26 Okt 2026 (roster isi-cepat, rekap XLSX, kalender-impor, organisasi-bagan, karyawan, kotak-keputusan).</li>
+</ul>
+
+<h2 id="lampiran">Lampiran A–D</h2>
+<h3>A. Daftar kelas Talenta per area (observed, ringkas)</h3>
+<pre><code>TIMEOFF UI:
+feature_timeoff/presentation/timeoffindex/*, historybalance/TimeOffBalance{Activity,Adapter,Contract,Presenter},
+detailtimeoff/*, RequestTimeOffActivity, DetailRequestTimeOffActivity,
+DetailDelegationTimeOffActivity, RequestTimeOffIndexFragment,
+DelegationTimeOffIndexFragment, LogTimelineTimeOffFragment,
+OverlappingTimeOffBottomSheet(+ListItem), SelectTimeOffEmployeeDialog,
+HourlyTimeOffViewHolder/Adapter, liveattendance/.../HourlyTimeOffAdapter,
+LiveAttendanceItemTimeOffHourlyBinding
+DOMAIN: repository/TimeOffRepository;
+usecase/timeoff/{CancelRequestTimeOff,GetDetailTimeOff,GetHistoryDelegationTimeOff,
+GetHistoryRequestTimeOff,GetTimeOffSubordinateEmployeeList,GetTimeOffBalanceHistory,
+CheckTakenTimeOffHistoryCache,GetTimeOffInfo,requesttimeoffindex/*}
+entity/timeoff/{TakenTimeOffParams,TimeOffDetailRequest,
+balance/TimeOffBalance{Detail,History,HistoryCached,Section},TimeOffSectionType,
+index/DetailRequestTimeOffData,IndexDelegationTimeOffData,IndexTimeOffRequestData}
+DATA: service/api/TimeOffApi; repoimpl/TimeOffRepositoryImpl;
+response/timeoff/{TimeOffBalance{Adjustment,CarryForward,Detail,Expired,Generic,Taken,History},
+TimeOffPolicy{,Short},TimeOffBalanceDetailResponse,TimeOffBalanceGenericResponse,
+TimeOffBalanceTakenResponse,CheckMultipleShiftTimeOffResponse,
+history/TimeOffRequestResponse,DelegationResponse,
+history/index/DetailRequestTimeOffResponse,RequestIndexResponse,DelegationIndexResponse,TimelineDetailResponse}
+mapper/timeoff/{TimeOffMapper,TimeOffPolicyMapper,TimeOffTakenMapper,TimeOffBalanceHistoryMapper,
+TimeOffDelegationsMapper,UserTimeOffDelegationMapper,TimeOffSubordinateEmployeeItemMapper,
+dashboard/TimeOffPolicyShortMapper,liveattendance/TimeOffInfoMapper,TimeOffInfoListMapper,
+index/DelegationIndexMapper,DetailRequestTimeOffMapper,IndexDelegationTimeOffMapper,
+IndexTimeOffRequestMapper,RequestIndexMapper,TimelineDetailMapper}
+INBOX/BULK: NeedApprovalInbox{Adapter,Fragment,PagingAdapter},
+TimeOffNeedApprovalActivity, AttendanceNeedApprovalActivity, OvertimeNeedApprovalActivity,
+ItemInboxApproval{Info,Menu}, ApprovalTimelineAdapter(+sortApprovalTimeline),
+BulkApprovalRepositoryImpl, BulkApprovalApi,
+Bulk{Data,ApprovalData,DataResponse,ApprovalProgressBar},
+SelectAllApproval{Mapper,Response}, BulkRequestInfo{INVALID,LOCKED,OVERLAPPED},
+InvalidRequestBulkInboxPixelBottomSheet, MpApprovalListBottomSheet, ViewApproveReject
+DELEGATION(105 kelas): TimeOffDelegations, UserTimeOffDelegate, TimeOffPoliciesDelegate,
+DelegationParams, DelegateTo, DelegationIndexData, IndexDelegationTimeOffData,
+GetTimeOffDelegationsUseCase, GetTimeOffPoliciesWithDelegateUseCase,
+DelegationListAdapter, DelegationTimeOffIndexFragment
+COMMERCE/TRANSACTION (bukan cuti): domain/entity/commerce/CommerceTransactionHistory*,
+bridge SessionPreferenceImpl$getCachedMekariTransactionHistory,
+bg_bottom_dialog_transaction_history_detail, balance_dummy_response.json,
+Flutter: transaction{Amount,Date,Number,Id}, eligibleApproveTransaction, freezeTransaction,
+reimburse* (±162)</code></pre>
+<h3>B. String UI kunci (observed)</h3>
+<pre><code>Delegate to / Delegate to (optional) / Delegation / Delegation Date / Delegation to %s /
+You can delegate to your colleagues when taking time off. /
+You don't have any delegation data right now / Approval delegation /
+Delegation request / Your delegation request will appear here.
+Team Time Off / Team Overtime / Request team time off /
+On leave | %s / On time off today
+Beginning balance / Current %1$s balance: %2$s / Remaining balance /
+Unused balance / from your %s balance. / Insufficient balance for block leave /
+Expired leave / Expires on / Expiring soon / Expired balance /
+Time off will expire within 30 days: / leave will expire soon. /
+My time off balances / Failed to fetch time off balance /
+Time off balance adjusted / Expires today/tomorrow /
+hasNearlyExpiredBalance /
+Automatically every day there will be an adjustment to your balance.
+All approval requests will appear here. / %s request(s) approved /
+Bulk Approval Result / Bulk Rejection Result /
+Bulk approval failed. Please try again. /
+Assign the approval to your colleague /
+Only displays available data in the Inbox. /
+System automatically approved/rejected this request /
+Carry forward last year / Carry forward balance /
+Block leave is a mandatory policy…</code></pre>
+<h3>C. Skema data kita (kontrak yang berlaku)</h3>
+<pre><code>POST /hris/requests {jenis: CUTI|PH|IZIN, dari: YYYY-MM-DD, sampai?: YYYY-MM-DD,
+  alasan: string(≤500, wajib), lampiran?: base64(≤~14MB string→decode ≤10MB, wajib utk IZIN),
+  lampiran_nama?: string}
+POST /hris/requests/{id}/decision {status: DISETUJUI|DITOLAK, nota?: string(≤255)}
+  → CUTI/PH/IZIN: MENUNGGU(kepala) → MENUNGGU_HRD(HR) → final; approve potong FIFO
+POST /hris/tim/ubah-shift {tanggal_kerja, shift_baru, alasan, idempotency_key(≤64, wajib)}
+POST /hris/tim/koreksi-absen {tanggal_kerja, arah: MASUK|PULANG, jam: HH:MM WIB,
+  alasan, idempotency_key(≤64, wajib)}
+POST /hris/balances/adjust {user, jenis: CUTI|PH, delta: -365..365, catatan: wajib}
+GET /hris/balances?user= | /hris/balances/me → {PH:{saldo,hangus_dekat}, CUTI:{saldo,jatah_tahunan}}
+GET /hris/balances/mutations?user= → {user_id,nama,mutasi:[{jenis,delta,sisa?,kedaluwarsa?,sumber…}]}
+DELETE /hris/requests/{id} → batal (+refund + hapus sel bila sudah DISETUJUI; HR boleh pasca-approve)
+Status: requests MENUNGGU|MENUNGGU_HRD|DISETUJUI|DITOLAK|DIBATALKAN;
+  ubah-shift +APPLYING; koreksi tanpa MENUNGGU_HRD/APPLYING
+PH: +1 per MASUK VALID di libur (FIFO, kedaluwarsa libur+3bln, hangus job 01:10, tak dicairkan)</code></pre>
+<h3>D. Cara memakai dokumen ini (untuk agen berikutnya)</h3>
+<ol class="tight">
+<li>Mulai dari §6 (1 baris = 1 acceptance test) untuk memilih scope tugas; jangan kerjakan lintas fase tanpa persetujuan owner.</li>
+<li>Setiap klaim “ada” di §4–§5 punya acuan <code>file:line</code> — baca berkasnya sebelum koding (aturan workspace: baca dokumen repo yang disentuh).</li>
+<li> Klaim Talenta berlabel DOCS/OBSERVED — jangan jadikan satu-satunya dasar skema JSON; verifikasi via Help Center (§9) atau sniffing API bila butuh byte-exact.</li>
+<li>Ikuti batas tulis lintas repo (<code>AGENTS.md</code> root): kerja di satu repo, repo lain read-only; jangan eksekusi penghapusan data; commit hanya bila diminta dengan gaya pesan repo.</li>
+<li>Perintah cek: <code>pnpm typecheck &amp;&amp; pnpm lint &amp;&amp; pnpm test</code> (web), <code>php artisan test tests/Feature/Hris</code> (api, jangan full suite).</li>
+</ol>
+
+<footer>
+<p>Dokumen audit untuk agen berikutnya · Sumber: audit kode 26 Okt 2026 + Help Center Talenta + pemindaian statis <code>co.talenta.apk</code> (tanpa jadx/apktool, tanpa runtime) · Batasan: skema JSON detail endpoint butuh sniffing API; perilaku dinamis (notif, cut-off job) merujuk docs, bukan observasi runtime.</p>
+</footer>
+</main>
+</body>
+</html>

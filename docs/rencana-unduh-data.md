@@ -1,5 +1,9 @@
 # Rencana: unduh data aplikasi (model wajah + mesin ORT) — D1–D12
 
+> **DEPRECATED (S8)** — alur kru tidak lagi memakai unduhan ini. Lihat
+> [`rencana-wajah-server.md`](rencana-wajah-server.md). Isi di bawah hanya
+> berlaku untuk `/dev/kalibrasi` dan sebagai cadangan.
+
 > Catatan S8 (`docs/rencana-wajah-server.md`): alur kru tidak lagi memakai
 > unduhan ini. D1 (layar wajib Siapkan), D2 (gate rute kru), dan D4 (isi
 > layar unduh) digantikan: pengenal wajah dihitung layanan VPS, HP hanya
