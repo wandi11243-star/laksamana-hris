@@ -42,7 +42,7 @@ const koreksi = {
   diputus_oleh: null, diputus_at: null, berubah: 1,
 };
 
-function pasang({ absenGagal = false } = {}) {
+function pasang({ absenGagal = false, saya = 'hr1' } = {}) {
   (klien.get as Mock).mockImplementation(async (url: string) => {
     if (url === '/hris/queue') {
       if (absenGagal) throw new Error('down');
@@ -50,6 +50,7 @@ function pasang({ absenGagal = false } = {}) {
     }
     if (url.startsWith('/hris/requests')) return [cuti];
     if (url === '/hris/locations') return [];
+    if (url === '/hris/me/today') return { siapa: { id: saya, nama: 'HR' } };
     throw new Error(`unexpected ${url}`);
   });
   (klien.halaman as Mock).mockImplementation(async (url: string) => {
@@ -159,6 +160,26 @@ describe('Kotak keputusan', () => {
     const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
     fireEvent.click(await within(panel).findByRole('button', { name: 'Setujui pengajuan' }));
     expect(await screen.findByText(/pengajuan ini sudah diputus/i)).toBeTruthy();
+  });
+
+  it('pengajuan sendiri dikunci dengan catatan, bukan 403 belakangan', async () => {
+    pasang({ saya: 'u2' });
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    const nota = await within(panel).findByRole('note');
+    expect(nota.textContent).toContain('tidak bisa diputus sendiri');
+    expect(within(panel).getByRole('button', { name: 'Setujui pengajuan' })).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Tolak' })).toBeDisabled();
+    expect(klien.post).not.toHaveBeenCalled();
+  });
+
+  it('label urut jujur: cuti per tanggal mulai, bukan waktu menunggu', async () => {
+    pasang();
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per tanggal mulai cuti.')).toBeTruthy();
+    cleanup();
+    tampil(<KotakKeputusan />);
+    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per waktu masing-masing antrean; cuti per tanggal mulai cuti.')).toBeTruthy();
   });
 });
 
