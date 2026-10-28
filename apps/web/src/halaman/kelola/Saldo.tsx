@@ -73,6 +73,20 @@ export function Saldo() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
 
+  // Draft reset on close, mirroring the Kelola decision sheets: reopening
+  // starts from a clean form. `ok` is not cleared here — simpan sets it
+  // alongside its own close so the page notice survives; the open button
+  // already clears it on the next open.
+  useEffect(() => {
+    if (!dialog) {
+      setUser('');
+      setJenisAdjust('CUTI');
+      setDelta('');
+      setCatatan('');
+      setSalah('');
+    }
+  }, [dialog]);
+
   useEffect(() => {
     const t = window.setTimeout(() => setCariTunda(cari), 300);
     return () => window.clearTimeout(t);

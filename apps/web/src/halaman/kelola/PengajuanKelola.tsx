@@ -57,7 +57,23 @@ export function PengajuanKelola() {
   const [sibuk, setSibuk] = useState(false);
   const [konfirmBatal, setKonfirmBatal] = useState(false);
   const [sibukBatal, setSibukBatal] = useState(false);
-  const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, () => setDipilih(null));
+  // Draft reset on close, mirroring LembarPutusanUbah/Profil: a reopened
+  // dialog starts clean so the dirty guard never fires on text nobody typed.
+  // `salah` is not cleared here — it doubles as the page notice shown after
+  // a stale decision closes the dialog ("Sudah diputus..."); user dismissals
+  // clear it via tutup instead.
+  useEffect(() => {
+    if (dipilih === null) setNota('');
+  }, [dipilih]);
+
+  // User dismissal drops the draft and any dialog-local error. System closes
+  // (putusan/batalkan) call setDipilih directly so their page notices survive.
+  const tutup = () => {
+    setNota('');
+    setSalah('');
+    setDipilih(null);
+  };
+  const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, tutup);
 
   const disaring = useMemo(() => {
     const q = cariTunda.trim().toLocaleLowerCase('id');
@@ -351,14 +367,16 @@ export function PengajuanKelola() {
         <DialogClose className="w-full" disabled={sibuk || sibukBatal}>Batal</DialogClose>
       </Dialog>
 
-      {/* Konfirmasi ala kunci Rekap: menyebut refund dan hapus sel. */}
+      {/* Konfirmasi ala kunci Rekap: menyebut refund dan hapus sel. 36rem =
+          ringkas token; raw Dialog stays because LembarBawah pusat would add
+          a phone sheet and an X close path. */}
       <Dialog
         isOpen={konfirmBatal}
         onOpenChange={setKonfirmBatal}
         isDismissable={!sibukBatal}
         isKeyboardDismissDisabled={sibukBatal}
         tombolTutup={false}
-        className="flex w-[min(34rem,calc(100vw-3rem))] flex-col gap-4"
+        className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-4"
       >
         <DialogHeader className="pr-0">
           <DialogTitle>Batalkan pengajuan</DialogTitle>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -108,5 +108,28 @@ describe('Saldo kelola', () => {
     expect(ringkasan).toContainEqual(expect.objectContaining({ user_id: 'u-ayu', ph_saldo: 2 }));
     const riwayat = XLSX.utils.sheet_to_json(addSheet.mock.calls[1]?.[1] as XLSX.WorkSheet) as Array<Record<string, unknown>>;
     expect(riwayat).toContainEqual(expect.objectContaining({ tanggal: '2026-10-01', delta: 1 }));
+  });
+
+  it('tutup membuang draf: buka ulang dengan formulir bersih', async () => {
+    mount();
+    await screen.findAllByText('Ayu');
+    fireEvent.click(screen.getByRole('button', { name: 'Sesuaikan saldo' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Sesuaikan saldo' });
+
+    // Invalid submit leaves a dialog-local error...
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Simpan penyesuaian' }));
+    expect(await within(dialog as HTMLElement).findByRole('alert')).toBeTruthy();
+    // ...typed values and the error are dropped on close...
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/delta/i), { target: { value: '5' } });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/catatan/i), { target: { value: 'draf lama' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sesuaikan saldo' })).toBeNull());
+
+    // ...so reopening starts from a clean form.
+    fireEvent.click(screen.getByRole('button', { name: 'Sesuaikan saldo' }));
+    dialog = await screen.findByRole('dialog', { name: 'Sesuaikan saldo' });
+    expect((within(dialog as HTMLElement).getByLabelText(/delta/i) as HTMLInputElement).value).toBe('');
+    expect((within(dialog as HTMLElement).getByLabelText(/catatan/i) as HTMLInputElement).value).toBe('');
+    expect(within(dialog as HTMLElement).queryByRole('alert')).toBeNull();
   });
 });
