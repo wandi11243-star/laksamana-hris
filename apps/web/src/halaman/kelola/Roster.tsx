@@ -44,6 +44,7 @@ import { buatPola } from './roster/pola';
 import { rencanaSalin } from './roster/salin';
 import { AlatIsi } from './roster/AlatIsi';
 import { AktivitasTerkini } from './roster/AktivitasTerkini';
+import { TabRekap } from './roster/TabRekap';
 import { GridRoster } from './roster/GridRoster';
 import { EditorSelRoster } from './roster/EditorSelRoster';
 import { rencanakanPindah, type SelPindah } from './roster/pindah-tukar';
@@ -1016,46 +1017,13 @@ export function Roster() {
       </TabsContent>
 
       <TabsContent id="rekap">
-        {rekap.isPending || rekap.isError || !rekap.data ? (
-          <StatusAsync
-            status={rekap.isPending ? 'memuat' : 'gagal'}
-            kosong={false}
-            salah={rekap.error ? pesanError((rekap.error as { code?: string }).code ?? '', 'Gagal memuat rekap.') : ''}
-            cobaLagi={() => rekap.refetch()}
-            offline={!navigator.onLine}
-          >{() => null}</StatusAsync>
-        ) : rekap.data.kru.length === 0 ? (
-          <Card asChild>
-            <p role="status" className="text-sm text-steel">Belum ada rekap bulan ini.</p>
-          </Card>
-        ) : (
-          <Table className="min-w-[40rem]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Kru</TableHead>
-                {(rekap.data.shift ?? []).map((s) => (
-                  <TableHead key={s.kode} className="text-right">{s.kode}</TableHead>
-                ))}
-                <TableHead className="text-right">Kerja</TableHead>
-                <TableHead className="text-right">Libur</TableHead>
-                <TableHead className="text-right">Kosong</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rekap.data.kru.map((k) => (
-                <TableRow key={k.user_id}>
-                  <TableCell className="font-medium">{k.nama}</TableCell>
-                  {(rekap.data?.shift ?? []).map((s) => (
-                    <TableCell key={s.kode} className="text-right">{k.per_shift[s.kode] ?? 0}</TableCell>
-                  ))}
-                  <TableCell className="text-right">{k.hari_kerja}</TableCell>
-                  <TableCell className="text-right">{k.hari_libur}</TableCell>
-                  <TableCell className="text-right">{k.kosong}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+        <TabRekap
+          menunggu={rekap.isPending}
+          gagal={rekap.isError}
+          salah={rekap.error ? pesanError((rekap.error as { code?: string }).code ?? '', 'Gagal memuat rekap.') : ''}
+          data={rekap.data}
+          muatUlang={() => rekap.refetch()}
+        />
       </TabsContent>
 
       <EditorSelRoster
