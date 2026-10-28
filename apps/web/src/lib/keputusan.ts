@@ -37,6 +37,17 @@ export const JENIS_KEPUTUSAN: { jenis: JenisKeputusan; label: string; tint: stri
 export const labelJenis = (j: JenisKeputusan) => JENIS_KEPUTUSAN.find((x) => x.jenis === j)!.label;
 export const tintJenis = (j: JenisKeputusan) => JENIS_KEPUTUSAN.find((x) => x.jenis === j)!.tint;
 
+/**
+ * Inbox order note per tab. Leave requests carry no submit time, so the
+ * leave queue sorts by leave start date, not by actual wait. The mixed tab
+ * holds both kinds, so it names both keys.
+ */
+export function catatanUrut(tab: string): string {
+  if (tab === 'pengajuan') return 'Diurutkan per tanggal mulai cuti.';
+  if (tab === 'semua') return 'Diurutkan per waktu masing-masing antrean; cuti per tanggal mulai cuti.';
+  return 'Yang paling lama menunggu ada di atas.';
+}
+
 const JENIS_PENGAJUAN: Record<string, string> = { CUTI: 'Cuti', IZIN: 'Izin', PH: 'PH' };
 
 /** Midnight WIB of a YYYY-MM-DD date, for sorting items without a submit time. */
@@ -105,7 +116,10 @@ export function useKotakKeputusan() {
     ubah: (ubah.data?.data?.menunggu_hr ?? []).map(dariUbah),
     profil: (profil.data?.data ?? []).map(dariProfil),
   };
-  // Oldest first: the item that waited longest is the next one to decide.
+  // Oldest by each queue's own key first. Only koreksi, ubah and profil
+  // carry a true submit time (diajukan_at); leave requests sort by leave
+  // start date instead of actual wait. Never sort by `berubah`: it is a
+  // version token, not a clock.
   const semua = Object.values(per).flat().sort((a, b) => a.waktu - b.waktu);
   const memuat = Object.values(sumber).some((q) => q.isPending);
   const gagal = (Object.keys(sumber) as JenisKeputusan[]).filter((j) => sumber[j].isError);
