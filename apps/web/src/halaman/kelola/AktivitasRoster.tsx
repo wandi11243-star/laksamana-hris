@@ -16,6 +16,7 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabHub } from '../../komponen/TabHub';
 import { TAB_JADWAL } from '../../komponen/hubKelola';
@@ -113,7 +114,7 @@ export function AktivitasRoster() {
   const [divisi, setDivisi] = useState('');
   const [peran, setPeran] = useState('');
   const [page, setPage] = useState(1);
-  const today = useQueryAman(['today'], () => klien.get<{ lingkup: string }>('/hris/me/today'));
+  const today = useToday();
   const divisiQ = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
   const daftar = useQueryAman(['roster-aktivitas', bulan, divisi, peran, String(page)], () => {
     const q = new URLSearchParams({ bulan, page: String(page), per_page: '10' });

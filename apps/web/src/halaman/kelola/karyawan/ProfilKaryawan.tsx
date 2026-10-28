@@ -5,7 +5,7 @@ import {
 } from '@phosphor-icons/react';
 import {
   pesanError, type Divisi, type JabatanResponse, type Karyawan, type KaryawanDetail,
-  type Pelanggaran, type PunchesResponse, type RosterBulan, type SaldoRow, type Shift, type TodayResponse
+  type Pelanggaran, type PunchesResponse, type RosterBulan, type SaldoRow, type Shift
 } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
@@ -14,6 +14,7 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../../lib/api';
 import { useQueryAman } from '../../../lib/query-aman';
+import { useToday } from '../../../lib/today';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { KonfirmasiBuang, useTanyaBuang } from '../../../komponen/KonfirmasiBuang';
 import { StatusAsync } from '../../../komponen/StatusAsync';
@@ -125,7 +126,7 @@ export function ProfilKaryawan() {
     () => klien.get<KaryawanDetail>(`/hris/kelola/karyawan/${userId}`),
     { enabled: userId !== '' },
   );
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
   const divisi = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'), { enabled: bolehTulis });
   const jabatan = useQueryAman(['kelola-jabatan'], () => klien.get<JabatanResponse>('/hris/kelola/jabatan'), { enabled: bolehTulis });

@@ -3,7 +3,6 @@ import {
   pesanError,
   type Divisi,
   type Shift,
-  type TodayResponse,
 } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -12,6 +11,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -35,7 +35,7 @@ function jamTampil(blok: Array<{ mulai: string; selesai: string }>): string {
 }
 
 export function Shift() {
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
   const daftar = useQueryAman(['kelola-shift'], () => klien.get<Shift[]>('/hris/kelola/shift'));
   const divisi = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));

@@ -16,7 +16,7 @@ import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import { ApiError, klien } from '../lib/api';
+import { ApiError } from '../lib/api';
 import {
   blokKerja,
   cekWajah,
@@ -33,7 +33,7 @@ import {
 import { GalatSidik } from '../lib/sidik';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { getar } from '../lib/gerak';
-import { useQueryAman } from '../lib/query-aman';
+import { KUNCI_TODAY, useToday } from '../lib/today';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { LembarHasilAbsen } from '../komponen/LembarHasilAbsen';
 import { Peta } from '../komponen/Peta';
@@ -225,7 +225,7 @@ export function Absen() {
   const terkunci = terkunciAbsen();
   const judul = arah === 'MASUK' ? 'Absen Masuk' : 'Absen Pulang';
 
-  const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const q = useToday();
 
   const pindah = (baru: 1 | 2) => {
     if (baru === langkah) return;
@@ -291,7 +291,7 @@ export function Absen() {
     if (!hasil) return;
     getar(hasil.punch.status);
     // Beranda reads the same today query: refresh it so the new punch shows.
-    void qc.invalidateQueries({ queryKey: ['today'] });
+    void qc.invalidateQueries({ queryKey: KUNCI_TODAY });
   }, [hasil, qc]);
 
   const kembaliKeLokasi = (pesan: string) => {

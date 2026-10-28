@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { pesanError, type Divisi, type RekapAbsensi, type TodayResponse, type BarisRekapAbsensi } from '@laksamana/api';
+import { pesanError, type Divisi, type RekapAbsensi, type BarisRekapAbsensi } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -11,6 +11,7 @@ import { klien } from '../../lib/api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { saringTeks } from '../../lib/saring';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { barisHarian, barisRingkasan, DAFTAR_STATUS, jumlahTotal, KODE_STATUS, LABEL_STATUS } from './rekap-absensi';
 
 function bulanAwal(): string {
@@ -38,7 +39,7 @@ export function Rekap() {
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [urut, setUrut] = useState<{ kunci: keyof BarisRekapAbsensi['total'] | 'nama'; arah: 1 | -1 }>({ kunci: 'nama', arah: 1 });
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehKunci = today.data?.lingkup === 'semua';
   const divisiQ = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'), { enabled: bolehKunci });
   const rekap = useQueryAman(['kelola-rekap-absensi', bulan, divisi], () => {

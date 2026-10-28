@@ -13,6 +13,7 @@ import { Button } from '@/komponen/ui/button';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
+import { useToday } from '../lib/today';
 import { blokKerja, keteranganPulang, pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -58,7 +59,7 @@ const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-li
 let sudahSusul = false;
 
 export function Beranda() {
-  const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const q = useToday();
   const pengumuman = useQueryAman(['pengumuman'], () => klien.get<PengumumanRingkas[]>('/hris/pengumuman'));
   const [pilihPengumuman, setPilihPengumuman] = useState<string | null>(null);
   const detailPengumuman = useQueryAman(['pengumuman-detail', pilihPengumuman ?? ''], () =>

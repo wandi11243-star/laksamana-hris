@@ -9,6 +9,7 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { ImporLibur } from './ImporLibur';
 
@@ -16,7 +17,7 @@ import { ImporLibur } from './ImporLibur';
 export function KalenderKelola() {
   const queryClient = useQueryClient();
   const [tahun, setTahun] = useState(String(new Date().getFullYear()));
-  const today = useQueryAman(['today'], () => klien.get<{ lingkup: string }>('/hris/me/today'));
+  const today = useToday();
   const daftar = useQueryAman(['kelola-kalender', tahun], () =>
     klien.get<KalenderHari[]>(`/hris/calendar?dari=${tahun}-01-01&sampai=${tahun}-12-31`),
   );

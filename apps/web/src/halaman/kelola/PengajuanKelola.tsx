@@ -6,7 +6,7 @@ import {
   type LegacyColumnDef,
 } from '@tanstack/react-table/legacy';
 import { flexRender } from '@tanstack/react-table/flex-render';
-import { pesanError, type Pengajuan, type TodayResponse } from '@laksamana/api';
+import { pesanError, type Pengajuan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/komponen/ui/dialog';
@@ -17,6 +17,7 @@ import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
 import { saringTeks } from '../../lib/saring';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { unduhTerlindungi } from '../../lib/unduh';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
@@ -50,7 +51,7 @@ export function PengajuanKelola() {
   });
   // Siapa yang membuka layar ini: putus-sendiri dicegah di UI bila tahu,
   // server tetap menolak dengan 403 bila lolos.
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const [dipilih, setDipilih] = useState<Pengajuan | null>(null);
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');

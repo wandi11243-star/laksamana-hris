@@ -10,7 +10,6 @@ import {
   type PunchItem,
   type PunchesResponse,
   type RiwayatResponse,
-  type TodayResponse,
 } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -21,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { klien } from '../lib/api';
 import { pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { useQueryAman } from '../lib/query-aman';
+import { useToday } from '../lib/today';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -242,7 +242,7 @@ export function Riwayat() {
   const { dari, sampai } = batasBulan(bulan);
   const kini = tanggalKini();
 
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const userId = today.data?.siapa.id ?? '';
 
   // Server-assembled monthly log (no jadwal grant needed). Old servers
