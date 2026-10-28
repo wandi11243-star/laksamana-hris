@@ -26,6 +26,7 @@ import {
 } from './saldo-helpers';
 
 const PER_HALAMAN = 20;
+const BATAS_RIWAYAT = 200;
 const JENIS_OPSI = [
   { kunci: '', label: 'Semua jenis' },
   { kunci: 'CUTI', label: 'Cuti' },
@@ -85,6 +86,7 @@ export function Saldo() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [eksporSibuk, setEksporSibuk] = useState(false);
 
   // Draft reset on close, mirroring the Kelola decision sheets: reopening
   // starts from a clean form. `ok` is not cleared here — simpan sets it
@@ -104,6 +106,23 @@ export function Saldo() {
     const t = window.setTimeout(() => setCariTunda(cari), 300);
     return () => window.clearTimeout(t);
   }, [cari]);
+
+  // One responsive list: matchMedia picks the layout (md breakpoint, same as
+  // the old CSS-hidden branches) so each row mounts once instead of twice.
+  const [desktop, setDesktop] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 768px)').matches,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const daftar = window.matchMedia('(min-width: 768px)');
+    const ubah = (e: MediaQueryListEvent) => setDesktop(e.matches);
+    setDesktop(daftar.matches);
+    daftar.addEventListener('change', ubah);
+    return () => daftar.removeEventListener('change', ubah);
+  }, []);
 
   const penggunaQ = useQueryAman<RosterUntukSaldo>(['pengguna'], async () => {
     try {
@@ -138,10 +157,22 @@ export function Saldo() {
   const halamanAktif = Math.min(halaman, totalHalaman);
   const tampil = useMemo(() => terurut.slice((halamanAktif - 1) * PER_HALAMAN, halamanAktif * PER_HALAMAN), [terurut, halamanAktif]);
 
-  const mutasiTampil = useMemo(() => {
+  const mutasiTersaring = useMemo(() => {
     const semua = riwayatQ.data?.mutasi ?? [];
     return filterMutasi(semua, jenis === '' ? '' : (jenis as 'CUTI' | 'PH'));
   }, [riwayatQ.data, jenis]);
+
+  // Client cap: the ledger stays readable without a backend page (server
+  // paging is spike 021). Newest-first so the cap keeps the latest entries;
+  // export builds from this same capped set.
+  const mutasiTampil = useMemo(
+    () =>
+      [...mutasiTersaring]
+        .sort((a, b) => (a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : 0))
+        .slice(0, BATAS_RIWAYAT),
+    [mutasiTersaring],
+  );
+  const riwayatTerpotong = mutasiTersaring.length > BATAS_RIWAYAT;
 
   const ubahUrut = (kunci: KunciUrutSaldo) =>
     setUrut((s) => ({ kunci, arah: s.kunci === kunci ? ((s.arah === 1 ? -1 : 1) as 1 | -1) : 1 }));
@@ -150,8 +181,11 @@ export function Saldo() {
   const totalRoster = daftarQ.data?.totalRoster ?? 0;
   const gagal = daftarQ.data?.gagal ?? [];
 
-  const ekspor = () => {
-    const pemilik =
+  const ekspor = async () => {
+    if (eksporSibuk) return;
+    setEksporSibuk(true);
+    try {
+      const pemilik =
       riwayatQ.data != null
         ? { user_id: riwayatQ.data.user_id, nama: riwayatQ.data.nama }
         : riwayatUser !== null
@@ -172,11 +206,14 @@ export function Saldo() {
     const dasar = terpotong ? `saldo-sebagian-${tanggal}` : `saldo-${tanggal}`;
     const idAman = (pemilik?.user_id ?? '').replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
     const nama = pemilik && idAman !== '' ? `${dasar}-${idAman}.xlsx` : `${dasar}.xlsx`;
-    eksporXlsx(nama, [
+    await eksporXlsx(nama, [
       ['Ringkasan', barisRingkasanSaldo(terurut)],
       [namaSheetRiwayat, barisRiwayatSaldo(mutasiTampil, pemilik)],
       ['Keterangan', keterangan],
     ]);
+    } finally {
+      setEksporSibuk(false);
+    }
   };
 
   const simpan = async () => {
@@ -244,8 +281,8 @@ export function Saldo() {
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => { setSalah(''); setOk(''); setDialog(true); }}>Sesuaikan saldo</Button>
-        <Button variant="outline" onClick={ekspor} disabled={(daftarQ.data?.baris ?? []).length === 0}>
-          Ekspor XLSX
+        <Button variant="outline" onClick={() => void ekspor()} disabled={(daftarQ.data?.baris ?? []).length === 0 || eksporSibuk}>
+          {eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}
         </Button>
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
@@ -285,7 +322,8 @@ export function Saldo() {
         </Card>
       ) : (
         <>
-          <ul className="flex flex-col gap-2 md:hidden">
+          {!desktop && (
+          <ul className="flex flex-col gap-2">
             {tampil.map((r) => (
               <li key={r.user_id} className={cardVariants()}>
                 <p className="text-sm font-semibold text-ink">{r.nama}</p>
@@ -312,6 +350,8 @@ export function Saldo() {
                     ) : mutasiTampil.length === 0 ? (
                       <p role="status" className="text-sm text-steel">Belum ada mutasi.</p>
                     ) : (
+                      <>
+                      {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
                       <ul className="flex flex-col gap-1">
                         {mutasiTampil.map((m) => (
                           <li key={m.id} className="text-xs text-steel">
@@ -320,14 +360,16 @@ export function Saldo() {
                           </li>
                         ))}
                       </ul>
+                      </>
                     )}
                   </div>
                 )}
               </li>
             ))}
           </ul>
-
-          <Table bingkai="hidden md:block">
+          )}
+          {desktop && (
+          <Table>
             <TableHeader>
               <TableRow>
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('nama')}>Nama ↕</Button></TableHead>
@@ -351,13 +393,14 @@ export function Saldo() {
                   <TableCell>{lencanaHangus(r) ?? <span className="text-xs text-steel">—</span>}</TableCell>
                   <TableCell>
                     <Button size="sm" variant="outline" onClick={() => setRiwayatUser(riwayatUser === r.user_id ? null : r.user_id)} aria-expanded={riwayatUser === r.user_id}>
-                      {riwayatUser === r.user_id ? 'Tutup' : 'Riwayat'}
+                      {riwayatUser === r.user_id ? 'Tutup riwayat' : 'Lihat riwayat'}
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          )}
 
           {riwayatUser !== null && (
             <section aria-label="Riwayat mutasi" className={cardVariants()}>
@@ -373,6 +416,8 @@ export function Saldo() {
               ) : mutasiTampil.length === 0 ? (
                 <p role="status" className="mt-2 text-sm text-steel">Belum ada mutasi.</p>
               ) : (
+                <>
+                {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
                 <ul className="mt-2 flex flex-col gap-1">
                   {mutasiTampil.map((m) => (
                     <li key={m.id} className="text-sm text-steel">
@@ -381,6 +426,7 @@ export function Saldo() {
                     </li>
                   ))}
                 </ul>
+                </>
               )}
             </section>
           )}

@@ -38,6 +38,7 @@ export function Rekap() {
   const [dialogKunci, setDialogKunci] = useState(false);
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [eksporSibuk, setEksporSibuk] = useState(false);
   const [urut, setUrut] = useState<{ kunci: keyof BarisRekapAbsensi['total'] | 'nama'; arah: 1 | -1 }>({ kunci: 'nama', arah: 1 });
   const today = useToday();
   const bolehKunci = today.data?.lingkup === 'semua';
@@ -60,13 +61,18 @@ export function Rekap() {
 
   const ubahUrut = (kunci: typeof urut.kunci) => setUrut((s) => ({ kunci, arah: s.kunci === kunci ? (s.arah === 1 ? -1 : 1) : 1 }));
 
-  const ekspor = () => {
-    if (!rekap.data) return;
-    eksporXlsx(`rekap-absensi-${bulan}.xlsx`, [
-      ['Ringkasan', barisRingkasan(baris)],
-      ['Harian', barisHarian(baris, rekap.data.tanggal)],
-      ['Keterangan', DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))],
-    ]);
+  const ekspor = async () => {
+    if (!rekap.data || eksporSibuk) return;
+    setEksporSibuk(true);
+    try {
+      await eksporXlsx(`rekap-absensi-${bulan}.xlsx`, [
+        ['Ringkasan', barisRingkasan(baris)],
+        ['Harian', barisHarian(baris, rekap.data.tanggal)],
+        ['Keterangan', DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))],
+      ]);
+    } finally {
+      setEksporSibuk(false);
+    }
   };
 
   const kunci = async () => {
@@ -128,7 +134,7 @@ export function Rekap() {
           <p id="rekap-filter-aktif" className="text-sm text-steel">{baris.length} orang · ringkasan dan ekspor sesuai filter aktif</p>
           <div className="flex flex-wrap gap-2">
             <Button variant={kalender ? 'default' : 'outline'} onClick={() => setKalender((v) => !v)} aria-pressed={kalender}>Tampilan kalender</Button>
-            <Button variant="outline" onClick={ekspor} aria-describedby="rekap-filter-aktif">Ekspor XLSX</Button>
+            <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk} aria-describedby="rekap-filter-aktif">{eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}</Button>
             {bolehKunci && !rekap.data.terkunci && <Button onClick={() => setDialogKunci(true)}>Kunci periode</Button>}
           </div>
         </div>
