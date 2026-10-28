@@ -10,7 +10,10 @@ export type Fokus =
   | { jenis: 'jabatan'; jabatanId: number; nama: string }
   | null;
 
-/** Query keys shared with the rest of Kelola (Karyawan, Roster read the same lists). */
+/** Query keys shared with the rest of Kelola (Karyawan, Roster read the same lists).
+ * `divisiRingkas` hits the same endpoint/shape as `divisi` — the `-ringkas`
+ * suffix only scopes the cache entry for the lightweight list usage, it is
+ * not a distinct backend type. */
 export const KUNCI = {
   struktur: ['kelola-struktur'],
   divisi: ['kelola-divisi'],

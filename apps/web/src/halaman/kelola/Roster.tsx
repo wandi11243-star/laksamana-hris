@@ -27,6 +27,7 @@ import { TabHub } from '../../komponen/TabHub';
 import { RiwayatRoster } from './RiwayatRoster';
 import { TAB_JADWAL } from '../../komponen/hubKelola';
 import { bulanSasaran } from './roster-kelengkapan';
+import { hariIniWib } from '../../lib/tanggal-wib';
 import {
   bagiMinggu,
   kunciSel,
@@ -127,7 +128,7 @@ export function Roster() {
 
   const divisiSemua = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
   const pengaturan = useQueryAman(['pengaturan'], () => klien.get<Record<string, unknown>>('/hris/settings'));
-  const bulanAwal = bulanSasaran(today.data?.tgl ?? new Date().toISOString().slice(0, 10), Number(pengaturan.data?.rosterHariMulai ?? 20));
+  const bulanAwal = bulanSasaran(today.data?.tgl ?? hariIniWib(), Number(pengaturan.data?.rosterHariMulai ?? 20));
   const bulanAktif = bulan || bulanAwal;
   const ringkasan = useQueryAman(['roster-ringkasan', bulanAktif], () =>
     klien.get<RosterRingkasan>(`/hris/kelola/roster/ringkasan?bulan=${bulanAktif}`),

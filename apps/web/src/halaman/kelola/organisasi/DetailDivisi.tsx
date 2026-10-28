@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X } from '@phosphor-icons/react';
-import { pesanError, type Divisi as DivisiItem, type Karyawan } from '@laksamana/api';
+import { pesanError, type Divisi, type Karyawan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
@@ -18,7 +18,7 @@ type Editor = 'ubah' | 'kepala' | 'pindah' | null;
 export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDetailDivisi) {
   const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
-  const daftar = useQueryAman(['kelola-divisi-ringkas'], () => klien.get<DivisiItem[]>('/hris/kelola/divisi'));
+  const daftar = useQueryAman(['kelola-divisi-ringkas'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
   const karyawan = useQueryAman(['kelola-karyawan-aktif'], () =>
     klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'),
   );

@@ -8,6 +8,7 @@ import { Textarea } from '@/komponen/ui/textarea';
 import { KonfirmasiBuang, useTanyaBuang } from '../../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { ApiError, klien } from '../../../lib/api';
+import { hariIniWib } from '../../../lib/tanggal-wib';
 import { alasanTolak } from './bagan';
 
 // Confirming a new superior (mockup 02), reached by a drop on the canvas or
@@ -17,10 +18,6 @@ import { alasanTolak } from './bagan';
 // An empty choice hands the person back to their Divisi's Kepala Divisi.
 
 export type UsulanAtasan = { userId: string; atasanId: string | null; pakaiPemilih: boolean };
-
-function hariIniWib(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
-}
 
 export function GantiAtasan({
   usulan,
