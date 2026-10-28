@@ -26,6 +26,7 @@ import {
 } from './saldo-helpers';
 
 const PER_HALAMAN = 20;
+const BATAS_RIWAYAT = 200;
 const JENIS_OPSI = [
   { kunci: '', label: 'Semua jenis' },
   { kunci: 'CUTI', label: 'Cuti' },
@@ -90,6 +91,23 @@ export function Saldo() {
     const t = window.setTimeout(() => setCariTunda(cari), 300);
     return () => window.clearTimeout(t);
   }, [cari]);
+
+  // One responsive list: matchMedia picks the layout (md breakpoint, same as
+  // the old CSS-hidden branches) so each row mounts once instead of twice.
+  const [desktop, setDesktop] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 768px)').matches,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const daftar = window.matchMedia('(min-width: 768px)');
+    const ubah = (e: MediaQueryListEvent) => setDesktop(e.matches);
+    setDesktop(daftar.matches);
+    daftar.addEventListener('change', ubah);
+    return () => daftar.removeEventListener('change', ubah);
+  }, []);
 
   const penggunaQ = useQueryAman<RosterUntukSaldo>(['pengguna'], async () => {
     try {
@@ -271,7 +289,8 @@ export function Saldo() {
         </Card>
       ) : (
         <>
-          <ul className="flex flex-col gap-2 md:hidden">
+          {!desktop && (
+          <ul className="flex flex-col gap-2">
             {tampil.map((r) => (
               <li key={r.user_id} className={cardVariants()}>
                 <p className="text-sm font-semibold text-ink">{r.nama}</p>
@@ -312,8 +331,9 @@ export function Saldo() {
               </li>
             ))}
           </ul>
-
-          <Table bingkai="hidden md:block">
+          )}
+          {desktop && (
+          <Table>
             <TableHeader>
               <TableRow>
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('nama')}>Nama ↕</Button></TableHead>
@@ -337,13 +357,14 @@ export function Saldo() {
                   <TableCell>{lencanaHangus(r) ?? <span className="text-xs text-steel">—</span>}</TableCell>
                   <TableCell>
                     <Button size="sm" variant="outline" onClick={() => setRiwayatUser(riwayatUser === r.user_id ? null : r.user_id)} aria-expanded={riwayatUser === r.user_id}>
-                      {riwayatUser === r.user_id ? 'Tutup' : 'Riwayat'}
+                      {riwayatUser === r.user_id ? 'Tutup riwayat' : 'Lihat riwayat'}
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          )}
 
           {riwayatUser !== null && (
             <section aria-label="Riwayat mutasi" className={cardVariants()}>

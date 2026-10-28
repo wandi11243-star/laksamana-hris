@@ -87,14 +87,39 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe('Saldo kelola', () => {
   it('membuka riwayat tanpa crash dan menampilkan kedaluwarsa', async () => {
     mount();
-    expect((await screen.findAllByText('Ayu')).length).toBeGreaterThan(0);
+    await screen.findByText('Ayu');
     fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
     expect((await screen.findAllByText(/hangus 2026-11-05/)).length).toBeGreaterThan(0);
   });
 
+  it('satu salinan baris per orang di seluler (tanpa tabel ganda)', async () => {
+    mount();
+    await screen.findByText('Ayu');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Lihat riwayat' })).toHaveLength(2);
+  });
+
+  it('satu salinan baris per orang di desktop (tabel saja)', async () => {
+    const asli = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }),
+    });
+    try {
+      mount();
+      await screen.findByText('Ayu');
+      expect(screen.getByRole('table')).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Lihat riwayat' })).toHaveLength(2);
+    } finally {
+      if (asli) Object.defineProperty(window, 'matchMedia', asli);
+      else delete (window as unknown as Record<string, unknown>).matchMedia;
+    }
+  });
+
   it('menolak delta di luar ±365 sebelum POST', async () => {
     mount();
-    await screen.findAllByText('Ayu');
+    await screen.findByText('Ayu');
     fireEvent.click(screen.getByRole('button', { name: 'Sesuaikan saldo' }));
     const delta = await screen.findByLabelText(/Delta/i);
     fireEvent.change(delta, { target: { value: '400' } });
@@ -110,7 +135,7 @@ describe('Saldo kelola', () => {
     addSheet.mockClear();
     writeFile.mockClear();
     mount();
-    await screen.findAllByText('Ayu');
+    await screen.findByText('Ayu');
     fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
     expect(addSheet).toHaveBeenCalledTimes(3);
     expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Riwayat', 'Keterangan']);
@@ -123,7 +148,7 @@ describe('Saldo kelola', () => {
     addSheet.mockClear();
     writeFile.mockClear();
     mount();
-    await screen.findAllByText('Ayu');
+    await screen.findByText('Ayu');
     fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
     expect((await screen.findAllByText(/JADWAL_LAMA/)).length).toBeGreaterThan(0);
     addSheet.mockClear();
@@ -142,7 +167,7 @@ describe('Saldo kelola', () => {
     const writeFile = vi.mocked(XLSX.writeFile);
     writeFile.mockClear();
     mount();
-    await screen.findAllByText('Ayu');
+    await screen.findByText('Ayu');
     fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
     await waitFor(() => expect(writeFile).toHaveBeenCalled());
     expect(String(writeFile.mock.calls[0]?.[1])).toMatch(/saldo-\d{4}-\d{2}-\d{2}\.xlsx/);
@@ -161,7 +186,7 @@ describe('Saldo kelola', () => {
     mount({ saldoGagalUntuk: ['u-bima'] });
     expect(await screen.findByText(/Gagal memuat saldo 1 orang\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeTruthy();
-    expect((await screen.findAllByText('Ayu')).length).toBeGreaterThan(0);
+    await screen.findByText('Ayu');
     expect(screen.queryByText('Bima')).toBeNull();
   });
 
