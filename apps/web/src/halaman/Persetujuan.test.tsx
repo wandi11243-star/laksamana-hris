@@ -120,7 +120,26 @@ describe('Persetujuan tim', () => {
     fireEvent.click(screen.getByRole('button', { name: /teruskan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim.mock.calls[0]?.[0]).toBe('/hris/requests/p1/decision');
-    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI' });
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI', berubah: 1 });
+  });
+
+  it('putusan basi menampilkan pesan versi tanpa menutup lembar', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
+      return Promise.resolve(antre);
+    });
+    kirim.mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
+    tampil();
+
+    expect((await screen.findAllByText('Kru Uji')).length).toBeGreaterThan(0);
+    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[2] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /putuskan tahap kepala/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /teruskan/i }));
+    expect(await screen.findByText(/sudah diubah orang lain/i)).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /putuskan tahap kepala/i })).toBeTruthy();
   });
 
   it('menjelaskan IZIN dua tahap', async () => {

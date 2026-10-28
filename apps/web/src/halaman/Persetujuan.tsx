@@ -136,12 +136,17 @@ export function Persetujuan() {
 
       <LembarPutusanUbah id={idUbah} pemeriksa="tim" tutup={() => setIdUbah(null)} segarkan={() => void daftar.refetch()} />
       <LembarPutusanKoreksi id={idKoreksi} pemeriksa="tim" tutup={() => setIdKoreksi(null)} segarkan={() => void daftar.refetch()} />
-      <LembarMinta id={idMinta} tutup={() => setIdMinta(null)} segarkan={() => void daftar.refetch()} />
+      <LembarMinta
+        id={idMinta}
+        berubah={data?.pengajuan.find((p) => p.id === idMinta)?.berubah}
+        tutup={() => setIdMinta(null)}
+        segarkan={() => void daftar.refetch()}
+      />
     </div>
   );
 }
 
-function LembarMinta({ id, tutup, segarkan }: { id: string | null; tutup: () => void; segarkan: () => void }) {
+function LembarMinta({ id, berubah, tutup, segarkan }: { id: string | null; berubah: number | undefined; tutup: () => void; segarkan: () => void }) {
   const [salah, setSalah] = useState('');
   const [nota, setNota] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -158,6 +163,7 @@ function LembarMinta({ id, tutup, segarkan }: { id: string | null; tutup: () => 
       await klien.post(`/hris/requests/${id}/decision`, {
         status: keputusan,
         ...(nota.trim() === '' ? {} : { nota: nota.trim() }),
+        ...(berubah === undefined ? {} : { berubah }),
       });
       tutup();
       segarkan();

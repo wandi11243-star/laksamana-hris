@@ -121,7 +121,7 @@ describe('Kotak keputusan', () => {
     expect(await within(panel).findByText(/Sudah disetujui Kepala Divisi/)).toBeTruthy();
     fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'saldo cukup' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Setujui pengajuan' }));
-    await waitFor(() => expect(klien.post).toHaveBeenCalledWith('/hris/requests/r1/decision', { status: 'DISETUJUI', nota: 'saldo cukup' }));
+    await waitFor(() => expect(klien.post).toHaveBeenCalledWith('/hris/requests/r1/decision', { status: 'DISETUJUI', nota: 'saldo cukup', berubah: 1 }));
   });
 
   it('panel pengajuan menampilkan hari dan head tanpa fetch saldo per baris', async () => {
@@ -150,6 +150,15 @@ describe('Kotak keputusan', () => {
     fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'ok' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Setujui pengajuan' }));
     expect(await within(panel).findByText(/pengajuan ini sudah final/i)).toBeTruthy();
+  });
+
+  it('putusan pengajuan basi menampilkan Sudah diputus dan memuat ulang', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Setujui pengajuan' }));
+    expect(await screen.findByText(/pengajuan ini sudah diputus/i)).toBeTruthy();
   });
 });
 

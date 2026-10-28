@@ -233,6 +233,7 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
       await klien.post(`/hris/requests/${item.id}/decision`, {
         status: setuju ? 'DISETUJUI' : 'DITOLAK',
         nota: nota.trim() === '' ? undefined : nota.trim(),
+        berubah: item.berubah,
       });
       selesai(`Pengajuan ${item.nama} ${setuju ? 'disetujui' : 'ditolak'}.`);
     } catch (e) {

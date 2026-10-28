@@ -81,7 +81,7 @@ describe('PengajuanKelola', () => {
     expect(within(konfirm as HTMLElement).getByText(/refund/i)).toBeTruthy();
     expect(within(konfirm as HTMLElement).getByText(/sel.*jadwal|jadwal.*sel/i)).toBeTruthy();
     fireEvent.click(within(konfirm as HTMLElement).getByRole('button', { name: /ya, batalkan/i }));
-    await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1'));
+    await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1?berubah=1'));
     await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
   });
 
@@ -112,5 +112,22 @@ describe('PengajuanKelola', () => {
     const dialog = await bukaDialog();
     fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
     expect(await within(dialog as HTMLElement).findByText(/saldo tidak cukup/i)).toBeTruthy();
+  });
+
+  it('putusan mengirim versi berubah yang dilihat', async () => {
+    pasang();
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    await waitFor(() => expect(klien.post).toHaveBeenCalledTimes(1));
+    expect((klien.post as Mock).mock.calls[0]).toEqual(['/hris/requests/r1/decision', { status: 'DISETUJUI', nota: undefined, berubah: 1 }]);
+  });
+
+  it('putusan basi menutup dialog, menampilkan Sudah diputus, dan memuat ulang', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    expect(await screen.findByText(/sudah diputus/i)).toBeTruthy();
+    await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
   });
 });

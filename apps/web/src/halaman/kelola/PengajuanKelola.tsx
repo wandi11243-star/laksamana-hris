@@ -116,6 +116,7 @@ export function PengajuanKelola() {
       await klien.post(`/hris/requests/${dipilih.id}/decision`, {
         status,
         nota: nota.trim() === '' ? undefined : nota.trim(),
+        berubah: dipilih.berubah,
       });
       setDipilih(null);
       void daftar.refetch();
@@ -137,7 +138,10 @@ export function PengajuanKelola() {
     setSibukBatal(true);
     setSalah('');
     try {
-      await klien.del(`/hris/requests/${dipilih.id}`);
+      // klien.del tidak mendukung badan permintaan, jadi token versi
+      // dikirim sebagai param kueri (?berubah=) agar pembatalan basi
+      // bisa ditolak server dengan 409.
+      await klien.del(`/hris/requests/${dipilih.id}?berubah=${dipilih.berubah}`);
       setKonfirmBatal(false);
       setDipilih(null);
       setOk('Pengajuan dibatalkan. Saldo yang terpakai dikembalikan dan sel jadwal dihapus.');
