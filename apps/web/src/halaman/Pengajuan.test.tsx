@@ -144,6 +144,8 @@ describe('Pengajuan empat jenis', () => {
     tampil();
 
     fireEvent.click(await screen.findByRole('link', { name: 'Ubah shift' }));
+    const kini = new Date();
+    const hariIniIso = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
     const pilihanHari = within(screen.getByLabelText('Tanggal 14 hari')).getAllByRole('button')[0];
     fireEvent.click(pilihanHari!);
     expect(await screen.findByRole('region', { name: 'Jadwal saat ini' })).toBeTruthy();
@@ -158,7 +160,7 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim.mock.calls[0]?.[0]).toBe('/hris/tim/ubah-shift');
-    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ tanggal_kerja: '2026-10-26', shift_baru: 'MALAM', alasan: 'Acara keluarga' });
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ tanggal_kerja: hariIniIso, shift_baru: 'MALAM', alasan: 'Acara keluarga' });
     expect(typeof kirim.mock.calls[0]?.[1]?.idempotency_key).toBe('string');
     expect(await screen.findByText(/pengajuan terkirim/i)).toBeTruthy();
   });
