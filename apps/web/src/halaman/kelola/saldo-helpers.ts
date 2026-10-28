@@ -1,4 +1,5 @@
 import type { MutasiItem, SaldoRow } from '@laksamana/api';
+import { hariIniWib, selisihHariWib } from '../../lib/tanggal-wib';
 
 // Pure helpers for the Kelola Saldo screen (no fetch, no JSX).
 // Mirrors Rekap's rekap-absensi.ts so logic stays testable.
@@ -16,26 +17,12 @@ export function kedaluwarsaTerdekat(baris: SaldoRow): string | null {
   return tanggal[0] ?? null;
 }
 
-function selisihHari(dari: string, sampai: string): number {
-  const a = new Date(`${dari}T00:00:00`);
-  const b = new Date(`${sampai}T00:00:00`);
-  const ms = b.getTime() - a.getTime();
-  return Math.round(ms / 86_400_000);
-}
-
-function hariIni(): string {
-  const kini = new Date();
-  const b = String(kini.getMonth() + 1).padStart(2, '0');
-  const h = String(kini.getDate()).padStart(2, '0');
-  return `${kini.getFullYear()}-${b}-${h}`;
-}
-
 export function hitungHangusDekat(baris: SaldoRow, ambangHari = 14, kini?: string): SaldoRow['PH']['hangus_dekat'] {
-  const today = kini ?? hariIni();
+  const today = kini ?? hariIniWib();
   return baris.PH.hangus_dekat.filter((h) => {
     const t = h.kedaluwarsa ?? h.tanggal;
     if (!t) return false;
-    const sisa = selisihHari(today, t);
+    const sisa = selisihHariWib(today, t);
     return sisa >= 0 && sisa <= ambangHari;
   });
 }

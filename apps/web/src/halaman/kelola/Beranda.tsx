@@ -8,7 +8,8 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { JENIS_KEPUTUSAN, labelJenis, tintJenis, useKotakKeputusan } from '../../lib/keputusan';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
-import { bulanSasaran, dalamJendelaBeranda, urutPersenTerendah } from './roster-kelengkapan';
+import { bulanSasaran } from '../../lib/tanggal-wib';
+import { dalamJendelaBeranda, urutPersenTerendah } from './roster-kelengkapan';
 import { hitungHangusDekat, kedaluwarsaTerdekat } from './saldo-helpers';
 
 // Beranda Kelola (mockup 01): HR opens Kelola to decide, so the page leads

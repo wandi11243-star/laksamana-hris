@@ -1,4 +1,5 @@
 import type { Karyawan, KaryawanDetail } from '@laksamana/api';
+import { hariIniWib as hariIniWibPusat, selisihHariWib } from '../../../lib/tanggal-wib';
 
 // Contract between the employee list, the add wizard and the exit flow
 // (Claude) and the profile page with its four tabs (Codex). Shared pure
@@ -37,15 +38,14 @@ export function kelengkapan(k: Karyawan): { isi: number; total: number; kurang: 
 
 /** Today in WIB as YYYY-MM-DD. */
 export function hariIniWib(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  return hariIniWibPusat();
 }
 
 /** Whole days from today (WIB) to `tgl`; negative when it has passed. null without a date. */
 export function sisaHari(tgl: string | null | undefined): number | null {
   if (!tgl) return null;
-  const a = Date.parse(`${hariIniWib()}T00:00:00Z`);
-  const b = Date.parse(`${tgl.slice(0, 10)}T00:00:00Z`);
-  return Number.isFinite(b) ? Math.round((b - a) / 86400000) : null;
+  const sisa = selisihHariWib(hariIniWib(), tgl.slice(0, 10));
+  return Number.isFinite(sisa) ? sisa : null;
 }
 
 /** "12 hari lagi", "hari ini", "lewat 3 hari". */
