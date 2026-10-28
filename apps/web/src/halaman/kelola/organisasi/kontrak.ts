@@ -14,6 +14,7 @@ export type Fokus =
 export const KUNCI = {
   struktur: ['kelola-struktur'],
   divisi: ['kelola-divisi'],
+  divisiRingkas: ['kelola-divisi-ringkas'],
   jabatan: ['kelola-jabatan'],
 } as const;
 
