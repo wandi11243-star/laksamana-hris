@@ -5,14 +5,15 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { KoreksiAbsenKelola } from './KoreksiAbsenKelola';
 import { klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
+import { galat } from '../../lib/test-galat';
 
-vi.mock('../../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
-}));
+vi.mock('../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
+  };
+});
 
 const halaman = {
   data: [
@@ -82,5 +83,23 @@ describe('KoreksiAbsenKelola', () => {
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim.mock.calls[0]?.[0]).toBe('/hris/kelola/koreksi-absen/k1/putuskan');
     expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI', berubah: 2 });
+  });
+
+  it('galat putusan berkode menampilkan pesan Indonesia', async () => {
+    const hal = klien.halaman as Mock;
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    hal.mockResolvedValue(halaman);
+    ambil.mockResolvedValue(detail);
+    kirim.mockRejectedValueOnce(galat('sudah_final', 'Sudah final.'));
+    tampil();
+
+    expect(await screen.findByText(/menunggu pemutus hr \(1\)/i)).toBeTruthy();
+    const antre = screen.getByRole('region', { name: 'Menunggu pemutus HR' });
+    fireEvent.click(within(antre).getByRole('button', { name: /periksa/i }));
+    expect(await screen.findByRole('dialog', { name: /periksa koreksi absen/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^setujui$/i }));
+    expect(await screen.findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
 });

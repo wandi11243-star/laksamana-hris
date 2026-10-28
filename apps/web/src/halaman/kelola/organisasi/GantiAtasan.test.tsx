@@ -6,15 +6,16 @@ import type { NodeStruktur } from '@laksamana/api';
 import { GantiAtasan } from './GantiAtasan';
 import { klien } from '../../../lib/api';
 import { PenyediaAuth } from '../../../lib/auth';
+import { galat } from '../../../lib/test-galat';
 
-vi.mock('../../../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), patch: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), patch: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 const n = (user_id: string, nama: string, atasan_user_id: string | null): NodeStruktur => ({
   user_id, nama, jabatan: 'Staf', level_urutan: 1, divisi_id: 1, divisi: 'Bar', atasan_user_id, atasan_otomatis: false,
@@ -61,5 +62,14 @@ describe('Ganti atasan', () => {
     expect((screen.getByRole('button', { name: 'Simpan perubahan' }) as HTMLButtonElement).disabled
       || screen.getByRole('button', { name: 'Simpan perubahan' }).getAttribute('data-disabled') !== null).toBe(true);
     expect(klien.patch).not.toHaveBeenCalled();
+  });
+
+  it('galat simpan berkode menampilkan pesan Indonesia', async () => {
+    (klien.get as Mock).mockResolvedValue({ berubah: 7 });
+    (klien.patch as Mock).mockRejectedValueOnce(galat('karyawan_nonaktif', 'Nonaktif.'));
+    tampil({ userId: 'ka', atasanId: 'kk', pakaiPemilih: false });
+    expect(await screen.findByText('Pindahkan Kru A ke bawah Kepala Kitchen?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    expect(await screen.findByText(/hanya untuk karyawan aktif/i)).toBeTruthy();
   });
 });

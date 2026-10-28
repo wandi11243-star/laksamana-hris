@@ -5,14 +5,15 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Profil } from './Profil';
 import { klien } from '../lib/api';
 import { PenyediaAuth } from '../lib/auth';
+import { galat } from '../lib/test-galat';
 
-vi.mock('../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn() },
-}));
+vi.mock('../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn() },
+  };
+});
 
 const profilDasar = {
   user_id: 'u-1',
@@ -154,8 +155,7 @@ describe('Profil kru', () => {
       if (String(url).startsWith('/hris/me/profile-change-requests')) return Promise.resolve([]);
       return Promise.resolve(profilDasar);
     });
-    const Galat = (await import('../lib/api')).ApiError;
-    kirim.mockRejectedValueOnce(Object.assign(new Galat(409, { code: 'profil_berubah', message: 'Profil berubah.' }), { code: 'profil_berubah' }));
+    kirim.mockRejectedValueOnce(galat('profil_berubah', 'Profil berubah.', 409));
     tampil();
     await screen.findByText('kru@example.com');
 

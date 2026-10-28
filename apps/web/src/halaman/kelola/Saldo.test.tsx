@@ -94,4 +94,19 @@ describe('Saldo kelola', () => {
     expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Riwayat', 'Keterangan']);
     await waitFor(() => expect(writeFile).toHaveBeenCalled());
   });
+
+  it('mengekspor isi sel ringkasan dan riwayat, bukan hanya nama sheet', async () => {
+    const addSheet = vi.mocked(XLSX.utils.book_append_sheet);
+    addSheet.mockClear();
+    mount();
+    await screen.findAllByText('Ayu');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
+    expect((await screen.findAllByText(/JADWAL_LAMA/)).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
+    const ringkasan = XLSX.utils.sheet_to_json(addSheet.mock.calls[0]?.[1] as XLSX.WorkSheet) as Array<Record<string, unknown>>;
+    expect(ringkasan).toContainEqual(expect.objectContaining({ user_id: 'u-ayu', ph_saldo: 2 }));
+    const riwayat = XLSX.utils.sheet_to_json(addSheet.mock.calls[1]?.[1] as XLSX.WorkSheet) as Array<Record<string, unknown>>;
+    expect(riwayat).toContainEqual(expect.objectContaining({ tanggal: '2026-10-01', delta: 1 }));
+  });
 });

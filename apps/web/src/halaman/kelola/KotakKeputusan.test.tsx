@@ -6,15 +6,16 @@ import { KotakKeputusan } from './KotakKeputusan';
 import { BerandaKelola } from './Beranda';
 import { klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
+import { galat } from '../../lib/test-galat';
 
-vi.mock('../../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 vi.mock('../../komponen/Peta', () => ({
   Peta: () => <div data-testid="peta" />,
@@ -139,6 +140,16 @@ describe('Kotak keputusan', () => {
     expect(screen.getByRole('alert').textContent).toContain('Absen di luar ketentuan');
     const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
     await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(2));
+  });
+
+  it('galat putusan berkode menampilkan pesan Indonesia', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('sudah_final', 'Sudah final.'));
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'ok' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Setujui pengajuan' }));
+    expect(await within(panel).findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
 });
 

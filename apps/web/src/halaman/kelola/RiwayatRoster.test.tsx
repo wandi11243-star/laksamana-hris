@@ -5,15 +5,16 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { RiwayatRoster } from './RiwayatRoster';
 import { klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
+import { galat } from '../../lib/test-galat';
 
-vi.mock('../../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 const halaman = {
   data: {
@@ -109,5 +110,12 @@ describe('RiwayatRoster', () => {
       expect(url).toContain('page=1');
       expect(url).toContain('tanggal_sampai=2026-10-31');
     });
+  });
+
+  it('galat daftar berkode menampilkan pesan Indonesia', async () => {
+    (klien.halaman as Mock).mockRejectedValue(galat('not_found', 'Tidak ada.'));
+    (klien.get as Mock).mockResolvedValue([]);
+    tampil();
+    expect(await screen.findByText(/data tidak ditemukan/i)).toBeTruthy();
   });
 });

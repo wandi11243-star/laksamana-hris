@@ -4,15 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { PengajuanKelola } from './PengajuanKelola';
 import { klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
+import { galat } from '../../lib/test-galat';
 
-vi.mock('../../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn(), del: vi.fn(), halaman: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), del: vi.fn(), halaman: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 vi.mock('../../lib/unduh', () => ({
   unduhTerlindungi: vi.fn(),
@@ -103,5 +104,13 @@ describe('PengajuanKelola', () => {
       await waitFor(() => expect(ambil.mock.calls.some((c) => String(c[0]).includes('jenis=CUTI'))).toBe(true));
     };
     await panggilJenis();
+  });
+
+  it('galat putusan berkode menampilkan pesan Indonesia', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('saldo_kurang', 'Saldo habis.'));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    expect(await within(dialog as HTMLElement).findByText(/saldo tidak cukup/i)).toBeTruthy();
   });
 });
