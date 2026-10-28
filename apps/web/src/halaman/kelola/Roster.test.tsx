@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bagiMinggu, kunciSel, petaBaseline, susunBatch } from './roster-batch';
-import { AturanRoster, Roster } from './Roster';
+import { Roster } from './Roster';
+import { AturanRoster } from './roster/AturanRoster';
 import { PenyediaAuth } from '../../lib/auth';
 
 // ADR-0012 issue #28: staged edits diff into one PUT (clearing an empty
