@@ -7,9 +7,8 @@
   "types": "./src/index.ts",
   "scripts": {
     "gen:api": "node scripts/gen-api.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "echo \"lint: no rules yet\"",
-    "test": "echo \"test: no tests yet\""
+    "gen:api:check": "node scripts/gen-api.mjs --check",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "openapi-typescript": "^7.4.0",
