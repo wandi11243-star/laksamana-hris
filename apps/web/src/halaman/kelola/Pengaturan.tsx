@@ -15,7 +15,7 @@ import { useToday } from '../../lib/today';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
-import { AturanRoster } from './Roster';
+import { AturanRoster } from './roster/AturanRoster';
 
 type Kat = 'masuk' | 'pulang' | 'durasi' | 'lokasi' | 'wajah' | 'pengingat' | 'koreksi' | null;
 
