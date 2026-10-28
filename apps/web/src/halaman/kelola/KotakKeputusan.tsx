@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, Camera, Paperclip } from '@phosphor-icons/react';
-import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem } from '@laksamana/api';
+import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem, type TodayResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -15,6 +15,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { ApiError, klien } from '../../lib/api';
 import {
   JENIS_KEPUTUSAN,
+  catatanUrut,
   labelJenis,
   tintJenis,
   useKotakKeputusan,
@@ -26,7 +27,8 @@ import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
 import { LembarPutusanProfil } from './PerubahanProfilKelola';
 
 // Kotak keputusan (mockups 02 and 05): the five HR queues in one place. The
-// list on the left is oldest first; the panel on the right shows the
+// list on the left is oldest by each queue's own key first (leave by leave
+// start, the rest by submit or punch time); the panel on the right shows the
 // evidence of the selected item and its decision. Punches and leave
 // requests are decided right in the panel; corrections, shift changes and
 // profile changes open their existing sheets, which carry their own checks
@@ -93,6 +95,7 @@ function FormPutusan({
   nota,
   ubahNota,
   putuskan,
+  terkunci = false,
 }: {
   labelSetuju: string;
   sibuk: boolean;
@@ -100,6 +103,7 @@ function FormPutusan({
   nota: string;
   ubahNota: (v: string) => void;
   putuskan: (setuju: boolean) => void;
+  terkunci?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-3 border-t border-hairline pt-4">
@@ -110,10 +114,10 @@ function FormPutusan({
       </Label>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={() => putuskan(false)} disabled={sibuk} className="min-w-28">
+        <Button variant="outline" onClick={() => putuskan(false)} disabled={sibuk || terkunci} className="min-w-28">
           Tolak
         </Button>
-        <Button onClick={() => putuskan(true)} disabled={sibuk} className="min-w-36">
+        <Button onClick={() => putuskan(true)} disabled={sibuk || terkunci} className="min-w-36">
           {sibuk && <span aria-hidden className="spinner" />}
           {sibuk ? 'Menyimpan…' : labelSetuju}
         </Button>
@@ -221,6 +225,10 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  // Sama seperti riwayat: putus-sendiri dicegah di UI bila tahu, server
+  // tetap menolak dengan 403 bila lolos.
+  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const milikSendiri = today.data != null && item.user_id === today.data.siapa.id;
 
   const putuskan = async (setuju: boolean) => {
     if (!setuju && nota.trim() === '') {
@@ -233,6 +241,7 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
       await klien.post(`/hris/requests/${item.id}/decision`, {
         status: setuju ? 'DISETUJUI' : 'DITOLAK',
         nota: nota.trim() === '' ? undefined : nota.trim(),
+        berubah: item.berubah,
       });
       selesai(`Pengajuan ${item.nama} ${setuju ? 'disetujui' : 'ditolak'}.`);
     } catch (e) {
@@ -279,7 +288,12 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
         </Button>
       )}
       <p className="text-sm text-slate">Menyetujui menulis jadwal kru pada tanggal itu dan memotong saldo bila berlaku.</p>
-      <FormPutusan labelSetuju="Setujui pengajuan" sibuk={sibuk} salah={salah} nota={nota} ubahNota={setNota} putuskan={(s) => void putuskan(s)} />
+      {milikSendiri && (
+        <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">
+          Pengajuan sendiri tidak bisa diputus sendiri. Minta kepala divisimu atau HR yang memutus.
+        </p>
+      )}
+      <FormPutusan labelSetuju="Setujui pengajuan" sibuk={sibuk} salah={salah} nota={nota} ubahNota={setNota} putuskan={(s) => void putuskan(s)} terkunci={milikSendiri} />
     </div>
   );
 }
@@ -355,7 +369,7 @@ export function KotakKeputusan() {
         <div>
           <h1 className="text-[28px] font-medium tracking-tight text-ink">Kotak keputusan</h1>
           <p className="mt-1 text-sm text-steel">
-            {kotak.memuat ? 'Memuat yang menunggu…' : `${kotak.semua.length} menunggu keputusan HR. Yang paling lama menunggu ada di atas.`}
+            {kotak.memuat ? 'Memuat yang menunggu…' : `${kotak.semua.length} menunggu keputusan HR. ${catatanUrut(tab)}`}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

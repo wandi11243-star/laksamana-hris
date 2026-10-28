@@ -6,15 +6,16 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Pengajuan } from './Pengajuan';
 import { klien } from '../lib/api';
 import { PenyediaAuth } from '../lib/auth';
+import { galat } from '../lib/test-galat';
 
-vi.mock('../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn(), del: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), del: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 vi.mock('../lib/wajah/Kamera', () => ({
   Kamera: ({ videoRef }: { videoRef: Ref<HTMLVideoElement> }) => <video ref={videoRef} />,
@@ -144,6 +145,8 @@ describe('Pengajuan empat jenis', () => {
     tampil();
 
     fireEvent.click(await screen.findByRole('link', { name: 'Ubah shift' }));
+    const kini = new Date();
+    const hariIniIso = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
     const pilihanHari = within(screen.getByLabelText('Tanggal 14 hari')).getAllByRole('button')[0];
     fireEvent.click(pilihanHari!);
     expect(await screen.findByRole('region', { name: 'Jadwal saat ini' })).toBeTruthy();
@@ -158,7 +161,7 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim.mock.calls[0]?.[0]).toBe('/hris/tim/ubah-shift');
-    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ tanggal_kerja: '2026-10-26', shift_baru: 'MALAM', alasan: 'Acara keluarga' });
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ tanggal_kerja: hariIniIso, shift_baru: 'MALAM', alasan: 'Acara keluarga' });
     expect(typeof kirim.mock.calls[0]?.[1]?.idempotency_key).toBe('string');
     expect(await screen.findByText(/pengajuan terkirim/i)).toBeTruthy();
   });
@@ -452,5 +455,21 @@ describe('Pengajuan empat jenis', () => {
     expect(within(baris as HTMLElement).getByText('Pulang 18:05 · Blok 2')).toBeTruthy();
     fireEvent.click(within(baris as HTMLElement).getByRole('button', { name: 'Batalkan' }));
     await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen/k1/batal', { berubah: 3 }));
+  });
+
+  it('gagal batal berkode menampilkan pesan Indonesia', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const ambil = klien.get as Mock;
+    const hapus = klien.del as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 8, jatah_tahunan: 12 } });
+      if (String(url).startsWith('/hris/tim/ubah-shift') || String(url).startsWith('/hris/tim/koreksi-absen')) return Promise.resolve([]);
+      return Promise.resolve(daftarIzin);
+    });
+    hapus.mockRejectedValueOnce(galat('sudah_final', 'Sudah final.'));
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Lihat semua' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Batalkan' }));
+    expect(await screen.findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
 });

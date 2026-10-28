@@ -1,10 +1,6 @@
 import type { RosterRingkasanDivisi } from '@laksamana/api';
 
-export function bulanSasaran(tanggal: string, hariMulai: number): string {
-  const [tahun, bulan] = tanggal.slice(0, 7).split('-').map(Number);
-  const tanggalSasaran = new Date(Date.UTC(tahun ?? 2000, (bulan ?? 1) - 1 + (Number(tanggal.slice(8, 10)) >= hariMulai ? 1 : 0), 1));
-  return `${tanggalSasaran.getUTCFullYear()}-${String(tanggalSasaran.getUTCMonth() + 1).padStart(2, '0')}`;
-}
+export { bulanSasaran } from '../../lib/tanggal-wib';
 
 export function dalamJendelaBeranda(tanggal: string, hariMulai: number): boolean {
   const hari = Number(tanggal.slice(8, 10));

@@ -88,10 +88,24 @@ describe('Rekap absensi', () => {
     await screen.findByText('Ayu');
     fireEvent.change(screen.getByPlaceholderText('Nama, divisi, atau jabatan'), { target: { value: 'Ayu' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
-    expect(addSheet).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
     expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Harian', 'Keterangan']);
     expect((addSheet.mock.calls[0]?.[1] as XLSX.WorkSheet)['!ref']).toBe('A1:N2');
     expect((addSheet.mock.calls[1]?.[1] as XLSX.WorkSheet)['!ref']).toBe('A1:E2');
     expect(writeFile).toHaveBeenCalledWith(expect.anything(), 'rekap-absensi-2026-10.xlsx');
+  });
+
+  it('mengekspor isi sel ringkasan dan harian, bukan hanya nama sheet', async () => {
+    const addSheet = vi.mocked(XLSX.utils.book_append_sheet);
+    addSheet.mockClear();
+    mount();
+    await screen.findByText('Ayu');
+    fireEvent.change(screen.getByPlaceholderText('Nama, divisi, atau jabatan'), { target: { value: 'Ayu' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
+    const ringkasan = XLSX.utils.sheet_to_json(addSheet.mock.calls[0]?.[1] as XLSX.WorkSheet) as Array<Record<string, unknown>>;
+    expect(ringkasan).toContainEqual(expect.objectContaining({ nama: 'Ayu', hadir: 1, alfa: 1 }));
+    const harian = XLSX.utils.sheet_to_json(addSheet.mock.calls[1]?.[1] as XLSX.WorkSheet) as Array<Record<string, unknown>>;
+    expect(harian).toContainEqual(expect.objectContaining({ nama: 'Ayu', '2026-10-01': 'H', '2026-10-02': '·' }));
   });
 });

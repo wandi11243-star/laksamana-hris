@@ -5,18 +5,19 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { RosterTim } from './RosterTim';
 import { klien } from '../lib/api';
 import { PenyediaAuth } from '../lib/auth';
+import { galat } from '../lib/test-galat';
 import { formatTanggal, geserHari, tanggalKini } from './jadwal';
 
 const HARI = tanggalKini();
 
-vi.mock('../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 const divisi = [{ id: 'd1', kode: 'bar', nama: 'Bar', jenis: 'shift' }];
 
@@ -138,5 +139,15 @@ describe('RosterTim', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: /kru uji/i }))[0] as HTMLElement);
     expect(await screen.findByRole('dialog', { name: /shift kru uji/i })).toBeTruthy();
     expect(screen.getByText(/jadwal tim baca-saja/i)).toBeTruthy();
+  });
+
+  it('galat daftar berkode menampilkan pesan Indonesia', async () => {
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/tim/divisi')) return Promise.resolve(divisi);
+      return Promise.reject(galat('not_found', 'Tidak ada.'));
+    });
+    tampil();
+    expect(await screen.findByText(/data tidak ditemukan/i)).toBeTruthy();
   });
 });

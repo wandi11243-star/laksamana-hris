@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  getCoreRowModel,
-  legacyCreateColumnHelper,
-  useLegacyTable,
-  type LegacyColumnDef,
-} from '@tanstack/react-table/legacy';
-import { flexRender } from '@tanstack/react-table/flex-render';
-import { pesanError, type Pengajuan, type TodayResponse } from '@laksamana/api';
+import { pesanError, type Pengajuan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/komponen/ui/dialog';
@@ -15,14 +8,14 @@ import { Label } from '@/komponen/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
+import { saringTeks } from '../../lib/saring';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { unduhTerlindungi } from '../../lib/unduh';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
-
-const bantu = legacyCreateColumnHelper<Pengajuan>();
 
 // Batal hanya masuk akal sebelum vonis akhir, atau sesudah disetujui (HR
 // mengembalikan saldo). DITOLAK dan DIBATALKAN sudah final tanpa refund.
@@ -49,7 +42,7 @@ export function PengajuanKelola() {
   });
   // Siapa yang membuka layar ini: putus-sendiri dicegah di UI bila tahu,
   // server tetap menolak dengan 403 bila lolos.
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const [dipilih, setDipilih] = useState<Pengajuan | null>(null);
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
@@ -57,51 +50,36 @@ export function PengajuanKelola() {
   const [sibuk, setSibuk] = useState(false);
   const [konfirmBatal, setKonfirmBatal] = useState(false);
   const [sibukBatal, setSibukBatal] = useState(false);
-  const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, () => setDipilih(null));
+  // Draft reset on close, mirroring LembarPutusanUbah/Profil: a reopened
+  // dialog starts clean so the dirty guard never fires on text nobody typed.
+  // `salah` is not cleared here — it doubles as the page notice shown after
+  // a stale decision closes the dialog ("Sudah diputus..."); user dismissals
+  // clear it via tutup instead.
+  useEffect(() => {
+    if (dipilih === null) setNota('');
+  }, [dipilih]);
+
+  // User dismissal drops the draft and any dialog-local error. System closes
+  // (putusan/batalkan) call setDipilih directly so their page notices survive.
+  const tutup = () => {
+    setNota('');
+    setSalah('');
+    setDipilih(null);
+  };
+  const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, tutup);
 
   const disaring = useMemo(() => {
-    const q = cariTunda.trim().toLocaleLowerCase('id');
     const semua = daftar.data ?? [];
-    if (q === '') return semua;
-    return semua.filter((p) => `${p.nama} ${p.alasan}`.toLocaleLowerCase('id').includes(q));
+    return saringTeks(semua, cariTunda, (p) => `${p.nama} ${p.alasan}`);
   }, [daftar.data, cariTunda]);
 
   const milikSendiri = today.data != null && dipilih != null && dipilih.user_id === today.data.siapa.id;
 
-  const kolom = useMemo(
-    () => [
-      bantu.accessor('nama', { header: 'Nama' }),
-      bantu.accessor('jenis', { header: 'Jenis' }),
-      bantu.accessor('tgl_mulai', { header: 'Mulai' }),
-      bantu.accessor('tgl_selesai', { header: 'Selesai' }),
-      bantu.accessor('status', { header: 'Status', cell: (c) => <LencanaStatus status={c.getValue()} /> }),
-      bantu.display({
-        id: 'aksi',
-        header: 'Aksi',
-        cell: (c) => (
-          <Button
-            size="sm"
-            onClick={() => {
-              setSalah('');
-              setNota('');
-              setDipilih(c.row.original);
-            }}
-          >
-            Putuskan
-          </Button>
-        ),
-      }),
-    ],
-    [],
-  );
-
-  // Mixed accessor/display columns: v9 types the array union, the table
-  // takes unknown values. One contained cast; cells render defensively.
-  const tabel = useLegacyTable({
-    data: disaring,
-    columns: kolom as unknown as LegacyColumnDef<Pengajuan>[],
-    getCoreRowModel: getCoreRowModel(),
-  });
+  const pilih = (p: Pengajuan) => {
+    setSalah('');
+    setNota('');
+    setDipilih(p);
+  };
 
   // Clearing `dipilih` closes the dialog (it is controlled by it).
   const putuskan = async (status: 'DISETUJUI' | 'DITOLAK') => {
@@ -116,6 +94,7 @@ export function PengajuanKelola() {
       await klien.post(`/hris/requests/${dipilih.id}/decision`, {
         status,
         nota: nota.trim() === '' ? undefined : nota.trim(),
+        berubah: dipilih.berubah,
       });
       setDipilih(null);
       void daftar.refetch();
@@ -137,7 +116,10 @@ export function PengajuanKelola() {
     setSibukBatal(true);
     setSalah('');
     try {
-      await klien.del(`/hris/requests/${dipilih.id}`);
+      // klien.del tidak mendukung badan permintaan, jadi token versi
+      // dikirim sebagai param kueri (?berubah=) agar pembatalan basi
+      // bisa ditolak server dengan 409.
+      await klien.del(`/hris/requests/${dipilih.id}?berubah=${dipilih.berubah}`);
       setKonfirmBatal(false);
       setDipilih(null);
       setOk('Pengajuan dibatalkan. Saldo yang terpakai dikembalikan dan sel jadwal dihapus.');
@@ -178,11 +160,7 @@ export function PengajuanKelola() {
           </Button>
         )}
         <Button
-          onClick={() => {
-            setSalah('');
-            setNota('');
-            setDipilih(p);
-          }}
+          onClick={() => pilih(p)}
           className="flex-1"
         >
           Putuskan
@@ -252,20 +230,28 @@ export function PengajuanKelola() {
           <ul className="flex flex-col gap-2 md:hidden">{disaring.map(kartu)}</ul>
           <Table bingkai="hidden md:block">
             <TableHeader>
-              {tabel.getHeaderGroups().map((g) => (
-                <TableRow key={g.id}>
-                  {g.headers.map((h) => (
-                    <TableHead key={h.id}>{flexRender(h.column.columnDef.header, h.getContext())}</TableHead>
-                  ))}
-                </TableRow>
-              ))}
+              <TableRow>
+                <TableHead>Nama</TableHead>
+                <TableHead>Jenis</TableHead>
+                <TableHead>Mulai</TableHead>
+                <TableHead>Selesai</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Aksi</TableHead>
+              </TableRow>
             </TableHeader>
             <TableBody>
-              {tabel.getRowModel().rows.map((r) => (
-                <TableRow key={r.id}>
-                  {r.getVisibleCells().map((c) => (
-                    <TableCell key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</TableCell>
-                  ))}
+              {disaring.map((p) => (
+                <TableRow key={p.id}>
+                  <TableCell>{p.nama}</TableCell>
+                  <TableCell>{p.jenis}</TableCell>
+                  <TableCell>{p.tgl_mulai}</TableCell>
+                  <TableCell>{p.tgl_selesai}</TableCell>
+                  <TableCell><LencanaStatus status={p.status} /></TableCell>
+                  <TableCell>
+                    <Button size="sm" onClick={() => pilih(p)}>
+                      Putuskan
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -347,14 +333,16 @@ export function PengajuanKelola() {
         <DialogClose className="w-full" disabled={sibuk || sibukBatal}>Batal</DialogClose>
       </Dialog>
 
-      {/* Konfirmasi ala kunci Rekap: menyebut refund dan hapus sel. */}
+      {/* Konfirmasi ala kunci Rekap: menyebut refund dan hapus sel. 36rem =
+          ringkas token; raw Dialog stays because LembarBawah pusat would add
+          a phone sheet and an X close path. */}
       <Dialog
         isOpen={konfirmBatal}
         onOpenChange={setKonfirmBatal}
         isDismissable={!sibukBatal}
         isKeyboardDismissDisabled={sibukBatal}
         tombolTutup={false}
-        className="flex w-[min(34rem,calc(100vw-3rem))] flex-col gap-4"
+        className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-4"
       >
         <DialogHeader className="pr-0">
           <DialogTitle>Batalkan pengajuan</DialogTitle>

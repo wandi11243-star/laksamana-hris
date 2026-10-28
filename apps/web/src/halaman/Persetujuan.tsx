@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   pesanError,
   type PersetujuanResponse,
-  type TodayResponse,
 } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -10,6 +9,7 @@ import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
+import { useToday } from '../lib/today';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { LembarPutusanKoreksi } from '../komponen/PutuskanKoreksi';
@@ -20,7 +20,7 @@ import { StatusAsync } from '../komponen/StatusAsync';
 // Ubah shift dan koreksi absen diputus final di sini; CUTI/PH/IZIN hanya
 // langkah kepala (lanjut menunggu HRD) lewat endpoint yang sudah ada. Bukan akses /kelola.
 export function Persetujuan() {
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const daftar = useQueryAman(['persetujuan'], () => klien.get<PersetujuanResponse>('/hris/tim/persetujuan'));
   const [idUbah, setIdUbah] = useState<string | null>(null);
   const [idKoreksi, setIdKoreksi] = useState<string | null>(null);
@@ -136,12 +136,17 @@ export function Persetujuan() {
 
       <LembarPutusanUbah id={idUbah} pemeriksa="tim" tutup={() => setIdUbah(null)} segarkan={() => void daftar.refetch()} />
       <LembarPutusanKoreksi id={idKoreksi} pemeriksa="tim" tutup={() => setIdKoreksi(null)} segarkan={() => void daftar.refetch()} />
-      <LembarMinta id={idMinta} tutup={() => setIdMinta(null)} segarkan={() => void daftar.refetch()} />
+      <LembarMinta
+        id={idMinta}
+        berubah={data?.pengajuan.find((p) => p.id === idMinta)?.berubah}
+        tutup={() => setIdMinta(null)}
+        segarkan={() => void daftar.refetch()}
+      />
     </div>
   );
 }
 
-function LembarMinta({ id, tutup, segarkan }: { id: string | null; tutup: () => void; segarkan: () => void }) {
+function LembarMinta({ id, berubah, tutup, segarkan }: { id: string | null; berubah: number | undefined; tutup: () => void; segarkan: () => void }) {
   const [salah, setSalah] = useState('');
   const [nota, setNota] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -158,6 +163,7 @@ function LembarMinta({ id, tutup, segarkan }: { id: string | null; tutup: () => 
       await klien.post(`/hris/requests/${id}/decision`, {
         status: keputusan,
         ...(nota.trim() === '' ? {} : { nota: nota.trim() }),
+        ...(berubah === undefined ? {} : { berubah }),
       });
       tutup();
       segarkan();

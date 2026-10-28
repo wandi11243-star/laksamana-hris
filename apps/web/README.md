@@ -13,6 +13,15 @@ pnpm --filter web preview  # pratinjau build
 
 Build membaca `VITE_API_BASE_URL` (default `https://dev-api.laksamanamuda.id/api/v1`).
 
+## Dokumen terkait
+
+- Indeks rencana: `plans/README.md`; audit paritas Talenta→HRIS:
+  `docs/audit-paritas-talenta-pengajuan-transaksi.html`.
+- Layanan sidik wajah `apps/wajah`: produksi di `/face/v1` lewat Traefik;
+  dev lokal via proxy Vite (`/face` → `127.0.0.1:8080`, lihat
+  `vite.config.ts`). `VITE_*` dibaca saat **build** — ganti = build ulang;
+  contoh env: `.env.example` di root.
+
 ## Struktur `src/`
 
 - `halaman/`: Masuk, Beranda, Penjaga (route guard), Kalibrasi (`/dev/kalibrasi`,
@@ -25,7 +34,7 @@ Build membaca `VITE_API_BASE_URL` (default `https://dev-api.laksamanamuda.id/api
   versi, `utils` (`cn`), `sisip` (`asChild`).
 - `lib/wajah/`: pipeline on-device (YuNet + SFace int8, `onnxruntime-web`
   WASM) + komponen `Kamera` (live camera saja). Model di `public/models`.
-- `gaya/token.css`: token Miro (DESIGN.md) + nama semantik shadcn
+- `gaya/token.css`: token Miro (DESIGN-miro-referensi.md di root) + nama semantik shadcn
   (`primary`, `input`, `ring`, `destructive`, …) yang menunjuk ke token itu.
 - `gaya/gerak.css`: semua animasi dan umpan balik tekan (`.tombol`).
 

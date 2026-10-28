@@ -7,6 +7,7 @@ import { Label } from '@/komponen/ui/label';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { ApiError, klien, sesiMati } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
+import { useToday } from '../lib/today';
 import { cosineDistance, deteksiWajah, DETEKSI_LEBAR, embedDariPiksel, muatModel } from '../lib/wajah/wajah';
 import { resizeBilinear, YUNET_CONF_THRESHOLD, YUNET_INPUT } from '@laksamana/wajah';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
@@ -40,11 +41,7 @@ export function Kalibrasi() {
   const [kameraSiap, setKameraSiap] = useState(false);
   const [p1Perangkat, setP1Perangkat] = useState<number | null>(null);
 
-  const today = useQuery({
-    queryKey: ['today'],
-    queryFn: () => klien.get<{ lingkup: string }>('/hris/me/today'),
-    retry: false,
-  });
+  const today = useToday();
   useQuery({
     queryKey: ['model-wajah'],
     queryFn: () => muatModel().then(() => setModelSiap(true)),
@@ -167,11 +164,16 @@ export function Kalibrasi() {
   };
 
   const unduh = () => {    const blob = new Blob([JSON.stringify(sampel)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = 'sampel-kalibrasi.json';
+    // Jangkar menempel + revoke ditunda: Firefox/Safari mengabaikan klik
+    // jangkar lepas dan revoke sinkron (lihat unduhTerlindungi).
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a.href);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   return (

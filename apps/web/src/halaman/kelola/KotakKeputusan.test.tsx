@@ -6,15 +6,16 @@ import { KotakKeputusan } from './KotakKeputusan';
 import { BerandaKelola } from './Beranda';
 import { klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
+import { galat } from '../../lib/test-galat';
 
-vi.mock('../../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), halaman: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 vi.mock('../../komponen/Peta', () => ({
   Peta: () => <div data-testid="peta" />,
@@ -41,7 +42,7 @@ const koreksi = {
   diputus_oleh: null, diputus_at: null, berubah: 1,
 };
 
-function pasang({ absenGagal = false } = {}) {
+function pasang({ absenGagal = false, saya = 'hr1' } = {}) {
   (klien.get as Mock).mockImplementation(async (url: string) => {
     if (url === '/hris/queue') {
       if (absenGagal) throw new Error('down');
@@ -49,6 +50,7 @@ function pasang({ absenGagal = false } = {}) {
     }
     if (url.startsWith('/hris/requests')) return [cuti];
     if (url === '/hris/locations') return [];
+    if (url === '/hris/me/today') return { siapa: { id: saya, nama: 'HR' } };
     throw new Error(`unexpected ${url}`);
   });
   (klien.halaman as Mock).mockImplementation(async (url: string) => {
@@ -120,7 +122,7 @@ describe('Kotak keputusan', () => {
     expect(await within(panel).findByText(/Sudah disetujui Kepala Divisi/)).toBeTruthy();
     fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'saldo cukup' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Setujui pengajuan' }));
-    await waitFor(() => expect(klien.post).toHaveBeenCalledWith('/hris/requests/r1/decision', { status: 'DISETUJUI', nota: 'saldo cukup' }));
+    await waitFor(() => expect(klien.post).toHaveBeenCalledWith('/hris/requests/r1/decision', { status: 'DISETUJUI', nota: 'saldo cukup', berubah: 1 }));
   });
 
   it('panel pengajuan menampilkan hari dan head tanpa fetch saldo per baris', async () => {
@@ -139,6 +141,45 @@ describe('Kotak keputusan', () => {
     expect(screen.getByRole('alert').textContent).toContain('Absen di luar ketentuan');
     const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
     await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(2));
+  });
+
+  it('galat putusan berkode menampilkan pesan Indonesia', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('sudah_final', 'Sudah final.'));
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'ok' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Setujui pengajuan' }));
+    expect(await within(panel).findByText(/pengajuan ini sudah final/i)).toBeTruthy();
+  });
+
+  it('putusan pengajuan basi menampilkan Sudah diputus dan memuat ulang', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Setujui pengajuan' }));
+    expect(await screen.findByText(/pengajuan ini sudah diputus/i)).toBeTruthy();
+  });
+
+  it('pengajuan sendiri dikunci dengan catatan, bukan 403 belakangan', async () => {
+    pasang({ saya: 'u2' });
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    const nota = await within(panel).findByRole('note');
+    expect(nota.textContent).toContain('tidak bisa diputus sendiri');
+    expect(within(panel).getByRole('button', { name: 'Setujui pengajuan' })).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Tolak' })).toBeDisabled();
+    expect(klien.post).not.toHaveBeenCalled();
+  });
+
+  it('label urut jujur: cuti per tanggal mulai, bukan waktu menunggu', async () => {
+    pasang();
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per tanggal mulai cuti.')).toBeTruthy();
+    cleanup();
+    tampil(<KotakKeputusan />);
+    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per waktu masing-masing antrean; cuti per tanggal mulai cuti.')).toBeTruthy();
   });
 });
 

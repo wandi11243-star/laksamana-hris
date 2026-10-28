@@ -1,0 +1,64 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { DaftarPengajuan } from './DaftarPengajuan';
+import { klien } from '../../lib/api';
+import { PenyediaAuth } from '../../lib/auth';
+import { galat } from '../../lib/test-galat';
+
+vi.mock('../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), del: vi.fn(), halaman: vi.fn() },
+    sesiMati: () => false,
+  };
+});
+
+const izin = {
+  id: 'r1', user_id: 'u-kru', nama: 'Kru A', jenis: 'CUTI', tgl_mulai: '2026-10-28', tgl_selesai: '2026-10-29',
+  hari: 2, alasan: 'acara keluarga', ada_lampiran: false, lampiran_nama: null, lampiran_url: null,
+  status: 'MENUNGGU_HRD', head_oleh: '', head_nota: '', hrd_oleh: '', hrd_nota: '', berubah: 3,
+};
+
+function pasang() {
+  (klien.get as Mock).mockImplementation(async (url: string) => {
+    if (url === '/hris/requests') return [izin];
+    if (url.startsWith('/hris/tim/ubah-shift')) return [];
+    if (url.startsWith('/hris/tim/koreksi-absen')) return [];
+    throw new Error(`unexpected ${url}`);
+  });
+  (klien.del as Mock).mockResolvedValue({ ...izin, status: 'DIBATALKAN' });
+}
+
+function tampil() {
+  localStorage.setItem('hris_token', 't');
+  localStorage.setItem('hris_nama', 'Kru A');
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <PenyediaAuth>
+        <DaftarPengajuan />
+      </PenyediaAuth>
+    </QueryClientProvider>,
+  );
+}
+
+describe('DaftarPengajuan', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('batal kru yang ditolak server menampilkan salahBatal dan baris tetap ada', async () => {
+    pasang();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    (klien.del as Mock).mockRejectedValueOnce(galat('forbidden', 'Hanya pemilik yang boleh membatalkan.', 403));
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Batalkan' }));
+    await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1'));
+    expect((await screen.findByRole('alert')).textContent).toBe('Hanya pemilik yang boleh membatalkan.');
+    expect(screen.getByRole('heading', { name: 'Cuti' })).toBeTruthy();
+  });
+});

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash, Users } from '@phosphor-icons/react';
-import { pesanError, type DurasiKerja, type FaceRow, type HrisSettings, type TodayResponse } from '@laksamana/api';
+import { pesanError, type DurasiKerja, type FaceRow, type HrisSettings } from '@laksamana/api';
 import { Link } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
@@ -11,10 +11,11 @@ import { Switch } from '@/komponen/ui/switch';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
-import { AturanRoster } from './Roster';
+import { AturanRoster } from './roster/AturanRoster';
 
 type Kat = 'masuk' | 'pulang' | 'durasi' | 'lokasi' | 'wajah' | 'pengingat' | 'koreksi' | null;
 
@@ -102,7 +103,7 @@ function dalamBatas(n: number | null, min: number, max: number): n is number {
 // Every save sends only its own keys ({data} partial); nested durasiKerja
 // and wajahAmbang go as whole objects, roster goes to its own endpoint.
 export function Pengaturan() {
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
   const q = useQueryAman(['pengaturan'], () => klien.get<HrisSettings>('/hris/settings'));
   const wajah = useQueryAman(['wajah-semua'], () => klien.get<FaceRow[]>('/hris/faces'));

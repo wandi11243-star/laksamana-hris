@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bagiMinggu, kunciSel, petaBaseline, susunBatch } from './roster-batch';
-import { AturanRoster, Roster } from './Roster';
+import { Roster } from './Roster';
+import { AturanRoster } from './roster/AturanRoster';
 import { PenyediaAuth } from '../../lib/auth';
 
 // ADR-0012 issue #28: staged edits diff into one PUT (clearing an empty
@@ -327,5 +328,126 @@ describe('Roster', () => {
     const badan = JSON.parse(String(panggil('PUT', '/hris/roster/aturan')[0]?.[1]?.body ?? '{}'));
     expect(badan).toEqual({ maksBeruntun: 5, jedaMin: 10 });
     expect(await screen.findByText('Aturan roster tersimpan.')).toBeTruthy();
+  });
+});
+
+// Plan 018 Step 1: characterization pins. These lock current tab behavior
+// (ringkasan default, grid, rekap, aktivitas, editor batal/validasi, catatan
+// HR) before the Roster.tsx split; the split must keep them green.
+describe('Roster karakterisasi tab', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('HR mendarat di ringkasan dengan tenggat dan status divisi', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    expect(await screen.findByRole('heading', { name: /Kelengkapan/ })).toBeTruthy();
+    expect(await screen.findByText(/Tenggat/)).toBeTruthy();
+    expect(await screen.findByText(/divisi belum selesai/)).toBeTruthy();
+    expect(await screen.findByRole('progressbar', { name: 'Kelengkapan Dapur' })).toBeTruthy();
+    expect(screen.getByText('40% · 8/20 shift')).toBeTruthy();
+  });
+
+  it('editor batal menutup tanpa menstage sel', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Isi sel' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tutup editor' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Isi sel' })).toBeNull());
+    expect(screen.queryByText(/belum disimpan/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' })).toBeTruthy();
+  });
+
+  it('editor menolak simpan tanpa shift', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Isi sel' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Simpan$/ }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Pilih shift.');
+    expect(screen.queryByText(/belum disimpan/)).toBeNull();
+  });
+
+  it('kosongkan sel kosong tidak menstage perubahan', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Isi sel' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kosongkan' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Isi sel' })).toBeNull());
+    expect(screen.queryByText(/belum disimpan/)).toBeNull();
+  });
+
+  it('aktivitas terbaru kosong menampilkan tautan riwayat', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    expect(await screen.findByRole('heading', { name: 'Aktivitas terbaru' })).toBeTruthy();
+    expect(await screen.findByText('Belum ada simpanan pada bulan ini.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Lihat semua aktivitas' }).getAttribute('href')).toBe('/kelola/roster/aktivitas');
+  });
+
+  it('tab riwayat menampilkan status kosong', async () => {
+    pasangMock();
+    const dasar = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/hris/kelola/roster/riwayat')) {
+        return new Response(JSON.stringify({ data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 20 } }));
+      }
+      return dasar(url, init);
+    }) as never;
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(screen.getByRole('tab', { name: 'Riwayat' }));
+    expect(await screen.findByText('Belum ada perubahan roster yang tercatat.')).toBeTruthy();
+  });
+
+  it('tab rekap kosong menampilkan status', async () => {
+    pasangMock();
+    const dasar = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('/hris/roster/rekap')) return json({ bulan: '2026-10', divisi: 'DAPUR', shift: [shiftOffice, shiftSplit, shiftOff], kru: [] });
+      return dasar(url, init);
+    }) as never;
+    tampil(<Roster />);
+    await bukaJadwal();
+    await waitFor(() => expect(screen.getByText('Andi')).toBeTruthy());
+    fireEvent.click(screen.getByRole('tab', { name: 'Rekap' }));
+    expect(await screen.findByText('Belum ada rekap bulan ini.')).toBeTruthy();
+  });
+
+  it('simpan tanpa catatan tidak mengirim field catatan', async () => {
+    pasangMock({ isi: 1, hapus: 0, peringatan: [] });
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Isi sel' });
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /Office/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Simpan$/ }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Simpan 1 perubahan' }))[0]!);
+    await waitFor(() => expect(panggil('PUT', '/hris/roster')).toHaveLength(1));
+    const badan = JSON.parse(String(panggil('PUT', '/hris/roster')[0]?.[1]?.body ?? '{}'));
+    expect('catatan' in badan).toBe(false);
+  });
+
+  it('catatan HR terkirim lalu kolomnya hilang setelah simpan', async () => {
+    pasangMock({ isi: 1, hapus: 0, peringatan: [] });
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click(await screen.findByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Isi sel' });
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /Office/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Simpan$/ }));
+    fireEvent.change(screen.getByLabelText('Catatan untuk HR (opsional)'), { target: { value: 'Penyesuaian' } });
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Simpan 1 perubahan' }))[0]!);
+    await screen.findByText('Tersimpan: 1 isi, 0 hapus.');
+    expect(screen.queryByLabelText('Catatan untuk HR (opsional)')).toBeNull();
   });
 });

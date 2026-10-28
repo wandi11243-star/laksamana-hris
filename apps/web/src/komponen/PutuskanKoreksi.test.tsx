@@ -2,14 +2,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { LembarPutusanKoreksi } from './PutuskanKoreksi';
 import { klien } from '../lib/api';
+import { galat } from '../lib/test-galat';
 
-vi.mock('../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn() },
-}));
+vi.mock('../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn() },
+  };
+});
 
 const detail = {
   id: 'req-1', user_id: 'u-1', nama: 'Kru Uji', divisi: null,
@@ -64,5 +65,11 @@ describe('LembarPutusanKoreksi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Setujui' }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim.mock.calls[0]?.[0]).toBe('/hris/kelola/koreksi-absen/req-1/putuskan');
+  });
+
+  it('galat muat berkode menampilkan pesan Indonesia', async () => {
+    (klien.get as Mock).mockRejectedValueOnce(galat('tanpa_jadwal', 'Tanpa jadwal.'));
+    tampil('tim');
+    expect(await screen.findByText(/tanggal itu belum dijadwalkan/i)).toBeTruthy();
   });
 });

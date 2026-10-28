@@ -5,15 +5,16 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Persetujuan } from './Persetujuan';
 import { ApiError, klien } from '../lib/api';
 import { PenyediaAuth } from '../lib/auth';
+import { galat } from '../lib/test-galat';
 
-vi.mock('../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 const antre = {
   ubah_shift: [{
@@ -119,7 +120,26 @@ describe('Persetujuan tim', () => {
     fireEvent.click(screen.getByRole('button', { name: /teruskan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim.mock.calls[0]?.[0]).toBe('/hris/requests/p1/decision');
-    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI' });
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI', berubah: 1 });
+  });
+
+  it('putusan basi menampilkan pesan versi tanpa menutup lembar', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
+      return Promise.resolve(antre);
+    });
+    kirim.mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
+    tampil();
+
+    expect((await screen.findAllByText('Kru Uji')).length).toBeGreaterThan(0);
+    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[2] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /putuskan tahap kepala/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /teruskan/i }));
+    expect(await screen.findByText(/sudah diubah orang lain/i)).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /putuskan tahap kepala/i })).toBeTruthy();
   });
 
   it('menjelaskan IZIN dua tahap', async () => {
@@ -173,5 +193,25 @@ describe('Persetujuan tim', () => {
     tampil();
     expect(await screen.findByText(/halaman ini untuk kepala divisi/i)).toBeTruthy();
     expect(await screen.findByText(/tidak ada yang menunggu/i)).toBeTruthy();
+  });
+
+  it('galat putusan berkode menampilkan pesan Indonesia', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
+      if (String(url).startsWith('/hris/tim/persetujuan/koreksi-absen/')) return Promise.resolve(detailKoreksi);
+      return Promise.resolve(antre);
+    });
+    kirim.mockRejectedValueOnce(galat('sudah_final', 'Sudah final.'));
+    tampil();
+
+    expect(await screen.findByText(/pulang 18:05/i)).toBeTruthy();
+    const kartu = screen.getByText(/pulang 18:05/i).closest('li');
+    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /periksa/i }));
+    expect(await screen.findByRole('dialog', { name: /periksa koreksi absen/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^setujui$/i }));
+    expect(await screen.findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
 });

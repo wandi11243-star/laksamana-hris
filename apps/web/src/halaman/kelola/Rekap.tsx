@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
-import { pesanError, type Divisi, type RekapAbsensi, type TodayResponse, type BarisRekapAbsensi } from '@laksamana/api';
+import { pesanError, type Divisi, type RekapAbsensi, type BarisRekapAbsensi } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -9,7 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '../../komponen/ui/dialog';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
+import { eksporXlsx } from '../../lib/ekspor-xlsx';
+import { saringTeks } from '../../lib/saring';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { barisHarian, barisRingkasan, DAFTAR_STATUS, jumlahTotal, KODE_STATUS, LABEL_STATUS } from './rekap-absensi';
 
 function bulanAwal(): string {
@@ -36,8 +38,9 @@ export function Rekap() {
   const [dialogKunci, setDialogKunci] = useState(false);
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [eksporSibuk, setEksporSibuk] = useState(false);
   const [urut, setUrut] = useState<{ kunci: keyof BarisRekapAbsensi['total'] | 'nama'; arah: 1 | -1 }>({ kunci: 'nama', arah: 1 });
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehKunci = today.data?.lingkup === 'semua';
   const divisiQ = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'), { enabled: bolehKunci });
   const rekap = useQueryAman(['kelola-rekap-absensi', bulan, divisi], () => {
@@ -47,8 +50,7 @@ export function Rekap() {
   });
 
   const baris = useMemo(() => {
-    const q = cari.trim().toLocaleLowerCase('id');
-    return (rekap.data?.baris ?? []).filter((b) => `${b.nama} ${b.divisi} ${b.jabatan ?? ''}`.toLocaleLowerCase('id').includes(q));
+    return saringTeks(rekap.data?.baris ?? [], cari, (b) => `${b.nama} ${b.divisi} ${b.jabatan ?? ''}`);
   }, [rekap.data, cari]);
   const total = useMemo(() => jumlahTotal(baris), [baris]);
   const terurut = useMemo(() => [...baris].sort((a, b) => {
@@ -59,13 +61,18 @@ export function Rekap() {
 
   const ubahUrut = (kunci: typeof urut.kunci) => setUrut((s) => ({ kunci, arah: s.kunci === kunci ? (s.arah === 1 ? -1 : 1) : 1 }));
 
-  const ekspor = () => {
-    if (!rekap.data) return;
-    const buku = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRingkasan(baris)), 'Ringkasan');
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisHarian(baris, rekap.data.tanggal)), 'Harian');
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))), 'Keterangan');
-    XLSX.writeFile(buku, `rekap-absensi-${bulan}.xlsx`);
+  const ekspor = async () => {
+    if (!rekap.data || eksporSibuk) return;
+    setEksporSibuk(true);
+    try {
+      await eksporXlsx(`rekap-absensi-${bulan}.xlsx`, [
+        ['Ringkasan', barisRingkasan(baris)],
+        ['Harian', barisHarian(baris, rekap.data.tanggal)],
+        ['Keterangan', DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))],
+      ]);
+    } finally {
+      setEksporSibuk(false);
+    }
   };
 
   const kunci = async () => {
@@ -127,7 +134,7 @@ export function Rekap() {
           <p id="rekap-filter-aktif" className="text-sm text-steel">{baris.length} orang · ringkasan dan ekspor sesuai filter aktif</p>
           <div className="flex flex-wrap gap-2">
             <Button variant={kalender ? 'default' : 'outline'} onClick={() => setKalender((v) => !v)} aria-pressed={kalender}>Tampilan kalender</Button>
-            <Button variant="outline" onClick={ekspor} aria-describedby="rekap-filter-aktif">Ekspor XLSX</Button>
+            <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk} aria-describedby="rekap-filter-aktif">{eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}</Button>
             {bolehKunci && !rekap.data.terkunci && <Button onClick={() => setDialogKunci(true)}>Kunci periode</Button>}
           </div>
         </div>
@@ -154,7 +161,9 @@ export function Rekap() {
         </div>
       </>}
 
-      <Dialog isOpen={dialogKunci} onOpenChange={setDialogKunci} isDismissable={!sibuk} isKeyboardDismissDisabled={sibuk} tombolTutup={false} className="flex w-[min(34rem,calc(100vw-3rem))] flex-col gap-4">
+      {/* 36rem = ringkas token; raw Dialog stays because LembarBawah pusat
+          would add a phone sheet and an X close path. */}
+      <Dialog isOpen={dialogKunci} onOpenChange={setDialogKunci} isDismissable={!sibuk} isKeyboardDismissDisabled={sibuk} tombolTutup={false} className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-4">
         <DialogHeader className="pr-0"><DialogTitle>Kunci periode {bulan}</DialogTitle>
           <DialogDescription>Mengunci periode akan membekukan Rekap absensi dan Uang makan bulan ini. Setelah dikunci, koreksi absen, roster, ubah shift, keputusan antrean absen, serta persetujuan cuti, PH, dan izin untuk tanggal di bulan ini akan ditolak.</DialogDescription>
         </DialogHeader>

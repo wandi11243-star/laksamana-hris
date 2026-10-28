@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { CaretDown, List } from '@phosphor-icons/react';
-import type { TodayResponse } from '@laksamana/api';
-import { klien } from '../lib/api';
 import { useJumlahKeputusan } from '../lib/keputusan';
-import { useQueryAman } from '../lib/query-aman';
+import { useToday } from '../lib/today';
 import { GRUP_KELOLA, itemAktif, type GrupMenu, type MenuItem } from './hubKelola';
 import { LembarBawah } from './LembarBawah';
 import { Button } from './ui/button';
@@ -131,7 +129,7 @@ export function TataLetakKelola() {
   const [menuBuka, setMenuBuka] = useState(false);
   // /kelola is reserved for HRIS module admins and superadmins. HR settings
   // membership and division-head scope grant their own functions only.
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehPeran = today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri';
   const tutupMenu = () => setMenuBuka(false);
   if (today.isSuccess && today.data.bolehKelola !== true) return <Navigate to="/" replace />;

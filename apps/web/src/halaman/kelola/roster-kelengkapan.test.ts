@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { hariIniWib } from '../../lib/tanggal-wib';
 import { bulanSasaran, dalamJendelaBeranda, statusKelengkapan, urutPersenTerendah } from './roster-kelengkapan';
 import type { RosterRingkasanDivisi } from '@laksamana/api';
 
@@ -27,5 +28,19 @@ describe('roster-kelengkapan', () => {
     expect(statusKelengkapan(a, '2026-10-31', '2026-11-01')).toBe('Lewat tenggat');
     expect(statusKelengkapan({ ...a, selesai: { at: 0, oleh_id: 'u1', oleh: 'Rina' } }, '2026-10-31', '2026-11-01')).toBe('Selesai dicek oleh Rina');
     expect(urutPersenTerendah([divisi('B', 80), a]).map((d) => d.kode)).toEqual(['A', 'B']);
+  });
+
+  it('memakai tanggal WIB walau jam perangkat di zona lain (batas tengah malam)', () => {
+    vi.useFakeTimers();
+    try {
+      // 2026-10-20 00:30 WIB = 2026-10-19 17:30 UTC: bulan depan sudah
+      // terbuka menurut WIB walau kalender UTC masih tanggal 19.
+      vi.setSystemTime(new Date('2026-10-19T17:30:00Z'));
+      expect(hariIniWib()).toBe('2026-10-20');
+      expect(bulanSasaran(hariIniWib(), 20)).toBe('2026-11');
+      expect(dalamJendelaBeranda(hariIniWib(), 20)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

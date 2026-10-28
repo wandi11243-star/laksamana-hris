@@ -7,7 +7,6 @@ import {
   type JadwalSayaItem,
   type ProfilResponse,
   type PunchesResponse,
-  type TodayResponse,
 } from '@laksamana/api';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -15,6 +14,7 @@ import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Terkirim } from './Terkirim';
 import { Tinjau } from './Tinjau';
@@ -43,7 +43,7 @@ export function FormKoreksi({ lihatPengajuan }: { lihatPengajuan?: () => void } 
     return () => window.removeEventListener('beforeunload', cegahMuatUlang);
   }, [terkirim, tanggal, arah, jam, alasan, blok]);
   const profil = useQueryAman(['profil'], () => klien.get<ProfilResponse>('/hris/me/profile'));
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const maksHari = today.data?.aturan?.koreksiMaksHari ?? 7;
   const maksTanggal = tanggalLokalMundur(0);
   const minTanggal = tanggalLokalMundur(maksHari);

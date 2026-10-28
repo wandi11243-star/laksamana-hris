@@ -4,15 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { PengajuanKelola } from './PengajuanKelola';
 import { klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
+import { galat } from '../../lib/test-galat';
 
-vi.mock('../../lib/api', () => ({
-  ApiError: class extends Error {
-    code = '';
-    status = 0;
-  },
-  klien: { get: vi.fn(), post: vi.fn(), del: vi.fn(), halaman: vi.fn() },
-  sesiMati: () => false,
-}));
+vi.mock('../../lib/api', async (impor) => {
+  const asli = await impor<typeof import('../../lib/api')>();
+  return {
+    ...asli,
+    klien: { get: vi.fn(), post: vi.fn(), del: vi.fn(), halaman: vi.fn() },
+    sesiMati: () => false,
+  };
+});
 
 vi.mock('../../lib/unduh', () => ({
   unduhTerlindungi: vi.fn(),
@@ -80,7 +81,7 @@ describe('PengajuanKelola', () => {
     expect(within(konfirm as HTMLElement).getByText(/refund/i)).toBeTruthy();
     expect(within(konfirm as HTMLElement).getByText(/sel.*jadwal|jadwal.*sel/i)).toBeTruthy();
     fireEvent.click(within(konfirm as HTMLElement).getByRole('button', { name: /ya, batalkan/i }));
-    await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1'));
+    await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1?berubah=1'));
     await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
   });
 
@@ -103,5 +104,86 @@ describe('PengajuanKelola', () => {
       await waitFor(() => expect(ambil.mock.calls.some((c) => String(c[0]).includes('jenis=CUTI'))).toBe(true));
     };
     await panggilJenis();
+  });
+
+  it('galat putusan berkode menampilkan pesan Indonesia', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('saldo_kurang', 'Saldo habis.'));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    expect(await within(dialog as HTMLElement).findByText(/saldo tidak cukup/i)).toBeTruthy();
+  });
+
+  it('putusan mengirim versi berubah yang dilihat', async () => {
+    pasang();
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    await waitFor(() => expect(klien.post).toHaveBeenCalledTimes(1));
+    expect((klien.post as Mock).mock.calls[0]).toEqual(['/hris/requests/r1/decision', { status: 'DISETUJUI', nota: undefined, berubah: 1 }]);
+  });
+
+  it('putusan basi menutup dialog, menampilkan Sudah diputus, dan memuat ulang', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    expect(await screen.findByText(/sudah diputus/i)).toBeTruthy();
+    await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
+  });
+
+  it('putusan yang sudah diputus menutup dialog dan menampilkan Sudah diputus', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('already_decided', 'Sudah diputus.', 409));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    expect(await screen.findByText('Sudah diputus. Daftar dimuat ulang.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+    await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
+  });
+
+  it('batal HR yang ditolak server menampilkan pesan server dan dialog tetap terbuka', async () => {
+    pasang();
+    (klien.del as Mock).mockRejectedValueOnce(galat('forbidden', 'Hanya HRD yang boleh membatalkan.', 403));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /batalkan/i }));
+    const konfirm = await screen.findByRole('dialog', { name: /batalkan pengajuan/i });
+    fireEvent.click(within(konfirm as HTMLElement).getByRole('button', { name: /ya, batalkan/i }));
+    // Confirm closes on failure; server text surfaces in the still-open main dialog.
+    expect(await screen.findByText('Hanya HRD yang boleh membatalkan.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /batalkan pengajuan/i })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Putuskan pengajuan' })).toBeTruthy();
+  });
+
+  it('tutup membuang draf: buka ulang bersih dan penjaga diam', async () => {
+    pasang();
+    tampil();
+    const putuskan = async () => {
+      const tombol = await screen.findAllByRole('button', { name: 'Putuskan' });
+      fireEvent.click(tombol[0] as HTMLElement);
+      return screen.findByRole('dialog', { name: 'Putuskan pengajuan' });
+    };
+
+    // Dialog-local error must not leak onto the page after a user close.
+    let dialog = await putuskan();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Tolak' }));
+    expect(await within(dialog as HTMLElement).findByText(/penolakan wajib/i)).toBeTruthy();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    // Typed nota discarded via the guard: reopen starts clean...
+    dialog = await putuskan();
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/nota/i), { target: { value: 'draf lama' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    expect(await screen.findByRole('alertdialog', { name: /buang perubahan/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /buang perubahan/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+
+    // ...so the guard stays silent on a fresh open.
+    dialog = await putuskan();
+    expect((within(dialog as HTMLElement).getByLabelText(/nota/i) as HTMLTextAreaElement).value).toBe('');
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+    expect(screen.queryByRole('alertdialog', { name: /buang perubahan/i })).toBeNull();
   });
 });

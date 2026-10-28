@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MagnifyingGlass } from '@phosphor-icons/react';
-import { pesanError, type NodeStruktur, type TodayResponse } from '@laksamana/api';
+import { pesanError, type NodeStruktur } from '@laksamana/api';
 import { Input } from '@/komponen/ui/input';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { sorotan } from './organisasi/bagan';
 import { saringDivisi } from './pohon';
 import { BaganOrganisasi } from './organisasi/BaganOrganisasi';
@@ -25,7 +26,7 @@ import { KUNCI, type Fokus } from './organisasi/kontrak';
 export function Organisasi() {
   const qc = useQueryClient();
   const struktur = useQueryAman([...KUNCI.struktur], () => klien.get<NodeStruktur[]>('/hris/kelola/struktur'));
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehUbah = today.data?.lingkup === 'semua';
   const [fokus, setFokus] = useState<Fokus>(null);
   const [usulan, setUsulan] = useState<UsulanAtasan | null>(null);
