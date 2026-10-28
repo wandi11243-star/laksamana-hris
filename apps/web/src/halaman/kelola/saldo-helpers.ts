@@ -1,4 +1,5 @@
 import type { MutasiItem, SaldoRow } from '@laksamana/api';
+import { saringTeks } from '../../lib/saring';
 import { hariIniWib, selisihHariWib } from '../../lib/tanggal-wib';
 
 // Pure helpers for the Kelola Saldo screen (no fetch, no JSX).
@@ -58,9 +59,7 @@ export function selBersih(nilai: string): string {
 }
 
 export function filterSaldo(baris: SaldoRow[], q: string): SaldoRow[] {
-  const cari = q.trim().toLocaleLowerCase('id');
-  if (cari === '') return baris;
-  return baris.filter((r) => `${r.nama} ${r.user_id}`.toLocaleLowerCase('id').includes(cari));
+  return saringTeks(baris, q, (r) => `${r.nama} ${r.user_id}`);
 }
 
 export function filterMutasi(mutasi: MutasiItem[], jenis: '' | 'CUTI' | 'PH'): MutasiItem[] {

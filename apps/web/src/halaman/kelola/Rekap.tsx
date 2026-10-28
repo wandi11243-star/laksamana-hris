@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
 import { pesanError, type Divisi, type RekapAbsensi, type TodayResponse, type BarisRekapAbsensi } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
@@ -9,6 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '../../komponen/ui/dialog';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
+import { eksporXlsx } from '../../lib/ekspor-xlsx';
+import { saringTeks } from '../../lib/saring';
 import { useQueryAman } from '../../lib/query-aman';
 import { barisHarian, barisRingkasan, DAFTAR_STATUS, jumlahTotal, KODE_STATUS, LABEL_STATUS } from './rekap-absensi';
 
@@ -47,8 +48,7 @@ export function Rekap() {
   });
 
   const baris = useMemo(() => {
-    const q = cari.trim().toLocaleLowerCase('id');
-    return (rekap.data?.baris ?? []).filter((b) => `${b.nama} ${b.divisi} ${b.jabatan ?? ''}`.toLocaleLowerCase('id').includes(q));
+    return saringTeks(rekap.data?.baris ?? [], cari, (b) => `${b.nama} ${b.divisi} ${b.jabatan ?? ''}`);
   }, [rekap.data, cari]);
   const total = useMemo(() => jumlahTotal(baris), [baris]);
   const terurut = useMemo(() => [...baris].sort((a, b) => {
@@ -61,11 +61,11 @@ export function Rekap() {
 
   const ekspor = () => {
     if (!rekap.data) return;
-    const buku = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRingkasan(baris)), 'Ringkasan');
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisHarian(baris, rekap.data.tanggal)), 'Harian');
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))), 'Keterangan');
-    XLSX.writeFile(buku, `rekap-absensi-${bulan}.xlsx`);
+    eksporXlsx(`rekap-absensi-${bulan}.xlsx`, [
+      ['Ringkasan', barisRingkasan(baris)],
+      ['Harian', barisHarian(baris, rekap.data.tanggal)],
+      ['Keterangan', DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))],
+    ]);
   };
 
   const kunci = async () => {

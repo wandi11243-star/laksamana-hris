@@ -15,6 +15,7 @@ import { Label } from '@/komponen/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
+import { saringTeks } from '../../lib/saring';
 import { useQueryAman } from '../../lib/query-aman';
 import { unduhTerlindungi } from '../../lib/unduh';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
@@ -60,10 +61,8 @@ export function PengajuanKelola() {
   const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, () => setDipilih(null));
 
   const disaring = useMemo(() => {
-    const q = cariTunda.trim().toLocaleLowerCase('id');
     const semua = daftar.data ?? [];
-    if (q === '') return semua;
-    return semua.filter((p) => `${p.nama} ${p.alasan}`.toLocaleLowerCase('id').includes(q));
+    return saringTeks(semua, cariTunda, (p) => `${p.nama} ${p.alasan}`);
   }, [daftar.data, cariTunda]);
 
   const milikSendiri = today.data != null && dipilih != null && dipilih.user_id === today.data.siapa.id;
