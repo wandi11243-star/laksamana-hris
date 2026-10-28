@@ -17,7 +17,7 @@ import { tintDivisi } from './warna';
 export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const bolehTulis = today.data?.lingkup === 'semua';
-  const daftar = useQueryAman(['kelola-divisi'], () => klien.get<DivisiItem[]>('/hris/kelola/divisi'));
+  const daftar = useQueryAman(['kelola-divisi-ringkas'], () => klien.get<DivisiItem[]>('/hris/kelola/divisi'));
   const [nonaktifTerbuka, setNonaktifTerbuka] = useState(false);
   const [terbuka, setTerbuka] = useState(false);
   const [nama, setNama] = useState('');

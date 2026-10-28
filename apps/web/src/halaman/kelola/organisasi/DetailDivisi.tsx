@@ -17,7 +17,7 @@ type Editor = 'ubah' | 'kepala' | 'pindah' | null;
 export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDetailDivisi) {
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const bolehTulis = today.data?.lingkup === 'semua';
-  const daftar = useQueryAman(['kelola-divisi'], () => klien.get<DivisiItem[]>('/hris/kelola/divisi'));
+  const daftar = useQueryAman(['kelola-divisi-ringkas'], () => klien.get<DivisiItem[]>('/hris/kelola/divisi'));
   const karyawan = useQueryAman(['kelola-karyawan-aktif'], () =>
     klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'),
   );
