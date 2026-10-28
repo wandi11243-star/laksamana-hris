@@ -27,6 +27,36 @@ export function hitungHangusDekat(baris: SaldoRow, ambangHari = 14, kini?: strin
   });
 }
 
+// Satu himpunan tersaring untuk badge, label, dan ekspor ringkasan:
+// `daftar` dan `terdekat` berasal dari filter yang sama (0..ambang hari WIB)
+// supaya ketiganya tidak pernah berbeda hitungan.
+export function hitunganHangus(
+  baris: SaldoRow,
+  ambangHari = 14,
+  kini?: string,
+): { daftar: SaldoRow['PH']['hangus_dekat']; terdekat: string | null } {
+  const daftar = hitungHangusDekat(baris, ambangHari, kini);
+  const tanggal: string[] = [];
+  for (const h of daftar) {
+    const t = h.kedaluwarsa ?? h.tanggal;
+    if (t !== '') tanggal.push(t);
+  }
+  if (tanggal.length === 0) return { daftar, terdekat: null };
+  tanggal.sort();
+  return { daftar, terdekat: tanggal[0] ?? null };
+}
+
+// Awalan kutip satu menonaktifkan rumus spreadsheet (=, +, -, @, tab/CR)
+// tanpa menghapus data asli HR.
+export function selBersih(nilai: string): string {
+  if (nilai === '') return nilai;
+  const awal = nilai[0];
+  if (awal === '=' || awal === '+' || awal === '-' || awal === '@' || awal === '\t' || awal === '\r' || awal === '\n') {
+    return `'${nilai}`;
+  }
+  return nilai;
+}
+
 export function filterSaldo(baris: SaldoRow[], q: string): SaldoRow[] {
   const cari = q.trim().toLocaleLowerCase('id');
   if (cari === '') return baris;
@@ -49,26 +79,31 @@ export function urutSaldo(baris: SaldoRow[], kunci: KunciUrutSaldo, arah: 1 | -1
   });
 }
 
-export function barisRingkasanSaldo(baris: SaldoRow[]) {
-  return baris.map((r) => ({
-    nama: r.nama,
-    user_id: r.user_id,
-    ph_saldo: r.PH.saldo,
-    cuti_saldo: r.CUTI.saldo,
-    jatah_tahunan: r.CUTI.jatah_tahunan,
-    hangus_jumlah: r.PH.hangus_dekat.length,
-    kedaluwarsa_terdekat: kedaluwarsaTerdekat(r) ?? '',
-  }));
+export function barisRingkasanSaldo(baris: SaldoRow[], ambangHari = 14, kini?: string) {
+  return baris.map((r) => {
+    const hitung = hitunganHangus(r, ambangHari, kini);
+    return {
+      nama: selBersih(r.nama),
+      user_id: selBersih(r.user_id),
+      ph_saldo: r.PH.saldo,
+      cuti_saldo: r.CUTI.saldo,
+      jatah_tahunan: r.CUTI.jatah_tahunan,
+      hangus_jumlah: hitung.daftar.length,
+      kedaluwarsa_terdekat: selBersih(hitung.terdekat ?? ''),
+    };
+  });
 }
 
-export function barisRiwayatSaldo(mutasi: MutasiItem[]) {
+export function barisRiwayatSaldo(mutasi: MutasiItem[], pemilik?: { user_id: string; nama: string }) {
   return mutasi.map((m) => ({
-    tanggal: m.tanggal,
-    jenis: m.jenis,
+    user_id: selBersih(pemilik?.user_id ?? ''),
+    nama: selBersih(pemilik?.nama ?? ''),
+    tanggal: selBersih(m.tanggal),
+    jenis: selBersih(m.jenis),
     delta: m.delta,
-    sumber: m.sumber,
-    catatan: m.catatan,
-    kedaluwarsa: m.kedaluwarsa ?? '',
+    sumber: selBersih(m.sumber),
+    catatan: selBersih(m.catatan),
+    kedaluwarsa: selBersih(m.kedaluwarsa ?? ''),
   }));
 }
 

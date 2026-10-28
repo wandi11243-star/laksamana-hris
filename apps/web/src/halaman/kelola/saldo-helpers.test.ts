@@ -3,10 +3,13 @@ import type { MutasiItem, SaldoRow } from '@laksamana/api';
 import { hariIniWib } from '../../lib/tanggal-wib';
 import {
   barisRingkasanSaldo,
+  barisRiwayatSaldo,
   filterMutasi,
   filterSaldo,
   hitungHangusDekat,
+  hitunganHangus,
   kedaluwarsaTerdekat,
+  selBersih,
   urutSaldo,
   validasiAdjust,
 } from './saldo-helpers';
@@ -59,6 +62,59 @@ describe('saldo-helpers', () => {
   it('memetakan ringkasan untuk ekspor', () => {
     const out = barisRingkasanSaldo([baris('u1', 'Ayu')]);
     expect(out[0]).toMatchObject({ nama: 'Ayu', user_id: 'u1', ph_saldo: 1, cuti_saldo: 8, jatah_tahunan: 12 });
+  });
+
+  it('hitungan hangus memakai himpunan tersaring yang sama untuk badge, label, dan ekspor', () => {
+    const r = baris('u1', 'Ayu');
+    r.PH.hangus_dekat = [
+      { id: 'dekat', sisa: 1, kedaluwarsa: '2026-11-05', tanggal: '2026-08-05' },
+      { id: 'jauh', sisa: 9, kedaluwarsa: '2026-12-20', tanggal: '2026-09-20' },
+      { id: 'lewat', sisa: -3, kedaluwarsa: '2026-10-25', tanggal: '2026-07-25' },
+    ];
+    const hitung = hitunganHangus(r, 14, '2026-10-28');
+    expect(hitung.daftar.map((h) => h.id)).toEqual(['dekat']);
+    expect(hitung.terdekat).toBe('2026-11-05');
+    // Label mentah masih menunjuk tanggal lewat, hitungan tersaring tidak.
+    expect(kedaluwarsaTerdekat(r)).toBe('2026-10-25');
+    const ringkas = barisRingkasanSaldo([r], 14, '2026-10-28');
+    expect(ringkas[0]).toMatchObject({ hangus_jumlah: 1, kedaluwarsa_terdekat: '2026-11-05' });
+  });
+
+  it('sel bersih mengawali rumus berbahaya dengan kutip tanpa menghapus data', () => {
+    expect(selBersih('=HYPERLINK("http://x","klik")')).toBe("'=HYPERLINK(\"http://x\",\"klik\")");
+    expect(selBersih('+1 hari')).toBe("'+1 hari");
+    expect(selBersih('-1 hari')).toBe("'-1 hari");
+    expect(selBersih('@komentar')).toBe("'@komentar");
+    expect(selBersih('\tFORMULA')).toBe("'\tFORMULA");
+    expect(selBersih('\rFORMULA')).toBe("'\rFORMULA");
+    expect(selBersih('acara keluarga')).toBe('acara keluarga');
+    expect(selBersih('')).toBe('');
+  });
+
+  it('ringkasan menyanitasi nama dan riwayat menyanitasi sumber/catatan', () => {
+    const r = baris('u1', '=Ayu');
+    const ringkas = barisRingkasanSaldo([r], 14, '2026-10-28');
+    expect(ringkas[0]?.nama).toBe("'=Ayu");
+    const mutasi = [
+      { id: '1', tanggal: '2026-10-01', jenis: 'CUTI', delta: -1, sumber: '=SUM(A1:A2)', catatan: '=HYPERLINK("http://x","klik")', kedaluwarsa: null },
+    ] as MutasiItem[];
+    const out = barisRiwayatSaldo(mutasi, { user_id: 'u1', nama: 'Ayu' });
+    expect(out[0]).toMatchObject({
+      user_id: 'u1',
+      nama: 'Ayu',
+      sumber: "'=SUM(A1:A2)",
+      catatan: "'=HYPERLINK(\"http://x\",\"klik\")",
+    });
+  });
+
+  it('riwayat menyertakan identitas pemilik per baris', () => {
+    const mutasi = [
+      { id: '1', tanggal: '2026-10-01', jenis: 'PH', delta: 1, sumber: 'JADWAL_LAMA', catatan: '', kedaluwarsa: '2026-11-05' },
+    ] as MutasiItem[];
+    const out = barisRiwayatSaldo(mutasi, { user_id: 'u-ayu', nama: 'Ayu' });
+    expect(out[0]).toMatchObject({ user_id: 'u-ayu', nama: 'Ayu', tanggal: '2026-10-01' });
+    const tanpaPemilik = barisRiwayatSaldo(mutasi);
+    expect(tanpaPemilik[0]).toMatchObject({ user_id: '', nama: '' });
   });
 
   it('menolak delta NaN, nol, dan di luar ±365', () => {

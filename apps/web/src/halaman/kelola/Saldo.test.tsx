@@ -117,6 +117,37 @@ describe('Saldo kelola', () => {
     await waitFor(() => expect(writeFile).toHaveBeenCalled());
   });
 
+  it('mengekspor riwayat satu user dengan identitas dan nama lingkup', async () => {
+    const addSheet = vi.mocked(XLSX.utils.book_append_sheet);
+    const writeFile = vi.mocked(XLSX.writeFile);
+    addSheet.mockClear();
+    writeFile.mockClear();
+    mount();
+    await screen.findAllByText('Ayu');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
+    expect((await screen.findAllByText(/JADWAL_LAMA/)).length).toBeGreaterThan(0);
+    addSheet.mockClear();
+    writeFile.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Riwayat-u-ayu', 'Keterangan']);
+    const lembar = addSheet.mock.calls[1]?.[1] as Parameters<typeof XLSX.utils.sheet_to_json>[0];
+    const barisEkspor = XLSX.utils.sheet_to_json<Record<string, unknown>>(lembar);
+    expect(barisEkspor.length).toBeGreaterThan(0);
+    expect(barisEkspor[0]).toMatchObject({ user_id: 'u-ayu', nama: 'Ayu' });
+    await waitFor(() => expect(writeFile).toHaveBeenCalled());
+    expect(String(writeFile.mock.calls[0]?.[1])).toMatch(/saldo-\d{4}-\d{2}-\d{2}-u-ayu\.xlsx/);
+  });
+
+  it('ekspor tanpa riwayat terpilih memakai nama file daftar penuh', async () => {
+    const writeFile = vi.mocked(XLSX.writeFile);
+    writeFile.mockClear();
+    mount();
+    await screen.findAllByText('Ayu');
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(writeFile).toHaveBeenCalled());
+    expect(String(writeFile.mock.calls[0]?.[1])).toMatch(/saldo-\d{4}-\d{2}-\d{2}\.xlsx/);
+    expect(String(writeFile.mock.calls[0]?.[1])).not.toContain('u-ayu');
+  });
   it('menampilkan notice saat roster melebihi 100 orang', async () => {
     const roster = Array.from({ length: 101 }, (_, i) => ({ id: `u-${i}`, nama: `Orang ${i}`, divisi: 'Bar' }));
     mount({ roster });
