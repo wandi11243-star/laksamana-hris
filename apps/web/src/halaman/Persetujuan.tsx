@@ -18,7 +18,7 @@ import { StatusAsync } from '../komponen/StatusAsync';
 
 // Persetujuan tim (issue #346): kepala divisi memutus dari area kru.
 // Ubah shift dan koreksi absen diputus final di sini; CUTI/PH/IZIN hanya
-// langkah kepala (aturan lama) lewat endpoint yang sudah ada. Bukan akses /kelola.
+// langkah kepala (lanjut menunggu HRD) lewat endpoint yang sudah ada. Bukan akses /kelola.
 export function Persetujuan() {
   const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
   const daftar = useQueryAman(['persetujuan'], () => klien.get<PersetujuanResponse>('/hris/tim/persetujuan'));
@@ -172,7 +172,7 @@ function LembarMinta({ id, tutup, segarkan }: { id: string | null; tutup: () => 
     <LembarBawah sisi="kanan" terbuka={id !== null} tutup={tutup} judul="Putuskan tahap kepala">
       <div className="flex flex-col gap-3">
         <p className="text-sm text-steel">
-          Keputusan ini hanya langkah kepala divisi. Cuti dan PH lanjut ke HRD; IZIN langsung final.
+          Keputusan ini hanya langkah kepala divisi. Cuti, PH, dan IZIN yang disetujui lanjut menunggu HRD.
         </p>
         <Label>
           Nota (wajib bila menolak)

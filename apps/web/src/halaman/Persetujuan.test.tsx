@@ -122,6 +122,24 @@ describe('Persetujuan tim', () => {
     expect(kirim.mock.calls[0]?.[1]).toMatchObject({ status: 'DISETUJUI' });
   });
 
+  it('menjelaskan IZIN dua tahap', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'divisi' });
+      return Promise.resolve(antre);
+    });
+    kirim.mockResolvedValue({});
+    tampil();
+
+    expect((await screen.findAllByText('Kru Uji')).length).toBeGreaterThan(0);
+    fireEvent.click((await screen.findAllByRole('button', { name: /periksa/i }))[2] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: /putuskan tahap kepala/i })).toBeTruthy();
+
+    expect(await screen.findByText(/menunggu HRD/i)).toBeTruthy();
+    expect(screen.queryByText(/langsung final/i)).toBeNull();
+  });
+
   it('koreksi absen tampil dan dikirim ke endpoint koreksi', async () => {
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
