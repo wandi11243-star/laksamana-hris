@@ -130,4 +130,37 @@ describe('PengajuanKelola', () => {
     expect(await screen.findByText(/sudah diputus/i)).toBeTruthy();
     await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
   });
+
+  it('tutup membuang draf: buka ulang bersih dan penjaga diam', async () => {
+    pasang();
+    tampil();
+    const putuskan = async () => {
+      const tombol = await screen.findAllByRole('button', { name: 'Putuskan' });
+      fireEvent.click(tombol[0] as HTMLElement);
+      return screen.findByRole('dialog', { name: 'Putuskan pengajuan' });
+    };
+
+    // Dialog-local error must not leak onto the page after a user close.
+    let dialog = await putuskan();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Tolak' }));
+    expect(await within(dialog as HTMLElement).findByText(/penolakan wajib/i)).toBeTruthy();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    // Typed nota discarded via the guard: reopen starts clean...
+    dialog = await putuskan();
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/nota/i), { target: { value: 'draf lama' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    expect(await screen.findByRole('alertdialog', { name: /buang perubahan/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /buang perubahan/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+
+    // ...so the guard stays silent on a fresh open.
+    dialog = await putuskan();
+    expect((within(dialog as HTMLElement).getByLabelText(/nota/i) as HTMLTextAreaElement).value).toBe('');
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+    expect(screen.queryByRole('alertdialog', { name: /buang perubahan/i })).toBeNull();
+  });
 });

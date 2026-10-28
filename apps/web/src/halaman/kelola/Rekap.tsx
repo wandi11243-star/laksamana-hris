@@ -154,7 +154,9 @@ export function Rekap() {
         </div>
       </>}
 
-      <Dialog isOpen={dialogKunci} onOpenChange={setDialogKunci} isDismissable={!sibuk} isKeyboardDismissDisabled={sibuk} tombolTutup={false} className="flex w-[min(34rem,calc(100vw-3rem))] flex-col gap-4">
+      {/* 36rem = ringkas token; raw Dialog stays because LembarBawah pusat
+          would add a phone sheet and an X close path. */}
+      <Dialog isOpen={dialogKunci} onOpenChange={setDialogKunci} isDismissable={!sibuk} isKeyboardDismissDisabled={sibuk} tombolTutup={false} className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-4">
         <DialogHeader className="pr-0"><DialogTitle>Kunci periode {bulan}</DialogTitle>
           <DialogDescription>Mengunci periode akan membekukan Rekap absensi dan Uang makan bulan ini. Setelah dikunci, koreksi absen, roster, ubah shift, keputusan antrean absen, serta persetujuan cuti, PH, dan izin untuk tanggal di bulan ini akan ditolak.</DialogDescription>
         </DialogHeader>
