@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MutasiItem, SaldoRow } from '@laksamana/api';
+import { hariIniWib } from '../../lib/tanggal-wib';
 import {
   barisRingkasanSaldo,
   filterMutasi,
@@ -68,5 +69,23 @@ describe('saldo-helpers', () => {
     expect(validasiAdjust('', 'CUTI', '1', 'koreksi').ok).toBe(false);
     expect(validasiAdjust('u1', 'CUTI', '2', '').ok).toBe(false);
     expect(validasiAdjust('u1', 'CUTI', '2', 'koreksi')).toMatchObject({ ok: true, delta: 2 });
+  });
+
+  it('menghitung dari WIB walau jam perangkat di zona lain (batas tengah malam)', () => {
+    vi.useFakeTimers();
+    try {
+      // 2026-10-28 00:30 WIB = 2026-10-27 17:30 UTC: kalender UTC masih kemarin.
+      vi.setSystemTime(new Date('2026-10-27T17:30:00Z'));
+      expect(hariIniWib()).toBe('2026-10-28');
+      const r = baris('u1', 'Ayu');
+      // Hangus "besok WIB": sisa 1 hari, bukan 2 seperti kalender UTC.
+      r.PH.hangus_dekat = [{ id: 'a', sisa: 1, kedaluwarsa: '2026-10-29', tanggal: '2026-07-29' }];
+      expect(hitungHangusDekat(r, 14).length).toBe(1);
+      // Tepat di ambang: 14 hari dari WIB tapi 15 hari dari UTC.
+      r.PH.hangus_dekat = [{ id: 'b', sisa: 2, kedaluwarsa: '2026-11-11', tanggal: '2026-08-11' }];
+      expect(hitungHangusDekat(r, 14).length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
