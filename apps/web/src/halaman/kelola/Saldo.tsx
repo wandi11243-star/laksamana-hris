@@ -143,10 +143,22 @@ export function Saldo() {
   const halamanAktif = Math.min(halaman, totalHalaman);
   const tampil = useMemo(() => terurut.slice((halamanAktif - 1) * PER_HALAMAN, halamanAktif * PER_HALAMAN), [terurut, halamanAktif]);
 
-  const mutasiTampil = useMemo(() => {
+  const mutasiTersaring = useMemo(() => {
     const semua = riwayatQ.data?.mutasi ?? [];
     return filterMutasi(semua, jenis === '' ? '' : (jenis as 'CUTI' | 'PH'));
   }, [riwayatQ.data, jenis]);
+
+  // Client cap: the ledger stays readable without a backend page (server
+  // paging is spike 021). Newest-first so the cap keeps the latest entries;
+  // export builds from this same capped set.
+  const mutasiTampil = useMemo(
+    () =>
+      [...mutasiTersaring]
+        .sort((a, b) => (a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : 0))
+        .slice(0, BATAS_RIWAYAT),
+    [mutasiTersaring],
+  );
+  const riwayatTerpotong = mutasiTersaring.length > BATAS_RIWAYAT;
 
   const ubahUrut = (kunci: KunciUrutSaldo) =>
     setUrut((s) => ({ kunci, arah: s.kunci === kunci ? ((s.arah === 1 ? -1 : 1) as 1 | -1) : 1 }));
@@ -324,6 +336,8 @@ export function Saldo() {
                     ) : mutasiTampil.length === 0 ? (
                       <p role="status" className="text-sm text-steel">Belum ada mutasi.</p>
                     ) : (
+                      <>
+                      {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
                       <ul className="flex flex-col gap-1">
                         {mutasiTampil.map((m) => (
                           <li key={m.id} className="text-xs text-steel">
@@ -332,6 +346,7 @@ export function Saldo() {
                           </li>
                         ))}
                       </ul>
+                      </>
                     )}
                   </div>
                 )}
@@ -387,6 +402,8 @@ export function Saldo() {
               ) : mutasiTampil.length === 0 ? (
                 <p role="status" className="mt-2 text-sm text-steel">Belum ada mutasi.</p>
               ) : (
+                <>
+                {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
                 <ul className="mt-2 flex flex-col gap-1">
                   {mutasiTampil.map((m) => (
                     <li key={m.id} className="text-sm text-steel">
@@ -395,6 +412,7 @@ export function Saldo() {
                     </li>
                   ))}
                 </ul>
+                </>
               )}
             </section>
           )}

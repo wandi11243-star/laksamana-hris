@@ -37,7 +37,16 @@ type OpsiMount = {
   roster?: { id: string; nama: string; divisi: string }[];
   roster403?: boolean;
   saldoGagalUntuk?: string[];
+  jumlahMutasi?: number;
 };
+
+function mutasiBanyak(n: number) {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(2026, 0, 1 + i);
+    const t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { id: `mx-${i}`, tanggal: t, jenis: i % 2 === 0 ? 'PH' : 'CUTI', delta: 1, sumber: 'JATAH', catatan: '', kedaluwarsa: null };
+  });
+}
 
 function mount(atur: OpsiMount = {}) {
   const roster = atur.roster ?? [
@@ -54,15 +63,18 @@ function mount(atur: OpsiMount = {}) {
       return new Response(JSON.stringify({ data: { pengguna: roster } }));
     }
     if (url.includes('/hris/balances/mutations')) {
+      const mutasi = atur.jumlahMutasi
+        ? mutasiBanyak(atur.jumlahMutasi)
+        : [
+            { id: 'm1', tanggal: '2026-10-01', jenis: 'PH', delta: 1, sumber: 'JADWAL_LAMA x', catatan: '', kedaluwarsa: '2026-11-05' },
+            { id: 'm2', tanggal: '2026-10-02', jenis: 'CUTI', delta: -1, sumber: 'PENGAJUAN y', catatan: 'acara', kedaluwarsa: null },
+          ];
       return new Response(
         JSON.stringify({
           data: {
             user_id: 'u-ayu',
             nama: 'Ayu',
-            mutasi: [
-              { id: 'm1', tanggal: '2026-10-01', jenis: 'PH', delta: 1, sumber: 'JADWAL_LAMA x', catatan: '', kedaluwarsa: '2026-11-05' },
-              { id: 'm2', tanggal: '2026-10-02', jenis: 'CUTI', delta: -1, sumber: 'PENGAJUAN y', catatan: 'acara', kedaluwarsa: null },
-            ],
+            mutasi,
           },
         }),
       );
@@ -173,6 +185,20 @@ describe('Saldo kelola', () => {
     await waitFor(() => expect(writeFile).toHaveBeenCalled());
     expect(String(writeFile.mock.calls[0]?.[1])).toMatch(/saldo-\d{4}-\d{2}-\d{2}\.xlsx/);
     expect(String(writeFile.mock.calls[0]?.[1])).not.toContain('u-ayu');
+  });
+  it('membatasi riwayat 200 terbaru dengan label dan ekspor yang sama', async () => {
+    const addSheet = vi.mocked(XLSX.utils.book_append_sheet);
+    addSheet.mockClear();
+    mount({ jumlahMutasi: 250 });
+    await screen.findByText('Ayu');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
+    expect((await screen.findAllByText('Menampilkan 200 terbaru dari 250 mutasi.')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
+    const lembar = addSheet.mock.calls[1]?.[1] as Parameters<typeof XLSX.utils.sheet_to_json>[0];
+    const barisEkspor = XLSX.utils.sheet_to_json<Record<string, unknown>>(lembar);
+    expect(barisEkspor).toHaveLength(200);
+    expect(barisEkspor[0]).toMatchObject({ tanggal: '2026-09-07' });
   });
   it('menampilkan notice saat roster melebihi 100 orang', async () => {
     const roster = Array.from({ length: 101 }, (_, i) => ({ id: `u-${i}`, nama: `Orang ${i}`, divisi: 'Bar' }));
