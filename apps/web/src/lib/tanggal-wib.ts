@@ -1,0 +1,25 @@
+// Single WIB day-math module for Kelola. Every "today" and day-difference
+// in Kelola is anchored to Asia/Jakarta here so the Beranda banner, the
+// Saldo screen and the roster lock window cannot disagree by one day near
+// midnight (or on misconfigured device clocks). Date-only strings
+// (YYYY-MM-DD) are compared as UTC midnights, which keeps the arithmetic
+// exact without depending on the device timezone.
+
+/** Today in WIB as YYYY-MM-DD. */
+export function hariIniWib(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+}
+
+/** Whole days from `dari` to `sampai` (both YYYY-MM-DD); NaN when unparseable. */
+export function selisihHariWib(dari: string, sampai: string): number {
+  const a = Date.parse(`${dari.slice(0, 10)}T00:00:00Z`);
+  const b = Date.parse(`${sampai.slice(0, 10)}T00:00:00Z`);
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** Roster target month: next month once `hariMulai` of this month is reached. */
+export function bulanSasaran(tanggal: string, hariMulai: number): string {
+  const [tahun, bulan] = tanggal.slice(0, 7).split('-').map(Number);
+  const sasaran = new Date(Date.UTC(tahun ?? 2000, (bulan ?? 1) - 1 + (Number(tanggal.slice(8, 10)) >= hariMulai ? 1 : 0), 1));
+  return `${sasaran.getUTCFullYear()}-${String(sasaran.getUTCMonth() + 1).padStart(2, '0')}`;
+}

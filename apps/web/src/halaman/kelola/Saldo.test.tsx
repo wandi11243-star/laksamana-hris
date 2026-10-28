@@ -27,30 +27,64 @@ const daftar = [
   },
 ];
 
-function mount() {
+function barisUntuk(id: string, nama: string) {
+  const row = daftar.find((d) => d.user_id === id);
+  if (row) return row;
+  return { user_id: id, nama, PH: { saldo: 1, hangus_dekat: [] }, CUTI: { saldo: 6, jatah_tahunan: 12 } };
+}
+
+type OpsiMount = {
+  roster?: { id: string; nama: string; divisi: string }[];
+  roster403?: boolean;
+  saldoGagalUntuk?: string[];
+  jumlahMutasi?: number;
+};
+
+function mutasiBanyak(n: number) {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(2026, 0, 1 + i);
+    const t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { id: `mx-${i}`, tanggal: t, jenis: i % 2 === 0 ? 'PH' : 'CUTI', delta: 1, sumber: 'JATAH', catatan: '', kedaluwarsa: null };
+  });
+}
+
+function mount(atur: OpsiMount = {}) {
+  const roster = atur.roster ?? [
+    { id: 'u-ayu', nama: 'Ayu', divisi: 'Dapur' },
+    { id: 'u-bima', nama: 'Bima', divisi: 'Bar' },
+  ];
+  const namaDi = new Map(roster.map((p) => [p.id, p.nama]));
   global.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/hris/pengguna')) {
-      return new Response(JSON.stringify({ data: { pengguna: [{ id: 'u-ayu', nama: 'Ayu', divisi: 'Dapur' }, { id: 'u-bima', nama: 'Bima', divisi: 'Bar' }] } }));
+      if (atur.roster403) {
+        return new Response(JSON.stringify({ error: { code: 'forbidden', message: 'Akses ditolak' } }), { status: 403 });
+      }
+      return new Response(JSON.stringify({ data: { pengguna: roster } }));
     }
     if (url.includes('/hris/balances/mutations')) {
+      const mutasi = atur.jumlahMutasi
+        ? mutasiBanyak(atur.jumlahMutasi)
+        : [
+            { id: 'm1', tanggal: '2026-10-01', jenis: 'PH', delta: 1, sumber: 'JADWAL_LAMA x', catatan: '', kedaluwarsa: '2026-11-05' },
+            { id: 'm2', tanggal: '2026-10-02', jenis: 'CUTI', delta: -1, sumber: 'PENGAJUAN y', catatan: 'acara', kedaluwarsa: null },
+          ];
       return new Response(
         JSON.stringify({
           data: {
             user_id: 'u-ayu',
             nama: 'Ayu',
-            mutasi: [
-              { id: 'm1', tanggal: '2026-10-01', jenis: 'PH', delta: 1, sumber: 'JADWAL_LAMA x', catatan: '', kedaluwarsa: '2026-11-05' },
-              { id: 'm2', tanggal: '2026-10-02', jenis: 'CUTI', delta: -1, sumber: 'PENGAJUAN y', catatan: 'acara', kedaluwarsa: null },
-            ],
+            mutasi,
           },
         }),
       );
     }
     if (url.includes('/hris/balances?user=')) {
-      const id = new URL(url, 'http://x').searchParams.get('user');
-      const row = daftar.find((d) => d.user_id === id);
-      return new Response(JSON.stringify({ data: row ? [row] : [] }));
+      const id = new URL(url, 'http://x').searchParams.get('user') ?? '';
+      if (atur.saldoGagalUntuk?.includes(id)) {
+        return new Response(JSON.stringify({ error: { code: 'unknown', message: 'Rusak' } }), { status: 500 });
+      }
+      return new Response(JSON.stringify({ data: [barisUntuk(id, namaDi.get(id) ?? id)] }));
     }
     if (url.includes('/hris/balances')) return new Response(JSON.stringify({ data: daftar }));
     if (url.includes('/hris/balances/adjust')) return new Response(JSON.stringify({ data: daftar[0] }));
@@ -65,14 +99,39 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe('Saldo kelola', () => {
   it('membuka riwayat tanpa crash dan menampilkan kedaluwarsa', async () => {
     mount();
-    expect((await screen.findAllByText('Ayu')).length).toBeGreaterThan(0);
+    await screen.findByText('Ayu');
     fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
     expect((await screen.findAllByText(/hangus 2026-11-05/)).length).toBeGreaterThan(0);
   });
 
+  it('satu salinan baris per orang di seluler (tanpa tabel ganda)', async () => {
+    mount();
+    await screen.findByText('Ayu');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Lihat riwayat' })).toHaveLength(2);
+  });
+
+  it('satu salinan baris per orang di desktop (tabel saja)', async () => {
+    const asli = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }),
+    });
+    try {
+      mount();
+      await screen.findByText('Ayu');
+      expect(screen.getByRole('table')).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Lihat riwayat' })).toHaveLength(2);
+    } finally {
+      if (asli) Object.defineProperty(window, 'matchMedia', asli);
+      else delete (window as unknown as Record<string, unknown>).matchMedia;
+    }
+  });
+
   it('menolak delta di luar ±365 sebelum POST', async () => {
     mount();
-    await screen.findAllByText('Ayu');
+    await screen.findByText('Ayu');
     fireEvent.click(screen.getByRole('button', { name: 'Sesuaikan saldo' }));
     const delta = await screen.findByLabelText(/Delta/i);
     fireEvent.change(delta, { target: { value: '400' } });
@@ -88,9 +147,9 @@ describe('Saldo kelola', () => {
     addSheet.mockClear();
     writeFile.mockClear();
     mount();
-    await screen.findAllByText('Ayu');
+    await screen.findByText('Ayu');
     fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
-    expect(addSheet).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
     expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Riwayat', 'Keterangan']);
     await waitFor(() => expect(writeFile).toHaveBeenCalled());
   });
@@ -131,5 +190,78 @@ describe('Saldo kelola', () => {
     expect((within(dialog as HTMLElement).getByLabelText(/delta/i) as HTMLInputElement).value).toBe('');
     expect((within(dialog as HTMLElement).getByLabelText(/catatan/i) as HTMLInputElement).value).toBe('');
     expect(within(dialog as HTMLElement).queryByRole('alert')).toBeNull();
+  });
+
+  it('mengekspor riwayat satu user dengan identitas dan nama lingkup', async () => {
+    const addSheet = vi.mocked(XLSX.utils.book_append_sheet);
+    const writeFile = vi.mocked(XLSX.writeFile);
+    addSheet.mockClear();
+    writeFile.mockClear();
+    mount();
+    await screen.findByText('Ayu');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
+    expect((await screen.findAllByText(/JADWAL_LAMA/)).length).toBeGreaterThan(0);
+    addSheet.mockClear();
+    writeFile.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
+    expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Riwayat-u-ayu', 'Keterangan']);
+    const lembar = addSheet.mock.calls[1]?.[1] as Parameters<typeof XLSX.utils.sheet_to_json>[0];
+    const barisEkspor = XLSX.utils.sheet_to_json<Record<string, unknown>>(lembar);
+    expect(barisEkspor.length).toBeGreaterThan(0);
+    expect(barisEkspor[0]).toMatchObject({ user_id: 'u-ayu', nama: 'Ayu' });
+    await waitFor(() => expect(writeFile).toHaveBeenCalled());
+    expect(String(writeFile.mock.calls[0]?.[1])).toMatch(/saldo-\d{4}-\d{2}-\d{2}-u-ayu\.xlsx/);
+  });
+
+  it('ekspor tanpa riwayat terpilih memakai nama file daftar penuh', async () => {
+    const writeFile = vi.mocked(XLSX.writeFile);
+    writeFile.mockClear();
+    mount();
+    await screen.findByText('Ayu');
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(writeFile).toHaveBeenCalled());
+    expect(String(writeFile.mock.calls[0]?.[1])).toMatch(/saldo-\d{4}-\d{2}-\d{2}\.xlsx/);
+    expect(String(writeFile.mock.calls[0]?.[1])).not.toContain('u-ayu');
+  });
+  it('membatasi riwayat 200 terbaru dengan label dan ekspor yang sama', async () => {
+    const addSheet = vi.mocked(XLSX.utils.book_append_sheet);
+    addSheet.mockClear();
+    mount({ jumlahMutasi: 250 });
+    await screen.findByText('Ayu');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
+    expect((await screen.findAllByText('Menampilkan 200 terbaru dari 250 mutasi.')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
+    const lembar = addSheet.mock.calls[1]?.[1] as Parameters<typeof XLSX.utils.sheet_to_json>[0];
+    const barisEkspor = XLSX.utils.sheet_to_json<Record<string, unknown>>(lembar);
+    expect(barisEkspor).toHaveLength(200);
+    expect(barisEkspor[0]).toMatchObject({ tanggal: '2026-09-07' });
+  });
+  it('menampilkan notice saat roster melebihi 100 orang', async () => {
+    const roster = Array.from({ length: 101 }, (_, i) => ({ id: `u-${i}`, nama: `Orang ${i}`, divisi: 'Bar' }));
+    mount({ roster });
+    expect(await screen.findByText(/Persempit pencarian\./)).toBeTruthy();
+    expect(await screen.findByText(/dari 101 roster/)).toBeTruthy();
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(calls.filter((u) => u.includes('/hris/balances?user='))).toHaveLength(100);
+  });
+
+  it('menyembunyikan baris yang gagal dimuat dan menawarkan coba lagi', async () => {
+    mount({ saldoGagalUntuk: ['u-bima'] });
+    expect(await screen.findByText(/Gagal memuat saldo 1 orang\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeTruthy();
+    await screen.findByText('Ayu');
+    expect(screen.queryByText('Bima')).toBeNull();
+  });
+
+  it('menampilkan status akses ditolak tanpa fetch saldo tanpa lingkup', async () => {
+    mount({ roster403: true });
+    expect(await screen.findByText('Tidak punya akses daftar orang.')).toBeTruthy();
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    const tanpaLingkup = calls.filter(
+      (u) => u.includes('/hris/balances') && !u.includes('?user=') && !u.includes('mutations') && !u.includes('adjust'),
+    );
+    expect(tanpaLingkup).toEqual([]);
   });
 });
