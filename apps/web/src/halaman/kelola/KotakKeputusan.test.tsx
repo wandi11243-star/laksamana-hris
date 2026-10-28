@@ -123,6 +123,15 @@ describe('Kotak keputusan', () => {
     await waitFor(() => expect(klien.post).toHaveBeenCalledWith('/hris/requests/r1/decision', { status: 'DISETUJUI', nota: 'saldo cukup' }));
   });
 
+  it('panel pengajuan menampilkan hari dan head tanpa fetch saldo per baris', async () => {
+    pasang();
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    expect(await within(panel).findByText('2 hari')).toBeTruthy();
+    expect(within(panel).getByText(/Kepala Bar/)).toBeTruthy();
+    expect((klien.get as Mock).mock.calls.some(([url]) => String(url).startsWith('/hris/balances'))).toBe(false);
+  });
+
   it('satu sumber gagal tidak menyembunyikan yang lain', async () => {
     pasang({ absenGagal: true });
     tampil(<KotakKeputusan />);

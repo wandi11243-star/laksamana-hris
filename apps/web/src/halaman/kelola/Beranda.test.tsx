@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { BerandaKelola } from './Beranda';
 
 function json(data: unknown): Response { return new Response(JSON.stringify({ data })); }
 
-function pasangMock(tgl: string, lingkup: string) {
+function pasangMock(tgl: string, lingkup: string, saldo?: unknown) {
   global.fetch = vi.fn(async (url: string) => {
     const u = String(url);
     if (u.endsWith('/hris/me/today')) return json({ lingkup, tgl, perhatian: [] });
@@ -20,6 +20,10 @@ function pasangMock(tgl: string, lingkup: string) {
     if (u.includes('/hris/kelola/koreksi-absen')) return new Response(JSON.stringify({ data: {}, meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } }));
     if (u.includes('/hris/kelola/roster/riwayat')) return new Response(JSON.stringify({ data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } }));
     if (u.includes('/hris/kelola/perubahan-profil')) return new Response(JSON.stringify({ data: [], meta: { total: 0, page: 1, per_page: 100 } }));
+    if (u.endsWith('/hris/balances/me')) {
+      if (saldo instanceof Response) return saldo;
+      return json(saldo ?? { PH: { saldo: 0, hangus_dekat: [] }, CUTI: { saldo: 0, jatah_tahunan: 12 } });
+    }
     return json([]);
   }) as never;
 }
@@ -52,5 +56,47 @@ describe('BerandaKelola ringkasan roster', () => {
     tampil();
     await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
     expect(screen.queryByRole('heading', { name: 'Roster November' })).toBeNull();
+  });
+});
+
+function isoPlusHari(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+describe('BerandaKelola kartu saldo', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('menampilkan PH hangus ≤14 hari dengan link ke saldo', async () => {
+    pasangMock('2026-10-20', 'semua', {
+      PH: { saldo: 2, hangus_dekat: [
+        { id: 'h1', sisa: 1, kedaluwarsa: isoPlusHari(5), tanggal: isoPlusHari(-85) },
+        { id: 'h2', sisa: 1, kedaluwarsa: isoPlusHari(60), tanggal: isoPlusHari(-30) },
+      ] },
+      CUTI: { saldo: 8, jatah_tahunan: 12 },
+    });
+    tampil();
+    const kartu = await screen.findByRole('region', { name: 'Saldo perlu perhatian' });
+    expect(within(kartu).getAllByText(/1 hari PH hangus/).length).toBeGreaterThan(0);
+    const tautan = within(kartu).getByRole('link', { name: /Buka saldo/ });
+    expect(tautan.getAttribute('href')).toBe('/kelola/saldo');
+  });
+
+  it('menyembunyikan kartu bila tidak ada yang hangus dekat', async () => {
+    pasangMock('2026-10-20', 'semua', {
+      PH: { saldo: 2, hangus_dekat: [{ id: 'h2', sisa: 1, kedaluwarsa: isoPlusHari(60), tanggal: isoPlusHari(-30) }] },
+      CUTI: { saldo: 8, jatah_tahunan: 12 },
+    });
+    tampil();
+    await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
+    expect(screen.queryByRole('region', { name: 'Saldo perlu perhatian' })).toBeNull();
+  });
+
+  it('tetap tampil tanpa kartu saat balances/me 403', async () => {
+    pasangMock('2026-10-20', 'semua', new Response(JSON.stringify({ error: { code: 'forbidden', message: 'Khusus HR.' } }), { status: 403 }));
+    tampil();
+    await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
+    expect(screen.queryByRole('region', { name: 'Saldo perlu perhatian' })).toBeNull();
   });
 });

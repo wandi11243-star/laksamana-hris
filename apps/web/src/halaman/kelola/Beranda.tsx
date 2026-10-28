@@ -1,13 +1,15 @@
 import { Link } from 'react-router';
-import { type HrisSettings, type RosterRingkasan, type TodayResponse } from '@laksamana/api';
+import { type HrisSettings, type RosterRingkasan, type SaldoMe, type TodayResponse } from '@laksamana/api';
 import { ArrowRight, CalendarCheck, CaretRight, Coins, IdentificationCard, Info } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
+import { Badge } from '@/komponen/ui/badge';
 import { cardVariants } from '@/komponen/ui/card';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { JENIS_KEPUTUSAN, labelJenis, tintJenis, useKotakKeputusan } from '../../lib/keputusan';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { bulanSasaran, dalamJendelaBeranda, urutPersenTerendah } from './roster-kelengkapan';
+import { hitungHangusDekat, kedaluwarsaTerdekat } from './saldo-helpers';
 
 // Beranda Kelola (mockup 01): HR opens Kelola to decide, so the page leads
 // with what waits for a decision today, per kind and the five oldest items,
@@ -33,6 +35,17 @@ export function BerandaKelola() {
   const kotak = useKotakKeputusan();
   const teratas = kotak.semua.slice(0, 5);
   const n = kotak.semua.length;
+  // Saldo sendiri sebagai sinyal: PH yang hangus ≤14 hari dihitung dengan
+  // logika yang sama dengan layar Saldo (saldo-helpers). Gagal/403 disembunyikan,
+  // bukan error: kru tanpa hak saldo tetap memakai Beranda.
+  const saldoQ = useQueryAman(['saldo-ringkas'], () => klien.get<SaldoMe>('/hris/balances/me'));
+  const barisSaldo =
+    saldoQ.data?.PH && saldoQ.data?.CUTI && Array.isArray(saldoQ.data.PH.hangus_dekat)
+      ? { user_id: '', nama: '', PH: saldoQ.data.PH, CUTI: saldoQ.data.CUTI }
+      : null;
+  const hangusDekat = barisSaldo ? hitungHangusDekat(barisSaldo, 14) : [];
+  const terdekat = barisSaldo ? kedaluwarsaTerdekat(barisSaldo) : null;
+  const totalHangus = hangusDekat.reduce((a, h) => a + h.sisa, 0);
 
   return (
     <div className="flex flex-col gap-5">
@@ -112,6 +125,22 @@ export function BerandaKelola() {
           </Link>
         )}
       </section>
+
+      {hangusDekat.length > 0 && terdekat !== null && (
+        <section aria-label="Saldo perlu perhatian" className={`${cardVariants()} flex flex-col gap-2`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-ink">Saldo perlu perhatian</h2>
+            <Badge variant="tunggu">{`${totalHangus} hari PH hangus ${terdekat}`}</Badge>
+          </div>
+          <p className="text-sm text-steel">
+            {totalHangus} hari PH hangus {terdekat}. Putuskan pengajuan PH sebelum hangus.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm"><Link to="/kelola/saldo">Buka saldo</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/kelola/riwayat/pengajuan">Riwayat pengajuan</Link></Button>
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="judul-tugas" className="flex flex-col gap-3">
         <h2 id="judul-tugas" className="text-[22px] font-medium tracking-tight text-ink">Tugas rutin</h2>
