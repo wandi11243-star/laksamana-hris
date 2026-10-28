@@ -30,8 +30,13 @@ export async function unduhTerlindungi(path: string, nama: string): Promise<void
   const a = document.createElement('a');
   a.href = url;
   a.download = nama;
+  // Jangkar wajib menempel di DOM saat diklik: Firefox dan Safari ketat
+  // mengabaikan klik pada jangkar lepas (revoke-before-flush). Revoke
+  // ditunda satu tick agar browser sempat membilas unduhan dulu.
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /** Blob URL for in-page preview (face photos). Caller revokes it. */

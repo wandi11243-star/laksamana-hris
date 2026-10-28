@@ -167,11 +167,16 @@ export function Kalibrasi() {
   };
 
   const unduh = () => {    const blob = new Blob([JSON.stringify(sampel)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = 'sampel-kalibrasi.json';
+    // Jangkar menempel + revoke ditunda: Firefox/Safari mengabaikan klik
+    // jangkar lepas dan revoke sinkron (lihat unduhTerlindungi).
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a.href);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   return (
