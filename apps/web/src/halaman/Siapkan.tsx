@@ -1,15 +1,13 @@
 import { ArrowClockwise, CheckCircle, Circle } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { TodayResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { cn } from '@/lib/utils';
-import { klien } from '../lib/api';
 import { formatMB, useDataAplikasi } from '../lib/data';
 import { terkunciAbsen } from '../lib/lokasi';
 import { usePasang } from '../lib/pasang';
-import { useQueryAman } from '../lib/query-aman';
+import { useToday } from '../lib/today';
 
 const TAHAP = ['Mesin pengenal', 'Model deteksi wajah', 'Model pengenal wajah'];
 
@@ -58,7 +56,7 @@ export function Siapkan() {
   const navigate = useNavigate();
   const koneksi = peringatanKoneksi();
 
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const tujuan = today.data ? (today.data.wajahTerdaftar ? '/' : '/daftar-wajah') : null;
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CaretRight, ClockCountdown, FileText, Plus, ScanSmiley, UserCheck } from '@phosphor-icons/react';
-import { pesanError, type Divisi, type FaceRow, type Karyawan, type TodayResponse } from '@laksamana/api';
+import { pesanError, type Divisi, type FaceRow, type Karyawan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { klien } from '../../../lib/api';
 import { useQueryAman } from '../../../lib/query-aman';
+import { useToday } from '../../../lib/today';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { KUNCI_KARYAWAN, kelengkapan, sisaHari, teksSisa } from './kontrak';
 
@@ -93,7 +94,7 @@ export function DaftarKaryawan() {
     return () => window.clearTimeout(t);
   }, [cari]);
 
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
   const param = new URLSearchParams({ status: lingkup });
   if (divisiFilter !== '') param.set('divisi', divisiFilter);

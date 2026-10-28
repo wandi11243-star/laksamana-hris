@@ -6,7 +6,6 @@ import {
   type RosterAturan,
   type RosterBulan,
   type Shift,
-  type TodayResponse,
   type RosterRingkasan,
   type RosterSelesaiResponse,
 } from '@laksamana/api';
@@ -24,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -66,7 +66,7 @@ function labelMinggu(minggu: string[]): string {
 
 export function Roster() {
   const [searchParams] = useSearchParams();
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const [tab, setTab] = useState<Tab>(searchParams.get('tampilan') === 'ringkasan' ? 'ringkasan' : 'grid');
   const [bulan, setBulan] = useState(searchParams.get('bulan') ?? '');
   const [konfirmasiSelesai, setKonfirmasiSelesai] = useState(false);
@@ -1283,7 +1283,7 @@ function RecentRosterActivity({ data, loading, error, retry }: { data: RosterSim
 // settings because it lives on the roster endpoint. Summary card with an
 // Ubah center modal; the card retry stands alone from the settings page.
 export function AturanRoster() {
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
   const aturan = useQueryAman(['roster-aturan'], () => klien.get<RosterAturan>('/hris/roster/aturan'));
   const [buka, setBuka] = useState(false);

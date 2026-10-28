@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { type HrisSettings, type RosterRingkasan, type SaldoMe, type TodayResponse } from '@laksamana/api';
+import { type HrisSettings, type RosterRingkasan, type SaldoMe } from '@laksamana/api';
 import { ArrowRight, CalendarCheck, CaretRight, Coins, IdentificationCard, Info } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
@@ -8,6 +8,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { JENIS_KEPUTUSAN, labelJenis, tintJenis, useKotakKeputusan } from '../../lib/keputusan';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { bulanSasaran, dalamJendelaBeranda, urutPersenTerendah } from './roster-kelengkapan';
 import { hitungHangusDekat, kedaluwarsaTerdekat } from './saldo-helpers';
 
@@ -26,7 +27,7 @@ function tanggalHariIni(): string {
 }
 
 export function BerandaKelola() {
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const settings = useQueryAman(['pengaturan'], () => klien.get<HrisSettings>('/hris/settings'));
   const hariMulai = Number(settings.data?.rosterHariMulai ?? 20);
   const tanggal = today.data?.tgl ?? '';

@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { pesanError, type TodayResponse } from '@laksamana/api';
+import { pesanError } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
-import { ApiError, klien } from '../lib/api';
+import { ApiError } from '../lib/api';
 import { lengkapiWajah } from '../lib/daftar';
-import { useQueryAman } from '../lib/query-aman';
+import { useToday } from '../lib/today';
 import { Kamera } from '../lib/wajah/Kamera';
 import { StatusAsync } from '../komponen/StatusAsync';
 
@@ -20,7 +20,7 @@ export function LengkapiWajah() {
   const [jumlah, setJumlah] = useState<number | null>(null);
   const [kameraSiap, setKameraSiap] = useState(false);
 
-  const q = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const q = useToday();
 
   const kirim = async () => {
     setSibuk(true);

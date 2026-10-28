@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X } from '@phosphor-icons/react';
-import { pesanError, type Divisi as DivisiItem, type Karyawan, type TodayResponse } from '@laksamana/api';
+import { pesanError, type Divisi as DivisiItem, type Karyawan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
@@ -8,6 +8,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../../lib/api';
 import { useQueryAman } from '../../../lib/query-aman';
+import { useToday } from '../../../lib/today';
 import { KonfirmasiBuang, useTanyaBuang } from '../../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { StatusAsync } from '../../../komponen/StatusAsync';
@@ -15,7 +16,7 @@ import type { PropsDetailDivisi } from './kontrak';
 
 type Editor = 'ubah' | 'kepala' | 'pindah' | null;
 export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDetailDivisi) {
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
   const daftar = useQueryAman(['kelola-divisi'], () => klien.get<DivisiItem[]>('/hris/kelola/divisi'));
   const karyawan = useQueryAman(['kelola-karyawan-aktif'], () =>
