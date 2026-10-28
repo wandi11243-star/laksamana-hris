@@ -99,7 +99,10 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
     if (!window.confirm('Batalkan pengajuan ini?')) return;
     setSalahBatal('');
     try {
-      if (baris.macam === 'izin') await klien.del(`/hris/requests/${baris.p.id}`);
+      // Forward-compatible version token (plan 003): the backend ignores unknown
+      // query keys today, so cancel behaves as before until the server
+      // compares it (backend follow-up B1).
+      if (baris.macam === 'izin') await klien.del(`/hris/requests/${baris.p.id}?berubah=${baris.p.berubah}`);
       else if (baris.macam === 'ubah') await klien.post(`/hris/tim/ubah-shift/${baris.p.id}/batal`, { berubah: baris.p.berubah });
       else await klien.post(`/hris/tim/koreksi-absen/${baris.p.id}/batal`, { berubah: baris.p.berubah });
       segarkanRiwayat();

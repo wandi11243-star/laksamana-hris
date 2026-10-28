@@ -57,7 +57,7 @@ describe('DaftarPengajuan', () => {
     (klien.del as Mock).mockRejectedValueOnce(galat('forbidden', 'Hanya pemilik yang boleh membatalkan.', 403));
     tampil();
     fireEvent.click(await screen.findByRole('button', { name: 'Batalkan' }));
-    await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1'));
+    await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1?berubah=3'));
     expect((await screen.findByRole('alert')).textContent).toBe('Hanya pemilik yang boleh membatalkan.');
     expect(screen.getByRole('heading', { name: 'Cuti' })).toBeTruthy();
   });
