@@ -27,11 +27,31 @@ const daftar = [
   },
 ];
 
-function mount() {
+function barisUntuk(id: string, nama: string) {
+  const row = daftar.find((d) => d.user_id === id);
+  if (row) return row;
+  return { user_id: id, nama, PH: { saldo: 1, hangus_dekat: [] }, CUTI: { saldo: 6, jatah_tahunan: 12 } };
+}
+
+type OpsiMount = {
+  roster?: { id: string; nama: string; divisi: string }[];
+  roster403?: boolean;
+  saldoGagalUntuk?: string[];
+};
+
+function mount(atur: OpsiMount = {}) {
+  const roster = atur.roster ?? [
+    { id: 'u-ayu', nama: 'Ayu', divisi: 'Dapur' },
+    { id: 'u-bima', nama: 'Bima', divisi: 'Bar' },
+  ];
+  const namaDi = new Map(roster.map((p) => [p.id, p.nama]));
   global.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/hris/pengguna')) {
-      return new Response(JSON.stringify({ data: { pengguna: [{ id: 'u-ayu', nama: 'Ayu', divisi: 'Dapur' }, { id: 'u-bima', nama: 'Bima', divisi: 'Bar' }] } }));
+      if (atur.roster403) {
+        return new Response(JSON.stringify({ error: { code: 'forbidden', message: 'Akses ditolak' } }), { status: 403 });
+      }
+      return new Response(JSON.stringify({ data: { pengguna: roster } }));
     }
     if (url.includes('/hris/balances/mutations')) {
       return new Response(
@@ -48,9 +68,11 @@ function mount() {
       );
     }
     if (url.includes('/hris/balances?user=')) {
-      const id = new URL(url, 'http://x').searchParams.get('user');
-      const row = daftar.find((d) => d.user_id === id);
-      return new Response(JSON.stringify({ data: row ? [row] : [] }));
+      const id = new URL(url, 'http://x').searchParams.get('user') ?? '';
+      if (atur.saldoGagalUntuk?.includes(id)) {
+        return new Response(JSON.stringify({ error: { code: 'unknown', message: 'Rusak' } }), { status: 500 });
+      }
+      return new Response(JSON.stringify({ data: [barisUntuk(id, namaDi.get(id) ?? id)] }));
     }
     if (url.includes('/hris/balances')) return new Response(JSON.stringify({ data: daftar }));
     if (url.includes('/hris/balances/adjust')) return new Response(JSON.stringify({ data: daftar[0] }));
@@ -108,5 +130,32 @@ describe('Saldo kelola', () => {
     expect(ringkasan).toContainEqual(expect.objectContaining({ user_id: 'u-ayu', ph_saldo: 2 }));
     const riwayat = XLSX.utils.sheet_to_json(addSheet.mock.calls[1]?.[1] as XLSX.WorkSheet) as Array<Record<string, unknown>>;
     expect(riwayat).toContainEqual(expect.objectContaining({ tanggal: '2026-10-01', delta: 1 }));
+  });
+
+  it('menampilkan notice saat roster melebihi 100 orang', async () => {
+    const roster = Array.from({ length: 101 }, (_, i) => ({ id: `u-${i}`, nama: `Orang ${i}`, divisi: 'Bar' }));
+    mount({ roster });
+    expect(await screen.findByText(/Persempit pencarian\./)).toBeTruthy();
+    expect(await screen.findByText(/dari 101 roster/)).toBeTruthy();
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(calls.filter((u) => u.includes('/hris/balances?user='))).toHaveLength(100);
+  });
+
+  it('menyembunyikan baris yang gagal dimuat dan menawarkan coba lagi', async () => {
+    mount({ saldoGagalUntuk: ['u-bima'] });
+    expect(await screen.findByText(/Gagal memuat saldo 1 orang\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeTruthy();
+    expect((await screen.findAllByText('Ayu')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Bima')).toBeNull();
+  });
+
+  it('menampilkan status akses ditolak tanpa fetch saldo tanpa lingkup', async () => {
+    mount({ roster403: true });
+    expect(await screen.findByText('Tidak punya akses daftar orang.')).toBeTruthy();
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    const tanpaLingkup = calls.filter(
+      (u) => u.includes('/hris/balances') && !u.includes('?user=') && !u.includes('mutations') && !u.includes('adjust'),
+    );
+    expect(tanpaLingkup).toEqual([]);
   });
 });

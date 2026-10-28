@@ -37,24 +37,38 @@ const JENIS_OPSI = [
 // Overview/Log split: the list is the overview, the expanded panel is the log.
 // The backend has no bulk overview endpoint, so HR builds the overview by
 // fetching one balance row per roster member (N+1 by design, documented).
-async function muatDaftar(pengguna: PenggunaResponse | null): Promise<SaldoRow[]> {
+// Cap: only the first 100 roster members load; `terpotong` tells the UI to
+// say so. Failed per-user fetches land in `gagal` (never zero rows).
+interface HasilDaftarSaldo {
+  baris: SaldoRow[];
+  totalRoster: number;
+  gagal: string[];
+  terpotong: boolean;
+}
+
+type RosterUntukSaldo = PenggunaResponse & { ditolak?: boolean };
+
+async function muatDaftar(pengguna: RosterUntukSaldo | null): Promise<HasilDaftarSaldo> {
+  if (pengguna?.ditolak) return { baris: [], totalRoster: 0, gagal: [], terpotong: false };
   if (pengguna && pengguna.pengguna.length > 0) {
     const daftar = pengguna.pengguna.slice(0, 100);
     const hasil = await Promise.allSettled(
       daftar.map((p) => klien.get<SaldoRow[]>(`/hris/balances?user=${encodeURIComponent(p.id)}`)),
     );
     const baris: SaldoRow[] = [];
+    const gagal: string[] = [];
     hasil.forEach((h, i) => {
       if (h.status === 'fulfilled') {
         for (const r of h.value) baris.push(r);
       } else {
         const p = daftar[i];
-        if (p) baris.push({ user_id: p.id, nama: p.nama, PH: { saldo: 0, hangus_dekat: [] }, CUTI: { saldo: 0, jatah_tahunan: 12 } });
+        if (p) gagal.push(p.id);
       }
     });
-    return baris;
+    return { baris, totalRoster: pengguna.pengguna.length, gagal, terpotong: pengguna.pengguna.length > 100 };
   }
-  return klien.get<SaldoRow[]>('/hris/balances');
+  const baris = await klien.get<SaldoRow[]>('/hris/balances');
+  return { baris, totalRoster: baris.length, gagal: [], terpotong: false };
 }
 
 export function Saldo() {
@@ -78,16 +92,22 @@ export function Saldo() {
     return () => window.clearTimeout(t);
   }, [cari]);
 
-  const penggunaQ = useQueryAman(['pengguna'], async () => {
+  const penggunaQ = useQueryAman<RosterUntukSaldo>(['pengguna'], async () => {
     try {
       return await klien.get<PenggunaResponse>('/hris/pengguna');
     } catch (e) {
       if (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden')) {
-        return { pengguna: [] } as PenggunaResponse;
+        return { pengguna: [], ditolak: true };
       }
       throw e;
     }
   });
+  // `ditolak` also covers the shared ['pengguna'] key resolving through
+  // PilihPengguna's throwing fetcher, which surfaces here as a 403 error.
+  const ditolak =
+    penggunaQ.data?.ditolak === true ||
+    (penggunaQ.error instanceof ApiError &&
+      (penggunaQ.error.status === 403 || penggunaQ.error.code === 'forbidden'));
 
   const daftarQ = useQueryAman(['kelola-saldo', penggunaQ.data ? 'siap' : 'tunggu'], () => muatDaftar(penggunaQ.data ?? null), {
     enabled: penggunaQ.isSuccess,
@@ -99,7 +119,7 @@ export function Saldo() {
     { enabled: riwayatUser !== null },
   );
 
-  const disaring = useMemo(() => filterSaldo(daftarQ.data ?? [], cariTunda), [daftarQ.data, cariTunda]);
+  const disaring = useMemo(() => filterSaldo(daftarQ.data?.baris ?? [], cariTunda), [daftarQ.data, cariTunda]);
   const terurut = useMemo(() => urutSaldo(disaring, urut.kunci, urut.arah), [disaring, urut]);
   const totalHalaman = Math.max(1, Math.ceil(terurut.length / PER_HALAMAN));
   const halamanAktif = Math.min(halaman, totalHalaman);
@@ -113,22 +133,27 @@ export function Saldo() {
   const ubahUrut = (kunci: KunciUrutSaldo) =>
     setUrut((s) => ({ kunci, arah: s.kunci === kunci ? ((s.arah === 1 ? -1 : 1) as 1 | -1) : 1 }));
 
+  const terpotong = daftarQ.data?.terpotong ?? false;
+  const totalRoster = daftarQ.data?.totalRoster ?? 0;
+  const gagal = daftarQ.data?.gagal ?? [];
+
   const ekspor = () => {
     const buku = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRingkasanSaldo(terurut)), 'Ringkasan');
     XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRiwayatSaldo(mutasiTampil)), 'Riwayat');
-    XLSX.utils.book_append_sheet(
-      buku,
-      XLSX.utils.json_to_sheet([
-        { kode: 'PH', arti: 'Libur pengganti, +1 per masuk valid di hari libur, kedaluwarsa libur +3 bulan' },
-        { kode: 'CUTI', arti: 'Jatah tahunan 12 hari, tanpa kedaluwarsa di versi ini' },
-        { kode: 'hangus_dekat', arti: 'PH yang kedaluwarsa ≤14 hari (server mengirim ambang 1 bulan, badge menyaring 14 hari)' },
-        { kode: 'sumber', arti: 'PENGAJUAN / PENGEMBALIAN / KEDALUWARSA / PENYESUAIAN / JADWAL_LAMA / JATAH' },
-      ]),
-      'Keterangan',
-    );
+    const keterangan: { kode: string; arti: string }[] = [
+      { kode: 'PH', arti: 'Libur pengganti, +1 per masuk valid di hari libur, kedaluwarsa libur +3 bulan' },
+      { kode: 'CUTI', arti: 'Jatah tahunan 12 hari, tanpa kedaluwarsa di versi ini' },
+      { kode: 'hangus_dekat', arti: 'PH yang kedaluwarsa ≤14 hari (server mengirim ambang 1 bulan, badge menyaring 14 hari)' },
+      { kode: 'sumber', arti: 'PENGAJUAN / PENGEMBALIAN / KEDALUWARSA / PENYESUAIAN / JADWAL_LAMA / JATAH' },
+    ];
+    if (terpotong) {
+      keterangan.push({ kode: 'cakupan', arti: `Hanya ${terurut.length} dari ${totalRoster} orang, persempit pencarian untuk sisanya` });
+    }
+    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(keterangan), 'Keterangan');
     const kini = new Date();
-    const nama = `saldo-${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}.xlsx`;
+    const tanggal = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
+    const nama = terpotong ? `saldo-sebagian-${tanggal}.xlsx` : `saldo-${tanggal}.xlsx`;
     XLSX.writeFile(buku, nama);
   };
 
@@ -197,13 +222,32 @@ export function Saldo() {
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => { setSalah(''); setOk(''); setDialog(true); }}>Sesuaikan saldo</Button>
-        <Button variant="outline" onClick={ekspor} disabled={(daftarQ.data ?? []).length === 0}>
+        <Button variant="outline" onClick={ekspor} disabled={(daftarQ.data?.baris ?? []).length === 0}>
           Ekspor XLSX
         </Button>
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
-      {daftarQ.isPending || daftarQ.isError || penggunaQ.isPending || penggunaQ.isError ? (
+      {daftarQ.isSuccess && !ditolak && terpotong && (
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Menampilkan 100 dari {totalRoster} orang. Persempit pencarian.</p>
+        </Card>
+      )}
+      {daftarQ.isSuccess && !ditolak && gagal.length > 0 && (
+        <Card role="alert">
+          <p className="text-sm font-medium text-coral-dark">Gagal memuat saldo {gagal.length} orang.</p>
+          <p className="mt-1 text-sm text-steel">Data mereka tidak ditampilkan. Coba lagi untuk memuat ulang.</p>
+          <Button variant="outline" size="sm" onClick={() => void daftarQ.refetch()} className="mt-2">
+            Coba lagi
+          </Button>
+        </Card>
+      )}
+
+      {ditolak ? (
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Tidak punya akses daftar orang.</p>
+        </Card>
+      ) : daftarQ.isPending || daftarQ.isError || penggunaQ.isPending || penggunaQ.isError ? (
         <StatusAsync
           status={daftarQ.isPending || penggunaQ.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -320,7 +364,7 @@ export function Saldo() {
           )}
 
           <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
-            <p role="status">Total {terurut.length} orang</p>
+            <p role="status">{terpotong ? `Total ${terurut.length} orang (dari ${totalRoster} roster)` : `Total ${terurut.length} orang`}</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halamanAktif <= 1}>
                 Sebelumnya
