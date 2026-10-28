@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import * as XLSX from 'xlsx';
 import { pesanError, type RekapMeal, type TarifMeal } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../lib/api';
+import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
 
@@ -87,10 +87,7 @@ export function UangMakan() {
       nominal: b.nominal,
       total: b.total,
     }));
-    const lembar = XLSX.utils.json_to_sheet(baris);
-    const buku = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(buku, lembar, bulan);
-    XLSX.writeFile(buku, `uang-makan-${bulan}${r.terkunci ? '' : '-draft'}.xlsx`);
+    eksporXlsx(`uang-makan-${bulan}${r.terkunci ? '' : '-draft'}.xlsx`, [[bulan, baris]]);
   };
 
   return (

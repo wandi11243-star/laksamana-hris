@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
 import { ApiError, pesanError, type MutasiItem, type PenggunaResponse, type SaldoRow } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
@@ -10,6 +9,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { klien } from '../../lib/api';
+import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
 import { Pilih } from '../../komponen/Pilih';
 import { PilihPengguna } from '../../komponen/PilihPengguna';
@@ -151,8 +151,6 @@ export function Saldo() {
   const gagal = daftarQ.data?.gagal ?? [];
 
   const ekspor = () => {
-    const buku = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRingkasanSaldo(terurut)), 'Ringkasan');
     const pemilik =
       riwayatQ.data != null
         ? { user_id: riwayatQ.data.user_id, nama: riwayatQ.data.nama }
@@ -160,7 +158,6 @@ export function Saldo() {
           ? { user_id: riwayatUser, nama: '' }
           : undefined;
     const namaSheetRiwayat = pemilik ? `Riwayat-${pemilik.user_id}`.slice(0, 31) : 'Riwayat';
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(barisRiwayatSaldo(mutasiTampil, pemilik)), namaSheetRiwayat);
     const keterangan: { kode: string; arti: string }[] = [
       { kode: 'PH', arti: 'Libur pengganti, +1 per masuk valid di hari libur, kedaluwarsa libur +3 bulan' },
       { kode: 'CUTI', arti: 'Jatah tahunan 12 hari, tanpa kedaluwarsa di versi ini' },
@@ -170,13 +167,16 @@ export function Saldo() {
     if (terpotong) {
       keterangan.push({ kode: 'cakupan', arti: `Hanya ${terurut.length} dari ${totalRoster} orang, persempit pencarian untuk sisanya` });
     }
-    XLSX.utils.book_append_sheet(buku, XLSX.utils.json_to_sheet(keterangan), 'Keterangan');
     const kini = new Date();
     const tanggal = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
     const dasar = terpotong ? `saldo-sebagian-${tanggal}` : `saldo-${tanggal}`;
     const idAman = (pemilik?.user_id ?? '').replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
     const nama = pemilik && idAman !== '' ? `${dasar}-${idAman}.xlsx` : `${dasar}.xlsx`;
-    XLSX.writeFile(buku, nama);
+    eksporXlsx(nama, [
+      ['Ringkasan', barisRingkasanSaldo(terurut)],
+      [namaSheetRiwayat, barisRiwayatSaldo(mutasiTampil, pemilik)],
+      ['Keterangan', keterangan],
+    ]);
   };
 
   const simpan = async () => {
