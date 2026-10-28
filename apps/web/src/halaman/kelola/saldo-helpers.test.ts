@@ -8,10 +8,13 @@ import {
   filterSaldo,
   hitungHangusDekat,
   hitunganHangus,
+  isEarnPH,
   kedaluwarsaTerdekat,
+  parseImporJson,
   selBersih,
   urutSaldo,
   validasiAdjust,
+  validasiKoreksiKedaluwarsa,
 } from './saldo-helpers';
 
 function baris(user_id: string, nama: string, ph = 1, cuti = 8): SaldoRow {
@@ -125,6 +128,35 @@ describe('saldo-helpers', () => {
     expect(validasiAdjust('', 'CUTI', '1', 'koreksi').ok).toBe(false);
     expect(validasiAdjust('u1', 'CUTI', '2', '').ok).toBe(false);
     expect(validasiAdjust('u1', 'CUTI', '2', 'koreksi')).toMatchObject({ ok: true, delta: 2 });
+  });
+
+  it('mengenali baris earn PH untuk koreksi kedaluwarsa', () => {
+    const earn = { id: '1', tanggal: '2026-10-01', jenis: 'PH', delta: 1, sumber: 'JADWAL_LAMA', catatan: '', kedaluwarsa: '2026-11-05' } as MutasiItem;
+    expect(isEarnPH(earn)).toBe(true);
+    expect(isEarnPH({ ...earn, delta: -1 })).toBe(false);
+    expect(isEarnPH({ ...earn, jenis: 'CUTI' })).toBe(false);
+  });
+
+  it('memvalidasi koreksi kedaluwarsa: catatan wajib, tanggal opsional', () => {
+    expect(validasiKoreksiKedaluwarsa('m1', '', '2026-11-05').ok).toBe(false);
+    expect(validasiKoreksiKedaluwarsa('', 'ralat', '2026-11-05').ok).toBe(false);
+    expect(validasiKoreksiKedaluwarsa('m1', 'ralat', 'bukan-tanggal').ok).toBe(false);
+    expect(validasiKoreksiKedaluwarsa('m1', 'ralat', '2026-11-05').ok).toBe(true);
+    expect(validasiKoreksiKedaluwarsa('m1', 'ralat', '').ok).toBe(true);
+  });
+
+  it('mengurai JSON impor: struktur, baris, dan batas', () => {
+    expect(parseImporJson('').ok).toBe(false);
+    expect(parseImporJson('{bukan').ok).toBe(false);
+    expect(parseImporJson('{"user":"u1"}').ok).toBe(false);
+    expect(parseImporJson('[]').ok).toBe(false);
+    expect(parseImporJson('[{"user":"","jenis":"PH","jumlah":1,"tanggal":"2026-10-01"}]').ok).toBe(false);
+    expect(parseImporJson('[{"user":"u1","jenis":"XX","jumlah":1,"tanggal":"2026-10-01"}]').ok).toBe(false);
+    expect(parseImporJson('[{"user":"u1","jenis":"PH","jumlah":0,"tanggal":"2026-10-01"}]').ok).toBe(false);
+    expect(parseImporJson('[{"user":"u1","jenis":"PH","jumlah":1,"tanggal":"01-10-2026"}]').ok).toBe(false);
+    const bagus = parseImporJson('[{"user":"u-ayu","jenis":"PH","jumlah":1,"tanggal":"2026-10-01"}]');
+    expect(bagus.ok).toBe(true);
+    expect(bagus.mutasi).toHaveLength(1);
   });
 
   it('menghitung dari WIB walau jam perangkat di zona lain (batas tengah malam)', () => {

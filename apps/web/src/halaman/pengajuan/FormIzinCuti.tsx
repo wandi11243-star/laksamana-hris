@@ -12,7 +12,7 @@ import { useQueryAman } from '../../lib/query-aman';
 import { jepret, Kamera } from '../../lib/wajah/Kamera';
 import { useSaldo } from '../../komponen/StripSaldo';
 import { hitungHariKerja, sisaSaldo } from './ringkas-hari';
-import { segarkanRiwayat } from './bersama';
+import { kunciBaru, segarkanRiwayat } from './bersama';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Tinjau } from './Tinjau';
 import { Terkirim } from './Terkirim';
@@ -88,7 +88,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
     setSibuk(true);
     setSalah('');
     try {
-      const body: PengajuanBody = { jenis, dari, alasan: alasan.trim() };
+      const body: PengajuanBody = { jenis, dari, alasan: alasan.trim(), idempotency_key: kunciBaru() };
       if (sampai !== '') body.sampai = sampai;
       if (lampiran) {
         body.lampiran = lampiran.base64;

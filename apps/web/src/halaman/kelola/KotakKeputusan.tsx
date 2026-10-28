@@ -27,8 +27,8 @@ import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
 import { LembarPutusanProfil } from './PerubahanProfilKelola';
 
 // Kotak keputusan (mockups 02 and 05): the five HR queues in one place. The
-// list on the left is oldest by each queue's own key first (leave by leave
-// start, the rest by submit or punch time); the panel on the right shows the
+// list on the left is oldest by each queue's own key first (leave by filing
+// time, the rest by submit or punch time); the panel on the right shows the
 // evidence of the selected item and its decision. Punches and leave
 // requests are decided right in the panel; corrections, shift changes and
 // profile changes open their existing sheets, which carry their own checks

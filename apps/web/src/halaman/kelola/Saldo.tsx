@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ApiError, pesanError, type MutasiItem, type PenggunaResponse, type SaldoRow } from '@laksamana/api';
+import { ApiError, pesanError, type ImporMutasiHasil, type MutasiItem, type PenggunaResponse, type SaldoRow } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -8,6 +8,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
+import { Textarea } from '@/komponen/ui/textarea';
 import { klien } from '../../lib/api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
@@ -20,8 +21,11 @@ import {
   filterMutasi,
   filterSaldo,
   hitunganHangus,
+  isEarnPH,
+  parseImporJson,
   urutSaldo,
   validasiAdjust,
+  validasiKoreksiKedaluwarsa,
   type KunciUrutSaldo,
 } from './saldo-helpers';
 
@@ -87,6 +91,18 @@ export function Saldo() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [eksporSibuk, setEksporSibuk] = useState(false);
+  const [koreksiMutasi, setKoreksiMutasi] = useState<MutasiItem | null>(null);
+  const [koreksiKedaluwarsa, setKoreksiKedaluwarsa] = useState('');
+  const [koreksiCatatan, setKoreksiCatatan] = useState('');
+  const [koreksiSalah, setKoreksiSalah] = useState('');
+  const [koreksiSibuk, setKoreksiSibuk] = useState(false);
+  const [imporBuka, setImporBuka] = useState(false);
+  const [imporTeks, setImporTeks] = useState('');
+  const [imporCoba, setImporCoba] = useState(true);
+  const [imporSalah, setImporSalah] = useState('');
+  const [imporHasil, setImporHasil] = useState<ImporMutasiHasil | null>(null);
+  const [imporSibuk, setImporSibuk] = useState(false);
+  const [imporTerapSibuk, setImporTerapSibuk] = useState(false);
 
   // Draft reset on close, mirroring the Kelola decision sheets: reopening
   // starts from a clean form. `ok` is not cleared here — simpan sets it
@@ -101,6 +117,24 @@ export function Saldo() {
       setSalah('');
     }
   }, [dialog]);
+
+  // Correction and import drafts reset on close, mirroring the adjust
+  // dialog: reopening starts from a clean form.
+  useEffect(() => {
+    if (koreksiMutasi === null) {
+      setKoreksiKedaluwarsa('');
+      setKoreksiCatatan('');
+      setKoreksiSalah('');
+    }
+  }, [koreksiMutasi]);
+
+  useEffect(() => {
+    if (!imporBuka) {
+      setImporTeks('');
+      setImporSalah('');
+      setImporHasil(null);
+    }
+  }, [imporBuka]);
 
   useEffect(() => {
     const t = window.setTimeout(() => setCariTunda(cari), 300);
@@ -251,6 +285,92 @@ export function Saldo() {
     }
   };
 
+  const bukaKoreksi = (m: MutasiItem) => {
+    setKoreksiMutasi(m);
+    setKoreksiKedaluwarsa(m.kedaluwarsa ?? '');
+    setKoreksiCatatan('');
+    setKoreksiSalah('');
+  };
+
+  const simpanKoreksi = async () => {
+    if (koreksiMutasi === null) return;
+    const cek = validasiKoreksiKedaluwarsa(koreksiMutasi.id, koreksiCatatan, koreksiKedaluwarsa);
+    if (!cek.ok) {
+      setKoreksiSalah(cek.salah ?? 'Periksa kembali isian formulir.');
+      return;
+    }
+    setKoreksiSibuk(true);
+    setKoreksiSalah('');
+    setOk('');
+    try {
+      await klien.post('/hris/balances/koreksi-kedaluwarsa', {
+        mutasi_id: koreksiMutasi.id,
+        kedaluwarsa: koreksiKedaluwarsa.trim() === '' ? null : koreksiKedaluwarsa.trim(),
+        catatan: koreksiCatatan.trim(),
+      });
+      setKoreksiMutasi(null);
+      setOk('Kedaluwarsa diperbarui.');
+      void daftarQ.refetch();
+      void riwayatQ.refetch();
+    } catch (e) {
+      // FIFO-reorder and other 422s carry the server's exact reason, so the
+      // raw message wins over the generic map and the dialog stays open.
+      setKoreksiSalah(e instanceof ApiError ? e.message : 'Gagal mengoreksi kedaluwarsa.');
+    } finally {
+      setKoreksiSibuk(false);
+    }
+  };
+
+  const pratinjauImpor = async () => {
+    const parsed = parseImporJson(imporTeks);
+    if (!parsed.ok || !parsed.mutasi) {
+      setImporSalah(parsed.salah ?? 'Periksa kembali isian formulir.');
+      return;
+    }
+    setImporSibuk(true);
+    setImporSalah('');
+    try {
+      const hasil = await klien.post<ImporMutasiHasil>('/hris/balances/import', {
+        mutasi: parsed.mutasi,
+        coba: true,
+      });
+      setImporHasil(hasil);
+    } catch (e) {
+      setImporSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mempratinjau impor.');
+    } finally {
+      setImporSibuk(false);
+    }
+  };
+
+  const terapkanImpor = async () => {
+    const parsed = parseImporJson(imporTeks);
+    if (!parsed.ok || !parsed.mutasi) {
+      setImporSalah(parsed.salah ?? 'Periksa kembali isian formulir.');
+      return;
+    }
+    setImporTerapSibuk(true);
+    setImporSalah('');
+    try {
+      // No `coba` key: this is the real write. Keys pass through untouched;
+      // the server owns idempotency, nothing is generated client-side.
+      const hasil = await klien.post<ImporMutasiHasil>('/hris/balances/import', {
+        mutasi: parsed.mutasi,
+      });
+      setImporBuka(false);
+      setOk(`Impor saldo selesai: ${hasil.dibuat} dibuat, ${hasil.dilewati} dilewati.`);
+      void daftarQ.refetch();
+      void riwayatQ.refetch();
+    } catch (e) {
+      setImporSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengimpor saldo.');
+    } finally {
+      setImporTerapSibuk(false);
+    }
+  };
+
+  // Dry-run mode forces a preview before apply; untoggling it lets HR apply
+  // directly. The preview itself always writes nothing (coba: true).
+  const perluPratinjau = imporCoba && (imporHasil === null || !imporHasil.coba);
+
   const lencanaHangus = (r: SaldoRow) => {
     const { daftar, terdekat } = hitunganHangus(r, 14);
     if (daftar.length === 0) return null;
@@ -283,6 +403,9 @@ export function Saldo() {
         <Button onClick={() => { setSalah(''); setOk(''); setDialog(true); }}>Sesuaikan saldo</Button>
         <Button variant="outline" onClick={() => void ekspor()} disabled={(daftarQ.data?.baris ?? []).length === 0 || eksporSibuk}>
           {eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}
+        </Button>
+        <Button variant="outline" onClick={() => { setImporSalah(''); setImporHasil(null); setImporBuka(true); }}>
+          Impor saldo
         </Button>
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
@@ -357,6 +480,11 @@ export function Saldo() {
                           <li key={m.id} className="text-xs text-steel">
                             {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {m.sumber}
                             {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
+                            {isEarnPH(m) && (
+                              <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
+                                Ubah kedaluwarsa
+                              </Button>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -423,6 +551,11 @@ export function Saldo() {
                     <li key={m.id} className="text-sm text-steel">
                       {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {m.sumber}
                       {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
+                      {isEarnPH(m) && (
+                        <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
+                          Ubah kedaluwarsa
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -480,6 +613,107 @@ export function Saldo() {
           </Button>
         </div>
         <DialogClose className="w-full" disabled={sibuk}>Batal</DialogClose>
+      </Dialog>
+
+      <Dialog
+        isOpen={koreksiMutasi !== null}
+        onOpenChange={(buka) => { if (!buka) setKoreksiMutasi(null); }}
+        isDismissable={false}
+        isKeyboardDismissDisabled={koreksiSibuk}
+        tombolTutup={false}
+        className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-3"
+      >
+        <DialogHeader className="pr-0">
+          <DialogTitle>Ubah kedaluwarsa</DialogTitle>
+          <DialogDescription>Koreksi tanggal hangus baris PH. Catatan wajib diisi.</DialogDescription>
+        </DialogHeader>
+        {koreksiMutasi !== null && (
+          <p className="text-sm text-steel">
+            {koreksiMutasi.tanggal} · {koreksiMutasi.jenis} +{koreksiMutasi.delta} · {koreksiMutasi.sumber}
+          </p>
+        )}
+        <Label>
+          Kedaluwarsa (kosongkan bila tanpa batas)
+          <Input type="date" value={koreksiKedaluwarsa} onChange={(e) => setKoreksiKedaluwarsa(e.target.value)} />
+        </Label>
+        <Label>
+          Catatan (wajib)
+          <Input value={koreksiCatatan} onChange={(e) => setKoreksiCatatan(e.target.value)} />
+        </Label>
+        {koreksiSalah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{koreksiSalah}</p>}
+        <div className="flex gap-2">
+          <Button onClick={() => void simpanKoreksi()} disabled={koreksiSibuk} className="flex-1">
+            {koreksiSibuk ? 'Menyimpan…' : 'Simpan koreksi'}
+          </Button>
+        </div>
+        <DialogClose className="w-full" disabled={koreksiSibuk}>Batal</DialogClose>
+      </Dialog>
+
+      <Dialog
+        isOpen={imporBuka}
+        onOpenChange={(buka) => { if (!buka) setImporBuka(false); }}
+        isDismissable={false}
+        isKeyboardDismissDisabled={imporSibuk || imporTerapSibuk}
+        tombolTutup={false}
+        className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-3"
+      >
+        <DialogHeader className="pr-0">
+          <DialogTitle>Impor saldo</DialogTitle>
+          <DialogDescription>Tempel array JSON mutasi, pratinjau dulu, lalu terapkan.</DialogDescription>
+        </DialogHeader>
+        <Label>
+          Data JSON
+          <Textarea
+            value={imporTeks}
+            onChange={(e) => setImporTeks(e.target.value)}
+            rows={6}
+            placeholder='[{"user":"u-ayu","jenis":"PH","jumlah":1,"tanggal":"2026-10-01"}]'
+          />
+        </Label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={imporCoba}
+            onChange={(e) => setImporCoba(e.target.checked)}
+          />
+          Coba dulu (dry-run)
+        </label>
+        {imporSalah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{imporSalah}</p>}
+        {imporHasil !== null && (
+          <div className="flex flex-col gap-2">
+            <p role="status" className="text-sm text-steel">Dibuat {imporHasil.dibuat} · Dilewati {imporHasil.dilewati}</p>
+            {imporHasil.galat.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Baris</TableHead>
+                    <TableHead>Pesan</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {imporHasil.galat.map((g, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{g.baris ?? '—'}</TableCell>
+                      <TableCell>{g.pesan}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p role="status" className="text-sm text-steel">Tidak ada galat.</p>
+            )}
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => void pratinjauImpor()} disabled={imporSibuk || imporTerapSibuk} className="flex-1">
+            {imporSibuk ? 'Mempratinjau…' : 'Pratinjau'}
+          </Button>
+          <Button onClick={() => void terapkanImpor()} disabled={imporSibuk || imporTerapSibuk || perluPratinjau} className="flex-1">
+            {imporTerapSibuk ? 'Menerapkan…' : 'Terapkan'}
+          </Button>
+        </div>
+        {perluPratinjau && <p className="text-xs text-steel">Pratinjau dulu sebelum menerapkan.</p>}
+        <DialogClose className="w-full" disabled={imporSibuk || imporTerapSibuk}>Batal</DialogClose>
       </Dialog>
     </div>
   );

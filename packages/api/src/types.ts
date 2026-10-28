@@ -339,6 +339,8 @@ export interface Pengajuan {
   lampiran_nama: string | null;
   lampiran_url: string | null;
   status: StatusPengajuan;
+  // Filing time (created_at), ms since epoch; nullable per contract.
+  diajukan_at: number | null;
   head_oleh: string;
   head_nota: string;
   hrd_oleh: string;
@@ -354,6 +356,46 @@ export interface PengajuanBody {
   alasan: string;
   lampiran?: string;
   lampiran_nama?: string;
+  // Optional idempotency key (max 64 chars); same key + payload replays.
+  idempotency_key?: string;
+}
+
+/** GET /hris/requests with page/per_page answers {data, meta} (bare list otherwise). */
+export interface PengajuanPage {
+  data: Pengajuan[];
+  meta: MetaHalaman;
+}
+
+/** POST /hris/balances/koreksi-kedaluwarsa body: PH earn rows only. */
+export interface KoreksiKedaluwarsaBody {
+  mutasi_id: string;
+  kedaluwarsa?: string | null;
+  catatan: string;
+}
+
+/** One opening-balance row for POST /hris/balances/import. */
+export interface ImporMutasiItem {
+  user: string;
+  jenis: 'CUTI' | 'PH';
+  jumlah: number;
+  tanggal: string;
+  kedaluwarsa?: string | null;
+  catatan?: string;
+  kunci?: string;
+}
+
+/** POST /hris/balances/import JSON body (multipart file + coba also accepted). */
+export interface ImporMutasiBody {
+  mutasi: ImporMutasiItem[];
+  coba?: boolean;
+}
+
+/** POST /hris/balances/import answer: per-row errors never abort the run. */
+export interface ImporMutasiHasil {
+  dibuat: number;
+  dilewati: number;
+  galat: Array<{ baris?: number; pesan: string }>;
+  coba: boolean;
 }
 
 export interface KalenderHari {

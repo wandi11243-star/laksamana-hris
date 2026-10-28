@@ -1,4 +1,4 @@
-import type { MutasiItem, SaldoRow } from '@laksamana/api';
+import type { ImporMutasiItem, MutasiItem, SaldoRow } from '@laksamana/api';
 import { saringTeks } from '../../lib/saring';
 import { hariIniWib, selisihHariWib } from '../../lib/tanggal-wib';
 
@@ -124,4 +124,85 @@ export function validasiAdjust(user: string, jenis: string, deltaStr: string, ca
     return { ok: false, salah: 'Delta harus bilangan bulat -365..365 dan bukan 0.' };
   }
   return { ok: true, delta };
+}
+
+// Only PH earn rows (positive delta) carry an expiry worth correcting;
+// every other mutation kind is rejected by the server.
+export function isEarnPH(m: MutasiItem): boolean {
+  return m.jenis === 'PH' && m.delta > 0;
+}
+
+const TANGGAL_POLA = /^\d{4}-\d{2}-\d{2}$/;
+
+export function validasiKoreksiKedaluwarsa(mutasiId: string, catatan: string, kedaluwarsa: string): HasilValidasi {
+  if (mutasiId.trim() === '') {
+    return { ok: false, salah: 'Baris mutasi tidak dikenal.' };
+  }
+  if (catatan.trim() === '') {
+    return { ok: false, salah: 'Catatan wajib diisi untuk koreksi kedaluwarsa.' };
+  }
+  if (kedaluwarsa.trim() !== '' && !TANGGAL_POLA.test(kedaluwarsa.trim())) {
+    return { ok: false, salah: 'Kedaluwarsa harus tanggal YYYY-MM-DD atau dikosongkan.' };
+  }
+  return { ok: true };
+}
+
+export interface HasilParseImpor {
+  ok: boolean;
+  mutasi?: ImporMutasiItem[];
+  salah?: string;
+}
+
+// Client-side structural check before the dry-run POST: the server still
+// validates every row, this only catches malformed pastes early.
+export function parseImporJson(teks: string): HasilParseImpor {
+  if (teks.trim() === '') {
+    return { ok: false, salah: 'Tempel array JSON mutasi lebih dulu.' };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(teks);
+  } catch {
+    return { ok: false, salah: 'Teks bukan JSON yang valid.' };
+  }
+  if (!Array.isArray(parsed)) {
+    return { ok: false, salah: 'Isi harus array objek mutasi.' };
+  }
+  if (parsed.length === 0) {
+    return { ok: false, salah: 'Array mutasi masih kosong.' };
+  }
+  if (parsed.length > 500) {
+    return { ok: false, salah: 'Maksimal 500 baris dalam satu impor.' };
+  }
+  for (let i = 0; i < parsed.length; i++) {
+    const r = parsed[i] as Partial<ImporMutasiItem>;
+    const baris = `Baris ${i + 1}`;
+    if (typeof r !== 'object' || r === null) {
+      return { ok: false, salah: `${baris}: harus objek mutasi.` };
+    }
+    if (typeof r.user !== 'string' || r.user.trim() === '') {
+      return { ok: false, salah: `${baris}: user wajib diisi.` };
+    }
+    if (r.jenis !== 'CUTI' && r.jenis !== 'PH') {
+      return { ok: false, salah: `${baris}: jenis harus CUTI atau PH.` };
+    }
+    if (typeof r.jumlah !== 'number' || !Number.isInteger(r.jumlah) || r.jumlah === 0) {
+      return { ok: false, salah: `${baris}: jumlah harus bilangan bulat bukan 0.` };
+    }
+    if (typeof r.tanggal !== 'string' || !TANGGAL_POLA.test(r.tanggal.trim())) {
+      return { ok: false, salah: `${baris}: tanggal harus YYYY-MM-DD.` };
+    }
+    if (r.kedaluwarsa !== undefined && r.kedaluwarsa !== null && r.kedaluwarsa !== '') {
+      if (typeof r.kedaluwarsa !== 'string' || !TANGGAL_POLA.test(r.kedaluwarsa.trim())) {
+        return { ok: false, salah: `${baris}: kedaluwarsa harus YYYY-MM-DD, null, atau dikosongkan.` };
+      }
+    }
+    if (r.catatan !== undefined && typeof r.catatan !== 'string') {
+      return { ok: false, salah: `${baris}: catatan harus teks.` };
+    }
+    if (r.kunci !== undefined && typeof r.kunci !== 'string') {
+      return { ok: false, salah: `${baris}: kunci harus teks.` };
+    }
+  }
+  return { ok: true, mutasi: parsed as ImporMutasiItem[] };
 }

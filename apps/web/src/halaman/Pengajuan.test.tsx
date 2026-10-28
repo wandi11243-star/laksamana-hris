@@ -212,6 +212,7 @@ describe('Pengajuan empat jenis', () => {
     await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/requests', expect.objectContaining({
       jenis: 'CUTI', dari: '2026-10-28', sampai: '2026-10-30',
     })));
+    expect(typeof kirim.mock.calls[0]?.[1]?.idempotency_key).toBe('string');
   });
 
   it('kalender memilih rentang tiga hari kerja dan memperbarui ringkasan saldo', async () => {
@@ -270,13 +271,14 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
-    expect(kirim).toHaveBeenCalledWith('/hris/requests', {
+    expect(kirim).toHaveBeenCalledWith('/hris/requests', expect.objectContaining({
       jenis: 'IZIN',
       dari: '2026-10-28',
       alasan: 'Sakit',
       lampiran: 'cHJvb2Y=',
       lampiran_nama: 'bukti-2026-10-28.jpg',
-    });
+    }));
+    expect(typeof kirim.mock.calls[0]?.[1]?.idempotency_key).toBe('string');
   });
 
   it('kembali ke tanggal mempertahankan alasan dan tinjau menampilkan pemutus profil', async () => {

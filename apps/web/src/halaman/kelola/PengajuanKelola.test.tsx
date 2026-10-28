@@ -28,9 +28,9 @@ const item = {
 function pasang(meId = 'hr1') {
   (klien.get as Mock).mockImplementation(async (url: string) => {
     if (url === '/hris/me/today') return { siapa: { id: meId, nama: 'HR Uji' }, lingkup: 'semua' };
-    if (url.startsWith('/hris/requests')) return [item];
     throw new Error(`unexpected ${url}`);
   });
+  (klien.halaman as Mock).mockResolvedValue({ data: [item], meta: { total: 1, page: 1, per_page: 20 } });
   (klien.post as Mock).mockResolvedValue({});
   (klien.del as Mock).mockResolvedValue({ ...item, status: 'DIBATALKAN' });
 }
@@ -82,7 +82,7 @@ describe('PengajuanKelola', () => {
     expect(within(konfirm as HTMLElement).getByText(/sel.*jadwal|jadwal.*sel/i)).toBeTruthy();
     fireEvent.click(within(konfirm as HTMLElement).getByRole('button', { name: /ya, batalkan/i }));
     await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1?berubah=1'));
-    await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(klien.halaman).toHaveBeenCalledTimes(2));
   });
 
   it('mencegah putus-sendiri bila pengaju adalah diri sendiri', async () => {
@@ -97,7 +97,7 @@ describe('PengajuanKelola', () => {
     pasang();
     tampil();
     await screen.findAllByRole('button', { name: 'Putuskan' });
-    const ambil = klien.get as Mock;
+    const ambil = klien.halaman as Mock;
     const panggilJenis = async () => {
       fireEvent.click(screen.getByRole('button', { name: /jenis/i }));
       fireEvent.click(await screen.findByRole('option', { name: 'Cuti' }));
@@ -128,7 +128,7 @@ describe('PengajuanKelola', () => {
     const dialog = await bukaDialog();
     fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
     expect(await screen.findByText(/sudah diputus/i)).toBeTruthy();
-    await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(klien.halaman).toHaveBeenCalledTimes(2));
   });
 
   it('putusan yang sudah diputus menutup dialog dan menampilkan Sudah diputus', async () => {
@@ -138,7 +138,7 @@ describe('PengajuanKelola', () => {
     fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
     expect(await screen.findByText('Sudah diputus. Daftar dimuat ulang.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
-    await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(klien.halaman).toHaveBeenCalledTimes(2));
   });
 
   it('batal HR yang ditolak server menampilkan pesan server dan dialog tetap terbuka', async () => {
@@ -185,5 +185,33 @@ describe('PengajuanKelola', () => {
     fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
     expect(screen.queryByRole('alertdialog', { name: /buang perubahan/i })).toBeNull();
+  });
+
+  it('selalu meminta halaman: query memuat page dan per_page', async () => {
+    pasang();
+    tampil();
+    await screen.findAllByRole('button', { name: 'Putuskan' });
+    const ambil = klien.halaman as Mock;
+    expect(ambil).toHaveBeenCalledTimes(1);
+    const url = String(ambil.mock.calls[0]?.[0]);
+    expect(url).toContain('page=1');
+    expect(url).toContain('per_page=20');
+  });
+
+  it('tombol Berikutnya memuat halaman 2', async () => {
+    pasang();
+    (klien.halaman as Mock).mockImplementation(async (url: string) => ({
+      data: [item],
+      meta: { total: 21, page: url.includes('page=2') ? 2 : 1, per_page: 20 },
+    }));
+    tampil();
+    await screen.findAllByRole('button', { name: 'Putuskan' });
+    expect(screen.getByText(/total 21 pengajuan/i)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Sebelumnya' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
+    await waitFor(() => {
+      const ambil = klien.halaman as Mock;
+      expect(ambil.mock.calls.some((c) => String(c[0]).includes('page=2'))).toBe(true);
+    });
   });
 });

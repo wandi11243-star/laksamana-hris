@@ -38,19 +38,18 @@ export const labelJenis = (j: JenisKeputusan) => JENIS_KEPUTUSAN.find((x) => x.j
 export const tintJenis = (j: JenisKeputusan) => JENIS_KEPUTUSAN.find((x) => x.jenis === j)!.tint;
 
 /**
- * Inbox order note per tab. Leave requests carry no submit time, so the
- * leave queue sorts by leave start date, not by actual wait. The mixed tab
- * holds both kinds, so it names both keys.
+ * Inbox order note per tab. Every queue now sorts by its own submit time,
+ * so the oldest wait sits on top in every tab.
  */
 export function catatanUrut(tab: string): string {
-  if (tab === 'pengajuan') return 'Diurutkan per tanggal mulai cuti.';
-  if (tab === 'semua') return 'Diurutkan per waktu masing-masing antrean; cuti per tanggal mulai cuti.';
+  if (tab === 'pengajuan') return 'Diurutkan per waktu pengajuan.';
+  if (tab === 'semua') return 'Diurutkan per waktu pengajuan masing-masing antrean.';
   return 'Yang paling lama menunggu ada di atas.';
 }
 
 const JENIS_PENGAJUAN: Record<string, string> = { CUTI: 'Cuti', IZIN: 'Izin', PH: 'PH' };
 
-/** Midnight WIB of a YYYY-MM-DD date, for sorting items without a submit time. */
+/** Midnight WIB of a YYYY-MM-DD date; fallback sort key when diajukan_at is null (stale rows). */
 function msTanggal(tgl: string): number {
   const t = Date.parse(`${tgl}T00:00:00+07:00`);
   return Number.isFinite(t) ? t : 0;
@@ -73,7 +72,7 @@ export function dariKoreksi(k: KoreksiAbsenRingkas): ItemKeputusan {
 export function dariPengajuan(p: Pengajuan): ItemKeputusan {
   const rentang = p.tgl_mulai === p.tgl_selesai ? p.tgl_mulai : `${p.tgl_mulai} s.d. ${p.tgl_selesai}`;
   return {
-    jenis: 'pengajuan', id: p.id, nama: p.nama, divisi: '', tanggal: rentang, waktu: msTanggal(p.tgl_mulai),
+    jenis: 'pengajuan', id: p.id, nama: p.nama, divisi: '', tanggal: rentang, waktu: p.diajukan_at ?? msTanggal(p.tgl_mulai),
     ringkas: `${JENIS_PENGAJUAN[p.jenis] ?? p.jenis} ${p.hari} hari`, asli: p,
   };
 }
@@ -116,10 +115,9 @@ export function useKotakKeputusan() {
     ubah: (ubah.data?.data?.menunggu_hr ?? []).map(dariUbah),
     profil: (profil.data?.data ?? []).map(dariProfil),
   };
-  // Oldest by each queue's own key first. Only koreksi, ubah and profil
-  // carry a true submit time (diajukan_at); leave requests sort by leave
-  // start date instead of actual wait. Never sort by `berubah`: it is a
-  // version token, not a clock.
+  // Oldest by each queue's own submit time first. Leave rows with a null
+  // diajukan_at (stale data) fall back to the leave start date. Never sort
+  // by `berubah`: it is a version token, not a clock.
   const semua = Object.values(per).flat().sort((a, b) => a.waktu - b.waktu);
   const memuat = Object.values(sumber).some((q) => q.isPending);
   const gagal = (Object.keys(sumber) as JenisKeputusan[]).filter((j) => sumber[j].isError);

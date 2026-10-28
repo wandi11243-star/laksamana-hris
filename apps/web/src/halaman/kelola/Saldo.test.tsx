@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
+import type { ImporMutasiHasil } from '@laksamana/api';
 import { PenyediaAuth } from '../../lib/auth';
 import { Saldo } from './Saldo';
 
@@ -40,6 +41,8 @@ type OpsiMount = {
   daftarGagal?: boolean;
   adjustGalat?: { sisa: number; butuh: number };
   jumlahMutasi?: number;
+  koreksiGalat?: { status?: number; code: string; message: string };
+  imporHasil?: ImporMutasiHasil;
 };
 
 function mutasiBanyak(n: number) {
@@ -102,6 +105,21 @@ function mount(atur: OpsiMount = {}) {
         );
       }
       return new Response(JSON.stringify({ data: daftar[0] }));
+    }
+    if (url.includes('/hris/balances/koreksi-kedaluwarsa')) {
+      if (atur.koreksiGalat) {
+        return new Response(
+          JSON.stringify({
+            error: { code: atur.koreksiGalat.code, message: atur.koreksiGalat.message },
+          }),
+          { status: atur.koreksiGalat.status ?? 422 },
+        );
+      }
+      return new Response(JSON.stringify({ data: { mutasi_id: 'm1' } }));
+    }
+    if (url.includes('/hris/balances/import')) {
+      const hasil = atur.imporHasil ?? { dibuat: 1, dilewati: 0, galat: [], coba: true };
+      return new Response(JSON.stringify({ data: hasil }));
     }
     if (url.includes('/hris/balances')) {
       if (atur.daftarGagal) {
@@ -304,5 +322,63 @@ describe('Saldo kelola', () => {
     expect(await screen.findByText('Gagal memuat saldo.')).toBeTruthy();
     expect(screen.queryByText('Belum ada saldo yang tercatat.')).toBeNull();
     expect(screen.queryAllByRole('button', { name: 'Lihat riwayat' })).toHaveLength(0);
+  });
+
+  it('koreksi kedaluwarsa sukses mengirim mutasi_id lalu refetch', async () => {
+    mount();
+    await screen.findByText('Ayu');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Ubah kedaluwarsa' }))[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Ubah kedaluwarsa' });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/catatan/i), { target: { value: 'ralat tanggal' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Simpan koreksi' }));
+    expect(await screen.findByText('Kedaluwarsa diperbarui.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ubah kedaluwarsa' })).toBeNull());
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls;
+    const koreksi = calls.filter((c) => String(c[0]).includes('/hris/balances/koreksi-kedaluwarsa'));
+    expect(koreksi).toHaveLength(1);
+    expect(JSON.parse(String(koreksi[0]?.[1]?.body ?? '{}'))).toMatchObject({ mutasi_id: 'm1', catatan: 'ralat tanggal' });
+    expect(calls.filter((c) => String(c[0]).includes('/hris/balances/mutations')).length).toBeGreaterThan(1);
+  });
+
+  it('koreksi 422 menampilkan pesan server dan dialog tetap terbuka', async () => {
+    mount({ koreksiGalat: { code: 'fifo_reorder', message: 'Urut FIFO berubah, muat ulang riwayat.' } });
+    await screen.findByText('Ayu');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat riwayat' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Ubah kedaluwarsa' }))[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Ubah kedaluwarsa' });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/catatan/i), { target: { value: 'ralat tanggal' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Simpan koreksi' }));
+    expect(await within(dialog as HTMLElement).findByText('Urut FIFO berubah, muat ulang riwayat.')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Ubah kedaluwarsa' })).toBeTruthy();
+  });
+
+  it('impor dry-run menampilkan hasil tanpa menulis ulang', async () => {
+    mount({ imporHasil: { dibuat: 2, dilewati: 1, galat: [{ baris: 3, pesan: 'User tak dikenal' }], coba: true } });
+    await screen.findByText('Ayu');
+    fireEvent.click(screen.getByRole('button', { name: 'Impor saldo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Impor saldo' });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/data json/i), {
+      target: { value: '[{"user":"u-ayu","jenis":"PH","jumlah":1,"tanggal":"2026-10-01"}]' },
+    });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Pratinjau' }));
+    expect(await within(dialog as HTMLElement).findByText(/Dibuat 2 · Dilewati 1/)).toBeTruthy();
+    expect(await within(dialog as HTMLElement).findByText('User tak dikenal')).toBeTruthy();
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls;
+    const impor = calls.filter((c) => String(c[0]).includes('/hris/balances/import'));
+    expect(impor).toHaveLength(1);
+    expect(JSON.parse(String(impor[0]?.[1]?.body ?? '{}'))).toMatchObject({ coba: true });
+  });
+
+  it('impor JSON rusak menampilkan validasi tanpa POST', async () => {
+    mount();
+    await screen.findByText('Ayu');
+    fireEvent.click(screen.getByRole('button', { name: 'Impor saldo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Impor saldo' });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/data json/i), { target: { value: '{bukan json' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Pratinjau' }));
+    expect(await within(dialog as HTMLElement).findByRole('alert')).toBeTruthy();
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls.filter((c) => String(c[0]).includes('/hris/balances/import'))).toHaveLength(0);
   });
 });

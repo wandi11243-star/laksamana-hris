@@ -34,6 +34,7 @@ const cuti = {
   id: 'r1', user_id: 'u2', nama: 'Kru B', jenis: 'CUTI', tgl_mulai: '2026-10-28', tgl_selesai: '2026-10-29',
   hari: 2, alasan: 'acara keluarga', ada_lampiran: false, lampiran_nama: null, lampiran_url: null,
   status: 'MENUNGGU_HRD', head_oleh: 'Kepala Bar', head_nota: '', hrd_oleh: '', hrd_nota: '', berubah: 1,
+  diajukan_at: 3_000,
 };
 
 const koreksi = {
@@ -89,10 +90,43 @@ describe('Kotak keputusan', () => {
     const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
     await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(3));
     const nama = within(daftar).getAllByRole('button').map((b) => b.textContent ?? '');
+    // Kru B diajukan_at 3_000: di tengah. Per tanggal mulai cuti (2026-10-28,
+    // paling akhir) ia akan di bawah; ini membuktikan sort memakai diajukan_at.
     expect(nama[0]).toContain('Kru A');
-    expect(nama[1]).toContain('Kru C');
-    expect(nama[2]).toContain('Kru B');
+    expect(nama[1]).toContain('Kru B');
+    expect(nama[2]).toContain('Kru C');
     expect(screen.getByRole('button', { name: /^Semua\s*3$/ })).toBeTruthy();
+  });
+
+  it('cuti diurut per waktu pengajuan, bukan tanggal mulai cuti', async () => {
+    const mulaiDini = { ...cuti, id: 'r-awal', nama: 'Kru Dini', tgl_mulai: '2026-10-20', tgl_selesai: '2026-10-20', diajukan_at: 9_000 };
+    const mulaiAkhir = { ...cuti, id: 'r-akhir', nama: 'Kru Akhir', tgl_mulai: '2026-10-28', tgl_selesai: '2026-10-28', diajukan_at: 2_000 };
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url === '/hris/queue') return [];
+      if (url.startsWith('/hris/requests')) return [mulaiDini, mulaiAkhir];
+      if (url === '/hris/locations') return [];
+      if (url === '/hris/me/today') return { siapa: { id: 'hr1', nama: 'HR' } };
+      throw new Error(`unexpected ${url}`);
+    });
+    (klien.halaman as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/hris/kelola/koreksi-absen')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } };
+      }
+      if (url.startsWith('/hris/kelola/roster/riwayat')) {
+        return { data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } };
+      }
+      if (url.startsWith('/hris/kelola/perubahan-profil')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 100 } };
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    tampil(<KotakKeputusan />);
+    const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
+    await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(2));
+    const nama = within(daftar).getAllByRole('button').map((b) => b.textContent ?? '');
+    // Kru Akhir mulai cuti lebih belakangan tapi mengajukan lebih dulu.
+    expect(nama[0]).toContain('Kru Akhir');
+    expect(nama[1]).toContain('Kru Dini');
   });
 
   it('menyetujui absen dari panel dengan versi yang dilihat', async () => {
@@ -173,13 +207,13 @@ describe('Kotak keputusan', () => {
     expect(klien.post).not.toHaveBeenCalled();
   });
 
-  it('label urut jujur: cuti per tanggal mulai, bukan waktu menunggu', async () => {
+  it('label urut jujur: cuti per waktu pengajuan, bukan tanggal mulai', async () => {
     pasang();
     tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
-    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per tanggal mulai cuti.')).toBeTruthy();
+    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per waktu pengajuan.')).toBeTruthy();
     cleanup();
     tampil(<KotakKeputusan />);
-    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per waktu masing-masing antrean; cuti per tanggal mulai cuti.')).toBeTruthy();
+    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per waktu pengajuan masing-masing antrean.')).toBeTruthy();
   });
 });
 

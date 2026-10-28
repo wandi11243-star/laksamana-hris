@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { pesanError, type Pengajuan } from '@laksamana/api';
+import { pesanError, type MetaHalaman, type Pengajuan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/komponen/ui/dialog';
@@ -26,6 +26,7 @@ function bisaBatal(status: Pengajuan['status']): boolean {
 export function PengajuanKelola() {
   const [tahap, setTahap] = useState('');
   const [jenis, setJenis] = useState('');
+  const [halaman, setHalaman] = useState(1);
   const [cari, setCari] = useState('');
   const [cariTunda, setCariTunda] = useState('');
   useEffect(() => {
@@ -33,13 +34,14 @@ export function PengajuanKelola() {
     return () => window.clearTimeout(t);
   }, [cari]);
 
-  const daftar = useQueryAman(['kelola-pengajuan', tahap, jenis], () => {
-    const q = new URLSearchParams();
+  const daftar = useQueryAman(['kelola-pengajuan', tahap, jenis, String(halaman)], () => {
+    const q = new URLSearchParams({ page: String(halaman), per_page: '20' });
     if (tahap !== '') q.set('status', tahap);
     if (jenis !== '') q.set('jenis', jenis);
-    const qs = q.toString();
-    return klien.get<Pengajuan[]>(`/hris/requests${qs === '' ? '' : `?${qs}`}`);
+    return klien.halaman<Pengajuan[], MetaHalaman>(`/hris/requests?${q}`);
   });
+  const baris = daftar.data?.data ?? [];
+  const meta = daftar.data?.meta;
   // Siapa yang membuka layar ini: putus-sendiri dicegah di UI bila tahu,
   // server tetap menolak dengan 403 bila lolos.
   const today = useToday();
@@ -69,9 +71,8 @@ export function PengajuanKelola() {
   const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, tutup);
 
   const disaring = useMemo(() => {
-    const semua = daftar.data ?? [];
-    return saringTeks(semua, cariTunda, (p) => `${p.nama} ${p.alasan}`);
-  }, [daftar.data, cariTunda]);
+    return saringTeks(baris, cariTunda, (p) => `${p.nama} ${p.alasan}`);
+  }, [baris, cariTunda]);
 
   const milikSendiri = today.data != null && dipilih != null && dipilih.user_id === today.data.siapa.id;
 
@@ -176,7 +177,7 @@ export function PengajuanKelola() {
         <Pilih
           label="Tahap"
           nilai={tahap}
-          ubah={setTahap}
+          ubah={(v) => { setTahap(v); setHalaman(1); }}
           opsi={[
             { kunci: '', label: 'Semua' },
             { kunci: 'MENUNGGU', label: 'Menunggu Kadiv' },
@@ -189,7 +190,7 @@ export function PengajuanKelola() {
         <Pilih
           label="Jenis"
           nilai={jenis}
-          ubah={setJenis}
+          ubah={(v) => { setJenis(v); setHalaman(1); }}
           opsi={[
             { kunci: '', label: 'Semua' },
             { kunci: 'CUTI', label: 'Cuti' },
@@ -213,7 +214,7 @@ export function PengajuanKelola() {
           cobaLagi={() => daftar.refetch()}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
-      ) : (daftar.data ?? []).length === 0 ? (
+      ) : baris.length === 0 ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             Tidak ada pengajuan pada tahap ini.
@@ -256,6 +257,22 @@ export function PengajuanKelola() {
               ))}
             </TableBody>
           </Table>
+          <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
+            <p role="status">Total {meta?.total ?? 0} pengajuan</p>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halaman <= 1}>
+                Sebelumnya
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setHalaman((h) => h + 1)}
+                disabled={meta != null && halaman * meta.per_page >= meta.total}
+              >
+                Berikutnya
+              </Button>
+            </div>
+          </nav>
         </>
       )}
 
