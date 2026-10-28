@@ -137,7 +137,7 @@ describe('Saldo kelola', () => {
     mount();
     await screen.findByText('Ayu');
     fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
-    expect(addSheet).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
     expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Riwayat', 'Keterangan']);
     await waitFor(() => expect(writeFile).toHaveBeenCalled());
   });
@@ -154,6 +154,7 @@ describe('Saldo kelola', () => {
     addSheet.mockClear();
     writeFile.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Ekspor XLSX' }));
+    await waitFor(() => expect(addSheet).toHaveBeenCalledTimes(3));
     expect(addSheet.mock.calls.map((c) => c[2])).toEqual(['Ringkasan', 'Riwayat-u-ayu', 'Keterangan']);
     const lembar = addSheet.mock.calls[1]?.[1] as Parameters<typeof XLSX.utils.sheet_to_json>[0];
     const barisEkspor = XLSX.utils.sheet_to_json<Record<string, unknown>>(lembar);

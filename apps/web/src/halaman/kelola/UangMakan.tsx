@@ -26,6 +26,7 @@ export function UangMakan() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [eksporSibuk, setEksporSibuk] = useState(false);
 
   const simpanTarif = async () => {
     if (nominal.trim() === '' || dari === '') {
@@ -75,19 +76,24 @@ export function UangMakan() {
     }
   };
 
-  const ekspor = () => {
+  const ekspor = async () => {
     const r = rekap.data;
-    if (!r) return;
-    const baris = r.baris.map((b) => ({
-      user_id: b.user_id,
-      nama: b.nama,
-      divisi: b.divisi,
-      grade: b.grade,
-      hari_hadir: b.hari_hadir,
-      nominal: b.nominal,
-      total: b.total,
-    }));
-    eksporXlsx(`uang-makan-${bulan}${r.terkunci ? '' : '-draft'}.xlsx`, [[bulan, baris]]);
+    if (!r || eksporSibuk) return;
+    setEksporSibuk(true);
+    try {
+      const baris = r.baris.map((b) => ({
+        user_id: b.user_id,
+        nama: b.nama,
+        divisi: b.divisi,
+        grade: b.grade,
+        hari_hadir: b.hari_hadir,
+        nominal: b.nominal,
+        total: b.total,
+      }));
+      await eksporXlsx(`uang-makan-${bulan}${r.terkunci ? '' : '-draft'}.xlsx`, [[bulan, baris]]);
+    } finally {
+      setEksporSibuk(false);
+    }
   };
 
   return (
@@ -122,8 +128,8 @@ export function UangMakan() {
               </li>
             ))}
           </ul>
-          <Button variant="outline" onClick={ekspor} className="mt-3 w-full md:w-auto">
-            Ekspor Excel
+          <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk} className="mt-3 w-full md:w-auto">
+            {eksporSibuk ? 'Mengekspor…' : 'Ekspor Excel'}
           </Button>
         </section>
       )}

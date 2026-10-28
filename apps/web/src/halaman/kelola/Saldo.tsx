@@ -86,6 +86,7 @@ export function Saldo() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [eksporSibuk, setEksporSibuk] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => setCariTunda(cari), 300);
@@ -154,8 +155,11 @@ export function Saldo() {
   const totalRoster = daftarQ.data?.totalRoster ?? 0;
   const gagal = daftarQ.data?.gagal ?? [];
 
-  const ekspor = () => {
-    const pemilik =
+  const ekspor = async () => {
+    if (eksporSibuk) return;
+    setEksporSibuk(true);
+    try {
+      const pemilik =
       riwayatQ.data != null
         ? { user_id: riwayatQ.data.user_id, nama: riwayatQ.data.nama }
         : riwayatUser !== null
@@ -176,11 +180,14 @@ export function Saldo() {
     const dasar = terpotong ? `saldo-sebagian-${tanggal}` : `saldo-${tanggal}`;
     const idAman = (pemilik?.user_id ?? '').replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
     const nama = pemilik && idAman !== '' ? `${dasar}-${idAman}.xlsx` : `${dasar}.xlsx`;
-    eksporXlsx(nama, [
+    await eksporXlsx(nama, [
       ['Ringkasan', barisRingkasanSaldo(terurut)],
       [namaSheetRiwayat, barisRiwayatSaldo(mutasiTampil, pemilik)],
       ['Keterangan', keterangan],
     ]);
+    } finally {
+      setEksporSibuk(false);
+    }
   };
 
   const simpan = async () => {
@@ -248,8 +255,8 @@ export function Saldo() {
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => { setSalah(''); setOk(''); setDialog(true); }}>Sesuaikan saldo</Button>
-        <Button variant="outline" onClick={ekspor} disabled={(daftarQ.data?.baris ?? []).length === 0}>
-          Ekspor XLSX
+        <Button variant="outline" onClick={() => void ekspor()} disabled={(daftarQ.data?.baris ?? []).length === 0 || eksporSibuk}>
+          {eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}
         </Button>
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
