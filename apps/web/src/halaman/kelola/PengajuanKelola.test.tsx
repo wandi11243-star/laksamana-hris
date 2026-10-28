@@ -131,6 +131,29 @@ describe('PengajuanKelola', () => {
     await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
   });
 
+  it('putusan yang sudah diputus menutup dialog dan menampilkan Sudah diputus', async () => {
+    pasang();
+    (klien.post as Mock).mockRejectedValueOnce(galat('already_decided', 'Sudah diputus.', 409));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
+    expect(await screen.findByText('Sudah diputus. Daftar dimuat ulang.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
+    await waitFor(() => expect(klien.get).toHaveBeenCalledTimes(3));
+  });
+
+  it('batal HR yang ditolak server menampilkan pesan server dan dialog tetap terbuka', async () => {
+    pasang();
+    (klien.del as Mock).mockRejectedValueOnce(galat('forbidden', 'Hanya HRD yang boleh membatalkan.', 403));
+    const dialog = await bukaDialog();
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /batalkan/i }));
+    const konfirm = await screen.findByRole('dialog', { name: /batalkan pengajuan/i });
+    fireEvent.click(within(konfirm as HTMLElement).getByRole('button', { name: /ya, batalkan/i }));
+    // Confirm closes on failure; server text surfaces in the still-open main dialog.
+    expect(await screen.findByText('Hanya HRD yang boleh membatalkan.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /batalkan pengajuan/i })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Putuskan pengajuan' })).toBeTruthy();
+  });
+
   it('tutup membuang draf: buka ulang bersih dan penjaga diam', async () => {
     pasang();
     tampil();

@@ -37,6 +37,8 @@ type OpsiMount = {
   roster?: { id: string; nama: string; divisi: string }[];
   roster403?: boolean;
   saldoGagalUntuk?: string[];
+  daftarGagal?: boolean;
+  adjustGalat?: { sisa: number; butuh: number };
   jumlahMutasi?: number;
 };
 
@@ -86,8 +88,27 @@ function mount(atur: OpsiMount = {}) {
       }
       return new Response(JSON.stringify({ data: [barisUntuk(id, namaDi.get(id) ?? id)] }));
     }
-    if (url.includes('/hris/balances')) return new Response(JSON.stringify({ data: daftar }));
-    if (url.includes('/hris/balances/adjust')) return new Response(JSON.stringify({ data: daftar[0] }));
+    if (url.includes('/hris/balances/adjust')) {
+      if (atur.adjustGalat) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: 'saldo_kurang',
+              message: 'Kurang.',
+              details: { sisa: atur.adjustGalat.sisa, butuh: atur.adjustGalat.butuh },
+            },
+          }),
+          { status: 422 },
+        );
+      }
+      return new Response(JSON.stringify({ data: daftar[0] }));
+    }
+    if (url.includes('/hris/balances')) {
+      if (atur.daftarGagal) {
+        return new Response(JSON.stringify({ error: { code: 'unknown', message: 'Rusak' } }), { status: 500 });
+      }
+      return new Response(JSON.stringify({ data: daftar }));
+    }
     return new Response(JSON.stringify({ error: { code: 'unknown', message: 'Unknown' } }), { status: 500 });
   }) as never;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -263,5 +284,25 @@ describe('Saldo kelola', () => {
     expect((within(dialog as HTMLElement).getByLabelText(/delta/i) as HTMLInputElement).value).toBe('');
     expect((within(dialog as HTMLElement).getByLabelText(/catatan/i) as HTMLInputElement).value).toBe('');
     expect(within(dialog as HTMLElement).queryByRole('alert')).toBeNull();
+  });
+
+  it('adjust yang overdraft menampilkan sisa dan butuh dari server', async () => {
+    mount({ adjustGalat: { sisa: 2, butuh: 5 } });
+    await screen.findByText('Ayu');
+    fireEvent.click(screen.getByRole('button', { name: 'Sesuaikan saldo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sesuaikan saldo' });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/id user/i), { target: { value: 'u-ayu' } });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/delta/i), { target: { value: '-10' } });
+    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/catatan/i), { target: { value: 'koreksi uji' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Simpan penyesuaian' }));
+    expect(await within(dialog as HTMLElement).findByText('Saldo tidak cukup: sisa 2, butuh 5.')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Sesuaikan saldo' })).toBeTruthy();
+  });
+
+  it('daftar yang gagal dimuat menampilkan galat, bukan baris nol', async () => {
+    mount({ roster: [], daftarGagal: true });
+    expect(await screen.findByText('Gagal memuat saldo.')).toBeTruthy();
+    expect(screen.queryByText('Belum ada saldo yang tercatat.')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: 'Lihat riwayat' })).toHaveLength(0);
   });
 });
