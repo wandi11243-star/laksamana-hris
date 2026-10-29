@@ -15,11 +15,11 @@ const JENIS: { kunci: JenisForm; route: string; label: string; keterangan: strin
   { kunci: 'PH', route: 'ph', label: 'Libur pengganti / PH', keterangan: 'Gunakan saldo PH.', Ikon: CalendarBlank, warna: 'bg-lilac-light text-blue-pressed' },
   {
     kunci: 'UBAH_SHIFT', route: 'ubah-shift', label: 'Ubah shift',
-    keterangan: 'Ajukan perubahan jadwal.', Ikon: ArrowsLeftRight, warna: 'bg-coral-light text-coral-dark',
+    keterangan: 'Minta ganti jadwal.', Ikon: ArrowsLeftRight, warna: 'bg-coral-light text-coral-dark',
   },
   {
     kunci: 'KOREKSI_ABSEN', route: 'koreksi', label: 'Koreksi absen',
-    keterangan: 'Perbaiki jam masuk atau pulang.', Ikon: ClockCounterClockwise, warna: 'bg-teal-light text-moss-dark',
+    keterangan: 'Betulkan jam absen.', Ikon: ClockCounterClockwise, warna: 'bg-teal-light text-moss-dark',
   },
 ];
 
@@ -42,16 +42,21 @@ function BerandaPengajuan() {
       </header>
       <StripSaldo />
       <section aria-label="Pilih jenis pengajuan">
-        <div role="group" aria-label="Jenis pengajuan" className="flex flex-col gap-2">
+        {/*
+          Two-column thumb grid on phones, widening on larger screens. Each
+          cell stacks a full-round icon (same as Beranda) over a short label
+          and its requirement note; the chevron stays as a corner affordance.
+        */}
+        <div role="group" aria-label="Jenis pengajuan" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {JENIS.map(({ route, label, keterangan, Ikon, warna, kunci }) => (
             <Link key={kunci} to={`/pengajuan/${route}`} aria-label={kunci === 'PH' ? 'Libur pengganti' : label}
-              className="flex min-h-[88px] items-center gap-3 rounded-2xl border border-hairline bg-canvas px-4 py-3 text-left">
-              <span className={`grid size-14 shrink-0 place-items-center rounded-2xl ${warna}`}><Ikon size={28} weight="duotone" aria-hidden /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-ink">{label}</span>
-                <span className="block text-sm text-steel">{keterangan}</span>
+              className="relative flex min-h-11 flex-col gap-2 rounded-2xl border border-hairline bg-canvas p-3 text-left">
+              <span className={`grid size-12 place-items-center rounded-full ${warna}`}><Ikon size={24} weight="duotone" aria-hidden /></span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink">{label}</span>
+                <span className="mt-0.5 block text-xs text-steel">{keterangan}</span>
               </span>
-              <CaretRight size={22} className="shrink-0 text-steel" aria-hidden />
+              <CaretRight size={16} className="absolute top-3 right-3 text-steel" aria-hidden />
             </Link>
           ))}
         </div>

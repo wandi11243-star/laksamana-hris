@@ -17,6 +17,8 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { KonfirmasiBuang } from '../../komponen/KonfirmasiBuang';
+import { LembarBawah } from '../../komponen/LembarBawah';
 import { kodeSnapshot, segarkanRiwayat, waktuKeTanggal } from './bersama';
 
 type BarisRiwayat =
@@ -80,6 +82,8 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
   const [statusFilter, setStatusFilter] = useState('');
   const [jenisFilter, setJenisFilter] = useState('');
   const [salahBatal, setSalahBatal] = useState('');
+  const [tanyaBatal, setTanyaBatal] = useState<BarisRiwayat | null>(null);
+  const [sibukBatal, setSibukBatal] = useState(false);
   const [tampilkanSemua, setTampilkanSemua] = useState(awalSemua);
 
   const baris: BarisRiwayat[] = [
@@ -95,19 +99,25 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
   });
   const ditampilkan = tampilkanSemua ? saring : saring.slice(0, 3);
 
-  const batal = async (baris: BarisRiwayat) => {
-    if (!window.confirm('Batalkan pengajuan ini?')) return;
+  const jalankanBatal = async () => {
+    const target = tanyaBatal;
+    if (!target || sibukBatal) return;
+    setSibukBatal(true);
     setSalahBatal('');
     try {
       // Forward-compatible version token (plan 003): the backend ignores unknown
       // query keys today, so cancel behaves as before until the server
       // compares it (backend follow-up B1).
-      if (baris.macam === 'izin') await klien.del(`/hris/requests/${baris.p.id}?berubah=${baris.p.berubah}`);
-      else if (baris.macam === 'ubah') await klien.post(`/hris/tim/ubah-shift/${baris.p.id}/batal`, { berubah: baris.p.berubah });
-      else await klien.post(`/hris/tim/koreksi-absen/${baris.p.id}/batal`, { berubah: baris.p.berubah });
+      if (target.macam === 'izin') await klien.del(`/hris/requests/${target.p.id}?berubah=${target.p.berubah}`);
+      else if (target.macam === 'ubah') await klien.post(`/hris/tim/ubah-shift/${target.p.id}/batal`, { berubah: target.p.berubah });
+      else await klien.post(`/hris/tim/koreksi-absen/${target.p.id}/batal`, { berubah: target.p.berubah });
+      setTanyaBatal(null);
       segarkanRiwayat();
     } catch (e) {
+      setTanyaBatal(null);
       setSalahBatal(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal membatalkan.');
+    } finally {
+      setSibukBatal(false);
     }
   };
 
@@ -165,7 +175,7 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">
                         <LencanaStatus status={b.p.status} />
-                        {bisaBatal && <Button variant="outline" size="sm" onClick={() => void batal(b)} className="border-ink text-ink">Batalkan</Button>}
+                        {bisaBatal && <Button variant="outline" size="sm" onClick={() => setTanyaBatal(b)} className="border-ink text-ink">Batalkan</Button>}
                         {putusan && <p className="text-right text-xs text-steel">Diputus {putusan.nama}{putusan.waktu && <><br />{putusan.waktu}</>}</p>}
                       </div>
                       <CaretRight size={20} className="mt-1 shrink-0 text-steel" aria-hidden />
@@ -180,6 +190,23 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
             </li>;
           })}
         </ul>
+        <LembarBawah
+          pusat
+          ukuran="ringkas"
+          terbuka={tanyaBatal !== null}
+          tutup={() => { if (!sibukBatal) setTanyaBatal(null); }}
+          judul="Batalkan pengajuan?"
+          sibuk={sibukBatal}
+        >
+          <KonfirmasiBuang
+            judul="Batalkan pengajuan ini?"
+            deskripsi="Pengajuan yang dibatalkan tidak bisa dikembalikan. Lanjut memeriksa mempertahankan pengajuan."
+            teksLanjut="Kembali"
+            teksBuang={sibukBatal ? 'Membatalkan…' : 'Batalkan'}
+            lanjut={() => setTanyaBatal(null)}
+            buang={() => void jalankanBatal()}
+          />
+        </LembarBawah>
       </>}
     </section>
   );

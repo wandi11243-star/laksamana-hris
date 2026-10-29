@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { DaftarPengajuan } from './DaftarPengajuan';
@@ -53,10 +53,11 @@ describe('DaftarPengajuan', () => {
 
   it('batal kru yang ditolak server menampilkan salahBatal dan baris tetap ada', async () => {
     pasang();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     (klien.del as Mock).mockRejectedValueOnce(galat('forbidden', 'Hanya pemilik yang boleh membatalkan.', 403));
     tampil();
     fireEvent.click(await screen.findByRole('button', { name: 'Batalkan' }));
+    // Confirm inside LembarBawah instead of the browser dialog.
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Batalkan' }));
     await waitFor(() => expect(klien.del).toHaveBeenCalledWith('/hris/requests/r1?berubah=3'));
     expect((await screen.findByRole('alert')).textContent).toBe('Hanya pemilik yang boleh membatalkan.');
     expect(screen.getByRole('heading', { name: 'Cuti' })).toBeTruthy();

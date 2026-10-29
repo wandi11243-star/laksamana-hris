@@ -105,11 +105,11 @@ export function AturanRoster() {
       </div>
       <dl className="grid grid-cols-1 gap-2 text-sm md:grid-cols-2">
         <div className="rounded-lg bg-surface px-3 py-2">
-          <dt className="text-steel">Maksimal beruntun</dt>
+          <dt className="text-steel">Maksimal hari beruntun</dt>
           <dd className="font-medium text-ink">{nilai?.maksBeruntun ?? 6} hari</dd>
         </div>
         <div className="rounded-lg bg-surface px-3 py-2">
-          <dt className="text-steel">Jeda minimal</dt>
+          <dt className="text-steel">Jeda istirahat minimal</dt>
           <dd className="font-medium text-ink">{nilai?.jedaMin ?? 10} jam</dd>
         </div>
       </dl>
@@ -117,6 +117,7 @@ export function AturanRoster() {
         Peringatan muncul bila kru dijadwalkan lebih dari {nilai?.maksBeruntun ?? 6} hari berturut-turut, atau jeda
         antar shift kurang dari {nilai?.jedaMin ?? 10} jam.
       </p>
+      <p className="text-xs text-steel">Berlaku mulai disimpan; tidak mengubah roster yang sudah ada.</p>
       {!bolehTulis && <p className="text-xs text-steel">Khusus Admin HRIS.</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       <LembarBawah pusat ukuran="ringkas" sibuk={sibuk} terbuka={buka} tutup={cegah.mintaTutup} judul="Ubah aturan roster">
@@ -130,7 +131,7 @@ export function AturanRoster() {
             />
           </Label>
           <Label>
-            Jeda minimal antar shift (jam)
+            Jeda istirahat minimal antar shift (jam)
             <Input
               type="number" min={0} max={24}
               value={jeda}

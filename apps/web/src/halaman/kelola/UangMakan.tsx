@@ -8,6 +8,8 @@ import { ApiError, klien } from '../../lib/api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { KonfirmasiBuang } from '../../komponen/KonfirmasiBuang';
+import { LembarBawah } from '../../komponen/LembarBawah';
 
 function bulanBerjalan(): string {
   const k = new Date();
@@ -27,6 +29,7 @@ export function UangMakan() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [eksporSibuk, setEksporSibuk] = useState(false);
+  const [tanyaKunci, setTanyaKunci] = useState(false);
 
   const simpanTarif = async () => {
     if (nominal.trim() === '' || dari === '') {
@@ -64,7 +67,6 @@ export function UangMakan() {
   };
 
   const kunci = async () => {
-    if (!window.confirm('Mengunci periode akan membekukan Uang makan dan Rekap absensi bulan ini. Setelah dikunci, perubahan absensi dan persetujuan terkait untuk tanggal di bulan ini akan ditolak. Lanjutkan?')) return;
     setSalah('');
     setOk('');
     try {
@@ -118,7 +120,7 @@ export function UangMakan() {
         <section aria-label="Rekap periode" className={cardVariants()}>
           <div className="flex items-center justify-between gap-2">
             <p className="font-semibold text-ink">Total Rp{(rekap.data?.total ?? 0).toLocaleString('id-ID')}{rekap.data?.terkunci ? '' : ' (draf)'}</p>
-            {!rekap.data?.terkunci && <Button onClick={() => void kunci()}>Kunci periode</Button>}
+            {!rekap.data?.terkunci && <Button onClick={() => setTanyaKunci(true)}>Kunci periode</Button>}
           </div>
           <ul className="mt-3 flex flex-col gap-1">
             {(rekap.data?.baris ?? []).map((b) => (
@@ -131,6 +133,23 @@ export function UangMakan() {
           <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk} className="mt-3 w-full md:w-auto">
             {eksporSibuk ? 'Mengekspor…' : 'Ekspor Excel'}
           </Button>
+          <LembarBawah
+            pusat
+            ukuran="ringkas"
+            terbuka={tanyaKunci}
+            tutup={() => { if (!sibuk) setTanyaKunci(false); }}
+            judul="Kunci periode?"
+            sibuk={sibuk}
+          >
+            <KonfirmasiBuang
+              judul={`Kunci periode ${bulan}?`}
+              deskripsi="Mengunci periode membekukan Uang makan dan Rekap absensi bulan ini. Perubahan absensi dan persetujuan terkait untuk tanggal di bulan ini akan ditolak."
+              teksLanjut="Kembali"
+              teksBuang={sibuk ? 'Mengunci…' : 'Kunci periode'}
+              lanjut={() => setTanyaKunci(false)}
+              buang={() => { setTanyaKunci(false); void kunci(); }}
+            />
+          </LembarBawah>
         </section>
       )}
 

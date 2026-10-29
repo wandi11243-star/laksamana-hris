@@ -4,7 +4,6 @@ import { pesanError, type JenisPengajuan, type KalenderHari, type JadwalSayaItem
 import { CalendarBlank, CaretRight } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
-import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
@@ -19,6 +18,8 @@ import { kunciBaru, segarkanRiwayat } from './bersama';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Tinjau } from './Tinjau';
 import { Terkirim } from './Terkirim';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
+import { LembarBawah } from '../../komponen/LembarBawah';
 
 export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan; lihatPengajuan?: () => void }) {
   const lokasi = useLocation();
@@ -29,7 +30,8 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   const [dari, setDari] = useState('');
   const [sampai, setSampai] = useState('');
   const [alasan, setAlasan] = useState('');
-  const [lampiran, setLampiran] = useState<{ base64: string; nama: string } | null>(null);
+  const [lampiran, setLampiran] = useState<{ base64: string; nama: string; mime: string } | null>(null);
+  const berkasRef = useRef<HTMLInputElement | null>(null);
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [motoTerbuka, setMotoTerbuka] = useState(false);
@@ -62,10 +64,10 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   const tanggalAkhirBulan = new Date(bulan.getFullYear(), bulan.getMonth() + 1, 0).getDate();
   const akhirBulan = `${bulan.getFullYear()}-${String(bulan.getMonth() + 1).padStart(2, '0')}-${String(tanggalAkhirBulan).padStart(2, '0')}`;
   const kalender = useQueryAman(['cuti-kalender', awalBulan], () =>
-    klien.get<KalenderHari[]>(`/hris/calendar?dari=${awalBulan}&sampai=${akhirBulan}`), { enabled: jenis === 'CUTI' || jenis === 'PH' },
+    klien.get<KalenderHari[]>(`/hris/calendar?dari=${awalBulan}&sampai=${akhirBulan}`), { enabled: jenis === 'CUTI' || jenis === 'PH' || jenis === 'IZIN' },
   );
   const jadwal = useQueryAman(['cuti-jadwal', awalBulan], () =>
-    klien.get<JadwalSayaItem[]>(`/hris/me/jadwal?dari=${awalBulan}&sampai=${akhirBulan}`), { enabled: jenis === 'CUTI' || jenis === 'PH' },
+    klien.get<JadwalSayaItem[]>(`/hris/me/jadwal?dari=${awalBulan}&sampai=${akhirBulan}`), { enabled: jenis === 'CUTI' || jenis === 'PH' || jenis === 'IZIN' },
   );
   const bukanHariKerja = new Set([
     ...(jadwal.data ?? []).filter((hari) => hari.libur).map((hari) => hari.tanggal),
@@ -146,7 +148,35 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
     : 'Pilih tanggal';
   const judul = jenis === 'IZIN' ? 'Izin tidak masuk' : jenis === 'PH' ? 'Libur pengganti / PH' : 'Cuti';
   const ringkasanTanggal = `${tanggalRingkas(dari)}${sampai && sampai !== dari ? ` – ${tanggalRingkas(sampai)}` : ''}`;
+  // Discard guard for the back button: clean drafts leave at once, dirty
+  // drafts ask inside LembarBawah instead of the browser dialog.
+  const kotor = Boolean(dari || sampai || alasan || lampiran);
+  const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
   if (terkirim) return <Terkirim ringkasan={`${judul} · ${ringkasanTanggal} · ${alasan.trim()}`} lihat={lihatSaya} />;
+
+  // Backend contract: lampiran base64 must stay within the server limit.
+  const BATAS_LAMPIRAN = 14000000;
+
+  const bacaBerkasGambar = (berkas: File) => {
+    setSalah('');
+    if (!berkas.type.startsWith('image/')) {
+      setSalah('Bukti harus berupa foto (JPG atau PNG).');
+      return;
+    }
+    const baca = new FileReader();
+    baca.onload = () => {
+      const base64 = String(baca.result ?? '').split(',').pop() ?? '';
+      if (base64 === '' || base64.length > BATAS_LAMPIRAN) {
+        setSalah('Ukuran foto melebihi batas. Pilih foto yang lebih kecil.');
+        return;
+      }
+      const mime = berkas.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      setLampiran({ base64, nama: berkas.name || `bukti-${dari || 'tanpa-tanggal'}.jpg`, mime });
+      setMotoTerbuka(false);
+    };
+    baca.onerror = () => setSalah('Foto gagal dibaca.');
+    baca.readAsDataURL(berkas);
+  };
 
   const moto = async () => {
     const video = videoRef.current;
@@ -162,7 +192,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
         baca.onerror = () => gagal(new Error('Foto gagal dibaca.'));
         baca.readAsDataURL(blob);
       });
-      setLampiran({ base64, nama: `bukti-${dari || 'tanpa-tanggal'}.jpg` });
+      setLampiran({ base64, nama: `bukti-${dari || 'tanpa-tanggal'}.jpg`, mime: 'image/jpeg' });
       setMotoTerbuka(false);
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Foto gagal dibuat.');
@@ -170,12 +200,10 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   };
 
   return (
+    <>
     <AlurPengajuan
       judul={judul}
-      kembali={() => {
-        if (!dari && !sampai && !alasan && !lampiran) navigasi('/pengajuan');
-        else if (window.confirm('Buang isian pengajuan ini?')) navigasi('/pengajuan');
-      }}
+      kembali={cegah.mintaTutup}
       langkah={langkah}
       keLangkah={setLangkah}
       lanjut={langkah < 3 ? lanjut : undefined}
@@ -183,11 +211,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
       {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
       <CardContent className="flex flex-col gap-3">
         {langkah === 1 && <>
-        {jenis === 'IZIN' && <div className="grid grid-cols-2 gap-2">
-          <Label>Dari<Input type="date" value={dari} onChange={(e) => setDari(e.target.value)} /></Label>
-          <Label>Sampai<Input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} /></Label>
-        </div>}
-        {(jenis === 'CUTI' || jenis === 'PH') && (
+        {(jenis === 'IZIN' || jenis === 'CUTI' || jenis === 'PH') && (
           <section aria-label="Kalender tanggal pengajuan" className="rounded-2xl border border-hairline p-3">
             <div className="mb-3 flex items-center justify-between">
               <Button
@@ -237,7 +261,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
             </div>
           </section>
         )}
-        {(jenis === 'CUTI' || jenis === 'PH') && dari !== '' && (
+        {(jenis === 'IZIN' || jenis === 'CUTI' || jenis === 'PH') && dari !== '' && (
           <div className="flex items-center gap-3 rounded-xl border border-hairline bg-canvas px-4 py-3">
             <CalendarBlank size={24} aria-hidden />
             <p className="flex-1 font-semibold text-ink">{tanggalRingkas(dari)}{sampai && sampai !== dari ? ` – ${tanggalRingkas(sampai)}` : ''}</p>
@@ -271,24 +295,54 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
         </Label>
         {jenis === 'IZIN' && (
           <div className="flex flex-col gap-2">
+            <Label htmlFor="bukti-izin">Bukti foto (wajib)</Label>
+            <input
+              ref={berkasRef}
+              id="bukti-izin"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const berkas = e.target.files?.[0];
+                e.target.value = '';
+                if (berkas) bacaBerkasGambar(berkas);
+              }}
+            />
             {lampiran ? (
-              <p className="text-sm text-steel">
-                Bukti terpasang: {lampiran.nama}{' '}
-                <Button variant="link" onClick={() => setLampiran(null)}>
-                  Ganti
-                </Button>
-              </p>
+              <div className="flex items-center gap-3">
+                <img
+                  src={`data:${lampiran.mime};base64,${lampiran.base64}`}
+                  alt={lampiran.nama}
+                  className="size-16 rounded-lg object-cover"
+                />
+                <p className="flex-1 text-sm text-steel">
+                  Bukti terpasang: {lampiran.nama}{' '}
+                  <Button variant="link" onClick={() => setLampiran(null)}>
+                    Ganti
+                  </Button>
+                </p>
+              </div>
             ) : motoTerbuka ? (
               <div className="flex flex-col gap-2">
                 <Kamera videoRef={videoRef} />
-                <Button variant="outline" onClick={() => void moto()}>
-                  Jepret bukti
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => void moto()}>
+                    Jepret bukti
+                  </Button>
+                  <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                    Pilih dari galeri
+                  </Button>
+                </div>
               </div>
             ) : (
-              <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
-                Foto bukti
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
+                  Ambil foto
+                </Button>
+                <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                  Pilih dari galeri
+                </Button>
+              </div>
             )}
           </div>
         )}
@@ -308,7 +362,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
                 label: 'Bukti foto',
                 nilai: lampiran && (
                   <img
-                    src={`data:image/jpeg;base64,${lampiran.base64}`}
+                    src={`data:${lampiran.mime};base64,${lampiran.base64}`}
                     alt={lampiran.nama}
                     className="size-16 rounded-lg object-cover"
                   />
@@ -343,6 +397,17 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
       </section>
       </>}
     </AlurPengajuan>
+    <LembarBawah pusat ukuran="ringkas" terbuka={cegah.tanya} tutup={cegah.lanjut} judul="Buang isian pengajuan?">
+      <KonfirmasiBuang
+        judul="Buang isian pengajuan ini?"
+        deskripsi="Isian yang sudah ditulis akan hilang. Lanjut isi mempertahankan semua nilai."
+        teksLanjut="Lanjut isi"
+        teksBuang="Buang"
+        lanjut={cegah.lanjut}
+        buang={cegah.buang}
+      />
+    </LembarBawah>
+    </>
   );
 }
 

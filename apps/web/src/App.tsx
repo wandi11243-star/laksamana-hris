@@ -72,7 +72,7 @@ export function App() {
                 <Route path="riwayat" element={<Riwayat />} />
                 <Route path="jadwal" element={<Jadwal />} />
                 <Route path="kalender" element={<Kalender />} />
-                <Route path="pengajuan" element={<Pengajuan />} />
+                <Route path="pengajuan/*" element={<Pengajuan />} />
                 <Route path="roster" element={<RosterTim />} />
                 <Route path="persetujuan" element={<Persetujuan />} />
                 <Route path="skor" element={<Skor />} />

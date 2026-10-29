@@ -18,6 +18,8 @@ import { useToday } from '../../lib/today';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Terkirim } from './Terkirim';
 import { Tinjau } from './Tinjau';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
+import { LembarBawah } from '../../komponen/LembarBawah';
 import { kunciBaru, segarkanRiwayat, tanggalLokalMundur } from './bersama';
 
 export function FormKoreksi({ lihatPengajuan }: { lihatPengajuan?: () => void } = {}) {
@@ -100,13 +102,15 @@ export function FormKoreksi({ lihatPengajuan }: { lihatPengajuan?: () => void } 
   };
   const tanggalRingkas = tanggal ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(`${tanggal}T00:00:00`)) : '';
   const arahTeks = arah === 'MASUK' ? 'Masuk' : 'Pulang';
+  // Discard guard for the back button: clean drafts leave at once, dirty
+  // drafts ask inside LembarBawah instead of the browser dialog.
+  const kotor = Boolean(tanggal || arah || jam || alasan || blok != null);
+  const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
   if (terkirim) return <Terkirim ringkasan={`Koreksi absen · ${tanggalRingkas} · ${arahTeks} ${jam}`} lihat={lihatSaya} />;
 
   return (
-    <AlurPengajuan judul="Koreksi absen" kembali={() => {
-      if (!tanggal && !arah && !jam && !alasan && blok == null) navigasi('/pengajuan');
-      else if (window.confirm('Buang isian pengajuan ini?')) navigasi('/pengajuan');
-    }} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
+    <>
+    <AlurPengajuan judul="Koreksi absen" kembali={cegah.mintaTutup} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
       {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
         <CardContent className="flex flex-col gap-4">
           {langkah === 1 && <>
@@ -174,5 +178,16 @@ export function FormKoreksi({ lihatPengajuan }: { lihatPengajuan?: () => void } 
         salah={salah}
       />}
     </AlurPengajuan>
+    <LembarBawah pusat ukuran="ringkas" terbuka={cegah.tanya} tutup={cegah.lanjut} judul="Buang isian pengajuan?">
+      <KonfirmasiBuang
+        judul="Buang isian pengajuan ini?"
+        deskripsi="Isian yang sudah ditulis akan hilang. Lanjut isi mempertahankan semua nilai."
+        teksLanjut="Lanjut isi"
+        teksBuang="Buang"
+        lanjut={cegah.lanjut}
+        buang={cegah.buang}
+      />
+    </LembarBawah>
+    </>
   );
 }
