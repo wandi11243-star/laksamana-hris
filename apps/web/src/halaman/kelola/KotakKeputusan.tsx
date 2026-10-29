@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, Camera, Paperclip } from '@phosphor-icons/react';
+import { ArrowLeft, Camera, Check, ListChecks, Paperclip, X } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem, type TodayResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
@@ -23,7 +24,9 @@ import {
   type JenisKeputusan,
 } from '../../lib/keputusan';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
+import { jalankanMassal, kunciItem, type HasilMassal } from './putusan-massal';
 import { LembarPutusanProfil } from './PerubahanProfilKelola';
 
 // Kotak keputusan (mockups 02 and 05): the five HR queues in one place. The
@@ -56,15 +59,37 @@ function ChipJenis({ jenis }: { jenis: JenisKeputusan }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium text-ink ${tintJenis(jenis)}`}>{labelJenis(jenis)}</span>;
 }
 
-function BarisDaftar({ item, aktif, pilih }: { item: ItemKeputusan; aktif: boolean; pilih: () => void }) {
+// Current stage of a leave request in the old two-step flow (Task 4 shows
+// it per item until the policy snapshot endpoint lands).
+function tahapPengajuan(status: string): string {
+  if (status === 'MENUNGGU') return 'Tahap Kepala Divisi';
+  if (status === 'MENUNGGU_HRD') return 'Tahap HR';
+  return '';
+}
+
+function BarisDaftar({ item, aktif, pilih, centang }: {
+  item: ItemKeputusan;
+  aktif: boolean;
+  pilih: () => void;
+  centang?: { dicentang: boolean; ubah: () => void };
+}) {
   const tunggu = lamaMenunggu(item.waktu);
+  const tahap = item.jenis === 'pengajuan' ? tahapPengajuan(item.asli.status) : '';
   return (
-    <li>
+    <li className="flex items-center gap-1">
+      {centang && (
+        <Checkbox
+          aria-label={`Pilih ${item.nama}, ${labelJenis(item.jenis)}`}
+          isSelected={centang.dicentang}
+          onChange={centang.ubah}
+          className="shrink-0"
+        />
+      )}
       <button
         type="button"
         onClick={pilih}
         aria-current={aktif ? 'true' : undefined}
-        className={`baris-tekan flex w-full items-start gap-3 rounded-xl border p-3 text-left ${
+        className={`baris-tekan flex w-full min-w-0 flex-1 items-start gap-3 rounded-xl border p-3 text-left ${
           aktif ? 'border-ink bg-canvas' : 'border-transparent hover:bg-canvas'
         }`}
       >
@@ -80,6 +105,7 @@ function BarisDaftar({ item, aktif, pilih }: { item: ItemKeputusan; aktif: boole
           <span className="mt-1 block text-xs text-slate">
             {item.tanggal !== '' ? `${item.tanggal} · ` : ''}{item.ringkas}
           </span>
+          {tahap !== '' && <span className="block text-xs font-medium text-ink">{tahap}</span>}
           {tunggu !== '' && <span className="block text-xs text-steel">Menunggu {tunggu}</span>}
         </span>
       </button>
@@ -281,6 +307,11 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
           Sudah disetujui Kepala Divisi ({item.head_oleh}){item.head_nota !== '' ? `: ${item.head_nota}` : '.'}
         </p>
       )}
+      {item.status === 'MENUNGGU' || item.status === 'MENUNGGU_HRD' ? (
+        <p className="text-sm font-medium text-ink">
+          {item.status === 'MENUNGGU' ? 'Tahap Kepala Divisi' : 'Tahap HR'} · menunggu giliran tahap ini.
+        </p>
+      ) : null}
       {item.ada_lampiran && (
         <Button variant="outline" onClick={() => void unduh()} className="self-start">
           <Paperclip size={18} aria-hidden />
@@ -320,18 +351,35 @@ function PanelLembar({ item, buka }: { item: ItemKeputusan; buka: () => void }) 
 export function KotakKeputusan() {
   const [params, setParams] = useSearchParams();
   const kotak = useKotakKeputusan();
+  const saya = useToday();
   const tab = JENIS_URL[params.get('jenis') ?? ''] ?? 'semua';
   const [cari, setCari] = useState('');
+  const [hanyaSaya, setHanyaSaya] = useState(false);
   // A link from Beranda may name one item (?id=): open it straight away.
   const [pilihanId, setPilihanId] = useState<string | null>(params.get('id'));
   const [lembar, setLembar] = useState<ItemKeputusan | null>(null);
   const [pesan, setPesan] = useState('');
+  // Massal: same five queues, same per-item endpoints, decided one after
+  // another. ListChecks marks the mode; Check/X mark the two verdicts.
+  const [pilihBanyak, setPilihBanyak] = useState(false);
+  const [terpilih, setTerpilih] = useState<Set<string>>(new Set());
+  const [notaMassal, setNotaMassal] = useState('');
+  const [jalan, setJalan] = useState<{ selesai: number; total: number } | null>(null);
+  const [ringkasan, setRingkasan] = useState<{ hasil: HasilMassal; setuju: boolean } | null>(null);
+  const [galatMassal, setGalatMassal] = useState('');
 
   const daftar = useMemo(() => {
     const q = cari.trim().toLowerCase();
     const sumber = tab === 'semua' ? kotak.semua : kotak.per[tab];
-    return q === '' ? sumber : sumber.filter((i) => `${i.nama} ${i.divisi} ${i.tanggal} ${i.ringkas}`.toLowerCase().includes(q));
-  }, [kotak.semua, kotak.per, tab, cari]);
+    const disaring = q === '' ? sumber : sumber.filter((i) => `${i.nama} ${i.divisi} ${i.tanggal} ${i.ringkas}`.toLowerCase().includes(q));
+    // "Hanya tahap saya": hide my own leave requests (self-decision is
+    // blocked server-side) so the list shows what I can actually decide.
+    // Other queues stay untouched until the per-stage snapshot lands.
+    if (!hanyaSaya) return disaring;
+    const idSaya = saya.data?.siapa.id;
+    if (idSaya == null) return disaring;
+    return disaring.filter((i) => !(i.jenis === 'pengajuan' && i.asli.user_id === idSaya));
+  }, [kotak.semua, kotak.per, tab, cari, hanyaSaya, saya.data]);
 
   const pilihan = daftar.find((i) => i.id === pilihanId) ?? null;
   // Desktop always shows a panel: fall back to the first item. Phones keep
@@ -358,6 +406,88 @@ export function KotakKeputusan() {
     kotak.segarkan();
   };
 
+  // One item through its own queue endpoint — the same payload the
+  // single-item panels send, so no contract changes.
+  const putuskanSatu = async (item: ItemKeputusan, setuju: boolean, nota: string): Promise<void> => {
+    const catatan = nota.trim();
+    if (item.jenis === 'absen') {
+      await klien.post(`/hris/punches/${item.id}/decision`, {
+        status: setuju ? 'VALID' : 'DITOLAK',
+        ...(catatan === '' ? {} : { nota: catatan }),
+        berubah: item.asli.berubah,
+      });
+      return;
+    }
+    if (item.jenis === 'pengajuan') {
+      await klien.post(`/hris/requests/${item.id}/decision`, {
+        status: setuju ? 'DISETUJUI' : 'DITOLAK',
+        ...(catatan === '' ? {} : { nota: catatan }),
+        berubah: item.asli.berubah,
+      });
+      return;
+    }
+    const url = item.jenis === 'koreksi'
+      ? `/hris/kelola/koreksi-absen/${item.id}/putuskan`
+      : item.jenis === 'ubah'
+        ? `/hris/kelola/ubah-shift/${item.id}/putuskan`
+        : `/hris/kelola/perubahan-profil/${item.id}/decision`;
+    await klien.post(url, {
+      status: setuju ? 'DISETUJUI' : 'DITOLAK',
+      ...(catatan === '' ? {} : { catatan }),
+      berubah: item.asli.berubah,
+    });
+  };
+
+  // Self-decision is blocked server-side; skip it up front so one own
+  // request never fails a whole batch silently.
+  const alasanLewat = (item: ItemKeputusan): string | null => {
+    const idSaya = saya.data?.siapa.id;
+    if (item.jenis === 'pengajuan' && idSaya != null && item.asli.user_id === idSaya) {
+      return 'Pengajuan sendiri — minta orang lain yang memutus.';
+    }
+    return null;
+  };
+
+  const ubahPilihBanyak = (nyala: boolean) => {
+    setPilihBanyak(nyala);
+    setTerpilih(new Set());
+    setRingkasan(null);
+    setGalatMassal('');
+  };
+
+  const sentuhPilih = (item: ItemKeputusan) => {
+    setTerpilih((s) => {
+      const g = new Set(s);
+      const k = kunciItem(item);
+      if (g.has(k)) g.delete(k);
+      else g.add(k);
+      return g;
+    });
+  };
+
+  const semuaDipilih = daftar.length > 0 && daftar.every((i) => terpilih.has(kunciItem(i)));
+
+  const jalankan = async (setuju: boolean) => {
+    const target = daftar.filter((i) => terpilih.has(kunciItem(i)));
+    if (target.length === 0 || jalan) return;
+    if (!setuju && notaMassal.trim() === '') {
+      setGalatMassal('Penolakan massal wajib satu nota untuk semua.');
+      return;
+    }
+    setGalatMassal('');
+    setRingkasan(null);
+    setJalan({ selesai: 0, total: target.length });
+    const hasil = await jalankanMassal(target, async (item) => {
+      const alasan = alasanLewat(item);
+      if (alasan) throw new Error(alasan);
+      await putuskanSatu(item, setuju, notaMassal);
+    }, (selesai, total) => setJalan({ selesai, total }));
+    setJalan(null);
+    setRingkasan({ hasil, setuju });
+    setTerpilih(new Set());
+    kotak.segarkan();
+  };
+
   const tabs: { kunci: JenisKeputusan | 'semua'; label: string; n: number }[] = [
     { kunci: 'semua', label: 'Semua', n: kotak.semua.length },
     ...JENIS_KEPUTUSAN.map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length })),
@@ -374,6 +504,15 @@ export function KotakKeputusan() {
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, divisi, tanggal" aria-label="Cari di kotak keputusan" className="sm:w-72" />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate">
+            <input
+              type="checkbox"
+              checked={hanyaSaya}
+              onChange={(e) => setHanyaSaya(e.target.checked)}
+              className="size-4 accent-current"
+            />
+            Hanya yang bisa saya putus
+          </label>
         </div>
       </div>
 
@@ -407,6 +546,84 @@ export function KotakKeputusan() {
       </nav>
 
       {pesan !== '' && <p role="status" className="rounded-xl bg-teal-light p-3 text-sm font-medium text-ink">{pesan}</p>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant={pilihBanyak ? 'default' : 'outline'} onClick={() => ubahPilihBanyak(!pilihBanyak)} aria-pressed={pilihBanyak}>
+          <ListChecks size={16} aria-hidden />
+          {pilihBanyak ? 'Batal pilih banyak' : 'Pilih banyak'}
+        </Button>
+        {pilihBanyak && daftar.length > 0 && (
+          <Button
+            variant="outline"
+            onClick={() => setTerpilih(semuaDipilih ? new Set() : new Set(daftar.map(kunciItem)))}
+          >
+            {semuaDipilih ? 'Batal semua' : `Pilih semua (${daftar.length})`}
+          </Button>
+        )}
+      </div>
+
+      {terpilih.size > 0 && (
+        <section aria-label="Putuskan yang dipilih" className={`${cardVariants()} flex flex-col gap-3`}>
+          <p className="text-sm font-medium text-ink">{terpilih.size} dipilih.</p>
+          <Label>
+            Nota penolakan (wajib bila menolak)
+            <Textarea
+              value={notaMassal}
+              onChange={(e) => setNotaMassal(e.target.value)}
+              rows={2}
+              placeholder="Satu nota dipakai untuk semua yang ditolak"
+              disabled={jalan !== null}
+            />
+            <span className="text-xs text-steel">Satu nota ini dipakai untuk semua item yang ditolak.</span>
+          </Label>
+          {galatMassal !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{galatMassal}</p>}
+          {jalan && (
+            <div className="flex flex-col gap-1">
+              <p role="status" className="text-sm text-steel">Memutus {jalan.selesai} dari {jalan.total}…</p>
+              <div
+                role="progressbar"
+                aria-label="Kemajuan keputusan massal"
+                aria-valuemin={0}
+                aria-valuemax={jalan.total}
+                aria-valuenow={jalan.selesai}
+                className="h-2 overflow-hidden rounded-full bg-surface"
+              >
+                <span className="block h-full bg-brand-yellow transition-[width]" style={{ width: `${jalan.total === 0 ? 0 : Math.round((jalan.selesai / jalan.total) * 100)}%` }} />
+              </div>
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Button onClick={() => void jalankan(true)} disabled={jalan !== null} className="flex-1">
+              <Check size={16} aria-hidden />
+              Setujui {terpilih.size}
+            </Button>
+            <Button variant="outline" onClick={() => void jalankan(false)} disabled={jalan !== null} className="flex-1">
+              <X size={16} aria-hidden />
+              Tolak {terpilih.size}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {ringkasan && (
+        <section aria-label="Hasil keputusan massal" className={`${cardVariants()} flex flex-col gap-2`}>
+          <p role="status" className="text-sm font-medium text-ink">
+            Berhasil {ringkasan.hasil.berhasil}, gagal {ringkasan.hasil.gagal}.
+          </p>
+          {ringkasan.hasil.gagal > 0 && (
+            <ul className="flex flex-col gap-1">
+              {ringkasan.hasil.hasil.filter((h) => !h.ok).map((h) => (
+                <li key={h.kunci} className="rounded-lg bg-surface p-2 text-sm text-ink">
+                  {h.nama} — {h.pesan}
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button variant="ghost" size="sm" onClick={() => setRingkasan(null)} className="self-start">
+            Tutup hasil
+          </Button>
+        </section>
+      )}
       {kotak.gagal.length > 0 && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-coral-light p-3 text-sm text-coral-dark">
           <span>Gagal memuat: {kotak.gagal.map(labelJenis).join(', ')}. Daftar lain tetap bisa diputus.</span>
@@ -432,7 +649,13 @@ export function KotakKeputusan() {
             <p className="px-2 pb-2 pt-1 text-sm font-semibold text-ink">Menunggu · {daftar.length}</p>
             <ul className="flex flex-col gap-1">
               {daftar.map((i) => (
-                <BarisDaftar key={`${i.jenis}-${i.id}`} item={i} aktif={panel?.id === i.id && panel.jenis === i.jenis} pilih={() => setPilihanId(i.id)} />
+                <BarisDaftar
+                  key={kunciItem(i)}
+                  item={i}
+                  aktif={panel?.id === i.id && panel.jenis === i.jenis}
+                  pilih={() => setPilihanId(i.id)}
+                  centang={pilihBanyak ? { dicentang: terpilih.has(kunciItem(i)), ubah: () => sentuhPilih(i) } : undefined}
+                />
               ))}
             </ul>
           </section>

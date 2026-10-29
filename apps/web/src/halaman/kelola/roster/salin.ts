@@ -1,4 +1,5 @@
 import type { SelRoster } from '../roster-batch';
+import { isSelCutiTerlindungi } from './kode-terkunci';
 
 export interface SelSumber { u: string; d: string; nilai: SelRoster }
 export interface SelTarget { u: string; d: string; nilai?: SelRoster }
@@ -6,7 +7,6 @@ export interface OpsiSalin { timpa: boolean; hariKerja: boolean }
 export interface RencanaSalin { isi: Array<{ u: string; d: string; nilai: SelRoster }>; timpa: number; cuti: number }
 
 const tanggal = (s: string) => new Date(`${s}T12:00:00Z`);
-const hariKodeCuti = /cuti|izin|ph|request/i;
 
 export function tanggalSumber(target: string, bulanSumber: string, samakanHari: boolean): string {
   if (!samakanHari) {
@@ -29,12 +29,14 @@ export function rencanaSalin(sumber: SelSumber[], target: SelTarget[], bulanSumb
   const isi: RencanaSalin['isi'] = [];
   let timpa = 0; let cuti = 0;
   for (const t of target) {
-    const kode = t.nilai?.t ?? '';
-    if (t.nilai && (hariKodeCuti.test(kode) || /cuti|izin|permintaan|permohonan|request/i.test(t.nilai.n))) { cuti += 1; continue; }
+    // Leave cells stay put and leave codes never stamp onto new cells: both
+    // land in the skipped count for the preview dialog.
+    if (t.nilai && isSelCutiTerlindungi(t.nilai)) { cuti += 1; continue; }
     if (t.nilai && !opsi.timpa) continue;
     const dAsal = tanggalSumber(t.d, bulanSumber, opsi.hariKerja);
     const nilai = asal.get(`${t.u}|${dAsal}`);
     if (!nilai) continue;
+    if (isSelCutiTerlindungi(nilai)) { cuti += 1; continue; }
     if (t.nilai) timpa += 1;
     isi.push({ u: t.u, d: t.d, nilai: { ...nilai } });
   }
