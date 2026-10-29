@@ -9,6 +9,7 @@ import {
   Gear,
   House,
   IdentificationCard,
+  ListChecks,
   MapPin,
   Star,
   Table,
@@ -82,6 +83,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     judul: 'Aturan',
     item: [
       { ke: '/kelola/pengaturan', label: 'Pengaturan absensi', Ikon: Gear },
+      { ke: '/kelola/aturan-izin', label: 'Aturan izin', Ikon: ListChecks },
       { ke: '/kelola/lokasi', label: 'Lokasi', Ikon: MapPin },
       { ke: '/kelola/kalender', label: 'Kalender libur', Ikon: CalendarBlank },
     ],

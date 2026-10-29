@@ -8,6 +8,9 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
+import { AlurSaya } from '../../komponen/AlurSaya';
+import { StatusAsync } from '../../komponen/StatusAsync';
+import { pratinjauLokal, queryPratinjau, type PratinjauJawab, type TahapIzin } from '../kelola/aturan-izin';
 import { useQueryAman } from '../../lib/query-aman';
 import { jepret, Kamera } from '../../lib/wajah/Kamera';
 import { useSaldo } from '../../komponen/StripSaldo';
@@ -70,6 +73,18 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   ]);
   const liburNasional = (kalender.data ?? []).filter((hari) => hari.jenis === 'NASIONAL');
   const hariKerja = hitungHariKerja(dari, sampai || dari, bukanHariKerja);
+  // Approval path for the applicant's own division; local default only when
+  // the network fails.
+  const divisiId = profil.data?.divisi?.id ?? '';
+  const pratinjau = useQueryAman(['izin-pratinjau', divisiId, jenis, dari, sampai], async (): Promise<TahapIzin[]> => {
+    try {
+      const jawab = await klien.get<PratinjauJawab>(queryPratinjau(divisiId, jenis, dari, sampai || dari));
+      if (Array.isArray(jawab.tahapan) && jawab.tahapan.length > 0) return jawab.tahapan;
+    } catch {
+      // Network error: fall back to the local default.
+    }
+    return pratinjauLokal(jenis, hariKerja);
+  }, { enabled: dari !== '' });
   const offsetAwal = (new Date(bulan.getFullYear(), bulan.getMonth(), 1).getDay() + 6) % 7;
   const gridBulan = Array.from({ length: 42 }, (_, indeks) => new Date(bulan.getFullYear(), bulan.getMonth(), indeks - offsetAwal + 1));
   const namaBulan = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(bulan);
@@ -282,7 +297,8 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
       </CardContent>
     </section>
       }
-      {langkah === 3 && <Tinjau
+      {langkah === 3 && <>
+      <Tinjau
         baris={[
           { label: 'Jenis', nilai: judul },
           { label: 'Tanggal', nilai: `${ringkasanTanggal} · ${hariKerja} hari kerja` },
@@ -312,7 +328,20 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
         kirim={kirim}
         sibuk={sibuk}
         salah={salah}
-      />}
+      />
+      <section aria-label="Jalur persetujuan" className={cardVariants()}>
+        <CardContent className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-ink">Jalur persetujuan</h2>
+          {pratinjau.isPending ? (
+            <StatusAsync status="memuat" kosong={false} salah="" cobaLagi={() => void pratinjau.refetch()} offline={false}>
+              {() => null}
+            </StatusAsync>
+          ) : (
+            <AlurSaya tahapan={pratinjau.data ?? []} ringkas />
+          )}
+        </CardContent>
+      </section>
+      </>}
     </AlurPengajuan>
   );
 }
