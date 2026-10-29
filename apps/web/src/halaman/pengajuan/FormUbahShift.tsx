@@ -9,6 +9,8 @@ import { useQueryAman } from '../../lib/query-aman';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Terkirim } from './Terkirim';
 import { Tinjau } from './Tinjau';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
+import { LembarBawah } from '../../komponen/LembarBawah';
 import { jamPratinjau, kunciBaru, segarkanRiwayat } from './bersama';
 
 export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void } = {}) {
@@ -103,13 +105,15 @@ export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void 
       : jamPratinjau(shift.mulai, shift.selesai, shift.lintas_hari);
   const namaShift = (shift: { nama: string; kode: string; mulai: string; selesai: string; lintas_hari?: boolean }) =>
     `${shift.nama} (${shift.kode}) · ${jamPratinjau(shift.mulai, shift.selesai, shift.lintas_hari)}`;
+  // Discard guard for the back button: clean drafts leave at once, dirty
+  // drafts ask inside LembarBawah instead of the browser dialog.
+  const kotor = Boolean(tanggal || tujuan || alasan);
+  const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
   if (terkirim) return <Terkirim ringkasan={`Ubah shift · ${tanggalRingkas} · ${shiftBaru?.nama ?? tujuan}`} lihat={lihatSaya} />;
 
   return (
-    <AlurPengajuan judul="Ubah shift" kembali={() => {
-      if (!tanggal && !tujuan && !alasan) navigasi('/pengajuan');
-      else if (window.confirm('Buang isian pengajuan ini?')) navigasi('/pengajuan');
-    }} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
+    <>
+    <AlurPengajuan judul="Ubah shift" kembali={cegah.mintaTutup} langkah={langkah} keLangkah={setLangkah} lanjut={langkah < 3 ? lanjut : undefined}>
       {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
         <CardContent className="flex flex-col gap-4">
           {langkah === 1 && <>
@@ -177,5 +181,16 @@ export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void 
         salah={salah}
       />}
     </AlurPengajuan>
+    <LembarBawah pusat ukuran="ringkas" terbuka={cegah.tanya} tutup={cegah.lanjut} judul="Buang isian pengajuan?">
+      <KonfirmasiBuang
+        judul="Buang isian pengajuan ini?"
+        deskripsi="Isian yang sudah ditulis akan hilang. Lanjut isi mempertahankan semua nilai."
+        teksLanjut="Lanjut isi"
+        teksBuang="Buang"
+        lanjut={cegah.lanjut}
+        buang={cegah.buang}
+      />
+    </LembarBawah>
+    </>
   );
 }

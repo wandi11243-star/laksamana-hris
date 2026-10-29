@@ -262,10 +262,10 @@ describe('Pengajuan empat jenis', () => {
     kirim.mockResolvedValue({});
     tampil();
     fireEvent.click(await screen.findByRole('link', { name: 'Izin tidak masuk' }));
-    fireEvent.change(screen.getByLabelText('Dari'), { target: { value: '2026-10-28' } });
+    pilihTanggalKalender(28);
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sakit' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Foto bukti' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ambil foto' }));
     fireEvent.click(screen.getByRole('button', { name: 'Jepret bukti' }));
     await screen.findByText(/Bukti terpasang/);
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
@@ -429,7 +429,6 @@ describe('Pengajuan empat jenis', () => {
   });
 
   it('riwayat koreksi tampil dan bisa dibatalkan saat menunggu', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {
@@ -456,11 +455,12 @@ describe('Pengajuan empat jenis', () => {
     expect(baris).not.toBeNull();
     expect(within(baris as HTMLElement).getByText('Pulang 18:05 · Blok 2')).toBeTruthy();
     fireEvent.click(within(baris as HTMLElement).getByRole('button', { name: 'Batalkan' }));
+    // Confirm inside LembarBawah instead of the browser dialog.
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Batalkan' }));
     await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen/k1/batal', { berubah: 3 }));
   });
 
   it('gagal batal berkode menampilkan pesan Indonesia', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const ambil = klien.get as Mock;
     const hapus = klien.del as Mock;
     ambil.mockImplementation((url: string) => {
@@ -472,6 +472,8 @@ describe('Pengajuan empat jenis', () => {
     tampil();
     fireEvent.click(await screen.findByRole('button', { name: 'Lihat semua' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Batalkan' }));
+    // Confirm inside LembarBawah instead of the browser dialog.
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Batalkan' }));
     expect(await screen.findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
 });

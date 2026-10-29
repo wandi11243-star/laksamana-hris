@@ -3,13 +3,23 @@ import { Button } from '@/komponen/ui/button';
 
 // Small inline discard guard for Kelola center modals. Rendered inside the
 // open dialog (not a nested dialog), so the outer focus trap keeps working.
-// Lanjut mengedit keeps every value; Buang perubahan performs no write.
+// The sheet title owns the visible heading, so this renders only the
+// explanation plus the action pair outside any tint. Lanjut keeps every
+// value; Buang performs no write.
 export function KonfirmasiBuang({
   lanjut,
   buang,
+  judul = 'Buang perubahan?',
+  deskripsi = 'Perubahan belum tersimpan akan hilang. Lanjut mengedit mempertahankan semua nilai.',
+  teksLanjut = 'Lanjut mengedit',
+  teksBuang = 'Buang perubahan',
 }: {
   lanjut: () => void;
   buang: () => void;
+  judul?: string;
+  deskripsi?: string;
+  teksLanjut?: string;
+  teksBuang?: string;
 }) {
   const lanjutRef = useRef<HTMLButtonElement | null>(null);
 
@@ -20,20 +30,19 @@ export function KonfirmasiBuang({
   return (
     <div
       role="alertdialog"
-      aria-label="Buang perubahan?"
+      aria-label={judul}
       aria-describedby="buang-perubahan-deskripsi"
-      className="rounded-xl border border-hairline-strong bg-surface-yellow px-3 py-2.5"
+      className="flex flex-col gap-4 pt-1"
     >
-      <p className="text-sm font-medium text-ink">Buang perubahan?</p>
-      <p id="buang-perubahan-deskripsi" className="mt-0.5 text-sm text-steel">
-        Perubahan belum tersimpan akan hilang. Lanjut mengedit mempertahankan semua nilai.
+      <p id="buang-perubahan-deskripsi" className="text-sm leading-relaxed text-steel">
+        {deskripsi}
       </p>
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Button ref={lanjutRef} variant="outline" onClick={lanjut} className="flex-1">
-          Lanjut mengedit
+          {teksLanjut}
         </Button>
         <Button variant="bahaya" onClick={buang} className="flex-1">
-          Buang perubahan
+          {teksBuang}
         </Button>
       </div>
     </div>
