@@ -37,6 +37,19 @@ export function BerandaKelola() {
   const kotak = useKotakKeputusan();
   const teratas = kotak.semua.slice(0, 5);
   const n = kotak.semua.length;
+  const menungguKepala = kotak.per.pengajuan.filter((p) => p.asli.status === 'MENUNGGU').length;
+  const menungguHr = kotak.per.pengajuan.filter((p) => p.asli.status === 'MENUNGGU_HRD').length;
+  const rincianTahap = [
+    menungguKepala > 0 ? `${menungguKepala} pengajuan menunggu Kepala Divisi` : '',
+    menungguHr > 0 ? `${menungguHr} pengajuan menunggu HR` : '',
+  ].filter(Boolean).join(' · ');
+  const ringkasanKeputusan = kotak.memuat && n === 0
+    ? 'Memuat yang menunggu…'
+    : kotak.gagal.length > 0
+      ? n === 0 ? 'Data keputusan belum lengkap.' : `Data belum lengkap; ${n} item berhasil dimuat.`
+      : n === 0
+        ? 'Tidak ada item yang menunggu keputusan.'
+        : `${n} item menunggu.${rincianTahap ? ` ${rincianTahap}.` : ''}`;
   // Saldo sendiri sebagai sinyal: PH yang hangus ≤14 hari dihitung dengan
   // logika yang sama dengan layar Saldo (saldo-helpers). Gagal/403 disembunyikan,
   // bukan error: kru tanpa hak saldo tetap memakai Beranda.
@@ -56,7 +69,8 @@ export function BerandaKelola() {
           <p className="text-sm text-steel">{tanggalHariIni()}</p>
           <h1 className="text-[32px] font-medium leading-tight tracking-tight text-ink">Perlu keputusan hari ini</h1>
           <p className="mt-1 text-sm text-slate">
-            {kotak.memuat ? 'Memuat yang menunggu…' : n === 0 ? 'Tidak ada yang menunggu. Semua sudah diputus.' : `${n} menunggu diperiksa.`}
+            {ringkasanKeputusan}{' '}
+            <Link to="/kelola/riwayat/pengajuan" className="text-brand-blue underline underline-offset-2">Semua pengajuan</Link>
           </p>
         </div>
         <Button asChild>
@@ -81,7 +95,9 @@ export function BerandaKelola() {
               to={`/kelola/keputusan?jenis=${j.jenis}`}
               className="baris-tekan flex min-h-24 flex-col items-center justify-center gap-1 px-3 py-4 text-center"
             >
-              <span className="text-[32px] font-semibold leading-none text-ink">{kotak.memuat ? '…' : kotak.per[j.jenis].length}</span>
+              <span className="text-[32px] font-semibold leading-none text-ink">
+                {kotak.memuat ? '…' : kotak.gagal.includes(j.jenis) ? '—' : kotak.per[j.jenis].length}
+              </span>
               <span className="text-sm text-ink">{j.label}</span>
             </Link>
           </li>
@@ -95,7 +111,11 @@ export function BerandaKelola() {
             <StatusAsync status="memuat" kosong={false} salah="" cobaLagi={kotak.segarkan} offline={!navigator.onLine}>{() => null}</StatusAsync>
           </div>
         ) : teratas.length === 0 ? (
-          <p role="status" className="px-5 pb-5 text-sm text-steel">Tidak ada yang menunggu keputusan.</p>
+          <p role="status" className="px-5 pb-5 text-sm text-steel">
+            {kotak.gagal.length > 0
+              ? 'Sumber yang berhasil dimuat tidak memiliki item menunggu. Data belum lengkap.'
+              : 'Tidak ada item yang menunggu keputusan.'}
+          </p>
         ) : (
           <ul className="divide-y divide-hairline-soft border-t border-hairline">
             {teratas.map((i) => (

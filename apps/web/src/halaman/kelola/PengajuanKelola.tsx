@@ -16,6 +16,7 @@ import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { ambilSemuaPengajuan } from '../../lib/pengajuan';
 
 // Batal hanya masuk akal sebelum vonis akhir, atau sesudah disetujui (HR
 // mengembalikan saldo). DITOLAK dan DIBATALKAN sudah final tanpa refund.
@@ -34,12 +35,17 @@ export function PengajuanKelola() {
     return () => window.clearTimeout(t);
   }, [cari]);
 
-  const daftar = useQueryAman(['kelola-pengajuan', tahap, jenis, String(halaman)], () => {
-    const q = new URLSearchParams({ page: String(halaman), per_page: '20' });
-    if (tahap !== '') q.set('status', tahap);
-    if (jenis !== '') q.set('jenis', jenis);
-    return klien.halaman<Pengajuan[], MetaHalaman>(`/hris/requests?${q}`);
-  });
+  const cariAktif = cariTunda.trim() !== '';
+  const daftar = useQueryAman<{ data: Pengajuan[]; meta?: Partial<MetaHalaman> }>(
+    ['kelola-pengajuan', tahap, jenis, cariAktif ? 'semua' : 'halaman', cariAktif ? '' : String(halaman)],
+    async () => {
+      if (cariAktif) return { data: await ambilSemuaPengajuan({ status: tahap || undefined, jenis: jenis || undefined }) };
+      const q = new URLSearchParams({ page: String(halaman), per_page: '20' });
+      if (tahap !== '') q.set('status', tahap);
+      if (jenis !== '') q.set('jenis', jenis);
+      return klien.halaman<Pengajuan[], Partial<MetaHalaman>>(`/hris/requests?${q}`);
+    },
+  );
   const baris = daftar.data?.data ?? [];
   const meta = daftar.data?.meta;
   // Siapa yang membuka layar ini: putus-sendiri dicegah di UI bila tahu,
@@ -70,11 +76,19 @@ export function PengajuanKelola() {
   };
   const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, tutup);
 
+  const hasilCari = useMemo(() => saringTeks(baris, cariTunda, (p) => `${p.nama} ${p.alasan}`), [baris, cariTunda]);
   const disaring = useMemo(() => {
-    return saringTeks(baris, cariTunda, (p) => `${p.nama} ${p.alasan}`);
-  }, [baris, cariTunda]);
+    if (cariAktif || meta == null) return hasilCari.slice((halaman - 1) * 20, halaman * 20);
+    return hasilCari;
+  }, [cariAktif, hasilCari, halaman, meta]);
+  const total = cariAktif ? hasilCari.length : meta?.total ?? baris.length;
+  const metaValid = meta?.total != null && meta.per_page != null && meta.per_page > 0;
+  const bisaMaju = metaValid
+    ? halaman * (meta?.per_page ?? 20) < (meta?.total ?? baris.length)
+    : halaman * 20 < (cariAktif ? hasilCari.length : baris.length);
 
   const milikSendiri = today.data != null && dipilih != null && dipilih.user_id === today.data.siapa.id;
+  const bisaPutuskan = dipilih != null && (dipilih.status === 'MENUNGGU' || dipilih.status === 'MENUNGGU_HRD');
 
   const pilih = (p: Pengajuan) => {
     setSalah('');
@@ -84,7 +98,7 @@ export function PengajuanKelola() {
 
   // Clearing `dipilih` closes the dialog (it is controlled by it).
   const putuskan = async (status: 'DISETUJUI' | 'DITOLAK') => {
-    if (!dipilih) return;
+    if (!dipilih || !bisaPutuskan) return;
     if (status === 'DITOLAK' && nota.trim() === '') {
       setSalah('Penolakan wajib disertai nota.');
       return;
@@ -150,7 +164,7 @@ export function PengajuanKelola() {
           <p className="truncate text-sm font-semibold text-ink">{p.nama}</p>
           <p className="mt-0.5 truncate text-xs text-steel">{p.jenis}</p>
         </div>
-        <LencanaStatus status={p.status} />
+        <LencanaStatus status={p.status} konteks="pengajuan" />
       </div>
       <p className="mt-2 text-xs text-steel">{p.tgl_mulai}–{p.tgl_selesai}</p>
       {p.alasan !== '' && <p className="mt-1 text-sm text-ink">{p.alasan}</p>}
@@ -160,31 +174,26 @@ export function PengajuanKelola() {
             Unduh bukti
           </Button>
         )}
-        <Button
-          onClick={() => pilih(p)}
-          className="flex-1"
-        >
-          Putuskan
-        </Button>
+        <Button onClick={() => pilih(p)} className="flex-1">Lihat detail</Button>
       </div>
     </li>
   );
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat cuti, izin, PH</h1>
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Semua pengajuan</h1>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_12rem_minmax(14rem,1fr)]">
         <Pilih
-          label="Tahap"
+          label="Status pengajuan"
           nilai={tahap}
           ubah={(v) => { setTahap(v); setHalaman(1); }}
           opsi={[
-            { kunci: '', label: 'Semua' },
-            { kunci: 'MENUNGGU', label: 'Menunggu Kadiv' },
-            { kunci: 'MENUNGGU_HRD', label: 'Menunggu HRD' },
-            { kunci: 'DISETUJUI', label: 'Disetujui' },
-            { kunci: 'DITOLAK', label: 'Ditolak' },
-            { kunci: 'DIBATALKAN', label: 'Dibatalkan' },
+            { kunci: '', label: 'Semua status' },
+            { kunci: 'MENUNGGU', label: 'Menunggu Kepala Divisi' },
+            { kunci: 'MENUNGGU_HRD', label: 'Menunggu HR' },
+            { kunci: 'DISETUJUI', label: 'Selesai · Disetujui' },
+            { kunci: 'DITOLAK', label: 'Selesai · Ditolak' },
+            { kunci: 'DIBATALKAN', label: 'Selesai · Dibatalkan' },
           ]}
         />
         <Pilih
@@ -200,7 +209,7 @@ export function PengajuanKelola() {
         />
         <Label>
           Cari nama atau alasan
-          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Nama atau alasan" />
+          <Input value={cari} onChange={(e) => { setCari(e.target.value); setHalaman(1); }} placeholder="Nama atau alasan" />
         </Label>
       </div>
       {salah !== '' && !dipilih && !konfirmBatal && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
@@ -214,7 +223,7 @@ export function PengajuanKelola() {
           cobaLagi={() => daftar.refetch()}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
-      ) : baris.length === 0 ? (
+      ) : baris.length === 0 && !cariAktif ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             Tidak ada pengajuan pada tahap ini.
@@ -247,18 +256,16 @@ export function PengajuanKelola() {
                   <TableCell>{p.jenis}</TableCell>
                   <TableCell>{p.tgl_mulai}</TableCell>
                   <TableCell>{p.tgl_selesai}</TableCell>
-                  <TableCell><LencanaStatus status={p.status} /></TableCell>
+                  <TableCell><LencanaStatus status={p.status} konteks="pengajuan" /></TableCell>
                   <TableCell>
-                    <Button size="sm" onClick={() => pilih(p)}>
-                      Putuskan
-                    </Button>
+                    <Button size="sm" onClick={() => pilih(p)}>Lihat detail</Button>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
           <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
-            <p role="status">Total {meta?.total ?? 0} pengajuan</p>
+            <p role="status">Total {total} pengajuan</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halaman <= 1}>
                 Sebelumnya
@@ -267,7 +274,7 @@ export function PengajuanKelola() {
                 variant="outline"
                 size="sm"
                 onClick={() => setHalaman((h) => h + 1)}
-                disabled={meta != null && halaman * meta.per_page >= meta.total}
+                disabled={!bisaMaju}
               >
                 Berikutnya
               </Button>
@@ -290,7 +297,7 @@ export function PengajuanKelola() {
         className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-3"
       >
         <DialogHeader className="pr-0">
-          <DialogTitle>Putuskan pengajuan</DialogTitle>
+          <DialogTitle>{bisaPutuskan ? 'Putuskan pengajuan' : 'Detail pengajuan'}</DialogTitle>
           {dipilih && (
             <DialogDescription>
               {dipilih.nama} · {dipilih.jenis} {dipilih.tgl_mulai}–{dipilih.tgl_selesai} · {dipilih.alasan}
@@ -299,6 +306,14 @@ export function PengajuanKelola() {
         </DialogHeader>
         {dipilih && (
           <>
+            <LencanaStatus status={dipilih.status} konteks="pengajuan" />
+            {(dipilih.status === 'MENUNGGU' || dipilih.status === 'MENUNGGU_HRD') && (
+              <p className="text-sm text-slate">
+                {dipilih.status === 'MENUNGGU'
+                  ? 'Persetujuan tahap Kepala Divisi meneruskan pengajuan ke HR. Jadwal dan saldo diperbarui setelah HR menyetujui.'
+                  : 'Persetujuan HR adalah keputusan akhir; jadwal ditulis dan saldo dipotong bila berlaku.'}
+              </p>
+            )}
             <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
               <div>
                 <dt className="text-xs text-steel">Lama</dt>
@@ -315,7 +330,6 @@ export function PengajuanKelola() {
                 {dipilih.hrd_nota !== '' && <dd className="mt-0.5 text-sm text-slate">{dipilih.hrd_nota}</dd>}
               </div>
             </dl>
-            <p className="text-xs text-steel">ID pengaju {dipilih.user_id} · versi data {dipilih.berubah}</p>
             {dipilih.ada_lampiran && (
               <Button variant="outline" onClick={() => void unduh(dipilih)} className="self-start">
                 Unduh bukti
@@ -323,31 +337,32 @@ export function PengajuanKelola() {
             )}
           </>
         )}
-        {milikSendiri && (
+        {milikSendiri && bisaPutuskan && (
           <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">
             Pengajuan sendiri tidak bisa diputus sendiri. Minta kepala divisimu atau HR yang memutus.
           </p>
         )}
-        <Label>
-          Nota (wajib bila menolak)
-          <Textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
-        </Label>
-        {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-        <div className="flex gap-2">
-          <Button onClick={() => void putuskan('DISETUJUI')} disabled={sibuk || sibukBatal || milikSendiri} className="flex-1">
-            Setujui
-          </Button>
-          <Button variant="outline" onClick={() => void putuskan('DITOLAK')} disabled={sibuk || sibukBatal || milikSendiri} className="flex-1">
-            Tolak
-          </Button>
-        </div>
+        {bisaPutuskan && (
+          <>
+            <Label>
+              Nota (wajib bila menolak)
+              <Textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
+            </Label>
+            {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+            <div className="flex gap-2">
+              <Button onClick={() => void putuskan('DISETUJUI')} disabled={sibuk || sibukBatal || milikSendiri} className="flex-1">Setujui</Button>
+              <Button variant="outline" onClick={() => void putuskan('DITOLAK')} disabled={sibuk || sibukBatal || milikSendiri} className="flex-1">Tolak</Button>
+            </div>
+          </>
+        )}
+        {salah !== '' && !konfirmBatal && !bisaPutuskan && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
         {dipilih && bisaBatal(dipilih.status) && (
           <Button variant="bahaya" onClick={() => setKonfirmBatal(true)} disabled={sibuk || sibukBatal}>
             Batalkan pengajuan
           </Button>
         )}
         {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
-        <DialogClose className="w-full" disabled={sibuk || sibukBatal}>Batal</DialogClose>
+        <DialogClose className="w-full" disabled={sibuk || sibukBatal}>Tutup</DialogClose>
       </Dialog>
 
       {/* Konfirmasi ala kunci Rekap: menyebut refund dan hapus sel. 36rem =

@@ -11,6 +11,7 @@ import type {
 } from '@laksamana/api';
 import { klien } from './api';
 import { useQueryAman } from './query-aman';
+import { ambilSemuaPengajuan } from './pengajuan';
 
 // Kotak keputusan: one HR inbox over the five queues that used to live on
 // five screens. Each source keeps its own endpoint and decision flow; this
@@ -92,13 +93,18 @@ export function dariProfil(p: PengajuanProfilAktif): ItemKeputusan {
 }
 
 /**
- * Everything waiting for HR, per kind. Each query fails on its own: one
- * broken source never hides the other four.
+ * Items waiting at either pending decision stage, per kind. Each query fails
+ * on its own: one broken source never hides the other four.
  */
 export function useKotakKeputusan() {
   const absen = useQueryAman(['keputusan', 'absen'], () => klien.get<QueueItem[]>('/hris/queue'));
-  const pengajuan = useQueryAman(['keputusan', 'pengajuan'], () =>
-    klien.get<Pengajuan[]>('/hris/requests?status=MENUNGGU_HRD'));
+  const pengajuan = useQueryAman(['keputusan', 'pengajuan'], async () => {
+    const [menunggu, menungguHrd] = await Promise.all([
+      ambilSemuaPengajuan({ status: 'MENUNGGU' }),
+      ambilSemuaPengajuan({ status: 'MENUNGGU_HRD' }),
+    ]);
+    return [...new Map([...menunggu, ...menungguHrd].map((item) => [item.id, item])).values()];
+  });
   const koreksi = useQueryAman(['keputusan', 'koreksi'], () =>
     klien.halaman<RiwayatKoreksiResponse['data'], MetaHalaman & { menunggu_hr: KoreksiAbsenRingkas[] }>(
       '/hris/kelola/koreksi-absen?status=MENUNGGU&per_page=1'));

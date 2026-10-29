@@ -4,7 +4,7 @@ import { Badge } from '@/komponen/ui/badge';
 
 // Status pills use dark-on-tint pairs from the palette (AA-safe); labels
 // stay in Indonesian exactly as the crew knows them.
-export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengajuan | string }) {
+export function LencanaStatus({ status, konteks }: { status: StatusKetukan | StatusPengajuan | string; konteks?: 'pengajuan' }) {
   const Ikon = status === 'DISETUJUI' || status === 'VALID'
     ? CheckCircle
     : status === 'DITOLAK'
@@ -26,11 +26,11 @@ export function LencanaStatus({ status }: { status: StatusKetukan | StatusPengaj
     status === 'VALID'
       ? 'Tercatat'
       : status === 'MENUNGGU'
-        ? 'Menunggu'
+        ? konteks === 'pengajuan' ? 'Menunggu Kepala Divisi' : 'Menunggu'
         : status === 'DITOLAK'
           ? 'Ditolak'
           : status === 'MENUNGGU_HRD'
-            ? 'Menunggu HRD'
+            ? konteks === 'pengajuan' ? 'Menunggu HR' : 'Menunggu HRD'
             : status === 'DIPROSES'
               ? 'Diproses'
               : status === 'DISETUJUI'

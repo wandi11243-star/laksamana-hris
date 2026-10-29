@@ -50,7 +50,7 @@ function tampil() {
 
 async function bukaDialog() {
   tampil();
-  const tombol = await screen.findAllByRole('button', { name: 'Putuskan' });
+  const tombol = await screen.findAllByRole('button', { name: 'Lihat detail' });
   fireEvent.click(tombol[0] as HTMLElement);
   return screen.findByRole('dialog', { name: 'Putuskan pengajuan' });
 }
@@ -68,9 +68,63 @@ describe('PengajuanKelola', () => {
   it('menampilkan hari dan pemutus di dialog', async () => {
     pasang();
     const dialog = await bukaDialog();
+    expect(await within(dialog as HTMLElement).findByText('Menunggu HR')).toBeTruthy();
     expect(await within(dialog as HTMLElement).findByText(/2 hari/)).toBeTruthy();
     expect(within(dialog as HTMLElement).getByText(/Kepala Bar/)).toBeTruthy();
     expect(within(dialog as HTMLElement).getByText(/silakan/)).toBeTruthy();
+  });
+
+  it('menawarkan semua pengajuan dengan pilihan status menunggu dan selesai', async () => {
+    pasang();
+    tampil();
+    expect(await screen.findByRole('heading', { name: 'Semua pengajuan' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /status pengajuan/i }));
+    expect(await screen.findByRole('option', { name: 'Menunggu Kepala Divisi' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Menunggu HR' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Selesai · Disetujui' })).toBeTruthy();
+  });
+
+  it('mencari lintas halaman dan mengatur ulang halaman saat kueri berubah', async () => {
+    pasang();
+    const awal = Array.from({ length: 100 }, (_, i) => ({ ...item, id: `r${i}`, nama: `Kru ${i}`, alasan: 'pengajuan contoh' }));
+    const target = { ...item, id: 'target', nama: 'Wandi Target', alasan: 'perjalanan dinas' };
+    (klien.halaman as Mock).mockImplementation(async (url: string) => {
+      const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+      const page = Number(q.get('page'));
+      const perPage = Number(q.get('per_page'));
+      if (perPage === 100) {
+        return page === 1
+          ? { data: awal, meta: { total: 101, page: 1, per_page: 100 } }
+          : { data: [target], meta: { total: 101, page: 2, per_page: 100 } };
+      }
+      const offset = (page - 1) * 20;
+      return { data: awal.slice(offset, offset + 20), meta: { total: 101, page, per_page: 20 } };
+    });
+    tampil();
+    await screen.findAllByRole('button', { name: 'Lihat detail' });
+    fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
+    await waitFor(() => expect((klien.halaman as Mock).mock.calls.some(([url]) => String(url).includes('page=2&per_page=20'))).toBe(true));
+
+    fireEvent.change(screen.getByRole('textbox', { name: /cari nama atau alasan/i }), { target: { value: 'Wandi Target' } });
+    expect((await screen.findAllByText('Wandi Target')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Total 1 pengajuan')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Sebelumnya' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((klien.halaman as Mock).mock.calls.some(([url]) => String(url).includes('page=2&per_page=100'))).toBe(true);
+    expect((klien.halaman as Mock).mock.calls.some(([url]) => String(url).includes('q=Wandi'))).toBe(false);
+  });
+
+  it('status final hanya membuka detail, tanpa form putusan; pengajuan disetujui tetap dapat dibatalkan HR', async () => {
+    pasang();
+    const final = { ...item, status: 'DISETUJUI' };
+    (klien.halaman as Mock).mockResolvedValue({ data: [final], meta: { total: 1, page: 1, per_page: 20 } });
+    tampil();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat detail' }))[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Detail pengajuan' });
+    expect(within(dialog as HTMLElement).queryByRole('button', { name: 'Setujui' })).toBeNull();
+    expect(within(dialog as HTMLElement).queryByRole('button', { name: 'Tolak' })).toBeNull();
+    expect(within(dialog as HTMLElement).queryByLabelText(/nota/i)).toBeNull();
+    expect(within(dialog as HTMLElement).getByRole('button', { name: 'Batalkan pengajuan' })).toBeTruthy();
+    expect(within(dialog as HTMLElement).queryByText(/ID pengaju|versi data/)).toBeNull();
   });
 
   it('HR melihat tombol batal dengan konfirmasi refund', async () => {
@@ -96,7 +150,7 @@ describe('PengajuanKelola', () => {
   it('filter jenis diteruskan ke server', async () => {
     pasang();
     tampil();
-    await screen.findAllByRole('button', { name: 'Putuskan' });
+    await screen.findAllByRole('button', { name: 'Lihat detail' });
     const ambil = klien.halaman as Mock;
     const panggilJenis = async () => {
       fireEvent.click(screen.getByRole('button', { name: /jenis/i }));
@@ -158,7 +212,7 @@ describe('PengajuanKelola', () => {
     pasang();
     tampil();
     const putuskan = async () => {
-      const tombol = await screen.findAllByRole('button', { name: 'Putuskan' });
+      const tombol = await screen.findAllByRole('button', { name: 'Lihat detail' });
       fireEvent.click(tombol[0] as HTMLElement);
       return screen.findByRole('dialog', { name: 'Putuskan pengajuan' });
     };
@@ -167,14 +221,14 @@ describe('PengajuanKelola', () => {
     let dialog = await putuskan();
     fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Tolak' }));
     expect(await within(dialog as HTMLElement).findByText(/penolakan wajib/i)).toBeTruthy();
-    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^tutup$/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
 
     // Typed nota discarded via the guard: reopen starts clean...
     dialog = await putuskan();
     fireEvent.change(within(dialog as HTMLElement).getByLabelText(/nota/i), { target: { value: 'draf lama' } });
-    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^tutup$/i }));
     expect(await screen.findByRole('alertdialog', { name: /buang perubahan/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /buang perubahan/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
@@ -182,7 +236,7 @@ describe('PengajuanKelola', () => {
     // ...so the guard stays silent on a fresh open.
     dialog = await putuskan();
     expect((within(dialog as HTMLElement).getByLabelText(/nota/i) as HTMLTextAreaElement).value).toBe('');
-    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^batal$/i }));
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /^tutup$/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Putuskan pengajuan' })).toBeNull());
     expect(screen.queryByRole('alertdialog', { name: /buang perubahan/i })).toBeNull();
   });
@@ -190,7 +244,7 @@ describe('PengajuanKelola', () => {
   it('selalu meminta halaman: query memuat page dan per_page', async () => {
     pasang();
     tampil();
-    await screen.findAllByRole('button', { name: 'Putuskan' });
+    await screen.findAllByRole('button', { name: 'Lihat detail' });
     const ambil = klien.halaman as Mock;
     expect(ambil).toHaveBeenCalledTimes(1);
     const url = String(ambil.mock.calls[0]?.[0]);
@@ -205,7 +259,7 @@ describe('PengajuanKelola', () => {
       meta: { total: 21, page: url.includes('page=2') ? 2 : 1, per_page: 20 },
     }));
     tampil();
-    await screen.findAllByRole('button', { name: 'Putuskan' });
+    await screen.findAllByRole('button', { name: 'Lihat detail' });
     expect(screen.getByText(/total 21 pengajuan/i)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Sebelumnya' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));

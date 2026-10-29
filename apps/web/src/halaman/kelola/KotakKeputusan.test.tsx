@@ -43,26 +43,28 @@ const koreksi = {
   diputus_oleh: null, diputus_at: null, berubah: 1,
 };
 
-function pasang({ absenGagal = false, saya = 'hr1' } = {}) {
+function pasang({ absenGagal = false, saya = 'hr1', kosong = false } = {}) {
   (klien.get as Mock).mockImplementation(async (url: string) => {
     if (url === '/hris/queue') {
       if (absenGagal) throw new Error('down');
-      return [absen];
+      return kosong ? [] : [absen];
     }
-    if (url.startsWith('/hris/requests')) return [cuti];
     if (url === '/hris/locations') return [];
     if (url === '/hris/me/today') return { siapa: { id: saya, nama: 'HR' } };
     throw new Error(`unexpected ${url}`);
   });
   (klien.halaman as Mock).mockImplementation(async (url: string) => {
     if (url.startsWith('/hris/kelola/koreksi-absen')) {
-      return { data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [koreksi] } };
+      return { data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: kosong ? [] : [koreksi] } };
     }
     if (url.startsWith('/hris/kelola/roster/riwayat')) {
       return { data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } };
     }
     if (url.startsWith('/hris/kelola/perubahan-profil')) {
       return { data: [], meta: { total: 0, page: 1, per_page: 100 } };
+    }
+    if (url.startsWith('/hris/requests')) {
+      return { data: !kosong && url.includes('status=MENUNGGU_HRD') ? [cuti] : [], meta: undefined };
     }
     throw new Error(`unexpected ${url}`);
   });
@@ -103,7 +105,6 @@ describe('Kotak keputusan', () => {
     const mulaiAkhir = { ...cuti, id: 'r-akhir', nama: 'Kru Akhir', tgl_mulai: '2026-10-28', tgl_selesai: '2026-10-28', diajukan_at: 2_000 };
     (klien.get as Mock).mockImplementation(async (url: string) => {
       if (url === '/hris/queue') return [];
-      if (url.startsWith('/hris/requests')) return [mulaiDini, mulaiAkhir];
       if (url === '/hris/locations') return [];
       if (url === '/hris/me/today') return { siapa: { id: 'hr1', nama: 'HR' } };
       throw new Error(`unexpected ${url}`);
@@ -118,6 +119,9 @@ describe('Kotak keputusan', () => {
       if (url.startsWith('/hris/kelola/perubahan-profil')) {
         return { data: [], meta: { total: 0, page: 1, per_page: 100 } };
       }
+      if (url.startsWith('/hris/requests')) {
+        return { data: url.includes('status=MENUNGGU_HRD') ? [mulaiDini, mulaiAkhir] : [], meta: undefined };
+      }
       throw new Error(`unexpected ${url}`);
     });
     tampil(<KotakKeputusan />);
@@ -127,6 +131,43 @@ describe('Kotak keputusan', () => {
     // Kru Akhir mulai cuti lebih belakangan tapi mengajukan lebih dulu.
     expect(nama[0]).toContain('Kru Akhir');
     expect(nama[1]).toContain('Kru Dini');
+  });
+
+  it('memuat kedua tahap pengajuan dan mengikuti halaman lanjutan bila metadata tersedia', async () => {
+    const menungguHead = { ...cuti, id: 'r-head', nama: 'Kru Kepala', status: 'MENUNGGU', diajukan_at: 2_000 };
+    const lanjutan = { ...cuti, id: 'r2', nama: 'Kru Lanjutan', diajukan_at: 4_000 };
+    const lanjutanHrd = { ...lanjutan, status: 'MENUNGGU_HRD' };
+    pasang();
+    (klien.halaman as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/hris/kelola/koreksi-absen')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } };
+      }
+      if (url.startsWith('/hris/kelola/roster/riwayat')) {
+        return { data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } };
+      }
+      if (url.startsWith('/hris/kelola/perubahan-profil')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 100 } };
+      }
+      const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+      if (q.get('status') === 'MENUNGGU' && q.get('page') === '1') {
+        return { data: [menungguHead], meta: { total: 2, page: 1, per_page: 1 } };
+      }
+      if (q.get('status') === 'MENUNGGU' && q.get('page') === '2') {
+        return { data: [lanjutan], meta: { total: 2, page: 2, per_page: 1 } };
+      }
+      if (q.get('status') === 'MENUNGGU_HRD') return { data: [cuti, lanjutanHrd], meta: { total: 2, page: 1, per_page: 100 } };
+      throw new Error(`unexpected ${url}`);
+    });
+
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
+    await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(3));
+    expect(within(daftar).getByText('Tahap Kepala Divisi')).toBeTruthy();
+    expect(within(daftar).getAllByText('Tahap HR')).toHaveLength(2);
+    expect((klien.halaman as Mock).mock.calls.some(([url]) => {
+      const q = new URLSearchParams(String(url).slice(String(url).indexOf('?') + 1));
+      return q.get('status') === 'MENUNGGU' && q.get('page') === '2';
+    })).toBe(true);
   });
 
   it('menyetujui absen dari panel dengan versi yang dilihat', async () => {
@@ -207,13 +248,38 @@ describe('Kotak keputusan', () => {
     expect(klien.post).not.toHaveBeenCalled();
   });
 
+  it('filter hanya menyembunyikan pengajuan milik saya dan tidak mengaku tahu kewenangan', async () => {
+    pasang({ saya: 'u2' });
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
+    await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(1));
+    const filter = screen.getByRole('checkbox', { name: 'Sembunyikan cuti, izin, dan PH saya' });
+    fireEvent.click(filter);
+    expect(await screen.findByText(/tidak ada .*yang menunggu/i)).toBeTruthy();
+    expect(screen.queryByText('Hanya yang bisa saya putus')).toBeNull();
+  });
+
+  it('membedakan antrean kosong dari hasil yang tidak lengkap karena gagal', async () => {
+    pasang({ kosong: true });
+    tampil(<KotakKeputusan />);
+    expect((await screen.findAllByText('Tidak ada item yang menunggu keputusan.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/semua sudah diputus/i)).toBeNull();
+
+    cleanup();
+    pasang({ kosong: true, absenGagal: true });
+    tampil(<KotakKeputusan />);
+    expect(await screen.findByText('Data keputusan belum lengkap.')).toBeTruthy();
+    expect(screen.getByText(/daftar ini belum dapat dipastikan/i)).toBeTruthy();
+    expect(screen.queryByText(/semua sudah diputus/i)).toBeNull();
+  });
+
   it('label urut jujur: cuti per waktu pengajuan, bukan tanggal mulai', async () => {
     pasang();
     tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
-    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per waktu pengajuan.')).toBeTruthy();
+    expect(await screen.findByText(/3 item menunggu\. 1 pengajuan di tahap HR\. Diurutkan per waktu pengajuan\./)).toBeTruthy();
     cleanup();
     tampil(<KotakKeputusan />);
-    expect(await screen.findByText('3 menunggu keputusan HR. Diurutkan per waktu pengajuan masing-masing antrean.')).toBeTruthy();
+    expect(await screen.findByText(/3 item menunggu\. 1 pengajuan di tahap HR\. Diurutkan per waktu pengajuan masing-masing antrean\./)).toBeTruthy();
   });
 });
 
@@ -224,7 +290,7 @@ describe('Beranda Kelola', () => {
   it('menampilkan jumlah per jenis dan tautan ke kotak keputusan', async () => {
     pasang();
     tampil(<BerandaKelola />, '/kelola');
-    expect(await screen.findByText('3 menunggu diperiksa.')).toBeTruthy();
+    expect(await screen.findByText(/3 item menunggu\./)).toBeTruthy();
     const tile = within(screen.getByRole('list', { name: 'Menunggu per jenis' })).getByRole('link', { name: /Koreksi absen/ });
     expect(tile.getAttribute('href')).toBe('/kelola/keputusan?jenis=koreksi');
     const baris = screen.getByRole('link', { name: /Kru A/ });

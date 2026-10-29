@@ -269,7 +269,8 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
         nota: nota.trim() === '' ? undefined : nota.trim(),
         berubah: item.berubah,
       });
-      selesai(`Pengajuan ${item.nama} ${setuju ? 'disetujui' : 'ditolak'}.`);
+      const hasil = setuju && item.status === 'MENUNGGU' ? 'diteruskan ke HR' : setuju ? 'disetujui' : 'ditolak';
+      selesai(`Pengajuan ${item.nama} ${hasil}.`);
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
         selesai('Pengajuan ini sudah diputus. Daftar dimuat ulang.');
@@ -309,7 +310,9 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
       )}
       {item.status === 'MENUNGGU' || item.status === 'MENUNGGU_HRD' ? (
         <p className="text-sm font-medium text-ink">
-          {item.status === 'MENUNGGU' ? 'Tahap Kepala Divisi' : 'Tahap HR'} · menunggu giliran tahap ini.
+          {item.status === 'MENUNGGU'
+            ? 'Tahap Kepala Divisi · persetujuan meneruskan pengajuan ke HR.'
+            : 'Tahap HR · persetujuan akhir menulis jadwal dan memotong saldo bila berlaku.'}
         </p>
       ) : null}
       {item.ada_lampiran && (
@@ -318,7 +321,6 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
           Unduh bukti
         </Button>
       )}
-      <p className="text-sm text-slate">Menyetujui menulis jadwal kru pada tanggal itu dan memotong saldo bila berlaku.</p>
       {milikSendiri && (
         <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">
           Pengajuan sendiri tidak bisa diputus sendiri. Minta kepala divisimu atau HR yang memutus.
@@ -354,7 +356,7 @@ export function KotakKeputusan() {
   const saya = useToday();
   const tab = JENIS_URL[params.get('jenis') ?? ''] ?? 'semua';
   const [cari, setCari] = useState('');
-  const [hanyaSaya, setHanyaSaya] = useState(false);
+  const [sembunyikanPengajuanSaya, setSembunyikanPengajuanSaya] = useState(false);
   // A link from Beranda may name one item (?id=): open it straight away.
   const [pilihanId, setPilihanId] = useState<string | null>(params.get('id'));
   const [lembar, setLembar] = useState<ItemKeputusan | null>(null);
@@ -372,14 +374,11 @@ export function KotakKeputusan() {
     const q = cari.trim().toLowerCase();
     const sumber = tab === 'semua' ? kotak.semua : kotak.per[tab];
     const disaring = q === '' ? sumber : sumber.filter((i) => `${i.nama} ${i.divisi} ${i.tanggal} ${i.ringkas}`.toLowerCase().includes(q));
-    // "Hanya tahap saya": hide my own leave requests (self-decision is
-    // blocked server-side) so the list shows what I can actually decide.
-    // Other queues stay untouched until the per-stage snapshot lands.
-    if (!hanyaSaya) return disaring;
+    if (!sembunyikanPengajuanSaya) return disaring;
     const idSaya = saya.data?.siapa.id;
     if (idSaya == null) return disaring;
     return disaring.filter((i) => !(i.jenis === 'pengajuan' && i.asli.user_id === idSaya));
-  }, [kotak.semua, kotak.per, tab, cari, hanyaSaya, saya.data]);
+  }, [kotak.semua, kotak.per, tab, cari, sembunyikanPengajuanSaya, saya.data]);
 
   const pilihan = daftar.find((i) => i.id === pilihanId) ?? null;
   // Desktop always shows a panel: fall back to the first item. Phones keep
@@ -492,6 +491,19 @@ export function KotakKeputusan() {
     { kunci: 'semua', label: 'Semua', n: kotak.semua.length },
     ...JENIS_KEPUTUSAN.map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length })),
   ];
+  const menungguKepala = kotak.per.pengajuan.filter((i) => i.asli.status === 'MENUNGGU').length;
+  const menungguHr = kotak.per.pengajuan.filter((i) => i.asli.status === 'MENUNGGU_HRD').length;
+  const rincianTahap = [
+    menungguKepala > 0 ? `${menungguKepala} pengajuan di tahap Kepala Divisi` : '',
+    menungguHr > 0 ? `${menungguHr} pengajuan di tahap HR` : '',
+  ].filter(Boolean).join(' · ');
+  const teksRingkasan = kotak.memuat
+    ? 'Memuat yang menunggu…'
+    : kotak.gagal.length > 0
+      ? kotak.semua.length === 0 ? 'Data keputusan belum lengkap.' : `Data belum lengkap; ${kotak.semua.length} item berhasil dimuat.`
+      : kotak.semua.length === 0
+        ? 'Tidak ada item yang menunggu keputusan.'
+        : `${kotak.semua.length} item menunggu.${rincianTahap ? ` ${rincianTahap}.` : ''}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -499,7 +511,7 @@ export function KotakKeputusan() {
         <div>
           <h1 className="text-[28px] font-medium tracking-tight text-ink">Kotak keputusan</h1>
           <p className="mt-1 text-sm text-steel">
-            {kotak.memuat ? 'Memuat yang menunggu…' : `${kotak.semua.length} menunggu keputusan HR. ${catatanUrut(tab)}`}
+            {teksRingkasan} {!kotak.memuat && kotak.gagal.length === 0 && kotak.semua.length > 0 ? catatanUrut(tab) : ''}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -507,11 +519,11 @@ export function KotakKeputusan() {
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate">
             <input
               type="checkbox"
-              checked={hanyaSaya}
-              onChange={(e) => setHanyaSaya(e.target.checked)}
+              checked={sembunyikanPengajuanSaya}
+              onChange={(e) => setSembunyikanPengajuanSaya(e.target.checked)}
               className="size-4 accent-current"
             />
-            Hanya yang bisa saya putus
+            Sembunyikan cuti, izin, dan PH saya
           </label>
         </div>
       </div>
@@ -528,15 +540,17 @@ export function KotakKeputusan() {
             }`}
           >
             {t.label}
-            <span className="rounded-full bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">{t.n}</span>
+            <span className="rounded-full bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">
+              {kotak.gagal.length > 0 && (t.kunci === 'semua' || kotak.gagal.includes(t.kunci)) ? '—' : t.n}
+            </span>
           </button>
         ))}
       </div>
 
-      <nav aria-label="Riwayat keputusan" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-steel">
-        <span>Riwayat:</span>
+      <nav aria-label="Pengajuan dan riwayat keputusan" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-steel">
+        <span>Pengajuan dan riwayat:</span>
         {[
-          ['/kelola/riwayat/pengajuan', 'Cuti, izin, PH'],
+          ['/kelola/riwayat/pengajuan', 'Semua pengajuan'],
           ['/kelola/riwayat/koreksi-absen', 'Koreksi absen'],
           ['/kelola/riwayat/perubahan-profil', 'Perubahan profil'],
           ['/kelola/roster/aktivitas', 'Perubahan roster'],
@@ -637,9 +651,15 @@ export function KotakKeputusan() {
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             {cari.trim() !== ''
-              ? 'Tidak ada yang cocok dengan pencarian ini.'
+              ? kotak.gagal.length > 0
+                ? 'Tidak ada kecocokan pada sumber yang berhasil dimuat. Data belum lengkap.'
+                : 'Tidak ada yang cocok dengan pencarian ini.'
+              : kotak.gagal.some((g) => tab === 'semua' || g === tab)
+                ? 'Daftar ini belum dapat dipastikan karena ada sumber yang gagal dimuat.'
               : tab === 'semua'
-                ? 'Tidak ada yang menunggu keputusan. Semua sudah diputus.'
+                ? 'Tidak ada item yang menunggu keputusan.'
+                : tab === 'pengajuan'
+                  ? 'Tidak ada pengajuan yang menunggu.'
                 : `Tidak ada ${labelJenis(tab).toLowerCase()} yang menunggu.`}
           </p>
         </Card>

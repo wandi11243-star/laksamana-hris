@@ -7,7 +7,7 @@ import { BerandaKelola } from './Beranda';
 
 function json(data: unknown): Response { return new Response(JSON.stringify({ data })); }
 
-function pasangMock(tgl: string, lingkup: string, saldo?: unknown) {
+function pasangMock(tgl: string, lingkup: string, saldo?: unknown, pengajuanGagal = false) {
   global.fetch = vi.fn(async (url: string) => {
     const u = String(url);
     if (u.endsWith('/hris/me/today')) return json({ lingkup, tgl, perhatian: [] });
@@ -16,7 +16,12 @@ function pasangMock(tgl: string, lingkup: string, saldo?: unknown) {
       { divisi_id: '2', divisi: 'Bar', kode: 'BAR', kepala: [], kru: 1, sel_wajib: 30, sel_terisi: 12, persen: 40, sel_kosong: 18, simpan_terakhir: null, selesai: null, peringatan: 0 },
       { divisi_id: '1', divisi: 'Dapur', kode: 'DAPUR', kepala: [], kru: 1, sel_wajib: 30, sel_terisi: 24, persen: 80, sel_kosong: 6, simpan_terakhir: null, selesai: { at: 1, oleh_id: 'u1', oleh: 'Rina' }, peringatan: 0 },
     ] });
-    if (u.includes('/hris/queue') || u.includes('/hris/requests?')) return json([]);
+    if (u.includes('/hris/queue')) return json([]);
+    if (u.includes('/hris/requests?')) {
+      return pengajuanGagal
+        ? new Response(JSON.stringify({ error: { code: 'unknown', message: 'Request failed.' } }), { status: 500 })
+        : json([]);
+    }
     if (u.includes('/hris/kelola/koreksi-absen')) return new Response(JSON.stringify({ data: {}, meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } }));
     if (u.includes('/hris/kelola/roster/riwayat')) return new Response(JSON.stringify({ data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } }));
     if (u.includes('/hris/kelola/perubahan-profil')) return new Response(JSON.stringify({ data: [], meta: { total: 0, page: 1, per_page: 100 } }));
@@ -98,5 +103,26 @@ describe('BerandaKelola kartu saldo', () => {
     tampil();
     await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
     expect(screen.queryByRole('region', { name: 'Saldo perlu perhatian' })).toBeNull();
+  });
+});
+
+describe('BerandaKelola status keputusan', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('menyebut antrean kosong tanpa menyimpulkan semua pengajuan sudah diputus', async () => {
+    pasangMock('2026-10-20', 'semua');
+    tampil();
+    expect((await screen.findAllByText('Tidak ada item yang menunggu keputusan.')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Semua pengajuan' }).getAttribute('href')).toBe('/kelola/riwayat/pengajuan');
+    expect(screen.queryByText(/semua sudah diputus/i)).toBeNull();
+  });
+
+  it('menyebut data belum lengkap saat sumber pengajuan gagal', async () => {
+    pasangMock('2026-10-20', 'semua', undefined, true);
+    tampil();
+    expect(await screen.findByText('Data keputusan belum lengkap.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Cuti / izin / PH');
+    expect(screen.getByText('—')).toBeTruthy();
+    expect(screen.queryByText(/semua sudah diputus/i)).toBeNull();
   });
 });
