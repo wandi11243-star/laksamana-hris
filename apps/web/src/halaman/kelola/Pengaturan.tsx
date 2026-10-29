@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash, Users } from '@phosphor-icons/react';
+import {
+  Bell,
+  CalendarX,
+  Clock,
+  MapPin,
+  PencilLine,
+  Plus,
+  SignIn,
+  SignOut,
+  Smiley,
+  Trash,
+  Users,
+} from '@phosphor-icons/react';
 import { pesanError, type DurasiKerja, type FaceRow, type HrisSettings } from '@laksamana/api';
 import { Link } from 'react-router';
 import { Button } from '@/komponen/ui/button';
@@ -413,7 +425,7 @@ export function Pengaturan() {
         : editor === 'lokasi'
           ? 'Ubah lokasi dan GPS'
           : editor === 'wajah'
-            ? 'Ubah ambang wajah'
+            ? 'Ubah kemiripan wajah'
             : editor === 'pengingat'
               ? 'Ubah pengingat'
                 : editor === 'koreksi'
@@ -448,30 +460,63 @@ export function Pengaturan() {
           const selesai = 23 * 60;
           const batasPulang = selesai + Number(s.pulangLewatMenit ?? 180);
           const labelJam = (m: number) => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}${m >= 1440 ? ' besok' : ''}`;
-          const garis = (poin: { waktu: string; label: string }[]) => <ol className="grid grid-cols-2 gap-2 md:grid-cols-4">{poin.map((p) => <li key={p.label} className="border-t-2 border-hairline-strong pt-2"><span className="block font-semibold text-ink">{p.waktu}</span><span className="text-sm text-steel">{p.label}</span></li>)}</ol>;
-          const kartuPertanyaan = (judul: string, jawab: React.ReactNode, isi: React.ReactNode, kat: Exclude<Kat, null>, ekstra?: React.ReactNode) => (
+          // Timelines illustrate one example shift (14:00–23:00); the caption
+          // says so, so HR never mistakes the example hours for fixed rules.
+          // Every card also states when a saved value takes effect.
+          const garis = (poin: { waktu: string; label: string }[], contoh = 'Contoh untuk shift 14:00–23:00; jam menyesuaikan shift tiap kru.') => <>
+            <ol className="grid grid-cols-2 gap-2 md:grid-cols-4">{poin.map((p) => <li key={p.label} className="border-t-2 border-hairline-strong pt-2"><span className="block font-semibold text-ink">{p.waktu}</span><span className="text-sm text-steel">{p.label}</span></li>)}</ol>
+            <p className="mt-1 text-xs text-steel">{contoh}</p>
+          </>;
+          const EFEK = 'Berlaku mulai disimpan; tidak mengubah catatan yang sudah ada.';
+          // Topic icons mark each card at a glance (sign in/out for the work
+          // window, a bell for reminders); titles stay questions because the
+          // page reads as "when/how" answers for non-technical HR.
+          const ikonTopik = (tint: string, ikon: React.ReactNode) => (
+            <span aria-hidden className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${tint} text-ink`}>{ikon}</span>
+          );
+          const kartuPertanyaan = (tint: string, ikon: React.ReactNode, judul: string, jawab: React.ReactNode, isi: React.ReactNode, kat: Exclude<Kat, null>, ekstra?: React.ReactNode, efek = EFEK) => (
             <section className={cn(cardVariants(), 'grid gap-4 xl:grid-cols-[minmax(14rem,0.85fr)_minmax(0,1.5fr)_auto] xl:items-center')}>
-              <div><h2 className="text-lg font-semibold tracking-tight text-ink">{judul}</h2><p className="mt-1 text-sm text-steel">{jawab}</p>{ekstra}</div>
+              <div>
+                <div className="flex items-center gap-2">{ikonTopik(tint, ikon)}<h2 className="text-lg font-semibold tracking-tight text-ink">{judul}</h2></div>
+                <p className="mt-1 text-sm text-steel">{jawab}</p>
+                <p className="mt-1 text-xs text-steel">{efek}</p>
+                {ekstra}
+              </div>
               <div className="min-w-0">{isi}</div>
               <div className="flex flex-col items-start gap-1"><Button variant="outline" onClick={() => bukaEditor(kat)} disabled={!bolehTulis}>Ubah</Button>{!bolehTulis && <span className="text-xs text-steel">Khusus Admin HRIS</span>}</div>
             </section>
           );
           return <>
-            {kartuPertanyaan('Kapan kru boleh absen masuk?', <>Mulai {awal} menit ({padananMenit(awal)}) sebelum shift. Telat setelah toleransi {toler} menit.</>, garis([{ waktu: labelJam(buka), label: 'Boleh masuk' }, { waktu: '14:00', label: 'Mulai shift' }, { waktu: labelJam(ambangTelat), label: 'Batas toleransi' }, { waktu: labelJam(ambangTelat + 1), label: 'Mulai dihitung telat' }]), 'masuk')}
-            {kartuPertanyaan('Kapan dihitung pulang cepat?', <>Pulang sebelum 23:00 ditandai pulang cepat. Lewat {padananMenit(Number(s.pulangLewatMenit ?? 180))} setelah selesai masuk antrean HR.</>, garis([{ waktu: '14:00', label: 'Mulai shift' }, { waktu: '23:00', label: 'Selesai shift' }, { waktu: labelJam(batasPulang), label: 'Batas pulang lewat' }, { waktu: labelJam(batasPulang + 1), label: 'Masuk antrean' }]), 'pulang', <span className="mt-1 block text-xs text-steel">Datang lebih awal tidak memajukan jam pulang.</span>)}
-            {kartuPertanyaan('Bagaimana jika kru absen tanpa jadwal?', <>Sel kosong berarti tidak terjadwal. Absen tanpa jadwal {cek(s.tanpaShiftBoleh) ? 'diizinkan' : 'masuk antrean HR'}.</>, <div className="rounded-lg bg-surface p-3 text-sm text-ink">{cek(s.tanpaShiftBoleh) ? 'Boleh absen tanpa jadwal' : 'Absen tanpa jadwal masuk antrean HR'}<span className="mt-1 block text-steel">Shift bawaan hanya untuk staf nonshift dan kantor.</span></div>, 'masuk')}
-            {kartuPertanyaan('Berapa hari kru boleh mengajukan koreksi absen?', <>{Number(s.koreksiMaksHari ?? 7)} hari ke belakang. Periode yang sudah dikunci tidak bisa dikoreksi.</>, <div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-medium text-ink">Hari ini</span><span className="h-px min-w-12 flex-1 bg-hairline-strong"/><span className="font-medium text-ink">{Number(s.koreksiMaksHari ?? 7)} hari sebelumnya</span></div>, 'koreksi', <Link className="mt-1 inline-block min-h-11 py-2 text-sm text-brand-blue underline" to="/kelola/uang-makan">Lihat periode terkunci di Uang makan</Link>)}
-            {kartuPertanyaan('Seberapa ketat GPS?', <>Akurasi GPS maksimum {s.akurasiMaks ?? 100} meter.</>, garis([{ waktu: `${Math.min(35, Number(s.akurasiMaks ?? 100))} m`, label: 'Contoh diterima' }, { waktu: `${s.akurasiMaks ?? 100} m`, label: 'Batas akurasi tersimpan' }, { waktu: `>${s.akurasiMaks ?? 100} m`, label: 'Masuk antrean' }]), 'lokasi', <Link className="mt-1 inline-block min-h-11 py-2 text-sm text-brand-blue underline" to="/kelola/lokasi">Atur radius lokasi</Link>)}
-            {kartuPertanyaan('Kapan kru diingatkan?', <>Belum masuk: {padananMenit(Number(s.perhatianTelatMenit ?? 15))} setelah mulai. Belum pulang: {padananMenit(Number(s.perhatianPulangMenit ?? 60))} setelah selesai.</>, garis([{ waktu: '14:00', label: 'Mulai shift' }, { waktu: labelJam(14 * 60 + Number(s.perhatianTelatMenit ?? 15)), label: 'Ingatkan masuk' }, { waktu: '23:00', label: 'Selesai shift' }, { waktu: labelJam(23 * 60 + Number(s.perhatianPulangMenit ?? 60)), label: 'Ingatkan pulang' }]), 'pengingat')}
+            {kartuPertanyaan('bg-teal-light', <SignIn size={20} weight="duotone" aria-hidden />, 'Kapan kru boleh absen masuk?', <>Mulai {awal} menit ({padananMenit(awal)}) sebelum shift. Telat setelah toleransi {toler} menit.</>, garis([{ waktu: labelJam(buka), label: 'Boleh masuk' }, { waktu: '14:00', label: 'Mulai shift' }, { waktu: labelJam(ambangTelat), label: 'Batas toleransi' }, { waktu: labelJam(ambangTelat + 1), label: 'Mulai dihitung telat' }]), 'masuk')}
+            {kartuPertanyaan('bg-yellow-light', <SignOut size={20} weight="duotone" aria-hidden />, 'Kapan dihitung pulang cepat?', <>Pulang sebelum 23:00 ditandai pulang cepat. Lewat {padananMenit(Number(s.pulangLewatMenit ?? 180))} setelah selesai masuk antrean HR.</>, garis([{ waktu: '14:00', label: 'Mulai shift' }, { waktu: '23:00', label: 'Selesai shift' }, { waktu: labelJam(batasPulang), label: 'Batas pulang lewat' }, { waktu: labelJam(batasPulang + 1), label: 'Masuk antrean' }]), 'pulang', <span className="mt-1 block text-xs text-steel">Datang lebih awal tidak memajukan jam pulang.</span>)}
+            {kartuPertanyaan('bg-rose-light', <CalendarX size={20} weight="duotone" aria-hidden />, 'Bagaimana jika kru absen tanpa jadwal?', <>Sel kosong berarti tidak terjadwal. Absen tanpa jadwal {cek(s.tanpaShiftBoleh) ? 'diizinkan' : 'masuk antrean HR'}.</>, <div className="rounded-lg bg-surface p-3 text-sm text-ink">{cek(s.tanpaShiftBoleh) ? 'Boleh absen tanpa jadwal' : 'Absen tanpa jadwal masuk antrean HR'}<span className="mt-1 block text-steel">Shift bawaan hanya untuk staf nonshift dan kantor.</span></div>, 'masuk')}
+            {kartuPertanyaan('bg-surface-pricing', <PencilLine size={20} weight="duotone" aria-hidden />, 'Berapa hari kru boleh mengajukan koreksi absen?', <>{Number(s.koreksiMaksHari ?? 7)} hari ke belakang. Periode yang sudah dikunci tidak bisa dikoreksi.</>, <div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-medium text-ink">Hari ini</span><span className="h-px min-w-12 flex-1 bg-hairline-strong"/><span className="font-medium text-ink">{Number(s.koreksiMaksHari ?? 7)} hari sebelumnya</span></div>, 'koreksi', <Link className="mt-1 inline-block min-h-11 py-2 text-sm text-brand-blue underline" to="/kelola/uang-makan">Lihat periode terkunci di Uang makan</Link>)}
+            {kartuPertanyaan('bg-sky-light', <MapPin size={20} weight="duotone" aria-hidden />, 'Seberapa ketat GPS?', <>Titik GPS yang akurasinya lebih buruk dari {s.akurasiMaks ?? 100} meter masuk antrean HR.</>, garis([{ waktu: `Di bawah ${s.akurasiMaks ?? 100} m`, label: 'Diterima bila di area' }, { waktu: `${s.akurasiMaks ?? 100} m`, label: 'Batas tersimpan' }, { waktu: `Di atas ${s.akurasiMaks ?? 100} m`, label: 'Masuk antrean' }], 'Makin kecil angkanya, makin ketat. Nilai awal 100 meter.'), 'lokasi', <Link className="mt-1 inline-block min-h-11 py-2 text-sm text-brand-blue underline" to="/kelola/lokasi">Atur radius lokasi</Link>)}
+            {kartuPertanyaan('bg-yellow-light', <Bell size={20} weight="duotone" aria-hidden />, 'Kapan kru diingatkan?', <>Belum masuk: {padananMenit(Number(s.perhatianTelatMenit ?? 15))} setelah mulai. Belum pulang: {padananMenit(Number(s.perhatianPulangMenit ?? 60))} setelah selesai.</>, garis([{ waktu: '14:00', label: 'Mulai shift' }, { waktu: labelJam(14 * 60 + Number(s.perhatianTelatMenit ?? 15)), label: 'Ingatkan masuk' }, { waktu: '23:00', label: 'Selesai shift' }, { waktu: labelJam(23 * 60 + Number(s.perhatianPulangMenit ?? 60)), label: 'Ingatkan pulang' }]), 'pengingat')}
+            <section className={cn(cardVariants(), 'grid gap-4 xl:grid-cols-[minmax(14rem,0.85fr)_minmax(0,1.5fr)_auto] xl:items-center')}>
+              <div>
+                <div className="flex items-center gap-2">{ikonTopik('bg-coral-light', <Clock size={20} weight="duotone" aria-hidden />)}<h2 className="text-lg font-semibold tracking-tight text-ink">Berapa jam dihitung bila absen tanpa jadwal?</h2></div>
+                <p className="mt-1 text-sm text-steel">Dipakai saat absen tanpa jadwal diizinkan, atau sebagai durasi khusus staf nonshift.</p>
+                <p className="mt-1 text-xs text-steel">{EFEK}</p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm text-ink">Default {menitKeJamMenit(durasi.default ?? 540)}.</p>
+                {Object.keys(durasi.orang ?? {}).length === 0
+                  ? <p className="text-sm text-steel">Belum ada durasi khusus per orang.</p>
+                  : <ul className="mt-1 text-sm text-steel">{Object.entries(durasi.orang ?? {}).map(([id, menit]) => <li key={id}>{namaOrang(id)} · {menitKeJamMenit(menit)}</li>)}</ul>}
+              </div>
+              <div className="flex flex-col items-start gap-1"><Button variant="outline" onClick={() => bukaEditor('durasi')} disabled={!bolehTulis}>Ubah durasi</Button>{!bolehTulis && <span className="text-xs text-steel">Khusus Admin HRIS</span>}</div>
+            </section>
             <AturanRoster />
             <PengaturanMulaiRoster nilai={Number(s.rosterHariMulai ?? 20)} bolehTulis={bolehTulis} />
             <details className="rounded-xl border border-hairline bg-canvas p-4">
-              <summary className="min-h-11 cursor-pointer font-semibold text-ink">Lanjutan</summary>
+              <summary className="min-h-11 cursor-pointer font-semibold text-ink">Pengaturan teknis</summary>
               <div className="mt-3 flex flex-col gap-4">
-                <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-medium text-ink">Ambang wajah</h2><p className="text-sm text-steel">Nilai teknis model pengenalan wajah.</p></div><Button variant="outline" onClick={() => bukaEditor('wajah')} disabled={!bolehTulis}>Ubah</Button></div>
-                <dl className="grid gap-2 text-sm md:grid-cols-3">{nilaiBox('Model aktif', `sface-2021dec-int8 · ${metricWajahAktif}`)}{nilaiBox('Ambang model aktif', String(ambangMap['sface-2021dec-int8']?.ambang ?? ambangDefault?.ambang ?? 0.637))}{nilaiBox('Ambang umum', String(ambangDefault?.ambang ?? 0.637))}</dl>
-                <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-medium text-ink">Durasi kerja cadangan</h2><p className="text-sm text-steel">Dipakai saat absen tanpa jadwal yang diizinkan atau untuk staf nonshift.</p></div><Button variant="outline" onClick={() => bukaEditor('durasi')} disabled={!bolehTulis}>Ubah durasi</Button></div>
-                <div><p className="text-sm text-ink">Default {menitKeJamMenit(durasi.default ?? 540)}.</p>{Object.keys(durasi.orang ?? {}).length === 0 ? <p className="text-sm text-steel">Belum ada durasi khusus per orang.</p> : <ul className="mt-1 text-sm text-steel">{Object.entries(durasi.orang ?? {}).map(([id, menit]) => <li key={id}>{namaOrang(id)} · {menitKeJamMenit(menit)}</li>)}</ul>}</div>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">{ikonTopik('bg-teal-light', <Smiley size={20} weight="duotone" aria-hidden />)}<div><h2 className="font-medium text-ink">Seberapa mirip wajah agar dikenali?</h2><p className="text-sm text-steel">Hanya ubah bila ada masalah wajah: wajah asli sering ditolak, atau orang lain lolos.</p></div></div>
+                  <Button variant="outline" onClick={() => bukaEditor('wajah')} disabled={!bolehTulis}>Ubah</Button>
+                </div>
+                <dl className="grid gap-2 text-sm md:grid-cols-3">{nilaiBox('Skor minimal', `${ambangMap['sface-2021dec-int8']?.ambang ?? ambangDefault?.ambang ?? 0.637} dari 1`)}{nilaiBox('Model aktif', 'sface-2021dec-int8')}{nilaiBox('Cara hitung', metricWajahAktif)}</dl>
               </div>
             </details>
           </>;
@@ -489,7 +534,7 @@ export function Pengaturan() {
         {editor === 'masuk' && (
           <div className="flex flex-col gap-3">
             <Label>
-              Buka awal absen masuk (menit)
+              Boleh absen mulai (menit sebelum shift)
               <Input type="number" min={0} max={720} value={dAwal} onChange={(e) => setDAwal(e.target.value)} />
               <span className="text-xs font-normal text-steel">
                 Saat ini: {dAwal} menit = {padananMenit(Number(dAwal))}. Contoh 180 = 3 jam lebih awal.
@@ -506,15 +551,12 @@ export function Pengaturan() {
               className="items-start rounded-lg border border-hairline bg-canvas p-3"
             >
               <span className="flex flex-col gap-0.5">
-                <span className="font-medium">Absen boleh tanpa shift</span>
+                <span className="font-medium">Boleh absen tanpa jadwal shift</span>
                 <span className="text-xs font-normal text-steel">
-                  ON = kru tanpa jadwal tetap bisa absen (langsung tercatat). OFF = masuk antrean persetujuan HR.
+                  Nyala = kru tanpa jadwal tetap bisa absen (langsung tercatat). Mati = masuk antrean persetujuan HR.
                 </span>
               </span>
             </Switch>
-            <p className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-steel">
-              Pengaturan lama tutup akhir sudah tidak dipakai API dan tidak dikirim lagi.
-            </p>
             {salahEditor !== '' && (
               <p ref={galatRef} tabIndex={-1} role="alert" className="text-sm font-medium text-coral-dark">
                 {salahEditor}
@@ -645,7 +687,7 @@ export function Pengaturan() {
         {editor === 'wajah' && (
           <div className="flex flex-col gap-3">
             <Label className="max-w-md">
-              Ambang wajah ({metricEditor})
+              Skor kemiripan minimal ({metricEditor})
               <Input
                 type="number"
                 min={metricEditor === 'euclidean' ? 0 : 0.05}
@@ -655,7 +697,7 @@ export function Pengaturan() {
                 onChange={(e) => setDWajah(e.target.value)}
               />
               <span className="text-xs font-normal text-steel">
-                Naikkan bila wajah asli sering ditolak, turunkan bila orang lain lolos.
+                0,64 berarti kemiripan 64%. Naikkan bila wajah asli sering ditolak, turunkan bila orang lain lolos.
                 Model lain ({Object.keys(sAmbangMap).filter((k) => k !== 'default').join(', ') || 'tidak ada'}) tetap
                 dipertahankan dengan metric masing-masing.
               </span>

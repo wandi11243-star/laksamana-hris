@@ -77,18 +77,20 @@ function panggilPut(akhir: string) {
 }
 
 async function bukaLanjutan() {
-  const summary = await screen.findByText('Lanjutan');
+  const summary = await screen.findByText('Pengaturan teknis');
   const details = summary.closest('details') as HTMLDetailsElement;
   if (!details.open) fireEvent.click(summary);
   return details;
 }
 
 async function bukaKategori(namaKartu: string) {
-  if (namaKartu === 'Wajah' || namaKartu === 'Durasi kerja cadangan') {
+  if (namaKartu === 'Wajah') {
     const lanjutan = await bukaLanjutan();
-    fireEvent.click(within(lanjutan).getByRole('button', {
-      name: namaKartu === 'Wajah' ? 'Ubah' : 'Ubah durasi',
-    }));
+    fireEvent.click(within(lanjutan).getByRole('button', { name: 'Ubah' }));
+    return;
+  }
+  if (namaKartu === 'Durasi kerja cadangan') {
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah durasi' }));
     return;
   }
   const pertanyaan: Record<string, string> = {
@@ -154,8 +156,7 @@ describe('Pengaturan absensi', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
     await waitFor(() => expect(JSON.parse(String((global.fetch as ReturnType<typeof vi.fn>).mock.calls.find((c) => c[1]?.method === 'PUT')?.[1]?.body)).data).toEqual({ pulangLewatMenit: 120 }));
 
-    fireEvent.click(await screen.findByText('Lanjutan'));
-    fireEvent.click(screen.getByRole('button', { name: 'Ubah durasi' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah durasi' }));
     fireEvent.change(await screen.findByRole('textbox', { name: /Durasi default/ }), { target: { value: '8:30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan durasi' }));
     await waitFor(() => {
@@ -176,17 +177,18 @@ describe('Regresi Pengaturan per kategori', () => {
       },
     });
     tampil();
-    expect((await screen.findByText('Lanjutan')).closest('details')).not.toHaveAttribute('open');
+    expect((await screen.findByText('Pengaturan teknis')).closest('details')).not.toHaveAttribute('open');
     const lanjutan = await bukaLanjutan();
-    expect(within(lanjutan).getByText('sface-2021dec-int8 · euclidean')).toBeVisible();
-    expect(within(lanjutan).getByText('0.637')).toBeVisible();
+    expect(within(lanjutan).getByText('sface-2021dec-int8')).toBeVisible();
+    expect(within(lanjutan).getByText('euclidean')).toBeVisible();
+    expect(within(lanjutan).getByText('0.637 dari 1')).toBeVisible();
   });
 
   it('simpan masuk hanya mengirim key kategori itu', async () => {
     pasangMock();
     tampil();
     await bukaKategori('Jendela absen masuk');
-    fireEvent.change(await screen.findByLabelText(/Buka awal absen masuk/), { target: { value: '120' } });
+    fireEvent.change(await screen.findByLabelText(/Boleh absen mulai/), { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
     await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
     const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
@@ -218,7 +220,7 @@ describe('Regresi Pengaturan per kategori', () => {
     pasangMock({ jenis: 'sukses' }, { ...settingsAwal, wajahAmbang });
     tampil();
     await bukaKategori('Wajah');
-    fireEvent.change(await screen.findByLabelText(/Ambang wajah/), { target: { value: '0.7' } });
+    fireEvent.change(await screen.findByLabelText(/Skor kemiripan minimal/), { target: { value: '0.7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
     await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
     const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
@@ -246,12 +248,12 @@ describe('Regresi Pengaturan per kategori', () => {
     pasangMock();
     const qc = tampil();
     await bukaKategori('Wajah');
-    fireEvent.change(await screen.findByLabelText(/Ambang wajah/), { target: { value: '0.7' } });
+    fireEvent.change(await screen.findByLabelText(/Skor kemiripan minimal/), { target: { value: '0.7' } });
     await act(async () => {
       qc.setQueryData(['pengaturan'], { ...settingsAwal, wajahAmbang: { default: { metric: 'euclidean', ambang: 1.2 } } });
     });
-    expect(screen.getByLabelText(/Ambang wajah \(cosine\)/)).toBeTruthy();
-    expect(screen.getByLabelText(/Ambang wajah \(cosine\)/)).toHaveValue(0.7);
+    expect(screen.getByLabelText(/Skor kemiripan minimal \(cosine\)/)).toBeTruthy();
+    expect(screen.getByLabelText(/Skor kemiripan minimal \(cosine\)/)).toHaveValue(0.7);
     fireEvent.click(screen.getByRole('button', { name: 'Simpan kategori' }));
     await waitFor(() => expect(panggilPut('/hris/settings')).toHaveLength(1));
     const badan = JSON.parse(String(panggilPut('/hris/settings')[0]?.[1]?.body ?? '{}'));
