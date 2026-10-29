@@ -6,8 +6,10 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '../../komponen/ui/dialog';
+import { BingkaiGeser } from '../../komponen/BingkaiGeser';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
+import { cn } from '../../lib/utils';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { saringTeks } from '../../lib/saring';
 import { useQueryAman } from '../../lib/query-aman';
@@ -139,16 +141,18 @@ export function Rekap() {
           </div>
         </div>
 
-        {kalender ? <div className="max-w-full overflow-x-auto rounded-xl border border-hairline">
+        {kalender ? <BingkaiGeser label="Rekap kalender, geser horizontal" petunjuk="Geser ke samping untuk melihat semua tanggal">
+          {(diAwal) => (
           <table className="min-w-max border-collapse text-sm">
-            <thead><tr><th className="sticky left-0 z-10 min-w-56 bg-surface p-2 text-left">Nama</th>
+            <thead><tr><th className={cn('sticky left-0 z-10 min-w-56 bg-surface p-2 text-left', !diAwal && 'drop-shadow-sm')}>Nama</th>
               {rekap.data.tanggal.map((tgl) => <th key={tgl} className="min-w-10 bg-surface px-1 py-2 text-center">{tgl.slice(-2)}</th>)}</tr></thead>
             <tbody>{terurut.map((b) => <tr key={b.user_id} className="border-t border-hairline-soft">
-              <th scope="row" className="sticky left-0 z-[1] bg-canvas px-3 py-2 text-left"><span className="font-medium">{b.nama}</span><span className="block text-xs font-normal text-steel">{b.divisi} · {b.jabatan ?? 'Tanpa jabatan'}</span></th>
+              <th scope="row" className={cn('sticky left-0 z-[1] bg-canvas px-3 py-2 text-left', !diAwal && 'drop-shadow-sm')}><span className="font-medium">{b.nama}</span><span className="block text-xs font-normal text-steel">{b.divisi} · {b.jabatan ?? 'Tanpa jabatan'}</span></th>
               {rekap.data.tanggal.map((tgl) => <td key={tgl} className="px-1 py-2 text-center"><SelHari baris={b} tanggal={tgl} /></td>)}
             </tr>)}</tbody>
           </table>
-        </div> : <Table>
+          )}
+        </BingkaiGeser> : <Table>
           <TableHeader><TableRow>
             <TableHead><button type="button" onClick={() => ubahUrut('nama')} className="font-semibold">Nama ↕</button></TableHead>
             {(['hadir', 'telat', 'tidak_lengkap', 'alfa', 'cuti', 'ph', 'izin', 'belum_dijadwalkan'] as const).map((key) => <TableHead key={key}><button type="button" onClick={() => ubahUrut(key)}>{statistik.find((s) => s[0] === key)?.[1]} ↕</button></TableHead>)}
@@ -196,6 +200,6 @@ function RowPerson({ baris, tanggal, terbuka, toggle }: { baris: BarisRekapAbsen
     <TableRow><TableCell><button type="button" aria-expanded={terbuka} onClick={toggle} className="rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"><span className="font-medium text-ink">{baris.nama}</span><span className="block text-xs text-steel">{baris.divisi} · {baris.jabatan ?? 'Tanpa jabatan'}</span></button></TableCell>
       <TableCell>{baris.total.hadir}</TableCell><TableCell>{baris.total.telat}<span className="block text-xs text-steel">{baris.total.telat_menit} mnt</span></TableCell>
       <TableCell>{baris.total.tidak_lengkap}</TableCell><TableCell className="font-semibold">{baris.total.alfa}</TableCell><TableCell>{baris.total.cuti}</TableCell><TableCell>{baris.total.ph}</TableCell><TableCell>{baris.total.izin}</TableCell><TableCell>{baris.total.belum_dijadwalkan}</TableCell></TableRow>
-    {terbuka && <TableRow><TableCell colSpan={9}><div className="max-w-full overflow-x-auto"><div className="grid min-w-[64rem] grid-cols-[repeat(31,minmax(2rem,1fr))] gap-1">{tanggal.map((tgl) => <div key={tgl} className="text-center"><span className="mb-1 block text-[10px] text-steel">{tgl.slice(-2)}</span><SelHari baris={baris} tanggal={tgl} /></div>)}</div></div></TableCell></TableRow>}
+    {terbuka && <TableRow><TableCell colSpan={9}><BingkaiGeser label="Rincian harian, geser horizontal" petunjuk="Geser untuk melihat semua tanggal" bingkai="rounded-none border-0 bg-transparent"><div className="grid min-w-[64rem] grid-cols-[repeat(31,minmax(2rem,1fr))] gap-1">{tanggal.map((tgl) => <div key={tgl} className="text-center"><span className="mb-1 block text-[10px] text-steel">{tgl.slice(-2)}</span><SelHari baris={baris} tanggal={tgl} /></div>)}</div></BingkaiGeser></TableCell></TableRow>}
   </>;
 }

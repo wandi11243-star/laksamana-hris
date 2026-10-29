@@ -24,6 +24,7 @@ import { AktivitasRoster } from './halaman/kelola/AktivitasRoster';
 import { BerandaKelola } from './halaman/kelola/Beranda';
 import { Disiplin } from './halaman/kelola/Disiplin';
 import { KotakKeputusan } from './halaman/kelola/KotakKeputusan';
+import { AturanIzin } from './halaman/kelola/AturanIzin';
 import { KoreksiAbsenKelola } from './halaman/kelola/KoreksiAbsenKelola';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { PerubahanProfilKelola } from './halaman/kelola/PerubahanProfilKelola';
@@ -93,6 +94,7 @@ export function App() {
                 <Route path="riwayat/perubahan-profil" element={<PerubahanProfilKelola />} />
                 <Route path="tiket" element={<TiketKelola />} />
                 <Route path="pengaturan" element={<Pengaturan />} />
+                <Route path="aturan-izin" element={<AturanIzin />} />
                 <Route path="lokasi" element={<Lokasi />} />
                 <Route path="disiplin" element={<Disiplin />} />
                 <Route path="kalender" element={<KalenderKelola />} />

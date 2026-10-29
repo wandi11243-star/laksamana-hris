@@ -37,7 +37,6 @@ import {
   type StagedRoster,
 } from './roster-batch';
 import { reduksiRiwayat, riwayatAwal } from './roster/riwayat-edit';
-import { buatPola } from './roster/pola';
 import { rencanaSalin } from './roster/salin';
 import { AlatIsi } from './roster/AlatIsi';
 import { AktivitasTerkini } from './roster/AktivitasTerkini';
@@ -48,6 +47,8 @@ import { EditorSelRoster } from './roster/EditorSelRoster';
 import { rencanakanPindah, type SelPindah } from './roster/pindah-tukar';
 import { warnaShift } from './roster/warna-shift';
 import { targetPeringatan } from './roster/peringatan';
+import { isKodeCutiTerkunci, isSelCutiTerlindungi } from './roster/kode-terkunci';
+import { SealCheck } from '@phosphor-icons/react';
 
 // Monthly roster grid (ADR-0012 J6-J8): crew rows, date columns, shift
 // cells. Edits stage locally and save once as a batch; warnings never
@@ -56,6 +57,14 @@ import { targetPeringatan } from './roster/peringatan';
 // Divisi (the server enforces it); crew is refused by the API.
 
 type Tab = 'ringkasan' | 'grid' | 'rekap' | 'riwayat';
+
+// Leave-vs-request diff rows from GET /hris/roster/selisih-cuti.
+interface SelisihCuti {
+  user_id: string;
+  nama: string;
+  tanggal: string;
+  kode_roster: string;
+}
 
 function labelMinggu(minggu: string[]): string {
   if (minggu.length === 0) return '';
@@ -97,13 +106,13 @@ export function Roster() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
-  const [kuas, setKuas] = useState('');
+  const [isiCepat, setIsiCepat] = useState('');
   const [sedangCat, setSedangCat] = useState(false);
-  const sapuanKuas = useRef<Map<string, SelRoster>>(new Map());
-  const selCutiKuas = useRef<Set<string>>(new Set());
-  const tahanKlikKuas = useRef(false);
+  const sapuanIsi = useRef<Map<string, SelRoster>>(new Map());
+  const selCutiIsi = useRef<Set<string>>(new Set());
+  const tahanKlikIsi = useRef(false);
   const [lewatiCuti, setLewatiCuti] = useState(0);
-  const [alatDialog, setAlatDialog] = useState<'pilihSalin' | 'salin' | 'pola' | null>(null);
+  const [alatDialog, setAlatDialog] = useState<'pilihSalin' | 'salin' | null>(null);
   const [sumberSalin, setSumberSalin] = useState<RosterBulan | null>(null);
   const [hariSalin, setHariSalin] = useState<string[]>([]);
   const [bulanSumberSalin, setBulanSumberSalin] = useState('');
@@ -113,13 +122,6 @@ export function Roster() {
   const [mingguTujuan, setMingguTujuan] = useState<number[]>([]);
   const [salinRencana, setSalinRencana] = useState<ReturnType<typeof rencanaSalin> | null>(null);
   const [timpaTerisi, setTimpaTerisi] = useState(false);
-  const [polaKerja, setPolaKerja] = useState(5);
-  const [polaLibur, setPolaLibur] = useState(2);
-  const [polaShiftKerja, setPolaShiftKerja] = useState('');
-  const [polaShiftLibur, setPolaShiftLibur] = useState('');
-  const [polaMulai, setPolaMulai] = useState('');
-  const [polaPosisi, setPolaPosisi] = useState(0);
-  const [pilihPolaKru, setPilihPolaKru] = useState<string[]>([]);
 
   useEffect(() => {
     if (searchParams.has('tampilan') || today.data == null) return;
@@ -145,6 +147,11 @@ export function Roster() {
     const p = new URLSearchParams({ bulan: bulanAktif, divisi, page: '1', per_page: '3' });
     return klien.halaman<AktivitasRosterResponse['data'], MetaHalaman>(`/hris/kelola/roster/aktivitas?${p}`);
   }, { enabled: hr && divisi !== '' });
+  // Leave-vs-request diff for legacy cells. A missing endpoint (backend task
+  // not yet deployed) is an empty state, never an error wall.
+  const selisih = useQueryAman(['roster-selisih', bulanAktif, divisi], () =>
+    klien.get<SelisihCuti[]>(`/hris/roster/selisih-cuti?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}`),
+  { enabled: hr && divisi !== '' });
 
   const data = grid.data;
   const ringkasanTerpilih = ringkasan.data?.divisi.find((d) => d.kode === divisi);
@@ -162,6 +169,10 @@ export function Roster() {
 
   const baseline = useMemo(() => petaBaseline(data?.sel ?? []), [data]);
   const petaShift = useMemo(() => new Map((data?.shift ?? []).map((s) => [s.kode, s])), [data]);
+  // Single choke-point: every manual picker (quick fill, cell editor, week
+  // keyboard shortcut) draws from this leave-free list. The legend below
+  // keeps the full list so leave cells stay legible.
+  const shiftManual = useMemo(() => (data?.shift ?? []).filter((s) => !isKodeCutiTerkunci(s.kode)), [data]);
   const namaKru = useMemo(() => new Map((data?.kru ?? []).map((k) => [k.user_id, k.nama])), [data]);
 
   const selEfektif = (u: string, d: string): SelRoster | undefined =>
@@ -193,16 +204,16 @@ export function Roster() {
   }, [kotor, riwayat.lalu.length, riwayat.depan.length]);
 
   useEffect(() => {
-    if (kuas === '') return;
+    if (isiCepat === '') return;
     const keluar = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      setKuas('');
+      setIsiCepat('');
       sapuanAktif.current = false;
-      sapuanKuas.current.clear();
+      sapuanIsi.current.clear();
     };
     window.addEventListener('keydown', keluar);
     return () => window.removeEventListener('keydown', keluar);
-  }, [kuas]);
+  }, [isiCepat]);
 
   useEffect(() => {
     if (!modeTarget) return;
@@ -219,11 +230,11 @@ export function Roster() {
   useEffect(() => {
     const berhenti = () => {
       setSedangCat(false);
-      if (sapuanKuas.current.size > 0) {
-        kirimRiwayat({ tipe: 'apply', sel: [...sapuanKuas.current], lanjutan: sapuanAktif.current });
+      if (sapuanIsi.current.size > 0) {
+        kirimRiwayat({ tipe: 'apply', sel: [...sapuanIsi.current], lanjutan: sapuanAktif.current });
         sapuanAktif.current = true;
-        sapuanKuas.current.clear();
-        tahanKlikKuas.current = true;
+        sapuanIsi.current.clear();
+        tahanKlikIsi.current = true;
       }
     };
     window.addEventListener('pointerup', berhenti);
@@ -321,6 +332,10 @@ export function Roster() {
       setSalah('Pilih shift.');
       return;
     }
+    if (isKodeCutiTerkunci(shiftKode)) {
+      setSalah('Cuti hanya lahir dari pengajuan yang disetujui.');
+      return;
+    }
     const nilai: SelRoster = { t: shiftKode, m: berblok ? '' : jamMulai, s: berblok ? '' : jamSelesai, n: catatan.trim() };
     if (editor === 'massal') {
       setTahap((t) => {
@@ -355,7 +370,7 @@ export function Roster() {
     if (modeTarget) {
       const sourceValue = selEfektif(modeTarget.sumber.u, modeTarget.sumber.d);
       const targetValue = selEfektif(u, d);
-      const forbidden = (v?: SelRoster) => v && /cuti|izin|ph|request/i.test(`${v.t} ${v.n}`) ? `${namaKru.get(u) ?? u} cuti · tidak bisa diisi` : undefined;
+      const forbidden = (v?: SelRoster) => v && isSelCutiTerlindungi(v) ? `${namaKru.get(u) ?? u} cuti · tidak bisa diisi` : undefined;
       const plan = rencanakanPindah(modeTarget.sumber, { u, d }, {
         sumber: sourceValue,
         tujuan: targetValue,
@@ -461,9 +476,9 @@ export function Roster() {
       const sourceDate = weekSource[i];
       const nilai = sourceDate ? sumber.get(`${k.user_id}|${sourceDate}`) : undefined;
       if (!nilai) continue;
+      if (isSelCutiTerlindungi(nilai)) { cuti += 1; continue; }
       const existing = tahap.has(kunciSel(k.user_id, d)) ? tahap.get(kunciSel(k.user_id, d)) : data.sel.find((s) => s.u === k.user_id && s.d === d);
-      const kode = existing?.t ?? '';
-      if (/cuti|izin|ph|request/i.test(kode) || /cuti|izin|permintaan|permohonan|request/i.test(existing?.n ?? '')) { cuti += 1; continue; }
+      if (existing && isSelCutiTerlindungi(existing ?? undefined)) { cuti += 1; continue; }
       if (existing && !overwrite) continue;
       if (existing) timpa += 1;
       isi.push({ u: k.user_id, d, nilai });
@@ -502,33 +517,26 @@ export function Roster() {
     setSalinRencana(rencanaSalin(sumber, target, bulanSumberSalin, { timpa: overwrite, hariKerja: weekdays }));
   };
 
-  const bukaPola = () => {
-    setPolaShiftKerja(data?.shift.find((s) => !s.libur)?.kode ?? '');
-    setPolaShiftLibur(data?.shift.find((s) => s.libur)?.kode ?? 'OFF');
-    setPolaMulai(hari[0] ?? '');
-    setPilihPolaKru(kru.map((k) => k.user_id));
-    setAlatDialog('pola');
-  };
-
   const terapkanRencana = () => {
     if (salinRencana?.isi.length) setTahap((prev) => new Map([...prev, ...salinRencana.isi.map((s) => [kunciSel(s.u, s.d), s.nilai] as const)]));
     setAlatDialog(null);
   };
 
-  const pasangKuas = (u: string, d: string, kode = kuas, sapuan = false) => {
+  const terapkanIsi = (u: string, d: string, kode = isiCepat, sapuan = false) => {
     if (!kode || !data) return;
+    if (isKodeCutiTerkunci(kode)) return;
     const existing = selEfektif(u, d);
-    if (existing && (/cuti|izin|ph|request/i.test(existing.t) || /cuti|izin|permintaan|permohonan|request/i.test(existing.n))) {
+    if (existing && isSelCutiTerlindungi(existing)) {
       const key = kunciSel(u, d);
-      if (!selCutiKuas.current.has(key)) {
-        selCutiKuas.current.add(key);
-        setLewatiCuti(selCutiKuas.current.size);
+      if (!selCutiIsi.current.has(key)) {
+        selCutiIsi.current.add(key);
+        setLewatiCuti(selCutiIsi.current.size);
       }
       return;
     }
     if (existing?.t === kode) return;
     const nilai = { t: kode, m: '', s: '', n: '' };
-    if (sapuan) sapuanKuas.current.set(kunciSel(u, d), nilai);
+    if (sapuan) sapuanIsi.current.set(kunciSel(u, d), nilai);
     else {
       kirimRiwayat({ tipe: 'apply', sel: [[kunciSel(u, d), nilai]], lanjutan: sapuanAktif.current });
       sapuanAktif.current = true;
@@ -539,7 +547,6 @@ export function Roster() {
   const mingguSemua = useMemo(() => bagiMinggu(hari), [hari]);
   const mingguAktif = mingguSemua[Math.min(minggu, Math.max(mingguSemua.length - 1, 0))] ?? [];
   const kru = data?.kru ?? [];
-  const hasilPola = buatPola(pilihPolaKru, hari, polaKerja, polaLibur, polaShiftKerja, polaShiftLibur, polaMulai, polaPosisi);
 
   const tanggalTerkunci = (tgl: string) => data != null && data.bolehDivisi !== null && today.data?.tgl != null && tgl < today.data.tgl;
 
@@ -560,6 +567,18 @@ export function Roster() {
 
   const memuat = grid.isPending || divisiSemua.isPending || today.isPending;
   const gagal = grid.isError || divisiSemua.isError || today.isError;
+
+  // Deep-link reuse: jump to a cell from a warning or a leave-diff row.
+  const lompatKeSel = (userId: string, tanggal: string) => {
+    const weekIndex = mingguSemua.findIndex((week) => week.includes(tanggal));
+    if (weekIndex >= 0) setMinggu(weekIndex);
+    setTimeout(() => {
+      const cell = [...document.querySelectorAll<HTMLButtonElement>('[data-roster-cell]')].find(
+        (item) => item.dataset.rosterUser === userId && item.dataset.rosterDate === tanggal,
+      );
+      cell?.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'center' }); cell?.focus();
+    }, 0);
+  };
 
   const namaSumberTukar = tukarPending
     ? namaKru.get(tukarPending.sumber.u) ?? tukarPending.sumber.u
@@ -701,23 +720,22 @@ export function Roster() {
             )}
             {bolehTulis && (
               <AlatIsi
-                shift={data.shift}
-                kuas={kuas}
-                setKuas={setKuas}
-                mulaiKuas={() => {
-                  setKuas(data.shift[0]?.kode ?? '');
+                shift={shiftManual}
+                isiCepat={isiCepat}
+                setIsiCepat={setIsiCepat}
+                mulaiIsi={() => {
+                  setIsiCepat(shiftManual[0]?.kode ?? '');
                   sapuanAktif.current = false;
-                  sapuanKuas.current.clear();
+                  sapuanIsi.current.clear();
                   setLewatiCuti(0);
-                  selCutiKuas.current.clear();
+                  selCutiIsi.current.clear();
                 }}
-                selesaiKuas={() => { setKuas(''); sapuanAktif.current = false; sapuanKuas.current.clear(); }}
+                selesaiIsi={() => { setIsiCepat(''); sapuanAktif.current = false; sapuanIsi.current.clear(); }}
                 undo={() => { sapuanAktif.current = false; kirimRiwayat({ tipe: 'undo' }); }}
                 redo={() => { sapuanAktif.current = false; kirimRiwayat({ tipe: 'redo' }); }}
                 langkahUndo={riwayat.lalu.length}
                 langkahRedo={riwayat.depan.length}
-                salin={() => setAlatDialog('pilihSalin')}
-                pola={bukaPola}
+                duplikat={() => setAlatDialog('pilihSalin')}
                 simpan={() => void simpan()}
                 perubahan={kotor}
                 sibuk={sibuk}
@@ -788,7 +806,7 @@ export function Roster() {
               onDragDrop={(sumber, tujuan) => {
                 const sourceValue = selEfektif(sumber.u, sumber.d);
                 const targetValue = selEfektif(tujuan.u, tujuan.d);
-                const isRestricted = (v?: SelRoster) => !!v && /cuti|izin|ph|request/i.test(`${v.t} ${v.n}`);
+                const isRestricted = (v?: SelRoster) => !!v && isSelCutiTerlindungi(v);
                 const plan = rencanakanPindah(sumber, tujuan, {
                   sumber: sourceValue,
                   tujuan: targetValue,
@@ -806,19 +824,20 @@ export function Roster() {
               onPaletteDrop={(kode, tujuan) => {
                 const value = selEfektif(tujuan.u, tujuan.d);
                 if (!bolehTulis || tanggalTerkunci(tujuan.d)) { setSalah('Tanggal terkunci atau roster hanya bisa dibaca.'); return; }
-                if (value && /cuti|izin|ph|request/i.test(`${value.t} ${value.n}`)) {
+                if (isKodeCutiTerkunci(kode)) { setSalah('Cuti hanya lahir dari pengajuan yang disetujui.'); return; }
+                if (value && isSelCutiTerlindungi(value)) {
                   setSalah(`${namaKru.get(tujuan.u) ?? tujuan.u} cuti · tidak bisa diisi`);
                   return;
                 }
                 kirimRiwayat({ tipe: 'apply', sel: [[kunciSel(tujuan.u, tujuan.d), { t: kode, m: '', s: '', n: '' }]] });
               }}
               onCellClick={(u, d) => {
-                if (kuas && tahanKlikKuas.current) tahanKlikKuas.current = false;
-                else if (kuas) pasangKuas(u, d);
+                if (isiCepat && tahanKlikIsi.current) tahanKlikIsi.current = false;
+                else if (isiCepat) terapkanIsi(u, d);
                 else ketukSel(u, d);
               }}
-              onPointerDown={(event, u, d) => { if (kuas && event.pointerType !== 'touch') { setSedangCat(true); pasangKuas(u, d, kuas, true); } }}
-              onPointerEnter={(u, d) => { if (kuas && sedangCat) pasangKuas(u, d, kuas, true); }}
+              onPointerDown={(event, u, d) => { if (isiCepat && event.pointerType !== 'touch') { setSedangCat(true); terapkanIsi(u, d, isiCepat, true); } }}
+              onPointerEnter={(u, d) => { if (isiCepat && sedangCat) terapkanIsi(u, d, isiCepat, true); }}
               onPointerUp={() => setSedangCat(false)}
               onCellKeyDown={(event, u, d) => {
                 const keys = [...document.querySelectorAll<HTMLButtonElement>('[data-roster-cell]')];
@@ -829,10 +848,10 @@ export function Roster() {
                       : event.key === 'ArrowUp' ? -hari.length
                         : 0;
                 if (delta !== 0 && keys[index + delta]) { event.preventDefault(); keys[index + delta]?.focus(); }
-                if (event.key === 'Escape') { setKuas(''); sapuanAktif.current = false; }
-                if (kuas && event.key.length === 1) {
-                  const shift = data.shift.find((item) => item.kode.toLowerCase().startsWith(event.key.toLowerCase()));
-                  if (shift) { setKuas(shift.kode); pasangKuas(u, d, shift.kode); }
+                if (event.key === 'Escape') { setIsiCepat(''); sapuanAktif.current = false; }
+                if (isiCepat && event.key.length === 1) {
+                  const shift = shiftManual.find((item) => item.kode.toLowerCase().startsWith(event.key.toLowerCase()));
+                  if (shift) { setIsiCepat(shift.kode); terapkanIsi(u, d, shift.kode); }
                 }
               }}
             />
@@ -842,27 +861,32 @@ export function Roster() {
               <summary className="cursor-pointer font-semibold text-ink">Masalah ({peringatan.length})</summary>
               {peringatan.length ? <ul className="mt-3 flex flex-col gap-2">{peringatan.map((item) => {
                 const target = targetPeringatan(item, data.kru, bulanAktif);
-                return <li key={item} className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">{target ? <button type="button" onClick={() => {
-                  const weekIndex = mingguSemua.findIndex((week) => week.includes(target.tanggal));
-                  if (weekIndex >= 0) setMinggu(weekIndex);
-                  setTimeout(() => {
-                    const cell = [...document.querySelectorAll<HTMLButtonElement>('[data-roster-cell]')].find(
-                      (item) => item.dataset.rosterUser === target.userId && item.dataset.rosterDate === target.tanggal,
-                    );
-                    cell?.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'center' }); cell?.focus();
-                  }, 0);
-                }} className="w-full text-left underline-offset-2 hover:underline">{item}</button> : item}</li>;
+                return <li key={item} className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">{target ? <button type="button" onClick={() => lompatKeSel(target.userId, target.tanggal)} className="w-full text-left underline-offset-2 hover:underline">{item}</button> : item}</li>;
               })}</ul>
                 : <p className="mt-3 text-sm text-steel">Tidak ada peringatan dari penyimpanan terakhir.</p>}
+              <h3 className="mt-4 text-sm font-semibold text-ink">Selisih cuti ({selisih.data?.length ?? 0})</h3>
+              <p className="mt-1 text-xs text-steel">Cuti tanpa pengajuan yang disetujui — bereskan lewat alur pengajuan.</p>
+              {selisih.isPending ? <p className="mt-2 text-sm text-steel">Memeriksa selisih cuti…</p>
+                : selisih.data && selisih.data.length > 0 ? <ul className="mt-2 flex flex-col gap-2">{selisih.data.map((item) => (
+                  <li key={`${item.user_id}|${item.tanggal}`} className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">
+                    <button type="button" onClick={() => lompatKeSel(item.user_id, item.tanggal)} className="w-full text-left underline-offset-2 hover:underline">
+                      {item.nama} · {item.tanggal} · {item.kode_roster}
+                    </button>
+                  </li>
+                ))}</ul>
+                  : <p className="mt-2 text-sm text-steel">Tidak ada selisih cuti tanpa pengajuan.</p>}
             </details>
             <details open className="rounded-xl border border-hairline bg-canvas p-4">
               <summary className="cursor-pointer font-semibold text-ink">Pola Shift</summary>
               <ul className="mt-3 flex flex-col gap-2">{data.shift.map((shift) => {
                 const tint = warnaShift(shift.kode, shift.libur);
+                // Leave codes stay visible so approved cells stay legible, but
+                // they cannot be dragged: they are born from requests only.
+                const terkunci = isKodeCutiTerkunci(shift.kode);
                 return <li
                   key={shift.kode}
-                  draggable={bolehTulis}
-                  onDragStart={(event) => event.dataTransfer.setData('text/roster-shift', shift.kode)}
+                  draggable={bolehTulis && !terkunci}
+                  onDragStart={(event) => { if (!terkunci) event.dataTransfer.setData('text/roster-shift', shift.kode); }}
                   className="flex cursor-grab items-center gap-3 border-b border-hairline-soft py-2"
                 >
                   <span className={cn('grid h-10 min-w-12 place-items-center rounded-lg font-bold', tint.latar, tint.teks)}>{shift.kode.slice(0, 2)}</span>
@@ -871,6 +895,11 @@ export function Roster() {
                     <span className="block text-xs text-steel">
                       {shift.libur ? 'Libur' : `${shift.mulai}–${shift.selesai}`}
                     </span>
+                    {terkunci && (
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-surface-soft px-2 py-0.5 text-[11px] font-medium text-steel">
+                        <SealCheck size={12} aria-hidden />via pengajuan
+                      </span>
+                    )}
                   </span>
                 </li>;
               })}</ul>
@@ -908,7 +937,7 @@ export function Roster() {
       <EditorSelRoster
         terbuka={editor !== null}
         banyak={editor === 'massal' ? terpilih.size : 0}
-        shift={data?.shift ?? []}
+        shift={shiftManual}
         shiftKode={shiftKode}
         setShiftKode={setShiftKode}
         jamMulai={jamMulai}
@@ -978,7 +1007,7 @@ export function Roster() {
       className="flex max-h-[85dvh] flex-col gap-4 overflow-y-auto"
     >
       <DialogHeader className="pr-0">
-        <DialogTitle>Pratinjau salin roster</DialogTitle>
+        <DialogTitle>Pratinjau duplikat roster</DialogTitle>
         <DialogDescription>
           Akan mengisi {salinRencana?.isi.length ?? 0} sel, menimpa {salinRencana?.timpa ?? 0} sel yang sudah terisi,
           melewati {salinRencana?.cuti ?? 0} sel cuti.
@@ -1011,7 +1040,7 @@ export function Roster() {
         Samakan hari (Senin ke Senin)
       </Label>}
       <div className="flex gap-2">
-        <Button onClick={terapkanRencana} disabled={!salinRencana || salinRencana.isi.length === 0} className="flex-1">Terapkan salinan</Button>
+        <Button onClick={terapkanRencana} disabled={!salinRencana || salinRencana.isi.length === 0} className="flex-1">Terapkan duplikat</Button>
         <Button variant="outline" onClick={() => setAlatDialog(null)}>Batal</Button>
       </div>
     </Dialog>
@@ -1021,77 +1050,11 @@ export function Roster() {
       tombolTutup={false}
       className="flex flex-col gap-4"
     >
-      <DialogHeader className="pr-0"><DialogTitle>Salin jadwal</DialogTitle>
-        <DialogDescription>Pilih sumber jadwal yang akan disalin.</DialogDescription>
+      <DialogHeader className="pr-0"><DialogTitle>Duplikat jadwal</DialogTitle>
+        <DialogDescription>Pilih sumber jadwal yang akan diduplikat.</DialogDescription>
       </DialogHeader>
-      <Button onClick={() => salinMinggu()}>Salin minggu</Button>
-      <Button variant="outline" onClick={() => void salinBulanLalu()}>Salin bulan lalu</Button>
-    </Dialog>
-    <Dialog
-      isOpen={alatDialog === 'pola'}
-      onOpenChange={(open) => { if (!open) setAlatDialog(null); }}
-      tombolTutup={false}
-      className="flex max-h-[85dvh] flex-col gap-4 overflow-y-auto"
-    >
-      <DialogHeader className="pr-0"><DialogTitle>Pola kru</DialogTitle>
-        <DialogDescription>Pratinjau jadwal sebelum perubahan masuk ke roster.</DialogDescription>
-      </DialogHeader>
-      <div className="grid grid-cols-2 gap-2">
-        <Label>Hari kerja<Input type="number" min={1} max={31} value={polaKerja} onChange={(e) => setPolaKerja(Number(e.target.value))} /></Label>
-        <Label>Hari libur<Input type="number" min={1} max={31} value={polaLibur} onChange={(e) => setPolaLibur(Number(e.target.value))} /></Label>
-        <Label>
-          Shift kerja
-          <NativeSelect value={polaShiftKerja} onChange={(e) => setPolaShiftKerja(e.target.value)}>
-            {data?.shift.filter((s) => !s.libur).map((s) => <option key={s.kode} value={s.kode}>{s.kode}</option>)}
-          </NativeSelect>
-        </Label>
-        <Label>
-          Shift libur
-          <NativeSelect value={polaShiftLibur} onChange={(e) => setPolaShiftLibur(e.target.value)}>
-            {data?.shift.filter((s) => s.libur).map((s) => <option key={s.kode} value={s.kode}>{s.kode}</option>)}
-          </NativeSelect>
-        </Label>
-        <Label>
-          Mulai tanggal
-          <NativeSelect value={polaMulai} onChange={(e) => setPolaMulai(e.target.value)}>
-            {hari.map((d) => <option key={d} value={d}>{d}</option>)}
-          </NativeSelect>
-        </Label>
-        <Label>Posisi awal siklus<Input type="number" min={0} value={polaPosisi} onChange={(e) => setPolaPosisi(Number(e.target.value))} /></Label>
-      </div>
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 text-sm font-medium text-ink">Kru yang diisi</legend>
-        {kru.map((k) => (
-          <Label key={k.user_id} className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={pilihPolaKru.includes(k.user_id)}
-              onChange={(e) => setPilihPolaKru((ids) => e.target.checked ? [...ids, k.user_id] : ids.filter((id) => id !== k.user_id))}
-            />
-            {k.nama}
-          </Label>
-        ))}
-      </fieldset>
-      <p role="status" className="text-sm text-steel">Pola {polaKerja}/{polaLibur}: {hasilPola.length} sel, {new Set(hasilPola.map((s) => s.u)).size} kru.</p>
-      <p className="text-sm text-steel">Urutan: {polaShiftKerja} × {polaKerja}, {polaShiftLibur} × {polaLibur}</p>
-      {hasilPola.length > 0 && <ol aria-label="Contoh jadwal pola" className="flex flex-wrap gap-2 text-xs text-ink">
-        {hasilPola.slice(0, polaKerja + polaLibur).map((item) => (
-          <li key={`${item.u}|${item.d}`} className="rounded-md bg-surface px-2 py-1">
-            {item.d.slice(8)} · {item.nilai.t}
-          </li>
-        ))}
-      </ol>}
-      <div className="flex gap-2"><Button onClick={() => {
-        const eligible = hasilPola.filter((item) => {
-          const current = selEfektif(item.u, item.d);
-          return !current || (!/cuti|izin|ph|request/i.test(current.t) && !/cuti|izin|permintaan|permohonan|request/i.test(current.n));
-        });
-        setTahap((prev) => new Map([...prev, ...eligible.map((s) => [kunciSel(s.u, s.d), s.nilai] as const)]));
-        setAlatDialog(null);
-      }} disabled={hasilPola.length === 0} className="flex-1">
-        Terapkan pola
-      </Button>
-      <Button variant="outline" onClick={() => setAlatDialog(null)}>Batal</Button></div>
+      <Button onClick={() => salinMinggu()}>Duplikat minggu ini</Button>
+      <Button variant="outline" onClick={() => void salinBulanLalu()}>Duplikat dari bulan lalu</Button>
     </Dialog>
     </>
   );

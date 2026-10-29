@@ -1,5 +1,5 @@
 import type { RosterBulan } from '@laksamana/api';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 import { Lock } from '@phosphor-icons/react';
 import {
   DndContext,
@@ -13,10 +13,13 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
+import type { PointerEvent } from 'react';
+import { BingkaiGeser } from '@/komponen/BingkaiGeser';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { cn } from '@/lib/utils';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { hitungCakupan } from './cakupan';
+import { isSelCutiTerlindungi } from './kode-terkunci';
 import { warnaShift } from './warna-shift';
 import type { SelRoster, StagedRoster } from '../roster-batch';
 
@@ -66,11 +69,12 @@ export function GridRoster(props: GridRosterProps) {
   };
   return (
     <DndContext sensors={sensors} onDragEnd={selesaiDrag}>
-    <div className="overflow-auto rounded-xl border border-hairline bg-canvas">
+    <BingkaiGeser label="Jadwal roster, geser horizontal" petunjuk="Geser ke samping untuk melihat semua tanggal">
+      {(diAwal) => (
       <Table className="min-w-[76rem] border-separate border-spacing-0">
         <TableHeader>
           <TableRow>
-            <TableHead rowSpan={3} className="sticky left-0 z-20 min-w-48 bg-surface">Kru</TableHead>
+            <TableHead rowSpan={3} className={cn('sticky left-0 z-20 min-w-48 bg-surface', !diAwal && 'drop-shadow-sm')}>Kru</TableHead>
             {kelompokMinggu.map((week, index) => <TableHead
               key={`minggu-${index}`}
               colSpan={week.length}
@@ -111,7 +115,7 @@ export function GridRoster(props: GridRosterProps) {
         </TableHeader>
         <TableBody>
           {props.data.kru.map((crew) => <TableRow key={crew.user_id}>
-            <TableHead scope="row" className="sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink">
+            <TableHead scope="row" className={cn('sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink', !diAwal && 'drop-shadow-sm')}>
               {(() => {
                 const assignments = props.data.hari.flatMap((day) => {
                   const cell = props.effective(crew.user_id, day);
@@ -154,7 +158,7 @@ export function GridRoster(props: GridRosterProps) {
               const weekend = date.getDay() === 0 || date.getDay() === 6;
               const isLocked = props.locked(day);
               const isToday = day === props.today;
-              const restricted = !!cell && /cuti|izin|ph|request/i.test(`${cell.t} ${cell.n}`);
+              const restricted = !!cell && isSelCutiTerlindungi(cell);
               const tint = cell ? warnaShift(cell.t, definition?.libur) : null;
               const jam = definition?.libur
                 ? ''
@@ -226,7 +230,8 @@ export function GridRoster(props: GridRosterProps) {
           </TableRow>)}
         </TableBody>
       </Table>
-    </div>
+      )}
+    </BingkaiGeser>
     <GhostShift />
     </DndContext>
   );
