@@ -86,7 +86,7 @@ git commit -m "feat(payroll): adapter mode lokal-server"
 - Modify: `docs/paralel-talenta.md` (catat mode server + langkah uji vs dev-api lokal)
 
 **Interfaces:**
-- Consumes: Task 1–2.
+- Consumes: Task 1–2 + Task 4.
 - Produces: `pnpm --filter web typecheck/lint/test` hijau; doc langkah.
 
 - [ ] **Step 1: Run full checks**
@@ -99,4 +99,37 @@ Expected: semua hijau (scrollTo jsdom noise OK).
 ```bash
 git add docs/paralel-talenta.md
 git commit -m "docs(payroll): mode server dan uji integrasi"
+```
+
+---
+
+### Task 4: Kabelkan layar ke adapter server
+
+**Files:**
+- Modify: `apps/web/src/lib/payroll-api.ts` (mapping respons server snake_case → tipe lokal per endpoint)
+- Modify: `apps/web/src/halaman/Lembur.tsx`, `apps/web/src/halaman/kelola/PayrollLembur.tsx`
+- Modify: `apps/web/src/halaman/Klaim.tsx`, `apps/web/src/halaman/kelola/PayrollKlaim.tsx`
+- Modify: `apps/web/src/halaman/kelola/PayrollStruktur.tsx`
+- Modify: `apps/web/src/halaman/kelola/PayrollRun.tsx`
+- Modify: `apps/web/src/halaman/SlipGaji.tsx`, `apps/web/src/halaman/kelola/PayrollLaporan.tsx`
+- Test: perluas `apps/web/src/lib/payroll-api.test.ts` (mapping tiap endpoint + 409/422)
+
+**Interfaces:**
+- Consumes: adapter Task 2 + tipe Task 1 + envelope server.
+- Produces: tiap layar baca `sumberData`; mode lokal = perilaku lama persis (tanpa regresi); mode server = CRUD via `payrollApi` + map ke tipe lokal + error `pesanError`. Kunci/run/slip/laporan server baca snapshot (jangan hitung ulang di klien).
+
+- [ ] **Step 1: Write failing tests (mapping + 409/422 adapter-level)**
+
+```ts
+it('server 409 teruskan kode; map struktur snake→lokal', () => { /* ... */ });
+```
+
+- [ ] **Step 2: Run → FAIL; Step 3: Implement mapping + wiring per layar; Step 4: PASS**
+
+Run: `pnpm --filter web test src/lib/payroll-api.test.ts`
+- [ ] **Step 5: Commit**
+
+```bash
+git add apps/web/src/lib/payroll-api.ts apps/web/src/lib/payroll-api.test.ts apps/web/src/halaman/Lembur.tsx apps/web/src/halaman/kelola/PayrollLembur.tsx apps/web/src/halaman/Klaim.tsx apps/web/src/halaman/kelola/PayrollKlaim.tsx apps/web/src/halaman/kelola/PayrollStruktur.tsx apps/web/src/halaman/kelola/PayrollRun.tsx apps/web/src/halaman/SlipGaji.tsx apps/web/src/halaman/kelola/PayrollLaporan.tsx
+git commit -m "feat(payroll): layar pakai adapter server"
 ```
