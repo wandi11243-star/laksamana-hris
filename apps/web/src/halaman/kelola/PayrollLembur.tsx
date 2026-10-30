@@ -9,6 +9,7 @@ import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { tarifLemburFlat } from '../../lib/payroll/hitung';
 import { getPengaturan, simpanPengaturan } from '../../lib/payroll-store/pengaturan';
+import { putuskanLemburServer } from '../../lib/payroll-api';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import {
@@ -60,9 +61,27 @@ export function PayrollLembur() {
 
   const segarkan = () => setItems(daftarLembur());
 
-  const putuskan = (id: string, setuju: boolean, tahap: 'kepala' | 'hr') => {
+  const putuskan = async (id: string, setuju: boolean, tahap: 'kepala' | 'hr') => {
     setSalah('');
     setOk('');
+    // Server mode sends the verdict to the backend and swaps in the mapped
+    // row, keeping client-only flags (jabatan label, red-date marks) intact.
+    if (pengaturanQ.data?.sumberData === 'server') {
+      try {
+        const hasil = await putuskanLemburServer(id, setuju, tahap);
+        setItems((semua) =>
+          semua.map((r) =>
+            r.id === id
+              ? { ...hasil, jabatan: r.jabatan, tanggalMerah: r.tanggalMerah, merahDisetujui: r.merahDisetujui, antreanId: r.antreanId, dibuat: r.dibuat }
+              : r,
+          ),
+        );
+        setOk(setuju ? `Lembur ${hasil.oleh} diteruskan.` : `Lembur ${hasil.oleh} ditolak.`);
+      } catch (e) {
+        setSalah(e instanceof Error ? e.message : 'Gagal memutus lembur.');
+      }
+      return;
+    }
     try {
       const item = putuskanLembur(id, setuju, tahap);
       setOk(setuju ? `Lembur ${item.oleh} diteruskan.` : `Lembur ${item.oleh} ditolak.`);
@@ -181,19 +200,19 @@ export function PayrollLembur() {
                   <div className="flex gap-2">
                     {r.status === 'menunggu-kepala' ? (
                       <>
-                        <Button size="sm" onClick={() => putuskan(r.id, true, 'kepala')}>
+                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')}>
                           <Check size={16} aria-hidden /> Setuju (kepala)
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => putuskan(r.id, false, 'kepala')}>
+                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')}>
                           <X size={16} aria-hidden /> Tolak
                         </Button>
                       </>
                     ) : (
                       <>
-                        <Button size="sm" onClick={() => putuskan(r.id, true, 'hr')}>
+                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')}>
                           <Check size={16} aria-hidden /> Setuju (HR)
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => putuskan(r.id, false, 'hr')}>
+                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')}>
                           <X size={16} aria-hidden /> Tolak
                         </Button>
                       </>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Clock } from '@phosphor-icons/react';
 import type { KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -10,6 +10,7 @@ import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { overtimeLeave, tarifLemburFlat } from '../lib/payroll/hitung';
 import { getPengaturan } from '../lib/payroll-store/pengaturan';
+import { kirimLemburServer } from '../lib/payroll-api';
 import { kunciIdempotenBaru } from '../lib/payroll-store/simpan';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
@@ -53,7 +54,7 @@ export function Lembur() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [terbuka, setTerbuka] = useState(false);
-  const [riwayat, setRiwayat] = useState<PengajuanLembur[]>(() => daftarLembur());
+  const [riwayat, setRiwayat] = useState<PengajuanLembur[]>([]);
   // One key per filled form: a retried submit reuses it so the store
   // dedupes instead of queueing twice.
   const [kunci, setKunci] = useState(() => kunciIdempotenBaru());
@@ -108,15 +109,56 @@ export function Lembur() {
     );
   }
   const pengaturan = pengaturanQ.data;
+  // Server mode writes through payrollApi and lists this session's mapped
+  // responses (the backend has no list endpoint yet); local mode keeps the
+  // exact legacy store behavior.
+  const server = pengaturan.sumberData === 'server';
+  // Client gate: full local rules in local mode; server mode only checks
+  // the basics (jam + alasan) and lets the backend validate the rest (422
+  // jawaban tampil sebagai teks galat).
+  const galatKirim =
+    server
+      ? (!info || info.jam <= 0 || alasan.trim() === '' ? 'Lengkapi tanggal, jam, dan alasan.' : undefined)
+      : info?.galat;
+  const bulanRunInfo = tanggal !== '' ? bulanRunLembur(tanggal, pengaturan.cutOffTanggal) : '–';
   const ikutBulanDepan = tanggal !== '' && lewatCutOff(tanggal, pengaturan.cutOffTanggal);
 
-  const segarkan = () => setRiwayat(daftarLembur());
+  // Local list loads once the mode is known; server mode lists only this
+  // session's mapped responses (the backend has no list endpoint yet).
+  useEffect(() => {
+    if (!server) {
+      setRiwayat(daftarLembur());
+    } else {
+      setRiwayat([]);
+    }
+  }, [server]);
 
-  const kirim = () => {
+  const segarkan = () => {
+    if (!server) setRiwayat(daftarLembur());
+  };
+
+  const kirim = async () => {
     setSibuk(true);
     setSalah('');
     setOk('');
     try {
+      if (server) {
+        const item = await kirimLemburServer({
+          tanggal,
+          mulai,
+          selesai,
+          alasan: alasan.trim(),
+          pra_setuju: praSetuju,
+          idempotency_key: kunci,
+        });
+        setOk(`Lembur ${item.jam} jam terkirim, menunggu kepala. Ikut run ${item.bulan}.`);
+        setRiwayat((s) => [...s, item]);
+        setKunci(kunciIdempotenBaru());
+        setAlasan('');
+        setPraSetuju(false);
+        setTerbuka(false);
+        return;
+      }
       const item = ajukanLembur(
         { tanggal, mulai, selesai, jabatan, alasan, praSetuju, tanggalMerah },
         pengaturan,
@@ -192,11 +234,11 @@ export function Lembur() {
           </p>
         )}
         <div className="mt-3">
-          <Button onClick={() => setTerbuka(true)} disabled={!info || info.galat !== undefined || sibuk}>
+          <Button onClick={() => setTerbuka(true)} disabled={!info || galatKirim !== undefined || sibuk}>
             Tinjau &amp; kirim
           </Button>
-          {info?.galat !== undefined && info.galat !== '' && (
-            <p className="mt-2 text-sm text-steel">{info.galat}</p>
+          {galatKirim !== undefined && galatKirim !== '' && (
+            <p className="mt-2 text-sm text-steel">{galatKirim}</p>
           )}
         </div>
       </section>
@@ -204,7 +246,7 @@ export function Lembur() {
       <section aria-label="Riwayat lembur" className={cardVariants()}>
         <CardTitle>Riwayat saya</CardTitle>
         {riwayat.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada pengajuan lembur.</p>
+          <p className="mt-2 text-sm text-steel">{server ? 'Belum ada pengajuan sesi ini — kiriman server tampil di sini.' : 'Belum ada pengajuan lembur.'}</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {[...riwayat].reverse().map((r) => (
@@ -226,10 +268,10 @@ export function Lembur() {
 
       <LembarBawah terbuka={terbuka} tutup={() => setTerbuka(false)} judul="Kirim lembur?" sibuk={sibuk}>
         <p className="text-sm text-ink">
-          {tanggal} · {mulai}–{selesai} ({info?.jam ?? 0} jam) = {rp(info?.rupiah ?? 0)}. Ikut run {tanggal !== '' ? bulanRunLembur(tanggal, pengaturan.cutOffTanggal) : '–'}.
+          {tanggal} · {mulai}–{selesai} ({info?.jam ?? 0} jam) = {rp(info?.rupiah ?? 0)}. Ikut run {bulanRunInfo}.
         </p>
         <div className="mt-3 flex gap-2">
-          <Button onClick={kirim} disabled={sibuk}>Kirim</Button>
+          <Button onClick={() => void kirim()} disabled={sibuk}>Kirim</Button>
           <Button variant="outline" onClick={() => setTerbuka(false)} disabled={sibuk}>Batal</Button>
         </div>
       </LembarBawah>

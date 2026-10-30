@@ -6,6 +6,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { getPengaturan, simpanPengaturan, type KategoriKlaim } from '../../lib/payroll-store/pengaturan';
+import { putuskanKlaimServer } from '../../lib/payroll-api';
 import { useQueryAman } from '../../lib/query-aman';
 import {
   akumulasiKlaim,
@@ -57,9 +58,25 @@ export function PayrollKlaim() {
     }
   };
 
-  const putuskan = (id: string, setuju: boolean, tahap: 'kepala' | 'hr') => {
+  const putuskan = async (id: string, setuju: boolean, tahap: 'kepala' | 'hr') => {
     setSalah('');
     setOk('');
+    // Server mode sends the verdict to the backend and swaps in the mapped
+    // row, keeping client-only fields (catatan text) intact.
+    if (pengaturanQ.data?.sumberData === 'server') {
+      try {
+        const hasil = await putuskanKlaimServer(id, setuju, tahap);
+        setItems((semua) =>
+          semua.map((r) =>
+            r.id === id ? { ...hasil, catatan: r.catatan, antreanId: r.antreanId, dibuat: r.dibuat } : r,
+          ),
+        );
+        setOk(setuju ? `Klaim ${hasil.oleh} diteruskan.` : `Klaim ${hasil.oleh} ditolak.`);
+      } catch (e) {
+        setSalah(e instanceof Error ? e.message : 'Gagal memutus klaim.');
+      }
+      return;
+    }
     try {
       const item = putuskanKlaim(id, setuju, tahap);
       setOk(setuju ? `Klaim ${item.oleh} diteruskan.` : `Klaim ${item.oleh} ditolak.`);
@@ -148,19 +165,19 @@ export function PayrollKlaim() {
                 <div className="flex gap-2">
                   {r.status === 'menunggu-kepala' ? (
                     <>
-                      <Button size="sm" onClick={() => putuskan(r.id, true, 'kepala')}>
+                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')}>
                         <Check size={16} aria-hidden /> Setuju (kepala)
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => putuskan(r.id, false, 'kepala')}>
+                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')}>
                         <X size={16} aria-hidden /> Tolak
                       </Button>
                     </>
                   ) : (
                     <>
-                      <Button size="sm" onClick={() => putuskan(r.id, true, 'hr')}>
+                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')}>
                         <Check size={16} aria-hidden /> Setuju (HR)
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => putuskan(r.id, false, 'hr')}>
+                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')}>
                         <X size={16} aria-hidden /> Tolak
                       </Button>
                     </>

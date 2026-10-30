@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Receipt } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -9,6 +9,7 @@ import { Textarea } from '@/komponen/ui/textarea';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { getPengaturan } from '../lib/payroll-store/pengaturan';
+import { kirimKlaimServer } from '../lib/payroll-api';
 import { kunciIdempotenBaru } from '../lib/payroll-store/simpan';
 import { useQueryAman } from '../lib/query-aman';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
@@ -58,13 +59,7 @@ export function Klaim() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [terbuka, setTerbuka] = useState(false);
-  const [riwayat, setRiwayat] = useState<PengajuanKlaim[]>(() => {
-    try {
-      return daftarKlaim();
-    } catch {
-      return [];
-    }
-  });
+  const [riwayat, setRiwayat] = useState<PengajuanKlaim[]>([]);
   // One key per filled form: a retried submit reuses it so the store
   // dedupes instead of queueing twice.
   const [kunci, setKunci] = useState(() => kunciIdempotenBaru());
@@ -99,9 +94,32 @@ export function Klaim() {
     );
   }
   const pengaturan = pengaturanQ.data;
+  // Server mode writes through payrollApi and lists only this session's
+  // mapped responses (the backend has no list endpoint yet); local mode
+  // keeps the exact legacy store behavior.
+  const server = pengaturan.sumberData === 'server';
   const ikutBulanDepan = tanggal !== '' && lewatCutOff(tanggal, pengaturan.cutOffTanggal);
 
+  // Client gate: full local rules in local mode; server mode only checks the
+  // basics and lets the backend validate plafon/kategori (422 tampil teks).
+  const galatKirim = server
+    ? (!info || !struk || !(nominal > 0) ? 'Lengkapi kategori, nominal, tanggal, dan foto struk.' : undefined)
+    : info?.galat;
+
+  useEffect(() => {
+    if (server) {
+      setRiwayat([]);
+      return;
+    }
+    try {
+      setRiwayat(daftarKlaim());
+    } catch {
+      // Local store unreadable: keep the list as is.
+    }
+  }, [server]);
+
   const segarkan = () => {
+    if (server) return;
     try {
       setRiwayat(daftarKlaim());
     } catch {
@@ -134,11 +152,28 @@ export function Klaim() {
     }
   };
 
-  const kirim = () => {
+  const kirim = async () => {
     setSibuk(true);
     setSalah('');
     setOk('');
     try {
+      if (server) {
+        const item = await kirimKlaimServer({
+          tanggal,
+          kategori,
+          nominal,
+          struk_nama: struk?.nama ?? '',
+          idempotency_key: kunci,
+        });
+        setOk(`Klaim ${rp(item.nominal)} terkirim, menunggu kepala. Ikut run ${item.bulan}, dibayar bareng gaji.`);
+        setRiwayat((s) => [...s, item]);
+        setKunci(kunciIdempotenBaru());
+        setNominalTeks('');
+        setCatatan('');
+        setStruk(null);
+        setTerbuka(false);
+        return;
+      }
       const item = ajukanKlaim(
         { kategori, nominal, tanggal, strukNama: struk?.nama ?? '', catatan },
         pengaturan,
@@ -265,14 +300,14 @@ export function Klaim() {
           </p>
         )}
         <div className="mt-3">
-          <Button onClick={() => setTerbuka(true)} disabled={!info || info.galat !== undefined || sibuk}>
+          <Button onClick={() => setTerbuka(true)} disabled={!info || galatKirim !== undefined || sibuk}>
             Tinjau &amp; kirim
           </Button>
           {(!struk) && (
             <p className="mt-2 text-sm text-steel">Lampirkan foto struk dulu untuk mengaktifkan tombol kirim.</p>
           )}
-          {info?.galat !== undefined && info.galat !== '' && struk && (
-            <p className="mt-2 text-sm text-steel">{info.galat}</p>
+          {galatKirim !== undefined && galatKirim !== '' && struk && (
+            <p className="mt-2 text-sm text-steel">{galatKirim}</p>
           )}
         </div>
       </section>
@@ -280,7 +315,7 @@ export function Klaim() {
       <section aria-label="Riwayat klaim" className={cardVariants()}>
         <CardTitle>Riwayat saya</CardTitle>
         {riwayat.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada pengajuan klaim.</p>
+          <p className="mt-2 text-sm text-steel">{server ? 'Belum ada pengajuan sesi ini — kiriman server tampil di sini.' : 'Belum ada pengajuan klaim.'}</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {[...riwayat].reverse().map((r) => (
@@ -305,7 +340,7 @@ export function Klaim() {
           {LABEL_KATEGORI[kategori as keyof typeof LABEL_KATEGORI] ?? kategori} · {tanggal} · {rp(nominal)}. Ikut run {tanggal !== '' ? bulanRunKlaim(tanggal, pengaturan.cutOffTanggal) : '–'}, dibayar bareng gaji.
         </p>
         <div className="mt-3 flex gap-2">
-          <Button onClick={kirim} disabled={sibuk}>Kirim</Button>
+          <Button onClick={() => void kirim()} disabled={sibuk}>Kirim</Button>
           <Button variant="outline" onClick={() => setTerbuka(false)} disabled={sibuk}>Batal</Button>
         </div>
       </LembarBawah>

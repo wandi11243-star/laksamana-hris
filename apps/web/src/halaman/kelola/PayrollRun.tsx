@@ -31,6 +31,12 @@ import {
   tambahRapel,
   totalRapel,
 } from '../../lib/payroll-store/simpan';
+import {
+  kunciRunServer,
+  rapelRunServer,
+  setujuRunServer,
+  susunRunServer,
+} from '../../lib/payroll-api';
 import { useQueryAman } from '../../lib/query-aman';
 import { bacaMeta } from './PayrollStruktur';
 
@@ -337,10 +343,21 @@ export function PayrollRun() {
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [tanyaKunci, setTanyaKunci] = useState(false);
   const [rapelSibuk, setRapelSibuk] = useState(false);
+  const [rapelKru, setRapelKru] = useState('');
+  const [rapelNominal, setRapelNominal] = useState('');
   const [segar, setSegar] = useState(0);
   const daring = useDaring();
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  // Server mode reads the server-computed draft snapshot (never recomputes
+  // client-side); local mode keeps the exact legacy preview behavior.
+  const server = pengaturanQ.data?.sumberData === 'server';
+
+  const drafServerQ = useQueryAman(
+    ['payroll-draf-server', bulan, hariRaya],
+    async () => susunRunServer(bulan, hariRaya !== '' ? { hari_raya: hariRaya } : undefined),
+    { enabled: server },
+  );
 
   // Canonical draft options (single object so approval, fingerprint, lock,
   // and preview can never disagree).
@@ -366,18 +383,22 @@ export function PayrollRun() {
     return { run, antrean, setuju, audit, beku };
   }, [bulan, segar]);
 
-  const baris = useMemo(() => susunRun(bulan, opsi), [bulan, opsi, segar]);
+  const baris = useMemo(() => (server ? [] : susunRun(bulan, opsi)), [bulan, opsi, segar, server]);
 
-  const terkunci = hitung.run?.terkunci === true;
+  const drafServer = server ? (drafServerQ.data ?? null) : null;
+  const terkunci = server ? (drafServer?.status === 'TERKUNCI') : hitung.run?.terkunci === true;
 
   // Final rows: frozen snapshot (matched by kru) once locked, live preview
-  // only while drafting. Both exports below read from here.
+  // only while drafting. Both exports below read from here. Server mode
+  // renders the server-computed draft rows directly (no client recompute).
   const tampil = useMemo(
     () =>
-      terkunci
-        ? Object.entries(hitung.beku).map(([kru, b]) => ({ kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip }))
-        : baris.map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip })),
-    [terkunci, hitung.beku, baris],
+      server
+        ? ((drafServer?.baris ?? []).map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip })))
+        : terkunci
+          ? Object.entries(hitung.beku).map(([kru, b]) => ({ kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip }))
+          : baris.map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip })),
+    [server, terkunci, drafServer, hitung.beku, baris],
   );
 
   const totalTampil = tampil.reduce((a, b) => a + (b.slip?.thp ?? 0), 0);
@@ -445,9 +466,30 @@ export function PayrollRun() {
     batalkanSetujuKarena(`kehadiran ${kru} diubah`);
   };
 
-  const ubahSetuju = (centang: boolean) => {
+  // Unified approval state: server binds sidik_draf at Finance approval time.
+  const setuju = server
+    ? (drafServer?.disetujui_finance === true ? { nama: drafServer.disetujui_finance_oleh, kapan: '' } : null)
+    : hitung.setuju;
+
+  const ubahSetuju = async (centang: boolean) => {
     setSalah('');
     setOk('');
+    if (server) {
+      // No revoke endpoint: an approved server draft stays approved.
+      if (!centang) {
+        setSalah('Persetujuan server tidak bisa dibatalkan dari layar ini.');
+        return;
+      }
+      try {
+        const run = await setujuRunServer(bulan);
+        setOk(`Persetujuan Finance tercatat (sidik ${run.sidik_draf.slice(0, 12)}…).`);
+      } catch (e) {
+        setSalah(e instanceof Error ? e.message : 'Gagal menyimpan persetujuan.');
+        return;
+      }
+      void drafServerQ.refetch();
+      return;
+    }
     if (terkunci) return;
     try {
       if (centang) {
@@ -476,10 +518,33 @@ export function PayrollRun() {
 
   // Double-submit guard for the lock: the store refuses a second lock,
   // but two fast taps must never surface a confusing "sudah terkunci".
-  const jalankanKunci = () => {
+  const jalankanKunci = async () => {
     setSalah('');
     setOk('');
     if (sibuk) return;
+    if (server) {
+      // Server binds approval + empties-queue gates itself (422/409 surfaced).
+      if (!setuju) {
+        setSalah('Minta Finance mencentang persetujuan dulu sebelum dikunci.');
+        return;
+      }
+      if (pemilikNama.trim() === '') {
+        setSalah('Isi nama pemilik pengunci.');
+        return;
+      }
+      setSibuk(true);
+      try {
+        const run = await kunciRunServer(bulan);
+        setOk(`Run ${run.bulan} terkunci oleh ${run.kunci_oleh === '' ? pemilikNama.trim() : run.kunci_oleh} (${drafServer?.jumlah_baris ?? 0} baris).`);
+        setTanyaKunci(false);
+        void drafServerQ.refetch();
+      } catch (e) {
+        setSalah(e instanceof Error ? e.message : 'Gagal mengunci run.');
+      } finally {
+        setSibuk(false);
+      }
+      return;
+    }
     if (!bacaSetuju(bulan)) {
       setSalah('Minta Finance mencentang persetujuan dulu sebelum dikunci.');
       return;
@@ -538,6 +603,32 @@ export function PayrollRun() {
     }
   };
 
+  // Server correction: signed rapel paid out in the next month (409 when
+  // the target month is already locked).
+  const kirimRapel = async () => {
+    setSalah('');
+    setOk('');
+    const userId = rapelKru.trim();
+    const selisih = Number(rapelNominal);
+    if (userId === '' || !Number.isFinite(selisih) || selisih === 0) {
+      setSalah('Isi ID kru dan selisih bukan nol.');
+      return;
+    }
+    if (rapelSibuk) return;
+    setRapelSibuk(true);
+    try {
+      const hasil = await rapelRunServer(bulan, { user_id: userId, selisih: Math.round(selisih) });
+      setOk(`Rapel ${rp(hasil.selisih)} milik ${userId} dibayar di ${hasil.bulanBerikut}.`);
+      setRapelKru('');
+      setRapelNominal('');
+      void drafServerQ.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal membuat rapel.');
+    } finally {
+      setRapelSibuk(false);
+    }
+  };
+
   const ekspor = async () => {
     if (eksporSibuk || tampil.length === 0) return;
     setEksporSibuk(true);
@@ -577,7 +668,7 @@ export function PayrollRun() {
 
   const lencana = terkunci
     ? { varian: 'sukses' as const, teks: 'Terkunci' }
-    : hitung.setuju
+    : setuju
       ? { varian: 'info' as const, teks: 'Review Finance' }
       : { varian: 'tunggu' as const, teks: 'Draf' };
 
@@ -603,6 +694,7 @@ export function PayrollRun() {
         <Badge variant={lencana.varian}>{lencana.teks}</Badge>
         {!terkunci && <Badge variant="netral">Preview draf</Badge>}
         {terkunci && <Badge variant="netral">Snapshot terkunci</Badge>}
+        {server && <Badge variant="info">Mode server</Badge>}
       </div>
       <p className="text-sm text-steel">
         HR menyusun draf, Finance menyetujui, pemilik mengunci. THR proporsional ikut bila bulan run dalam H-
@@ -640,7 +732,7 @@ export function PayrollRun() {
             Sertakan THR untuk semua kru (abaikan jendela)
           </Checkbox>
         </div>
-        {hitung.antrean.length > 0 && (
+        {!server && hitung.antrean.length > 0 && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
             {hitung.antrean.length} item antrean ({hitung.antrean.map((a) => a.jenis).join(', ')}) masih menunggu — run
             tidak bisa dikunci sampai antrean kosong.
@@ -648,7 +740,17 @@ export function PayrollRun() {
         )}
       </section>
 
-      {!terkunci && baris.length > 0 && (
+      {server && (drafServerQ.isPending || drafServerQ.isError) && (
+        <StatusAsync
+          status={drafServerQ.isPending ? 'memuat' : 'gagal'}
+          kosong={false}
+          salah="Gagal memuat draf run server."
+          cobaLagi={() => drafServerQ.refetch()}
+          offline={!daring}
+        >{() => null}</StatusAsync>
+      )}
+
+      {!server && !terkunci && baris.length > 0 && (
         <section aria-label="Kehadiran dan THR per kru" className={cardVariants()}>
           <CardTitle>Kehadiran &amp; THR per kru</CardTitle>
           <p className="mt-1 text-sm text-steel">Ketik manual per baris (bawaan 26/26). Penarikan otomatis dari absensi/roster menyusul.</p>
@@ -729,7 +831,7 @@ export function PayrollRun() {
                   <th scope="col" className="py-1 pr-2 text-right font-medium">BPJS kry.</th>
                   <th scope="col" className="py-1 pr-2 text-right font-medium">Denda</th>
                   <th scope="col" className="py-1 pr-2 text-right font-medium">THP</th>
-                  {terkunci && <th scope="col" className="py-1 pr-2 text-right font-medium">Selisih</th>}
+                  {terkunci && !server && <th scope="col" className="py-1 pr-2 text-right font-medium">Selisih</th>}
                 </tr>
               </thead>
               <tbody>
@@ -751,7 +853,7 @@ export function PayrollRun() {
                       <td className="py-1 pr-2 text-right">−{rp(slip.bpjsKaryawan.total)}</td>
                       <td className="py-1 pr-2 text-right">−{rp(slip.dendaTelat + slip.dendaAlpa)}</td>
                       <td className="py-1 pr-2 text-right font-semibold">{rp(slip.thp)}</td>
-                      {terkunci && (
+                      {terkunci && !server && (
                         <td className="py-1 pr-2 text-right">
                           {beda !== 0 ? (
                             <span className="inline-flex flex-col items-end gap-1">
@@ -759,7 +861,7 @@ export function PayrollRun() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => jadikanRapel(kru)}
+                                onClick={() => void jadikanRapel(kru)}
                                 disabled={rapelSibuk}
                                 aria-label={`Jadikan selisih ${nama} rapel bulan depan`}
                               >
@@ -787,7 +889,7 @@ export function PayrollRun() {
             <Bank size={18} aria-hidden /> Unduh file bank ({pengaturanQ.data.formatFileBank})
           </Button>
           {!terkunci && (
-            <Button onClick={() => setTanyaKunci(true)} disabled={!hitung.setuju || tampil.length === 0 || sibuk}>
+            <Button onClick={() => setTanyaKunci(true)} disabled={!setuju || tampil.length === 0 || sibuk}>
               <Lock size={18} aria-hidden /> Kunci run
             </Button>
           )}
@@ -802,9 +904,9 @@ export function PayrollRun() {
             <Label>
               Nama Finance penyetuju
               <Input
-                value={hitung.setuju?.nama ?? financeNama}
+                value={setuju?.nama ?? financeNama}
                 onChange={(e) => setFinanceNama(e.target.value)}
-                disabled={hitung.setuju !== null}
+                disabled={setuju !== null}
                 placeholder="Nama Finance"
               />
             </Label>
@@ -814,15 +916,37 @@ export function PayrollRun() {
             </Label>
           </CardContent>
           <div className="mt-3">
-            <Checkbox isSelected={hitung.setuju !== null} onChange={ubahSetuju}>
+            <Checkbox isSelected={setuju !== null} onChange={(v) => void ubahSetuju(v)} isDisabled={server && setuju !== null}>
               Finance setuju run {bulan}
-              {hitung.setuju ? ` oleh ${hitung.setuju.nama}` : ''}
+              {setuju ? ` oleh ${setuju.nama}` : ''}
             </Checkbox>
           </div>
         </section>
       )}
 
-      {hitung.audit.length > 0 && (
+      {server && (
+        <section aria-label="Rapel koreksi" className={cardVariants()}>
+          <CardTitle>Rapel koreksi</CardTitle>
+          <p className="mt-1 text-sm text-steel">Koreksi bertanda (positif = kurang bayar, negatif = kelebihan) dibayar di bulan berikut.</p>
+          <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <Label>
+              ID kru
+              <Input value={rapelKru} onChange={(e) => setRapelKru(e.target.value)} placeholder="mis. u9" />
+            </Label>
+            <Label>
+              Selisih (Rp, bisa negatif)
+              <Input inputMode="numeric" value={rapelNominal} onChange={(e) => setRapelNominal(e.target.value)} placeholder="Contoh: 50000 atau -20000" />
+            </Label>
+          </CardContent>
+          <div className="mt-2">
+            <Button size="sm" onClick={() => void kirimRapel()} disabled={rapelSibuk}>
+              Kirim rapel
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {!server && hitung.audit.length > 0 && (
         <section aria-label="Audit run" className={cardVariants()}>
           <CardTitle>Audit</CardTitle>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-ink">
@@ -852,7 +976,7 @@ export function PayrollRun() {
           teksLanjut="Kembali"
           teksBuang={sibuk ? 'Mengunci…' : 'Kunci run'}
           lanjut={() => setTanyaKunci(false)}
-          buang={() => { setTanyaKunci(false); jalankanKunci(); }}
+          buang={() => { setTanyaKunci(false); void jalankanKunci(); }}
           sibuk={sibuk}
         />
       </LembarBawah>

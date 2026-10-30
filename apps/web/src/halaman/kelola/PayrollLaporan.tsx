@@ -9,6 +9,8 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
+import { getPengaturan } from '../../lib/payroll-store/pengaturan';
+import { muatLaporanServer } from '../../lib/payroll-api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { barisTerkunci, bonusSlip, normalNama, type BarisTerkunci } from '../../lib/payroll-store/beku';
 import { ambilRun, tambahAuditPayroll } from '../../lib/payroll-store/simpan';
@@ -101,24 +103,38 @@ export function PayrollLaporan() {
     }
   });
 
+  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  // Server mode reads the frozen employer-cost snapshot (total + per-person
+  // totals); component breakdowns stay a local-preview feature.
+  const server = pengaturanQ.data?.sumberData === 'server';
+  const laporanServerQ = useQueryAman(
+    ['laporan-payroll-server', bulan, divisi],
+    async () => muatLaporanServer(bulan, divisi === '' ? undefined : divisi),
+    { enabled: server },
+  );
+
   // Locked rows when the month is frozen, draft preview while still open —
-  // the same source-of-truth order as the run screen.
-  const { baris, terkunci } = useMemo((): { baris: BarisTerkunci[]; terkunci: boolean } => {
+  // the same source-of-truth order as the run screen. Server mode skips the
+  // local preview and renders the frozen snapshot below instead.
+  const baris = useMemo((): BarisTerkunci[] => {
+    if (server) return [];
     const beku = barisTerkunci(bulan);
-    const terkunci = runTerkunci(bulan);
-    if (beku.length > 0) return { baris: beku, terkunci };
-    if (!terkunci) {
+    if (beku.length > 0) return beku;
+    if (!runTerkunci(bulan)) {
       try {
-        return {
-          baris: susunRun(bulan).map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip })),
-          terkunci,
-        };
+        return susunRun(bulan).map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip }));
       } catch {
-        return { baris: [], terkunci };
+        return [];
       }
     }
-    return { baris: [], terkunci };
-  }, [bulan]);
+    return [];
+  }, [bulan, server]);
+
+  const laporanServer = server ? (laporanServerQ.data ?? null) : null;
+
+  // A returned server snapshot implies the month is locked (the backend
+  // refuses laporan on unlocked months with 409 run_belum_terkunci).
+  const terkunci = server ? (laporanServer?.baris.length ?? 0) > 0 : runTerkunci(bulan);
 
   // Division lookup: server user_id exact first, then the display name
   // (normalised) — but a name shared by two crew (even across divisions)
@@ -159,6 +175,7 @@ export function PayrollLaporan() {
   const total = useMemo(() => ringkasBiaya(tampil), [tampil]);
 
   useEffect(() => {
+    if (server) return;
     const kunci = `${bulan}:${divisi}`;
     if (SUDAH_LOG.has(kunci) || baris.length === 0) return;
     SUDAH_LOG.add(kunci);
@@ -171,16 +188,23 @@ export function PayrollLaporan() {
     } catch {
       // Audit must never block the report itself.
     }
-  }, [bulan, divisi, baris.length]);
+  }, [bulan, divisi, baris.length, server]);
 
-  const memuat = divisiQ.isPending || kruQ.isPending;
-  const gagal = divisiQ.isError || kruQ.isError;
+  const memuat = divisiQ.isPending || kruQ.isPending || (server && laporanServerQ.isPending);
+  const gagal = divisiQ.isError || kruQ.isError || (server && laporanServerQ.isError);
 
   const ekspor = async () => {
-    if (eksporSibuk || tampil.length === 0) return;
+    if (eksporSibuk) return;
     setEksporSibuk(true);
     setSalah('');
     try {
+      if (server) {
+        if (!laporanServer || laporanServer.baris.length === 0) return;
+        const lembar = laporanServer.baris.map((b) => ({ kru: b.user_id, nama: b.nama, divisi: b.divisi, total: b.total }));
+        await eksporXlsx(`laporan-payroll-${bulan}${divisi === '' ? '' : `-${divisi}`}${terkunci ? '' : '-draft'}.xlsx`, [[bulan, lembar]]);
+        return;
+      }
+      if (tampil.length === 0) return;
       const lembar = tampil.map((b) => ({
         kru: b.kru,
         nama: b.nama,
@@ -245,6 +269,19 @@ export function PayrollLaporan() {
       </section>
 
       <section aria-label="Total biaya" className="grid grid-cols-2 gap-2 md:grid-cols-3">
+        {server ? (
+          <>
+            <div className="rounded-2xl bg-coral-light p-4">
+              <p className="text-[13px] font-medium text-steel">Total biaya</p>
+              <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(laporanServer?.total ?? 0)}</p>
+            </div>
+            <div className="rounded-2xl bg-teal-light p-4">
+              <p className="text-[13px] font-medium text-steel">Jumlah orang</p>
+              <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{laporanServer?.jumlah_orang ?? 0}</p>
+            </div>
+          </>
+        ) : (
+          <>
         <div className="rounded-2xl bg-sky-light p-4">
           <p className="text-[13px] font-medium text-steel">Gaji + tunjangan</p>
           <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.gaji)}</p>
@@ -277,11 +314,39 @@ export function PayrollLaporan() {
           <p className="text-[13px] font-medium text-steel">Total biaya</p>
           <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.semua)}</p>
         </div>
+          </>
+        )}
       </section>
 
       <section aria-label="Rincian divisi" className={cardVariants()}>
         <CardTitle>Rincian · {divisi === '' ? 'semua divisi' : divisi}</CardTitle>
-        {tampil.length === 0 ? (
+        {server ? (
+          (laporanServer?.baris.length ?? 0) === 0 ? (
+            <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari mengunci run di layar Run payroll.</p>
+          ) : (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[480px] border-collapse text-sm">
+                <thead>
+                  <tr className="text-left text-steel">
+                    <th scope="col" className="py-1 pr-2 font-medium">Kru</th>
+                    <th scope="col" className="py-1 pr-2 font-medium">Divisi</th>
+                    <th scope="col" className="py-1 pr-2 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(laporanServer?.baris ?? []).map((b) => (
+                    <tr key={b.user_id} className="border-t border-hairline-soft text-ink">
+                      <td className="py-1 pr-2">{b.nama}</td>
+                      <td className="py-1 pr-2">{b.divisi}</td>
+                      <td className="py-1 pr-2 text-right">{rp(b.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : (
+          tampil.length === 0 ? (
           <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari mengunci run di layar Run payroll.</p>
         ) : (
           <div className="mt-2 overflow-x-auto">
@@ -316,9 +381,10 @@ export function PayrollLaporan() {
               </tbody>
             </table>
           </div>
+        )
         )}
         <div className="mt-3">
-          <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk || tampil.length === 0}>
+          <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk || (server ? (laporanServer?.baris.length ?? 0) === 0 : tampil.length === 0)}>
             <Download size={18} aria-hidden /> {eksporSibuk ? 'Mengekspor…' : 'Ekspor xlsx'}
           </Button>
         </div>

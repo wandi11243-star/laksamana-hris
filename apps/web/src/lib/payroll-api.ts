@@ -21,9 +21,12 @@
 // Local-only routes (/runs list, /runs/:bulan, /rapel total, /antrean,
 // /audit) have no server counterpart yet and throw in server mode.
 
-import { ApiError, pesanError } from '@laksamana/api';
+import { ApiError, pesanError, type components } from '@laksamana/api';
 import { klien } from './api';
 import { getPengaturan } from './payroll-store/pengaturan';
+import type { PengajuanKlaim } from './klaim/aturan';
+import type { PengajuanLembur } from './lembur/aturan';
+import type { SlipHitung } from './payroll/hitung';
 import {
   ambilAuditPayroll,
   ambilRun,
@@ -183,9 +186,499 @@ export const payrollApi = {
 
 // Server mode is opt-in per settings; a missing or corrupt value falls back
 // to 'lokal' inside getPengaturan, so the app keeps working offline.
-function pakaiServer(): boolean {
+export function pakaiServer(): boolean {
   return getPengaturan().sumberData === 'server';
 }
 
 // Fresh per-submit key for forms (retry reuses it; the store ledger dedupes).
 export { kunciIdempotenBaru };
+
+// ---------------------------------------------------------------------------
+// Server response mapping: snake_case backend shapes (docs/api/hris.md:
+// HrisLemburService/HrisKlaimService/HrisPayroll*Service shape) → local types.
+// Every screen in server mode renders these mapped values and never recomputes
+// payroll math client-side; kunci/run/slip/laporan read the frozen snapshot.
+// Unknown shapes throw a plain Error (caught by StatusAsync/contoh UI);
+// transport errors (403/409/422) keep their ApiError code via lewatServer so
+// callers can still branch on sesiMati and show pesanError text.
+// ---------------------------------------------------------------------------
+
+type Skema = components['schemas'];
+
+// Defensive readers: the server contract is snake_case JSON; a missing key
+// degrades to a neutral zero instead of NaN (same localStorage-hardening
+// style as the stores).
+function angka(v: unknown, d = 0): number {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : d;
+}
+
+function teks(v: unknown, d = ''): string {
+  return typeof v === 'string' ? v : d;
+}
+
+function statusLembur(s: unknown): PengajuanLembur['status'] {
+  switch (teks(s)) {
+    case 'MENUNGGU_HR':
+      return 'menunggu-hr';
+    case 'DISETUJUI':
+      return 'disetujui';
+    case 'DITOLAK':
+      return 'ditolak';
+    default:
+      return 'menunggu-kepala';
+  }
+}
+
+function statusKlaim(s: unknown): PengajuanKlaim['status'] {
+  switch (teks(s)) {
+    case 'MENUNGGU_HR':
+      return 'menunggu-hr';
+    case 'DISETUJUI':
+      return 'disetujui';
+    case 'DITOLAK':
+      return 'ditolak';
+    default:
+      return 'menunggu-kepala';
+  }
+}
+
+/** Map one HrisLembur row → local proposal (server carries no jabatan or red-date flags). */
+export function petakanLembur(s: Skema['HrisLembur']): PengajuanLembur {
+  const dibuat = typeof s.diajukan_at === 'number' ? new Date(s.diajukan_at).toISOString() : new Date().toISOString();
+  return {
+    id: teks(s.id),
+    antreanId: '',
+    tanggal: teks(s.tanggal),
+    mulai: teks(s.mulai),
+    selesai: teks(s.selesai),
+    jam: angka(s.jam),
+    alasan: teks(s.alasan),
+    jabatan: '',
+    oleh: teks(s.nama, teks(s.user_id)),
+    status: statusLembur(s.status),
+    tanggalMerah: false,
+    merahDisetujui: false,
+    dibuat,
+    idempotencyKey: '',
+    bulan: teks(s.bulan_run),
+  };
+}
+
+/** Map one HrisKlaim row → local proposal (server carries no catatan). */
+export function petakanKlaim(s: Skema['HrisKlaim']): PengajuanKlaim {
+  const dibuat = typeof s.diajukan_at === 'number' ? new Date(s.diajukan_at).toISOString() : new Date().toISOString();
+  return {
+    id: teks(s.id),
+    antreanId: '',
+    kategori: teks(s.kategori).toLowerCase() as PengajuanKlaim['kategori'],
+    nominal: angka(s.nominal),
+    tanggal: teks(s.tanggal),
+    strukNama: teks(s.struk_nama),
+    catatan: '',
+    oleh: teks(s.nama, teks(s.user_id)),
+    status: statusKlaim(s.status),
+    dibuat,
+    idempotencyKey: '',
+    bulan: teks(s.bulan_run),
+  };
+}
+
+export interface StrukturServer {
+  struktur: import('./payroll-store/tipe').StrukturGaji;
+  bank: string;
+  rekening: string;
+  npwp: string;
+  ptkp: string;
+  probation: boolean;
+}
+
+interface BarisTunjangan {
+  nama?: unknown;
+  nominal?: unknown;
+  kena_pajak?: unknown;
+  kena_bpjs?: unknown;
+}
+
+// Server allowance rows are free-form (max 20); the local form has four
+// fixed components. Match by name, fill remaining slots in canonical order.
+const URUT_TUNJANGAN = ['tunjanganJabatan', 'tunjanganTransport', 'tunjanganMakan', 'tunjanganKehadiran'] as const;
+
+function kunciTunjangan(nama: string): (typeof URUT_TUNJANGAN)[number] | null {
+  const n = nama.toLowerCase();
+  if (n.includes('jabatan')) return 'tunjanganJabatan';
+  if (n.includes('transport')) return 'tunjanganTransport';
+  if (n.includes('makan')) return 'tunjanganMakan';
+  if (n.includes('kehadiran') || n.includes('hadir')) return 'tunjanganKehadiran';
+  return null;
+}
+
+/** Map one HrisGajiStruktur row → local structure + bank/PTKP meta. */
+export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturServer {
+  const mentah = Array.isArray(s.tunjangan) ? (s.tunjangan as unknown as BarisTunjangan[]) : [];
+  const pakai = new Set<string>();
+  const nilai: Record<(typeof URUT_TUNJANGAN)[number], { nilai: number; kenaPajak: boolean; kenaBpjs: boolean }> = {
+    tunjanganJabatan: { nilai: 0, kenaPajak: true, kenaBpjs: true },
+    tunjanganTransport: { nilai: 0, kenaPajak: true, kenaBpjs: true },
+    tunjanganMakan: { nilai: 0, kenaPajak: true, kenaBpjs: true },
+    tunjanganKehadiran: { nilai: 0, kenaPajak: true, kenaBpjs: true },
+  };
+  for (const b of mentah) {
+    const nama = teks(b.nama);
+    const isi = {
+      nilai: Math.max(0, angka(b.nominal)),
+      kenaPajak: b.kena_pajak === undefined ? true : b.kena_pajak === true,
+      kenaBpjs: b.kena_bpjs === undefined ? true : b.kena_bpjs === true,
+    };
+    const kunci = kunciTunjangan(nama);
+    if (kunci && !pakai.has(kunci)) {
+      nilai[kunci] = isi;
+      pakai.add(kunci);
+      continue;
+    }
+    const kosong = URUT_TUNJANGAN.find((k) => !pakai.has(k));
+    if (kosong) {
+      nilai[kosong] = isi;
+      pakai.add(kosong);
+    }
+  }
+  return {
+    struktur: {
+      pokok: Math.max(0, angka(s.pokok)),
+      tunjanganJabatan: nilai.tunjanganJabatan,
+      tunjanganTransport: nilai.tunjanganTransport,
+      tunjanganMakan: nilai.tunjanganMakan,
+      tunjanganKehadiran: nilai.tunjanganKehadiran,
+      kategoriTer: 'A',
+    },
+    bank: teks(s.bank_nama),
+    rekening: teks(s.bank_no),
+    npwp: teks(s.npwp),
+    ptkp: teks(s.ptkp, 'TK/0'),
+    probation: s.probation === true,
+  };
+}
+
+export interface BarisSlipServer {
+  kru: string;
+  nama: string;
+  bank: string;
+  rekening: string;
+  slip: SlipHitung;
+}
+
+/** Map one frozen HrisPayrollSlip snapshot → local slip row (no recompute). */
+export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlipServer {
+  const kry = (s.bpjs_karyawan ?? {}) as Record<string, unknown>;
+  const prs = (s.bpjs_perusahaan ?? {}) as Record<string, unknown>;
+  const kryTotal = angka(kry.total, angka(kry.kesehatan) + angka(kry.jht) + angka(kry.jp));
+  const prsTotal = angka(prs.total, angka(prs.kesehatan) + angka(prs.jht) + angka(prs.jp) + angka(prs.jkk) + angka(prs.jkm));
+  return {
+    kru: teks(s.user_id),
+    nama: teks(s.nama, teks(s.user_id)),
+    bank: teks(s.bank_nama),
+    rekening: teks(s.bank_no),
+    slip: {
+      pokok: angka(s.pokok),
+      tunjanganJabatan: angka(s.tunjangan_jabatan),
+      transportMakan: angka(s.transport_makan),
+      tunjanganKehadiran: angka(s.tunjangan_kehadiran),
+      lembur: angka(s.lembur),
+      thr: angka(s.thr),
+      rapel: angka(s.rapel),
+      tunjanganPajak: angka(s.tunjangan_pajak),
+      klaim: angka(s.klaim),
+      brutoPajak: angka(s.bruto_pajak),
+      upahBpjs: angka(s.upah_bpjs),
+      pphTer: angka(s.pph_ter),
+      bpjsKaryawan: {
+        kesehatan: angka(kry.kesehatan),
+        jht: angka(kry.jht),
+        jp: angka(kry.jp),
+        total: kryTotal,
+      },
+      bpjsPerusahaan: {
+        kesehatan: angka(prs.kesehatan),
+        jht: angka(prs.jht),
+        jp: angka(prs.jp),
+        jkk: angka(prs.jkk),
+        jkm: angka(prs.jkm),
+        total: prsTotal,
+      },
+      dendaTelat: angka(s.denda_telat),
+      dendaAlpa: angka(s.denda_alpa),
+      thp: angka(s.thp),
+      adalahDesember: teks(s.bulan).endsWith('-12'),
+      faktorProrata: 1,
+    },
+  };
+}
+
+export interface RunServer {
+  bulan: string;
+  status: 'DRAF' | 'REVIEW' | 'TERKUNCI';
+  sidik_draf: string;
+  disetujui_finance: boolean;
+  disetujui_finance_oleh: string;
+  kunci_oleh: string;
+}
+
+/** Map one HrisPayrollRun header → local run state (no local recompute). */
+export function petakanRun(s: Skema['HrisPayrollRun']): RunServer {
+  const status = teks(s.status);
+  return {
+    bulan: teks(s.bulan),
+    status: status === 'TERKUNCI' ? 'TERKUNCI' : status === 'REVIEW' ? 'REVIEW' : 'DRAF',
+    sidik_draf: teks(s.sidik_draf),
+    disetujui_finance: s.disetujui_finance === true,
+    disetujui_finance_oleh: teks(s.disetujui_finance_oleh),
+    kunci_oleh: teks(s.kunci_oleh),
+  };
+}
+
+export interface DrafServer extends RunServer {
+  baris: BarisSlipServer[];
+  total_thp: number;
+  jumlah_baris: number;
+}
+
+/** Map one HrisPayrollDraf (computed server-side) → snapshot rows + totals. */
+export function petakanDraf(s: Skema['HrisPayrollDraf']): DrafServer {
+  const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Skema['HrisPayrollSlip'][]) : [];
+  const baris = mentah.map((b) => petakanSlip(b));
+  return {
+    ...petakanRun(s),
+    baris,
+    total_thp: angka(s.total_thp, baris.reduce((a, b) => a + b.slip.thp, 0)),
+    jumlah_baris: angka(s.jumlah_baris, baris.length),
+  };
+}
+
+export interface BarisLaporanServer {
+  user_id: string;
+  nama: string;
+  divisi: string;
+  total: number;
+}
+
+export interface LaporanServer {
+  bulan: string;
+  divisi: string | null;
+  baris: BarisLaporanServer[];
+  jumlah_orang: number;
+  total: number;
+}
+
+/** Map one HrisPayrollLaporan (employer-cost total) → local report. */
+export function petakanLaporan(s: Skema['HrisPayrollLaporan']): LaporanServer {
+  const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Record<string, unknown>[]) : [];
+  const baris = mentah.map((b) => ({
+    user_id: teks(b.user_id),
+    nama: teks(b.nama, teks(b.user_id)),
+    divisi: teks(b.divisi, '—'),
+    total: angka(b.total),
+  }));
+  return {
+    bulan: teks(s.bulan),
+    divisi: typeof s.divisi === 'string' ? s.divisi : null,
+    baris,
+    jumlah_orang: angka(s.jumlah_orang, baris.length),
+    total: angka(s.total, baris.reduce((a, b) => a + b.total, 0)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Typed server operations used by the six screens. Each goes through
+// payrollApi (mode-checked there) and maps the snake_case payload to the
+// local type; 403/409/422 keep their ApiError code with an Indonesian message.
+// ---------------------------------------------------------------------------
+
+export interface MasukLemburServer {
+  tanggal: string;
+  mulai: string;
+  selesai: string;
+  alasan: string;
+  pra_setuju: boolean;
+  dispensasi?: boolean;
+  idempotency_key?: string;
+}
+
+/** Crew submit: POST /lembur (201 replay 200) → mapped proposal. */
+export async function kirimLemburServer(masuk: MasukLemburServer): Promise<PengajuanLembur> {
+  const body: Record<string, unknown> = {
+    tanggal: masuk.tanggal,
+    mulai: masuk.mulai,
+    selesai: masuk.selesai,
+    alasan: masuk.alasan,
+    pra_setuju: masuk.pra_setuju,
+  };
+  if (masuk.dispensasi !== undefined) body.dispensasi = masuk.dispensasi;
+  if (masuk.idempotency_key) body.idempotency_key = masuk.idempotency_key;
+  const jawab = await payrollApi.post<Skema['HrisLembur']>('/lembur', body);
+  return petakanLembur(jawab);
+}
+
+/** Head/HR decision: POST /lembur/{id}/kepala|hr {status, nota?} → mapped row. */
+export async function putuskanLemburServer(
+  id: string,
+  setuju: boolean,
+  tahap: 'kepala' | 'hr',
+  nota?: string,
+): Promise<PengajuanLembur> {
+  const body: Record<string, unknown> = { status: setuju ? 'DISETUJUI' : 'DITOLAK' };
+  if (nota !== undefined && nota.trim() !== '') body.nota = nota.trim();
+  const jawab = await payrollApi.post<Skema['HrisLembur']>(
+    `/lembur/${encodeURIComponent(id)}/${tahap === 'kepala' ? 'kepala' : 'hr'}`,
+    body,
+  );
+  return petakanLembur(jawab);
+}
+
+export interface MasukKlaimServer {
+  tanggal: string;
+  kategori: string;
+  nominal: number;
+  struk_nama: string;
+  idempotency_key?: string;
+}
+
+/** Crew submit: POST /klaim (struk_nama = receipt FILE NAME) → mapped proposal. */
+export async function kirimKlaimServer(masuk: MasukKlaimServer): Promise<PengajuanKlaim> {
+  const body: Record<string, unknown> = {
+    tanggal: masuk.tanggal,
+    kategori: masuk.kategori,
+    nominal: masuk.nominal,
+    struk_nama: masuk.struk_nama,
+  };
+  if (masuk.idempotency_key) body.idempotency_key = masuk.idempotency_key;
+  const jawab = await payrollApi.post<Skema['HrisKlaim']>('/klaim', body);
+  return petakanKlaim(jawab);
+}
+
+/** Head/HR decision: POST /klaim/{id}/kepala|hr {status, nota?} → mapped row. */
+export async function putuskanKlaimServer(
+  id: string,
+  setuju: boolean,
+  tahap: 'kepala' | 'hr',
+  nota?: string,
+): Promise<PengajuanKlaim> {
+  const body: Record<string, unknown> = { status: setuju ? 'DISETUJUI' : 'DITOLAK' };
+  if (nota !== undefined && nota.trim() !== '') body.nota = nota.trim();
+  const jawab = await payrollApi.post<Skema['HrisKlaim']>(
+    `/klaim/${encodeURIComponent(id)}/${tahap === 'kepala' ? 'kepala' : 'hr'}`,
+    body,
+  );
+  return petakanKlaim(jawab);
+}
+
+/** HR read: GET /struktur/:id (?user_id=) → structure + meta. */
+export async function muatStrukturServer(userId: string): Promise<StrukturServer> {
+  const jawab = await payrollApi.get<Skema['HrisGajiStruktur']>(`/struktur/${encodeURIComponent(userId)}`);
+  return petakanStruktur(jawab);
+}
+
+export interface MetaTulisServer {
+  bank: string;
+  rekening: string;
+  npwp: string;
+  ptkp: string;
+  probation: boolean;
+}
+
+/** HR write: PUT /struktur/:id {pokok, tunjangan[], bank_*, npwp, ptkp, probation}. */
+export async function simpanStrukturServer(
+  userId: string,
+  struktur: import('./payroll-store/tipe').StrukturGaji,
+  meta: MetaTulisServer,
+): Promise<StrukturServer> {
+  const tunjangan = [
+    { nama: 'Jabatan', ...komponenTulis(struktur.tunjanganJabatan) },
+    { nama: 'Transport', ...komponenTulis(struktur.tunjanganTransport) },
+    { nama: 'Makan', ...komponenTulis(struktur.tunjanganMakan) },
+    { nama: 'Kehadiran', ...komponenTulis(struktur.tunjanganKehadiran) },
+  ];
+  const jawab = await payrollApi.post<Skema['HrisGajiStruktur']>(`/struktur/${encodeURIComponent(userId)}`, {
+    pokok: struktur.pokok,
+    tunjangan,
+    bank_nama: meta.bank,
+    bank_no: meta.rekening,
+    npwp: meta.npwp,
+    ptkp: meta.ptkp,
+    probation: meta.probation,
+  });
+  return petakanStruktur(jawab);
+}
+
+function komponenTulis(k: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean }): {
+  nominal: number;
+  kena_pajak: boolean;
+  kena_bpjs: boolean;
+} {
+  return { nominal: k.nilai, kena_pajak: k.kenaPajak, kena_bpjs: k.kenaBpjs };
+}
+
+export interface OpsiSusunServer {
+  hari_raya?: string;
+  baris?: Array<{
+    user_id: string;
+    hadir?: number;
+    hari_kerja?: number;
+    prorata_hari?: number;
+    telat_kali?: number;
+    alpa_hari?: number;
+    masa_kerja_bulan?: number;
+    thr_manual?: boolean;
+  }>;
+}
+
+/** HR draft: POST /run/:bulan/susun → server-computed snapshot rows. */
+export async function susunRunServer(bulan: string, opsi?: OpsiSusunServer): Promise<DrafServer> {
+  const body: Record<string, unknown> = {};
+  if (opsi?.hari_raya) body.hari_raya = opsi.hari_raya;
+  if (opsi?.baris) body.baris = opsi.baris;
+  const jawab = await payrollApi.post<Skema['HrisPayrollDraf']>(`/runs/${encodeURIComponent(bulan)}/susun`, body);
+  return petakanDraf(jawab);
+}
+
+/** Finance approval: POST /run/:bulan/setuju → binds server sidik_draf. */
+export async function setujuRunServer(bulan: string): Promise<RunServer> {
+  const jawab = await payrollApi.post<Skema['HrisPayrollRun']>(`/runs/${encodeURIComponent(bulan)}/setuju`, {});
+  return petakanRun(jawab);
+}
+
+/** Owner lock: POST /run/:bulan/kunci → 422 when unapproved/queue non-empty, 409 when already locked. */
+export async function kunciRunServer(bulan: string): Promise<RunServer> {
+  const jawab = await payrollApi.post<Skema['HrisPayrollRun']>(`/runs/${encodeURIComponent(bulan)}/kunci`, {});
+  return petakanRun(jawab);
+}
+
+export interface RapelServer {
+  id: string;
+  bulanBerikut: string;
+  selisih: number;
+}
+
+/** HR correction: POST /run/:bulan/rapel {user_id, selisih, alasan?} → signed rapel. */
+export async function rapelRunServer(
+  bulan: string,
+  masuk: { user_id: string; selisih: number; alasan?: string },
+): Promise<RapelServer> {
+  const body: Record<string, unknown> = { user_id: masuk.user_id, selisih: masuk.selisih };
+  if (masuk.alasan !== undefined && masuk.alasan.trim() !== '') body.alasan = masuk.alasan.trim();
+  const jawab = await payrollApi.post<Skema['HrisPayrollRapel']>(`/runs/${encodeURIComponent(bulan)}/rapel`, body);
+  return { id: teks(jawab.id), bulanBerikut: teks(jawab.bulan_target), selisih: angka(jawab.selisih) };
+}
+
+/** ESS read: GET /slip?bulan= → frozen row, or null when the month has no locked row. */
+export async function muatSlipServer(bulan: string): Promise<BarisSlipServer | null> {
+  const jawab = await payrollApi.get<Skema['HrisPayrollSlip'] | null>(`/slip?bulan=${encodeURIComponent(bulan)}`);
+  if (!jawab || typeof jawab !== 'object') return null;
+  return petakanSlip(jawab);
+}
+
+/** HR report: GET /laporan?bulan=&divisi= → employer-cost total + per-person rows. */
+export async function muatLaporanServer(bulan: string, divisi?: string): Promise<LaporanServer> {
+  const query = `/laporan?bulan=${encodeURIComponent(bulan)}${divisi ? `&divisi=${encodeURIComponent(divisi)}` : ''}`;
+  const jawab = await payrollApi.get<Skema['HrisPayrollLaporan']>(query);
+  return petakanLaporan(jawab);
+}

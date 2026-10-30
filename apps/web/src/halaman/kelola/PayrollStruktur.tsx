@@ -8,6 +8,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { hitungGaji, type StatusKaryawan } from '../../lib/payroll/hitung';
 import { getPengaturan } from '../../lib/payroll-store/pengaturan';
+import { muatStrukturServer, simpanStrukturServer } from '../../lib/payroll-api';
 import {
   ambilStruktur,
   simpanStruktur,
@@ -88,23 +89,43 @@ export function PayrollStruktur() {
   const [ok, setOk] = useState('');
   const daring = useDaring();
 
+  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  // Server switch is part of the key so flipping sumberData refetches.
+  const server = pengaturanQ.data?.sumberData === 'server';
+
   const strukturQ = useQueryAman(
-    ['payroll-struktur', dimuat ?? ''],
-    async () => ambilStruktur(dimuat ?? ''),
+    ['payroll-struktur', dimuat ?? '', server ? 'server' : 'lokal'],
+    async () => {
+      const id = dimuat ?? '';
+      if (server) {
+        // Snapshot read: tunjangan[] + bank/PTKP mapped, never recomputed.
+        const hasil = await muatStrukturServer(id);
+        return {
+          struktur: hasil.struktur,
+          meta: {
+            rekening: hasil.rekening,
+            bank: hasil.bank !== '' ? hasil.bank : 'BCA',
+            npwp: hasil.npwp,
+            ptkp: hasil.ptkp,
+            status: (hasil.probation ? 'probation' : 'tetap') as StatusKaryawan,
+          } satisfies MetaStruktur,
+        };
+      }
+      return { struktur: ambilStruktur(id), meta: bacaMeta(id) };
+    },
     { enabled: dimuat !== null && dimuat !== '' },
   );
-  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
 
   useEffect(() => {
     if (dimuat && strukturQ.data) {
-      setDraft(strukturQ.data);
-      setMeta(bacaMeta(dimuat));
+      setDraft(strukturQ.data.struktur);
+      setMeta(strukturQ.data.meta);
       setSalah('');
       setOk('');
     }
   }, [dimuat, strukturQ.data]);
 
-  const p: StrukturGaji = draft ?? strukturQ.data ?? strukturDummy();
+  const p: StrukturGaji = draft ?? strukturQ.data?.struktur ?? strukturDummy();
   const ubah = (patch: Partial<StrukturGaji>) => {
     setDraft({ ...p, ...patch });
     setOk('');
@@ -147,7 +168,7 @@ export function PayrollStruktur() {
     setDimuat(id);
   };
 
-  const simpan = () => {
+  const simpan = async () => {
     const id = (dimuat ?? userId).trim();
     if (id === '') {
       setSalah('Isi ID karyawan dulu.');
@@ -161,8 +182,20 @@ export function PayrollStruktur() {
       return;
     }
     try {
-      simpanStruktur(id, p);
-      simpanMeta(id, meta);
+      if (server) {
+        // PUT /struktur/:id: tunjangan[] + bank/PTKP in one write.
+        const hasil = await simpanStrukturServer(id, p, {
+          bank: meta.bank,
+          rekening: meta.rekening,
+          npwp: meta.npwp,
+          ptkp: meta.ptkp,
+          probation: meta.status === 'probation',
+        });
+        setDraft(hasil.struktur);
+      } else {
+        simpanStruktur(id, p);
+        simpanMeta(id, meta);
+      }
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal menyimpan struktur.');
       setOk('');
@@ -351,7 +384,7 @@ export function PayrollStruktur() {
       </section>
 
       <div>
-        <Button onClick={simpan}>
+        <Button onClick={() => void simpan()}>
           <FloppyDisk size={18} aria-hidden /> Simpan struktur
         </Button>
       </div>

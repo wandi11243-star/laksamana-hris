@@ -9,6 +9,8 @@ import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../komponen/StatusAsync';
 import { useAuth } from '../lib/auth';
 import { bonusSlip, cariBaris, type BarisTerkunci } from '../lib/payroll-store/beku';
+import { getPengaturan } from '../lib/payroll-store/pengaturan';
+import { muatSlipServer } from '../lib/payroll-api';
 import { ambilRun, tambahAuditPayroll } from '../lib/payroll-store/simpan';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
@@ -58,6 +60,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const [bulan, setBulan] = useState(bulanAwal ?? bulanBerjalan());
   const cetakRef = useRef<HTMLDivElement | null>(null);
   const daring = useDaring();
+  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
 
   // Own identity: server id first, then the local session name. Row matching
   // is match-by-nama (exact key, then exact raw name, then normalised name
@@ -74,14 +77,28 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const slipQ = useQueryAman(
     ['slip-gaji', bulan, kruId ?? saya],
     async () => (cari.length === 0 ? null : cariBaris(bulan, cari)),
-    { enabled: !milikOrang && cari.length > 0 },
+    { enabled: !milikOrang && cari.length > 0 && pengaturanQ.data?.sumberData !== 'server' },
   );
-  const baris = slipQ.data ?? null;
-  const terkunci = ambilRunSafe(bulan);
+  // Server mode reads the frozen snapshot scoped to the caller (asking for
+  // another user is a client-side 403 above and a server 403 below); the
+  // server audits the opening itself, so the local audit log stays local-only.
+  const server = pengaturanQ.data?.sumberData === 'server';
+  const slipServerQ = useQueryAman(
+    ['slip-gaji-server', bulan],
+    async () => muatSlipServer(bulan),
+    { enabled: server && !milikOrang },
+  );
+  const baris = server ? (slipServerQ.data ?? null) : (slipQ.data ?? null);
+  const statusSlip = server
+    ? (slipServerQ.isPending ? 'memuat' as const : slipServerQ.isError ? 'gagal' as const : 'siap' as const)
+    : (slipQ.isPending ? 'memuat' as const : slipQ.isError ? 'gagal' as const : 'siap' as const);
+  const cobaLagi = () => { void slipQ.refetch(); void slipServerQ.refetch(); };
+  // A present frozen row implies the month is locked (slips only exist frozen).
+  const terkunci = server ? baris !== null : ambilRunSafe(bulan);
 
   useEffect(() => {
-    if (baris) catatBuka(bulan, baris);
-  }, [bulan, baris]);
+    if (!server && baris) catatBuka(bulan, baris);
+  }, [bulan, baris, server]);
 
   if (milikOrang) {
     return (
@@ -128,10 +145,10 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
       </section>
 
       <StatusAsync
-        status={slipQ.isPending ? 'memuat' : slipQ.isError ? 'gagal' : 'siap'}
+        status={statusSlip}
         kosong={false}
         salah="Gagal memuat slip gaji."
-        cobaLagi={() => void slipQ.refetch()}
+        cobaLagi={cobaLagi}
         offline={!daring}
       >
         {() => (
