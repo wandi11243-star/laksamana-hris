@@ -21,6 +21,63 @@ kependekan tidak pernah terbaca "semua cocok".
 4. **Nama dicocokkan ternormalisasi** (huruf kecil, spasi tunggal). Nama yang
    sama persis di dua divisi tetap satu baris — samakan dulu dengan run.
 
+## Mode server (integrasi backend)
+
+Sumber data bawaan = Lokal (localStorage per sesi browser). Mode Server
+memakai API backend agar data payroll tersimpan pusat dan bisa dipakai
+lintas perangkat/sesi.
+
+### Cara mengaktifkan
+
+1. Buka **Pengaturan → Sumber data → Server**.
+2. Isi **URL API** (mis. `http://localhost:8000/api/v1`) dan **Token**.
+3. Simpan — app memanggil `GET /me` untuk verifikasi koneksi.
+
+### Prasyarat
+
+- Backend branch `feat/payroll-backend` berjalan dan bisa dijangkau.
+- Token personal Sanctum yang masih berlaku (didapat dari backend login).
+- Lingkup user backend mencakup payroll (penjaga lingkup tetap berlaku).
+
+### DAFTAR SISA JUJUR mode server
+
+- **Riwayat sesi-saja**: mutasi server tidak memicu refetch riwayat run
+  (cache sesi) — pindah layar / muat ulang untuk melihat data terbaru.
+- **Antrean kelola nonaktif + putusan id-sesi**: antrean offline tidak
+  dipakai; penulisan saat luring gagal eksplisit, dan idempotency-key
+  memakai id sesi lokal (duplikat lintas perangkat masih mungkin).
+- **Flag/plafon/eligible/audit lokal**: penanda setuju, plafon lembur,
+  kelayakan klaim, dan log audit tetap di localStorage — tidak sinkron
+  ke server / lintas perangkat.
+- **Tunjangan heuristik nama + kategori A**: pemetaan tunjangan ke
+  komponen gaji menebak dari nama; kategori tak dikenal jatuh ke
+  `kategori: "A"`.
+- **Laporan tanpa rincian komponen**: ringkasan server hanya membawa
+  total per orang — tabel laporan tidak menampilkan rincian komponen.
+- **Bank/export bytes belum dikabel**: unduh file bank dan ekspor CSV
+  memakai bytes lokal; endpoint bytes server belum disambung.
+- **Setuju tak bisa dicabut**: aksi setuju tidak ada lawan "batal setuju"
+  di server maupun lokal.
+- **Kunci 422/409**: validasi server (422) dan konflik versi (409)
+  ditampilkan sebagai pesan error mentah — belum ada penanda field
+  per kolom di form.
+
+### Langkah uji vs API lokal (docker)
+
+1. Jalankan backend lokal sesuai README backend
+   (`feat/payroll-backend`), pastikan `GET /api/v1/me` hijau.
+2. Aktifkan Mode Server di app (Pengaturan → Server) dengan URL + token.
+3. Uji tulis: buat run draf → kunci → setuju; catat status tiap langkah.
+4. Uji baca: muat ulang → riwayat dan slip menampilkan data server.
+5. Uji gagal: matikan backend → banner luring + tulis gagal eksplisit
+   (bukan diam).
+
+### Sisa manual (manusia)
+
+- [ ] Browser 390px & 1366px: Run, Slip, Lembur, Klaim, Laporan,
+      Struktur, Pengaturan (terang + mode gelap OS)
+- [ ] CSV Talenta nyata 1–2 periode → `bandingCsv` → lolos < Rp 100/orang
+
 ## Tindak lanjut (bukan ronde ini)
 
 - **Auto-pull kehadiran**: layar run hari ini memakai ketikan manual per kru
