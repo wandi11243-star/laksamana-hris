@@ -224,15 +224,38 @@ export function daftarStrukturId(): string[] {
 
 // Replace a draft run's slips with freshly computed preview numbers.
 // Refused once locked, so the kunciRun snapshot stays the single source
-// of truth afterwards. Creates the draft on first use (idempotent).
+// of truth afterwards. Get-or-create: a missing month becomes a draft
+// inline instead of routing through buatRun (no duplicate run, no
+// audit spam on every preview save).
 export function simpanSlip(bulan: string, slips: SlipHitung[]): void {
   wajibBulan(bulan);
-  const draf = buatRun(bulan);
-  if (draf.terkunci) throw new Error(`Run ${bulan} sudah terkunci dan tidak bisa diubah.`);
   const b = baca();
-  const target = b.runs[bulan];
-  if (!target || target.terkunci) throw new Error(`Run ${bulan} sudah terkunci dan tidak bisa diubah.`);
+  let target = b.runs[bulan];
+  if (!target) {
+    target = {
+      id: ulidBaru(),
+      bulan,
+      status: 'draft',
+      terkunci: false,
+      dibuat: new Date().toISOString(),
+      idempotencyKey: kunciIdempotenBaru(),
+      slips: [],
+    };
+    b.runs[bulan] = target;
+    catat(b, `buat run ${bulan}`, []);
+  }
+  if (target.terkunci || target.status === 'terkunci') {
+    throw new Error(`Run ${bulan} sudah terkunci dan tidak bisa diubah.`);
+  }
   target.slips = salin(slips);
+  tulis(b);
+}
+
+// Append a UI-level audit entry (Finance approval, auto-invalidation) so
+// maker-checker steps show in the trail without touching any run.
+export function tambahAuditPayroll(aksi: string, ubah: string[] = []): void {
+  const b = baca();
+  catat(b, aksi, ubah.slice(0, 20));
   tulis(b);
 }
 

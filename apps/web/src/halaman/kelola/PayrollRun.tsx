@@ -20,13 +20,13 @@ import {
   ambilAuditPayroll,
   ambilRun,
   ambilStruktur,
-  buatRun,
   daftarAntrean,
   daftarStrukturId,
   kunciIdempotenBaru,
   kunciRun,
   simpanSlip,
   strukturDummy,
+  tambahAuditPayroll,
   tambahRapel,
   totalRapel,
 } from '../../lib/payroll-store/simpan';
@@ -56,18 +56,21 @@ export interface OpsiSusun {
 }
 
 const KUNCI_SETUJU = 'hris_payroll_setuju_v1';
-const KUNCI_SNAPSHOT_META = 'hris_payroll_snapshot_meta_v1';
+const KUNCI_SIDIK = 'hris_payroll_setuju_sidik_v1';
+const KUNCI_SNAPSHOT = 'hris_payroll_snapshot_v1';
 
 interface Persetujuan {
   nama: string;
   kapan: string;
 }
 
-interface MetaSlip {
-  kru: string;
+// One frozen row: identity + money together, keyed by kru so the locked
+// view never depends on row order.
+interface BarisBeku {
   nama: string;
   bank: string;
   rekening: string;
+  slip: SlipHitung;
 }
 
 function bacaSetuju(bulan: string): Persetujuan | null {
@@ -92,19 +95,44 @@ function hapusSetuju(bulan: string): void {
   localStorage.setItem(KUNCI_SETUJU, JSON.stringify(semua));
 }
 
-function bacaSnapshotMeta(bulan: string): MetaSlip[] {
+function bacaSnapshot(bulan: string): Record<string, BarisBeku> {
   try {
-    const semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT_META) ?? '{}') as Record<string, MetaSlip[]>;
-    return Array.isArray(semua[bulan]) ? (semua[bulan] as MetaSlip[]) : [];
+    const semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT) ?? '{}') as Record<string, Record<string, BarisBeku>>;
+    const isi = semua[bulan];
+    if (typeof isi !== 'object' || isi === null) return {};
+    return Object.fromEntries(
+      Object.entries(isi).filter(([, b]) => typeof b === 'object' && b !== null && typeof (b as BarisBeku).slip === 'object'),
+    ) as Record<string, BarisBeku>;
   } catch {
-    return [];
+    return {};
   }
 }
 
-function simpanSnapshotMeta(bulan: string, meta: MetaSlip[]): void {
-  const semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT_META) ?? '{}') as Record<string, MetaSlip[]>;
-  semua[bulan] = meta;
-  localStorage.setItem(KUNCI_SNAPSHOT_META, JSON.stringify(semua));
+function simpanSnapshot(bulan: string, baris: Record<string, BarisBeku>): void {
+  const semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT) ?? '{}') as Record<string, Record<string, BarisBeku>>;
+  semua[bulan] = baris;
+  localStorage.setItem(KUNCI_SNAPSHOT, JSON.stringify(semua));
+}
+
+function bacaSidik(bulan: string): string | null {
+  try {
+    const semua = JSON.parse(localStorage.getItem(KUNCI_SIDIK) ?? '{}') as Record<string, string>;
+    return typeof semua[bulan] === 'string' ? (semua[bulan] as string) : null;
+  } catch {
+    return null;
+  }
+}
+
+function simpanSidik(bulan: string, sidik: string): void {
+  const semua = JSON.parse(localStorage.getItem(KUNCI_SIDIK) ?? '{}') as Record<string, string>;
+  semua[bulan] = sidik;
+  localStorage.setItem(KUNCI_SIDIK, JSON.stringify(semua));
+}
+
+function hapusSidik(bulan: string): void {
+  const semua = JSON.parse(localStorage.getItem(KUNCI_SIDIK) ?? '{}') as Record<string, string>;
+  delete semua[bulan];
+  localStorage.setItem(KUNCI_SIDIK, JSON.stringify(semua));
 }
 
 export function bulanBerikut(bulan: string): string {
@@ -183,8 +211,30 @@ export function susunRun(bulan: string, opsi?: OpsiSusun): BarisSlip[] {
   });
 }
 
-function barisKeBank(b: BarisSlip): BarisBank {
-  return { nama: b.nama, rekening: b.rekening, nominal: b.slip.thp, bank: b.bank };
+// Fingerprint of every amount-affecting draft input. Stored at Finance
+// approval time; the lock re-checks it so a silent edit (THR toggle, masa
+// kerja, struktur, lembur/klaim verdicts, rapel, pengaturan) invalidates the
+// approval instead of riding on it.
+export function sidikDraf(bulan: string, opsi?: OpsiSusun): string {
+  const pengaturan = getPengaturan();
+  const sertakanThr = opsi?.sertakanThr ?? false;
+  const masaKerja = Math.min(12, Math.max(0, Math.round(opsi?.masaKerjaBulan ?? 12)));
+  const lemburOk = daftarLembur().filter((i) => i.bulan === bulan && i.status === 'disetujui');
+  const klaimOk = daftarKlaim().filter((i) => i.bulan === bulan && i.status === 'disetujui');
+  const ids = [...new Set([...daftarStrukturId(), ...lemburOk.map((i) => i.oleh), ...klaimOk.map((i) => i.oleh)])].sort();
+  return JSON.stringify({
+    bulan,
+    sertakanThr,
+    masaKerja,
+    cutOff: pengaturan.cutOffTanggal,
+    bulat: pengaturan.pembulatan,
+    tarifLembur: pengaturan.tarifLemburJam,
+    denda: pengaturan.dendaProbation,
+    kru: ids.map((id) => [id, daftarStrukturId().includes(id) ? ambilStruktur(id) : null, bacaMeta(id).status]),
+    lembur: lemburOk.map((l) => [l.oleh, l.jam]),
+    klaim: klaimOk.map((k) => [k.oleh, k.nominal]),
+    rapel: totalRapel(bulan),
+  });
 }
 
 export function PayrollRun() {
@@ -208,8 +258,8 @@ export function PayrollRun() {
     const antrean = daftarAntrean(bulan);
     const setuju = bacaSetuju(bulan);
     const audit = ambilAuditPayroll().filter((a) => a.aksi.includes(bulan)).slice(-10).reverse();
-    const snapshotMeta = bacaSnapshotMeta(bulan);
-    return { run, antrean, setuju, audit, snapshotMeta };
+    const beku = bacaSnapshot(bulan);
+    return { run, antrean, setuju, audit, beku };
   }, [bulan, segar]);
 
   const baris = useMemo(
@@ -218,23 +268,55 @@ export function PayrollRun() {
   );
 
   const terkunci = hitung.run?.terkunci === true;
-  const snapshot = hitung.run?.snapshot ?? [];
-  const totalThp = baris.reduce((a, b) => a + b.slip.thp, 0);
 
-  // Locked view: live preview vs the frozen snapshot, matched per crew.
+  // Final rows: frozen snapshot (matched by kru) once locked, live preview
+  // only while drafting. Both exports below read from here.
+  const tampil = useMemo(
+    () =>
+      terkunci
+        ? Object.entries(hitung.beku).map(([kru, b]) => ({ kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip }))
+        : baris.map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip })),
+    [terkunci, hitung.beku, baris],
+  );
+
+  const totalTampil = tampil.reduce((a, b) => a + (b.slip?.thp ?? 0), 0);
+
+  // Locked view: live preview vs the frozen snapshot, matched by kru.
   const selisih = useMemo(() => {
     if (!terkunci) return new Map<string, number>();
     const peta = new Map(baris.map((b) => [b.kru, b.slip.thp]));
     const hasil = new Map<string, number>();
-    hitung.snapshotMeta.forEach((m, i) => {
-      const beku = snapshot[i]?.thp ?? 0;
-      const kini = peta.get(m.kru) ?? 0;
-      if (kini !== beku) hasil.set(m.kru, kini - beku);
-    });
+    for (const [kru, b] of Object.entries(hitung.beku)) {
+      const beda = (peta.get(kru) ?? 0) - b.slip.thp;
+      if (beda !== 0) hasil.set(kru, beda);
+    }
     return hasil;
-  }, [terkunci, baris, hitung.snapshotMeta, snapshot]);
+  }, [terkunci, baris, hitung.beku]);
 
   const segarkan = () => setSegar((n) => n + 1);
+
+  // Any draft input change voids a standing Finance approval and records
+  // why, so the lock can never ride on a stale review.
+  const batalkanSetujuKarena = (sebab: string) => {
+    if (terkunci) return;
+    if (bacaSetuju(bulan)) {
+      hapusSetuju(bulan);
+      hapusSidik(bulan);
+      tambahAuditPayroll(`persetujuan Finance batal otomatis ${bulan}`, [`sebab: ${sebab}`]);
+      setOk(`Draf berubah (${sebab}); persetujuan Finance batal, minta setuju ulang.`);
+      segarkan();
+    }
+  };
+
+  const ubahThr = (v: boolean) => {
+    setSertakanThr(v);
+    batalkanSetujuKarena(v ? 'THR disertakan' : 'THR dibatalkan');
+  };
+
+  const ubahMasaKerja = (v: string) => {
+    setMasaKerja(v);
+    batalkanSetujuKarena(`masa kerja THR → ${v} bulan`);
+  };
 
   const ubahSetuju = (centang: boolean) => {
     setSalah('');
@@ -245,10 +327,15 @@ export function PayrollRun() {
         setSalah('Isi nama Finance dulu sebelum mencentang persetujuan.');
         return;
       }
-      simpanSetuju(bulan, financeNama.trim());
-      setOk(`Persetujuan Finance (${financeNama.trim()}) tercatat.`);
+      const nama = financeNama.trim();
+      simpanSetuju(bulan, nama);
+      simpanSidik(bulan, sidikDraf(bulan, { sertakanThr, masaKerjaBulan: Number(masaKerja) || 0 }));
+      tambahAuditPayroll(`finance setuju run ${bulan} oleh ${nama}`, [`baris: ${baris.length}`, `total THP: ${rp(baris.reduce((a, b) => a + b.slip.thp, 0))}`]);
+      setOk(`Persetujuan Finance (${nama}) tercatat.`);
     } else {
       hapusSetuju(bulan);
+      hapusSidik(bulan);
+      tambahAuditPayroll(`finance batal setuju run ${bulan}`, []);
       setOk('Persetujuan Finance dibatalkan; run kembali ke draf.');
     }
     segarkan();
@@ -257,8 +344,16 @@ export function PayrollRun() {
   const jalankanKunci = () => {
     setSalah('');
     setOk('');
-    if (!hitung.setuju) {
+    if (!bacaSetuju(bulan)) {
       setSalah('Minta Finance mencentang persetujuan dulu sebelum dikunci.');
+      return;
+    }
+    if (bacaSidik(bulan) !== sidikDraf(bulan, { sertakanThr, masaKerjaBulan: Number(masaKerja) || 0 })) {
+      hapusSetuju(bulan);
+      hapusSidik(bulan);
+      tambahAuditPayroll(`persetujuan Finance kedaluwarsa ${bulan}`, ['draf berubah setelah disetujui']);
+      setSalah('Draf berubah setelah disetujui Finance; persetujuan batal. Minta Finance memeriksa ulang lalu kunci lagi.');
+      segarkan();
       return;
     }
     if (pemilikNama.trim() === '') {
@@ -268,12 +363,11 @@ export function PayrollRun() {
     setSibuk(true);
     try {
       const draf = susunRun(bulan, { sertakanThr, masaKerjaBulan: Number(masaKerja) || 0 });
-      buatRun(bulan, { idempotencyKey: kunciIdempotenBaru() });
       simpanSlip(bulan, draf.map((b) => b.slip));
       const hasil = kunciRun(bulan, pemilikNama.trim(), { idempotencyKey: kunciIdempotenBaru() });
-      simpanSnapshotMeta(
+      simpanSnapshot(
         bulan,
-        draf.map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening })),
+        Object.fromEntries(draf.map((b) => [b.kru, { nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip }])),
       );
       setOk(`Run ${hasil.bulan} terkunci oleh ${hasil.dikunciOleh} (${hasil.slips.length} baris).`);
       setTanyaKunci(false);
@@ -301,26 +395,22 @@ export function PayrollRun() {
   };
 
   const ekspor = async () => {
-    if (eksporSibuk) return;
+    if (eksporSibuk || tampil.length === 0) return;
     setEksporSibuk(true);
     try {
-      const tampil = terkunci
-        ? hitung.snapshotMeta.map((m, i) => ({
-            kru: m.kru,
-            nama: m.nama,
-            bank: m.bank,
-            rekening: m.rekening,
-            ...(snapshot[i] ?? baris.find((b) => b.kru === m.kru)?.slip),
-          }))
-        : baris.map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, ...b.slip }));
-      await eksporXlsx(`payroll-${bulan}${terkunci ? '' : '-draft'}.xlsx`, [[bulan, tampil]]);
+      const lembar = tampil.map(({ kru, nama, bank, rekening, slip }) => ({ kru, nama, bank, rekening, ...slip }));
+      await eksporXlsx(`payroll-${bulan}${terkunci ? '' : '-draft'}.xlsx`, [[bulan, lembar]]);
     } finally {
       setEksporSibuk(false);
     }
   };
 
   const unduhBank = () => {
-    const csv = eksporBank(baris.filter((b) => b.slip.thp > 0).map(barisKeBank));
+    const csv = eksporBank(
+      tampil
+        .filter((b) => (b.slip?.thp ?? 0) > 0)
+        .map((b) => ({ nama: b.nama, rekening: b.rekening, nominal: b.slip.thp, bank: b.bank }) satisfies BarisBank),
+    );
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -378,7 +468,7 @@ export function PayrollRun() {
             Masa kerja THR (bulan)
             <NativeSelect
               value={masaKerja}
-              onChange={(e) => setMasaKerja(e.target.value)}
+              onChange={(e) => ubahMasaKerja(e.target.value)}
               disabled={!sertakanThr}
               aria-label="Masa kerja THR dalam bulan"
             >
@@ -388,7 +478,7 @@ export function PayrollRun() {
             </NativeSelect>
           </Label>
           <div className="flex items-end pb-1">
-            <Checkbox isSelected={sertakanThr} onChange={setSertakanThr} isDisabled={terkunci}>
+            <Checkbox isSelected={sertakanThr} onChange={ubahThr} isDisabled={terkunci}>
               Sertakan THR proporsional
             </Checkbox>
           </div>
@@ -403,7 +493,7 @@ export function PayrollRun() {
 
       <section aria-label="Slip gaji" className={cardVariants()}>
         <CardTitle>Slip gaji · {terkunci ? 'snapshot' : 'preview'}</CardTitle>
-        {baris.length === 0 ? (
+        {tampil.length === 0 ? (
           <p className="mt-2 text-sm text-steel">
             Belum ada kru bulan ini. Isi struktur gaji dulu di layar Struktur gaji, atau setujui lembur/klaim bulan ini.
           </p>
@@ -430,15 +520,11 @@ export function PayrollRun() {
                 </tr>
               </thead>
               <tbody>
-                {(terkunci
-                  ? hitung.snapshotMeta.map((m, i) => ({ meta: m, slip: snapshot[i] as SlipHitung | undefined }))
-                  : baris.map((b) => ({ meta: { kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening }, slip: b.slip }))
-                ).map(({ meta, slip }) => {
-                  if (!slip) return null;
-                  const beda = selisih.get(meta.kru) ?? 0;
+                {tampil.map(({ kru, nama, slip }) => {
+                  const beda = selisih.get(kru) ?? 0;
                   return (
-                    <tr key={meta.kru} className="border-t border-hairline-soft text-ink">
-                      <td className="py-1 pr-2">{meta.nama}</td>
+                    <tr key={kru} className="border-t border-hairline-soft text-ink">
+                      <td className="py-1 pr-2">{nama}</td>
                       <td className="py-1 pr-2 text-right">{rp(slip.pokok)}</td>
                       <td className="py-1 pr-2 text-right">{rp(slip.tunjanganJabatan)}</td>
                       <td className="py-1 pr-2 text-right">{rp(slip.transportMakan)}</td>
@@ -460,8 +546,8 @@ export function PayrollRun() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => jadikanRapel(meta.kru)}
-                                aria-label={`Jadikan selisih ${meta.nama} rapel bulan depan`}
+                                onClick={() => jadikanRapel(kru)}
+                                aria-label={`Jadikan selisih ${nama} rapel bulan depan`}
                               >
                                 Jadikan rapel bulan depan
                               </Button>
@@ -478,16 +564,16 @@ export function PayrollRun() {
             </table>
           </div>
         )}
-        <p className="mt-2 text-sm font-medium text-ink">Total THP {rp(terkunci ? snapshot.reduce((a, s) => a + s.thp, 0) : totalThp)}</p>
+        <p className="mt-2 text-sm font-medium text-ink">Total THP {rp(totalTampil)}</p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk || baris.length === 0}>
+          <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk || tampil.length === 0}>
             <Download size={18} aria-hidden /> {eksporSibuk ? 'Mengekspor…' : 'Ekspor Excel'}
           </Button>
-          <Button variant="outline" onClick={unduhBank} disabled={baris.length === 0}>
+          <Button variant="outline" onClick={unduhBank} disabled={tampil.length === 0}>
             <Bank size={18} aria-hidden /> Unduh file bank (csv)
           </Button>
           {!terkunci && (
-            <Button onClick={() => setTanyaKunci(true)} disabled={!hitung.setuju || baris.length === 0}>
+            <Button onClick={() => setTanyaKunci(true)} disabled={!hitung.setuju || tampil.length === 0}>
               <Lock size={18} aria-hidden /> Kunci run
             </Button>
           )}
