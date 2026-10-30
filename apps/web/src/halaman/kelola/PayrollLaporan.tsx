@@ -119,25 +119,33 @@ export function PayrollLaporan() {
     return { baris: [], terkunci };
   }, [bulan]);
 
-  // Division lookup: server user_id first, then the stored lock id, then the
-  // display name (normalised) — the draft crew ids are locally typed and may
-  // differ from server user_ids.
+  // Division lookup: server user_id exact first, then the display name
+  // (normalised) — but a name shared by two crew (even across divisions)
+  // maps to NOBODY, so a duplicate name never lands in the wrong division.
   const petaDivisi = useMemo(() => {
-    const peta = new Map<string, string>();
-    for (const k of kruQ.data ?? []) {
+    const tepat = new Map<string, string>();
+    const hitungNama = new Map<string, number>();
+    const daftar = kruQ.data ?? [];
+    for (const k of daftar) {
       if (!k.divisi) continue;
-      peta.set(k.user_id, k.divisi.nama);
-      peta.set(`nama:${normalNama(k.nama)}`, k.divisi.nama);
+      tepat.set(k.user_id, k.divisi.nama);
+      const kunci = `nama:${normalNama(k.nama)}`;
+      hitungNama.set(kunci, (hitungNama.get(kunci) ?? 0) + 1);
     }
-    return peta;
+    const namaUnik = new Map<string, string>();
+    for (const k of daftar) {
+      if (!k.divisi) continue;
+      const kunci = `nama:${normalNama(k.nama)}`;
+      if (hitungNama.get(kunci) === 1) namaUnik.set(kunci, k.divisi.nama);
+    }
+    return { tepat, namaUnik };
   }, [kruQ.data]);
 
   const divisiBaris = useCallback(
     (b: BarisTerkunci): string =>
-      petaDivisi.get(b.userId ?? '') ??
-      petaDivisi.get(b.kru) ??
-      petaDivisi.get(`nama:${normalNama(b.nama)}`) ??
-      petaDivisi.get(`nama:${normalNama(b.kru)}`) ??
+      petaDivisi.tepat.get(b.kru) ??
+      petaDivisi.namaUnik.get(`nama:${normalNama(b.nama)}`) ??
+      petaDivisi.namaUnik.get(`nama:${normalNama(b.kru)}`) ??
       '—',
     [petaDivisi],
   );

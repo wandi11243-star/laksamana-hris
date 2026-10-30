@@ -8,7 +8,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { useAuth } from '../lib/auth';
-import { bonusSlip, cariBaris, normalNama, type BarisTerkunci } from '../lib/payroll-store/beku';
+import { bonusSlip, cariBaris, type BarisTerkunci } from '../lib/payroll-store/beku';
 import { ambilRun, tambahAuditPayroll } from '../lib/payroll-store/simpan';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
@@ -57,16 +57,16 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const [bulan, setBulan] = useState(bulanAwal ?? bulanBerjalan());
   const cetakRef = useRef<HTMLDivElement | null>(null);
 
-  // Own identity: server id first, then the local session name. The lock
-  // snapshot rows carry the locally typed crew id (plus an optional userId),
-  // so matching runs through cariBaris: exact key, stored userId, then the
-  // display name (raw, then normalised).
+  // Own identity: server id first, then the local session name. Row matching
+  // is match-by-nama (exact key, then exact raw name, then normalised name
+  // only when unique — a collision resolves to nobody, never to someone
+  // else's slip). The :kruId gate below is deliberately EXACT: a
+  // differently-cased id is someone else's address, not ours.
   const saya = today.data?.siapa?.id ?? today.data?.siapa?.nama ?? sesi?.id ?? sesi?.nama ?? '';
   const kandidat = [today.data?.siapa?.id, today.data?.siapa?.nama, sesi?.id, sesi?.nama].filter(
     (v): v is string => typeof v === 'string' && v !== '',
   );
-  const milikOrang =
-    typeof kruId === 'string' && kruId !== '' && !kandidat.some((k) => normalNama(k) === normalNama(kruId));
+  const milikOrang = typeof kruId === 'string' && kruId !== '' && !kandidat.includes(kruId);
   const cari = milikOrang ? [] : kruId !== undefined && kruId !== '' ? [kruId, ...kandidat] : kandidat;
 
   const slipQ = useQueryAman(
@@ -109,15 +109,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
         ) : (
           <Badge variant="tunggu">Belum terkunci</Badge>
         )}
-        {baris?.takTerverifikasi === true && (
-          <Badge variant="tunggu">Tak-terverifikasi</Badge>
-        )}
       </div>
-      {baris?.takTerverifikasi === true && (
-        <p role="note" className="text-sm font-medium text-yellow-dark">
-          Baris ini disusun ulang dari arsip run (salinan per-kru hilang) — nominal belum terverifikasi silang. Hubungi HR bila ada yang janggal.
-        </p>
-      )}
 
       <section aria-label="Periode" className={cardVariants()}>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">

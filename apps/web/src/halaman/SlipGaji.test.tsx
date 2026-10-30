@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SlipGaji } from './SlipGaji';
+import { cariBaris } from '../lib/payroll-store/beku';
 import { PenyediaAuth } from '../lib/auth';
 import { hitungGaji } from '../lib/payroll/hitung';
 import { getPengaturan } from '../lib/payroll-store/pengaturan';
@@ -41,12 +42,13 @@ function kunciSnapshot() {
   kunciRun(BULAN, 'Pemilik', { idempotencyKey: 'tes-slip-7' });
   localStorage.setItem(
     'hris_payroll_snapshot_v1',
-    JSON.stringify({ [BULAN]: { [KRU]: { nama: KRU, bank: 'BCA', rekening: '123', slip, userId: KRU } } }),
+    JSON.stringify({ [BULAN]: { [KRU]: { nama: KRU, bank: 'BCA', rekening: '123', slip } } }),
   );
 }
 
-// Server user_id differs from the locally typed structure id: the frozen row
-// carries userId so the crew still resolves to their own slip (P1 proof).
+// Server id differs from the locally typed structure id and no userId is
+// stored anywhere (the local store has no server source): the crew still
+// resolves via the EXACT raw display name.
 function kunciSnapshotBedaId() {
   const lokal = 'kru-lokal';
   const server = 'srv-9';
@@ -72,7 +74,7 @@ function kunciSnapshotBedaId() {
   kunciRun(BULAN, 'Pemilik', { idempotencyKey: 'tes-slip-beda-id' });
   localStorage.setItem(
     'hris_payroll_snapshot_v1',
-    JSON.stringify({ [BULAN]: { [lokal]: { nama: 'Nama Kru', bank: 'BCA', rekening: '123', slip, userId: server } } }),
+    JSON.stringify({ [BULAN]: { [lokal]: { nama: 'Nama Kru', bank: 'BCA', rekening: '123', slip } } }),
   );
   return server;
 }
@@ -129,7 +131,7 @@ describe('SlipGaji', () => {
     expect(screen.queryByText(/total diterima/i)).toBeNull();
   });
 
-  it('cocok via user_id server walau id lokal beda', async () => {
+  it('cocok via nama mentah persis walau id server beda', async () => {
     localStorage.clear();
     localStorage.setItem('hris_token', 'tes');
     localStorage.setItem('hris_nama', 'Nama Kru');
@@ -139,22 +141,33 @@ describe('SlipGaji', () => {
     expect(screen.queryByText(/403|ditolak/i)).toBeNull();
   });
 
-  it('fallback arsip run ditandai tak-terverifikasi', async () => {
-    localStorage.setItem('hris_payroll_snapshot_v1', '{}');
-    tampil();
-    expect(await screen.findAllByText(/total diterima/i)).toBeTruthy();
-    expect(screen.getByText(/tak-terverifikasi/i)).toBeTruthy();
+  it('gate id beda huruf tetap 403 (exact)', async () => {
+    tampil('/slip/KRU1');
+    expect(await screen.findByText(/403|ditolak/i)).toBeTruthy();
+    expect(screen.queryByText(/total diterima/i)).toBeNull();
   });
 
-  it('fallback ditolak bila jumlah baris arsip beda', async () => {
-    const mentah = JSON.parse(localStorage.getItem('hris_payroll_v1') ?? '{}') as {
-      runs: Record<string, { slips: unknown[]; snapshot?: unknown[] }>;
+  it('tabrakan nama → tak ada slip yang diberi', () => {
+    const beku = JSON.parse(localStorage.getItem('hris_payroll_snapshot_v1') ?? '{}') as Record<
+      string,
+      Record<string, { nama: string }>
+    >;
+    const baris = beku[BULAN]?.[KRU];
+    if (baris === undefined) throw new Error('baris uji tidak ada');
+    beku[BULAN] = {
+      'kru-a': { ...baris, nama: 'Budi' },
+      'kru-b': { ...baris, nama: 'Budi' },
+      'kru-c': { ...baris, nama: 'Budi Santoso' },
+      'kru-d': { ...baris, nama: 'budi santoso' },
     };
-    const run = mentah.runs[BULAN];
-    if (run === undefined) throw new Error('run uji tidak ada');
-    run.slips = [run.slips[0], run.slips[0]];
-    run.snapshot = [run.slips[0], run.slips[0]];
-    localStorage.setItem('hris_payroll_v1', JSON.stringify(mentah));
+    localStorage.setItem('hris_payroll_snapshot_v1', JSON.stringify(beku));
+    // Identical raw names collide → nobody gets a slip.
+    expect(cariBaris(BULAN, ['Budi'])).toBeNull();
+    // Normalised-only collision (raw matches neither) → nobody gets a slip.
+    expect(cariBaris(BULAN, ['BUDI SANTOSO'])).toBeNull();
+  });
+
+  it('tanpa salinan per-kru → belum ada slip (tanpa tebak posisional)', async () => {
     localStorage.setItem('hris_payroll_snapshot_v1', '{}');
     tampil();
     expect(await screen.findByText(/belum ada slip/i)).toBeTruthy();

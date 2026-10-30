@@ -71,10 +71,6 @@ interface BarisBeku {
   bank: string;
   rekening: string;
   slip: SlipHitung;
-  // Local crew id at lock time: lets the slip/report match the row even when
-  // the server user_id differs from the id HR typed into the structure.
-  // Optional so snapshots written before Task 7 still parse.
-  userId?: string;
 }
 
 function bacaSetuju(bulan: string): Persetujuan | null {
@@ -371,7 +367,7 @@ export function PayrollRun() {
       const hasil = kunciRun(bulan, pemilikNama.trim(), { idempotencyKey: kunciIdempotenBaru() });
       simpanSnapshot(
         bulan,
-        Object.fromEntries(draf.map((b) => [b.kru, { nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip, userId: b.kru }])),
+        Object.fromEntries(draf.map((b) => [b.kru, { nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip }])),
       );
       setOk(`Run ${hasil.bulan} terkunci oleh ${hasil.dikunciOleh} (${hasil.slips.length} baris).`);
       setTanyaKunci(false);
