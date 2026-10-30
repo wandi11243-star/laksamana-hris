@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getAuditPengaturan, getPengaturan, simpanPengaturan } from './pengaturan';
+import { getAuditPengaturan, getPengaturan, simpanPengaturan, validasiPengaturan, type PengaturanPayroll } from './pengaturan';
 
 beforeEach(() => {
   localStorage.removeItem('hris_payroll_pengaturan_v1');
@@ -88,5 +88,79 @@ describe('pengaturan payroll', () => {
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({ oleh: 'HR Uji', aksi: 'simpan' });
     expect(audit[0]!.kapan).not.toBe('');
+  });
+
+  it('payload TER/BPJS rusak dibuang atau dinormalisasi per baris', () => {
+    const p = getPengaturan();
+    // Corrupt shapes from storage/hand-editing: loosened on purpose.
+    const terRusak = [
+      { tahun: 2027, baris: [{ kategori: 'Z', penghasilanSampai: 1000, tarifPersen: 5 }, 'rusak'] },
+      { tahun: 2028, baris: [{ kategori: 'A', penghasilanSampai: -500, tarifPersen: 150 }] },
+      { tahun: 25.5, baris: [{ kategori: 'A', penghasilanSampai: 1000, tarifPersen: 5 }] },
+    ] as unknown as PengaturanPayroll['terPerTahun'];
+    const bpjsRusak = [
+      { ...p.bpjsPerTahun[0]!, tahun: 2027, kesehatanPersenKaryawan: -3, batasUpahJp: -1 },
+      { ...p.bpjsPerTahun[0]!, tahun: 99 },
+    ] as unknown as PengaturanPayroll['bpjsPerTahun'];
+    simpanPengaturan({ ...p, terPerTahun: terRusak, bpjsPerTahun: bpjsRusak });
+    const q = getPengaturan();
+    // 2027 TER dropped (no valid rows), 2028 normalized (floor 0, cap 100%).
+    expect(q.terPerTahun.map((t) => t.tahun)).toEqual([2028]);
+    expect(q.terPerTahun[0]!.baris).toEqual([{ kategori: 'A', penghasilanSampai: 0, tarifPersen: 100 }]);
+    // Bad BPJS year dropped, bad fields normalized to range.
+    expect(q.bpjsPerTahun.map((t) => t.tahun)).toEqual([2027]);
+    expect(q.bpjsPerTahun[0]!.kesehatanPersenKaryawan).toBe(0);
+    expect(q.bpjsPerTahun[0]!.batasUpahJp).toBe(0);
+  });
+
+  it('payload parsial versi lama bergabung di atas default', () => {
+    localStorage.setItem(
+      'hris_payroll_pengaturan_v1',
+      JSON.stringify({ versi: 1, pengaturan: { cutOffTanggal: 27 }, audit: [] }),
+    );
+    const q = getPengaturan();
+    expect(q.cutOffTanggal).toBe(27);
+    expect(q.tarifLemburJam).toBe(10000);
+    expect(q.terPerTahun.length).toBeGreaterThan(0);
+    expect(q.bpjsPerTahun.length).toBeGreaterThan(0);
+  });
+
+  it('store menolak cut-off pecahan, persen >100, dan rupiah negatif', () => {
+    const p = getPengaturan();
+    expect(validasiPengaturan({ ...p, cutOffTanggal: 25.5 })).toContain(
+      'Tanggal cut-off harus bilangan bulat 1–31.',
+    );
+    expect(
+      validasiPengaturan({ ...p, bpjsPerTahun: [{ ...p.bpjsPerTahun[0]!, kesehatanPersenKaryawan: 150 }] }),
+    ).toContain('Tabel BPJS: persen harus 0–100%.');
+    expect(validasiPengaturan({ ...p, tarifLemburJam: -1 })).toContain(
+      'Tarif lembur per jam tidak boleh negatif.',
+    );
+    expect(validasiPengaturan(p)).toEqual([]);
+  });
+
+  it('simpan menormalisasi angka liar ke rentang walau validasi dilewati', () => {
+    const p = getPengaturan();
+    simpanPengaturan({
+      ...p,
+      cutOffTanggal: 25.5,
+      tarifLemburJam: -5000,
+      bpjsPerTahun: [{ ...p.bpjsPerTahun[0]!, kesehatanPersenKaryawan: 150, batasUpahJp: -1 }],
+    });
+    const q = getPengaturan();
+    expect(q.cutOffTanggal).toBe(25);
+    expect(q.tarifLemburJam).toBe(0);
+    expect(q.bpjsPerTahun[0]!.kesehatanPersenKaryawan).toBe(100);
+    expect(q.bpjsPerTahun[0]!.batasUpahJp).toBe(0);
+  });
+
+  it('audit mencatat field berubah lama→baru, kosong bila tak ada perubahan', () => {
+    simpanPengaturan(getPengaturan());
+    expect(getAuditPengaturan()[0]!.ubah).toEqual([]);
+    const p = getPengaturan();
+    simpanPengaturan({ ...p, cutOffTanggal: 27, plafonKlaim: { ...p.plafonKlaim, parkir: 150000 } });
+    const ubah = getAuditPengaturan()[1]!.ubah;
+    expect(ubah).toContain('cutOffTanggal: 25 → 27');
+    expect(ubah).toContain('plafonKlaim.parkir: 200000 → 150000');
   });
 });

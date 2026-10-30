@@ -9,6 +9,7 @@ import {
   getAuditPengaturan,
   getPengaturan,
   simpanPengaturan,
+  validasiPengaturan,
   type BarisTer,
   type JejakAuditPengaturan,
   type KategoriKlaim,
@@ -61,22 +62,11 @@ export function PayrollPengaturan() {
   const angka = (v: string): number => (v.trim() === '' ? 0 : Number(v));
 
   const simpan = () => {
-    const cek: [boolean, string][] = [
-      [p.tarifLemburJam >= 0, 'Tarif lembur per jam tidak boleh negatif.'],
-      [p.maksLemburJamHari >= 1, 'Maks lembur per hari minimal 1 jam.'],
-      [p.pembagiJam >= 1, 'Pembagi per jam minimal 1.'],
-      [p.overtimeLeaveJam >= 1, 'Ambang overtime-leave minimal 1 jam.'],
-      [p.overtimeLeaveBerlakuBulan >= 1, 'Masa berlaku overtime-leave minimal 1 bulan.'],
-      [p.cutOffTanggal >= 1 && p.cutOffTanggal <= 28, 'Tanggal cut-off harus 1–28.'],
-      [p.thrHMinus >= 0 && p.thrHMinus <= 30, 'H- THR harus 0–30 hari.'],
-      [KATEGORI.every((k) => p.plafonKlaim[k] >= 0), 'Plafon klaim tidak boleh negatif.'],
-      [p.dendaProbation.telatPerKejadian >= 0 && p.dendaProbation.alpaPerHari >= 0, 'Denda probation tidak boleh negatif.'],
-      [p.terPerTahun.every((t) => t.tahun >= 2000 && t.tahun <= 2100 && t.baris.every((b) => b.tarifPersen >= 0 && b.tarifPersen <= 100)), 'Tabel TER: tahun 2000–2100 dan tarif 0–100%.'],
-      [p.bpjsPerTahun.every((t) => t.tahun >= 2000 && t.tahun <= 2100), 'Tabel BPJS: tahun harus 2000–2100.'],
-    ];
-    const gagal = cek.find(([lolos]) => !lolos);
-    if (gagal) {
-      setSalah(gagal[1]);
+    // Range rules live in the store (validasiPengaturan); the form only
+    // shows the first store error.
+    const galat = validasiPengaturan(p);
+    if (galat.length > 0) {
+      setSalah(galat[0] ?? 'Periksa kembali isian formulir.');
       setOk('');
       return;
     }
@@ -135,7 +125,7 @@ export function PayrollPengaturan() {
           </Label>
           <Label>
             Tanggal cut-off
-            <Input type="number" min={1} max={28} value={p.cutOffTanggal} onChange={(e) => ubah({ cutOffTanggal: angka(e.target.value) })} />
+            <Input type="number" min={1} max={31} value={p.cutOffTanggal} onChange={(e) => ubah({ cutOffTanggal: angka(e.target.value) })} />
             <span className="text-xs font-normal text-steel">Lembur/klaim setelah tanggal ini ikut bulan depan.</span>
           </Label>
           <Label>
@@ -436,6 +426,9 @@ export function PayrollPengaturan() {
             {[...audit].reverse().map((a, i) => (
               <li key={`${a.kapan}-${i}`} className="text-sm text-ink">
                 {a.oleh} · {a.aksi} · {new Date(a.kapan).toLocaleString('id-ID')}
+                {a.ubah.length > 0 && (
+                  <span className="text-steel"> · {a.ubah.slice(0, 3).join('; ')}{a.ubah.length > 3 ? `; +${a.ubah.length - 3} lagi` : ''}</span>
+                )}
               </li>
             ))}
           </ul>
