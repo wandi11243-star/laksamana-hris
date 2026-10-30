@@ -79,6 +79,21 @@ export function Klaim() {
     return { galat: valid.lolos ? undefined : valid.alasan, plafon, terpakai, sisa: Math.max(0, plafon - terpakai) };
   }, [pengaturanQ.data, kategori, nominal, struk, tanggal, bulan, riwayat]);
 
+  const serverAwal = pengaturanQ.data?.sumberData === 'server';
+
+  // Hooks stay above the loading early-return (Rules of Hooks).
+  useEffect(() => {
+    if (serverAwal) {
+      setRiwayat([]);
+      return;
+    }
+    try {
+      setRiwayat(daftarKlaim());
+    } catch {
+      // Local store unreadable: keep the list as is.
+    }
+  }, [serverAwal]);
+
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
@@ -97,7 +112,7 @@ export function Klaim() {
   // Server mode writes through payrollApi and lists only this session's
   // mapped responses (the backend has no list endpoint yet); local mode
   // keeps the exact legacy store behavior.
-  const server = pengaturan.sumberData === 'server';
+  const server = serverAwal;
   const ikutBulanDepan = tanggal !== '' && lewatCutOff(tanggal, pengaturan.cutOffTanggal);
 
   // Client gate: full local rules in local mode; server mode only checks the
@@ -105,18 +120,6 @@ export function Klaim() {
   const galatKirim = server
     ? (!info || !struk || !(nominal > 0) ? 'Lengkapi kategori, nominal, tanggal, dan foto struk.' : undefined)
     : info?.galat;
-
-  useEffect(() => {
-    if (server) {
-      setRiwayat([]);
-      return;
-    }
-    try {
-      setRiwayat(daftarKlaim());
-    } catch {
-      // Local store unreadable: keep the list as is.
-    }
-  }, [server]);
 
   const segarkan = () => {
     if (server) return;

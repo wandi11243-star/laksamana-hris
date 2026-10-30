@@ -94,6 +94,19 @@ export function Lembur() {
     return { jam, rupiah, akumulasi: semuaJam, aktifJam, off, galat: alasan.trim() === '' ? 'Isi alasan lembur.' : valid.ditolakAlasan, tanggalMerah };
   }, [pengaturanQ.data, mulai, selesai, tanggal, jabatan, praSetuju, alasan, tanggalMerah]);
 
+  const serverAwal = pengaturanQ.data?.sumberData === 'server';
+
+  // Local list loads once the mode is known; server mode lists only this
+  // session's mapped responses (the backend has no list endpoint yet).
+  // Hooks stay above the loading early-return (Rules of Hooks).
+  useEffect(() => {
+    if (!serverAwal) {
+      setRiwayat(daftarLembur());
+    } else {
+      setRiwayat([]);
+    }
+  }, [serverAwal]);
+
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
@@ -112,7 +125,7 @@ export function Lembur() {
   // Server mode writes through payrollApi and lists this session's mapped
   // responses (the backend has no list endpoint yet); local mode keeps the
   // exact legacy store behavior.
-  const server = pengaturan.sumberData === 'server';
+  const server = serverAwal;
   // Client gate: full local rules in local mode; server mode only checks
   // the basics (jam + alasan) and lets the backend validate the rest (422
   // jawaban tampil sebagai teks galat).
@@ -122,16 +135,6 @@ export function Lembur() {
       : info?.galat;
   const bulanRunInfo = tanggal !== '' ? bulanRunLembur(tanggal, pengaturan.cutOffTanggal) : '–';
   const ikutBulanDepan = tanggal !== '' && lewatCutOff(tanggal, pengaturan.cutOffTanggal);
-
-  // Local list loads once the mode is known; server mode lists only this
-  // session's mapped responses (the backend has no list endpoint yet).
-  useEffect(() => {
-    if (!server) {
-      setRiwayat(daftarLembur());
-    } else {
-      setRiwayat([]);
-    }
-  }, [server]);
 
   const segarkan = () => {
     if (!server) setRiwayat(daftarLembur());
