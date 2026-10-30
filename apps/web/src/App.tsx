@@ -39,7 +39,9 @@ import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
 import { Lembur } from './halaman/Lembur';
+import { Klaim } from './halaman/Klaim';
 import { PayrollLembur } from './halaman/kelola/PayrollLembur';
+import { PayrollKlaim } from './halaman/kelola/PayrollKlaim';
 import { PayrollPengaturan } from './halaman/kelola/PayrollPengaturan';
 import { PayrollStruktur } from './halaman/kelola/PayrollStruktur';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
@@ -86,6 +88,7 @@ export function App() {
                 <Route path="onboarding" element={<Onboarding />} />
                 <Route path="pengumuman" element={<Pengumuman />} />
                 <Route path="lembur" element={<Lembur />} />
+                <Route path="klaim" element={<Klaim />} />
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
                 <Route index element={<BerandaKelola />} />
@@ -115,6 +118,7 @@ export function App() {
                 <Route path="payroll/pengaturan" element={<PenjagaPayroll><PayrollPengaturan /></PenjagaPayroll>} />
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />
                 <Route path="payroll/lembur" element={<PenjagaPayroll><PayrollLembur /></PenjagaPayroll>} />
+                <Route path="payroll/klaim" element={<PenjagaPayroll><PayrollKlaim /></PenjagaPayroll>} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<DaftarKaryawan />} />
