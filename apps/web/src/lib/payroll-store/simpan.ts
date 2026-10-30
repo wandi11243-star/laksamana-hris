@@ -11,6 +11,7 @@ import {
   type JejakAuditPayroll,
   type PayrollRun,
   type Rapel,
+  type SlipHitung,
   type SnapshotTerkunci,
   type StrukturGaji,
 } from './tipe';
@@ -214,6 +215,25 @@ export function buatRun(bulan: string, opsi?: { idempotencyKey?: string }): Payr
   if (kunci) b.kunci[kunci] = { run: bulan };
   tulis(b);
   return salin(run);
+}
+
+// Crew ids with a saved salary structure: the draft crew list for a run.
+export function daftarStrukturId(): string[] {
+  return salin(Object.keys(baca().struktur).sort());
+}
+
+// Replace a draft run's slips with freshly computed preview numbers.
+// Refused once locked, so the kunciRun snapshot stays the single source
+// of truth afterwards. Creates the draft on first use (idempotent).
+export function simpanSlip(bulan: string, slips: SlipHitung[]): void {
+  wajibBulan(bulan);
+  const draf = buatRun(bulan);
+  if (draf.terkunci) throw new Error(`Run ${bulan} sudah terkunci dan tidak bisa diubah.`);
+  const b = baca();
+  const target = b.runs[bulan];
+  if (!target || target.terkunci) throw new Error(`Run ${bulan} sudah terkunci dan tidak bisa diubah.`);
+  target.slips = salin(slips);
+  tulis(b);
 }
 
 // Lock a run: snapshot the slips, record the audit, freeze the month.

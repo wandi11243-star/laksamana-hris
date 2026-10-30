@@ -19,7 +19,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 
 // Extra identity/bank fields the engine never reads: kept in a tiny
 // per-employee localStorage record next to the saved structure.
-interface MetaStruktur {
+export interface MetaStruktur {
   rekening: string;
   bank: string;
   npwp: string;
@@ -31,7 +31,7 @@ const META_AWAL: MetaStruktur = { rekening: '', bank: 'BCA', npwp: '', ptkp: 'TK
 const KUNCI_META = 'hris_payroll_meta_v1';
 const PTKP_OPSI = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'];
 
-function bacaMeta(id: string): MetaStruktur {
+export function bacaMeta(id: string): MetaStruktur {
   try {
     const semua = JSON.parse(localStorage.getItem(KUNCI_META) ?? '{}') as Record<string, MetaStruktur>;
     const m = semua[id];

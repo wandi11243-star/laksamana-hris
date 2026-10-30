@@ -42,6 +42,7 @@ import { Lembur } from './halaman/Lembur';
 import { Klaim } from './halaman/Klaim';
 import { PayrollLembur } from './halaman/kelola/PayrollLembur';
 import { PayrollKlaim } from './halaman/kelola/PayrollKlaim';
+import { PayrollRun } from './halaman/kelola/PayrollRun';
 import { PayrollPengaturan } from './halaman/kelola/PayrollPengaturan';
 import { PayrollStruktur } from './halaman/kelola/PayrollStruktur';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
@@ -119,6 +120,7 @@ export function App() {
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />
                 <Route path="payroll/lembur" element={<PenjagaPayroll><PayrollLembur /></PenjagaPayroll>} />
                 <Route path="payroll/klaim" element={<PenjagaPayroll><PayrollKlaim /></PenjagaPayroll>} />
+                <Route path="payroll/run" element={<PenjagaPayroll><PayrollRun /></PenjagaPayroll>} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<DaftarKaryawan />} />
