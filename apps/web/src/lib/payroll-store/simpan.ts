@@ -28,7 +28,7 @@ export function ulidBaru(): string {
   let waktu = Date.now();
   let acak = '';
   const kripto =
-    typeof crypto !== 'undefined' && 'getRandomValues' in crypto ? crypto.getRandomValues(new Uint8Array(10)) : null;
+    typeof crypto !== 'undefined' && 'getRandomValues' in crypto ? crypto.getRandomValues(new Uint8Array(16)) : null;
   if (waktu <= 0) waktu = 1;
   let sisa = waktu;
   let prefix = '';
@@ -41,7 +41,9 @@ export function ulidBaru(): string {
   } else {
     for (let i = 0; i < 16; i++) acak += ULID_ABJAD[Math.floor(Math.random() * 32)];
   }
-  return (prefix + acak).slice(-26).padStart(26, '0');
+  // Fixed 10 time + 16 random chars = 26: time-ordering stays in the prefix,
+  // padStart is only a safety net that never fires on either path.
+  return (prefix + acak).padStart(26, '0');
 }
 
 // Per-submit idempotency key (approval-form pattern): generated fresh for

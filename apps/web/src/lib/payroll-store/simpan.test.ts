@@ -10,6 +10,7 @@ import {
   tambahAntrean,
   tambahRapel,
   totalRapel,
+  ulidBaru,
 } from './simpan';
 
 beforeEach(() => {
@@ -62,8 +63,7 @@ describe('struktur', () => {
   });
 });
 
-describe('rapel', () => {
-  it('selisih dibawa ke bulan berikut, riwayat terkunci tak berubah', () => {
+describe('rapel', () => {  it('selisih dibawa ke bulan berikut, riwayat terkunci tak berubah', () => {
     const r = buatRun('2026-11');
     kunciRun('2026-11', 'pemilik-1');
     tambahRapel('2026-12', 150000);
@@ -78,5 +78,18 @@ describe('rapel', () => {
     buatRun('2026-12');
     kunciRun('2026-12', 'pemilik-1');
     expect(() => tambahRapel('2026-12', 1000)).toThrow(/terkunci/);
+  });
+});
+
+describe('ulid', () => {
+  it('26 char, time-ordered, tanpa nol tempel di depan', () => {
+    const a = ulidBaru();
+    const b = ulidBaru();
+    for (const u of [a, b]) {
+      expect(u).toHaveLength(26);
+      expect(u).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+      expect(u.startsWith('000000')).toBe(false);
+    }
+    expect(a <= b).toBe(true);
   });
 });

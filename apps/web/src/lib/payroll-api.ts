@@ -2,7 +2,9 @@
 // Today every route is served from the local store (simpan.ts); tomorrow the
 // GUNAKAN_SERVER switch points the same calls at /hris/payroll/* with no UI
 // change. Paths mirror the future REST shape: /struktur/:id, /runs,
-// /runs/:bulan/kunci, /rapel, /antrean.
+// /runs/:bulan/kunci, /rapel, /antrean. Filters ride in the query string
+// (GET /rapel?bulan=2026-12) — never in a GET body, which servers and stacks
+// may drop — so the local router and the real backend read them identically.
 
 import { klien } from './api';
 import {
@@ -29,6 +31,8 @@ const GUNAKAN_SERVER =
   (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_PAYROLL_SERVER === '1';
 
 async function lewatServer<T>(metode: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  // GET/DELETE carry no body: filters travel in the query string (path), so
+  // the server sees exactly what the local router sees.
   const url = `/hris/payroll${path}`;
   if (metode === 'GET') return klien.get<T>(url);
   if (metode === 'DELETE') return klien.del<T>(url);
@@ -38,7 +42,9 @@ async function lewatServer<T>(metode: 'GET' | 'POST' | 'DELETE', path: string, b
 // Minimal local router over the sync store. Unknown routes throw so a typo
 // surfaces in dev instead of silently returning undefined.
 function ruteLokal<T>(metode: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): T {
-  const seg = path.split('/').filter((s) => s !== '');
+  const [bersih, queryString] = path.split('?') as [string, string | undefined];
+  const seg = bersih.split('/').filter((s) => s !== '');
+  const query = new URLSearchParams(queryString ?? '');
   const b = (body ?? {}) as Record<string, unknown>;
 
   if (seg[0] === 'struktur' && seg[1]) {
@@ -66,14 +72,15 @@ function ruteLokal<T>(metode: 'GET' | 'POST' | 'DELETE', path: string, body?: un
   }
   if (seg[0] === 'rapel') {
     if (metode === 'GET') {
-      return (typeof b.bulan === 'string' ? totalRapel(b.bulan) : daftarRapel()) as T;
+      const bulan = query.get('bulan');
+      return (bulan ? totalRapel(bulan) : daftarRapel()) as T;
     }
     return tambahRapel(String(b.bulanBerikut ?? ''), Number(b.selisih), {
       idempotencyKey: typeof b.idempotencyKey === 'string' ? b.idempotencyKey : undefined,
     }) as T;
   }
   if (seg[0] === 'antrean' && seg.length === 1) {
-    if (metode === 'GET') return daftarAntrean(typeof b.bulan === 'string' ? b.bulan : undefined) as T;
+    if (metode === 'GET') return daftarAntrean(query.get('bulan') ?? undefined) as T;
     return tambahAntrean(String(b.bulan ?? ''), String(b.jenis ?? ''), {
       idempotencyKey: typeof b.idempotencyKey === 'string' ? b.idempotencyKey : undefined,
     }) as T;
@@ -88,17 +95,18 @@ function ruteLokal<T>(metode: 'GET' | 'POST' | 'DELETE', path: string, body?: un
 }
 
 export const payrollApi = {
-  async get<T>(path: string, body?: unknown): Promise<T> {
-    if (GUNAKAN_SERVER) return lewatServer<T>('GET', path, body);
-    return ruteLokal<T>('GET', path, body);
+  // GET takes no body: filters ride in the query string (GET /rapel?bulan=…).
+  async get<T>(path: string): Promise<T> {
+    if (GUNAKAN_SERVER) return lewatServer<T>('GET', path);
+    return ruteLokal<T>('GET', path);
   },
   async post<T>(path: string, body?: unknown): Promise<T> {
     if (GUNAKAN_SERVER) return lewatServer<T>('POST', path, body);
     return ruteLokal<T>('POST', path, body);
   },
-  async del<T>(path: string, body?: unknown): Promise<T> {
-    if (GUNAKAN_SERVER) return lewatServer<T>('DELETE', path, body);
-    return ruteLokal<T>('DELETE', path, body);
+  async del<T>(path: string): Promise<T> {
+    if (GUNAKAN_SERVER) return lewatServer<T>('DELETE', path);
+    return ruteLokal<T>('DELETE', path);
   },
 };
 
