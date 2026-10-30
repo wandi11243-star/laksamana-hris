@@ -12,6 +12,9 @@ export type Kategori = KategoriKlaim;
 
 export type FormatFileBank = 'csv' | 'xlsx';
 
+/** Where payroll reads/writes: this device (default) or the HRIS API. */
+export type SumberDataPayroll = 'lokal' | 'server';
+
 export interface DendaProbation {
   aktif: boolean;
   /** Rupiah charged per late arrival, probation crew only. */
@@ -58,6 +61,8 @@ export interface PengaturanPayroll {
   thrHMinus: number;
   bankUtama: string;
   formatFileBank: FormatFileBank;
+  /** 'lokal' keeps everything on this device; 'server' talks to the HRIS API. */
+  sumberData: SumberDataPayroll;
   plafonKlaim: Record<KategoriKlaim, number>;
   dendaProbation: DendaProbation;
   jabatanEligible: string[];
@@ -96,6 +101,7 @@ export const pengaturanBawaan: PengaturanPayroll = {
   thrHMinus: 7,
   bankUtama: 'BCA',
   formatFileBank: 'csv',
+  sumberData: 'lokal',
   plafonKlaim: { bbm: 0, parkir: 200000, atk: 0, medis: 0, dinas: 0 },
   dendaProbation: { aktif: true, telatPerKejadian: 0, alpaPerHari: 0 },
   jabatanEligible: [],
@@ -238,6 +244,9 @@ function gabung(mentah: unknown): PengaturanPayroll {
     thrHMinus: angka(m.thrHMinus, d.thrHMinus),
     bankUtama: teks(m.bankUtama, d.bankUtama),
     formatFileBank: m.formatFileBank === 'xlsx' ? 'xlsx' : 'csv',
+    // Unknown or missing values fall back to 'lokal' so the app keeps
+    // working offline instead of pointing at a server nobody configured.
+    sumberData: m.sumberData === 'server' ? 'server' : 'lokal',
     plafonKlaim: {
       bbm: rupiah(plafon.bbm, d.plafonKlaim.bbm),
       parkir: rupiah(plafon.parkir, d.plafonKlaim.parkir),
@@ -372,6 +381,7 @@ function bedaPengaturan(lama: PengaturanPayroll, baru: PengaturanPayroll): strin
   banding('thrHMinus', lama.thrHMinus, baru.thrHMinus);
   banding('bankUtama', lama.bankUtama, baru.bankUtama);
   banding('formatFileBank', lama.formatFileBank, baru.formatFileBank);
+  banding('sumberData', lama.sumberData, baru.sumberData);
   (Object.keys(lama.plafonKlaim) as KategoriKlaim[]).forEach((k) =>
     banding(`plafonKlaim.${k}`, lama.plafonKlaim[k], baru.plafonKlaim[k]),
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FloppyDisk, Plus, Trash } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
+import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -106,6 +107,29 @@ export function PayrollPengaturan() {
       </p>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
+
+      <section aria-label="Sumber data" className={cardVariants()}>
+        <CardTitle>Sumber data</CardTitle>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Label>
+            Mode payroll
+            <NativeSelect
+              value={p.sumberData}
+              onChange={(e) => ubah({ sumberData: e.target.value as PengaturanPayroll['sumberData'] })}
+              aria-label="Mode sumber data payroll"
+            >
+              <option value="lokal">Lokal (perangkat ini)</option>
+              <option value="server">Server (API HRIS)</option>
+            </NativeSelect>
+            <span className="text-xs font-normal text-steel">Mode server memakai token masuk (hris_token) dan butuh koneksi.</span>
+          </Label>
+          <div className="flex items-end pb-1">
+            <Badge variant={p.sumberData === 'server' ? 'info' : 'netral'}>
+              {p.sumberData === 'server' ? 'Mode server' : 'Mode lokal'}
+            </Badge>
+          </div>
+        </CardContent>
+      </section>
 
       <section aria-label="Lembur dan periode" className={cardVariants()}>
         <CardTitle>Lembur &amp; periode</CardTitle>
