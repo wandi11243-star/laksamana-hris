@@ -63,5 +63,5 @@ export interface PropsProsesKeluar {
   tersimpan: () => void;
 }
 
-/** Profile route element (Codex): reads :userId and renders the four tabs. */
-export type TabProfil = 'ringkasan' | 'pekerjaan' | 'pribadi' | 'riwayat';
+/** Profile route element (Codex): reads :userId and renders the five tabs. */
+export type TabProfil = 'ringkasan' | 'pekerjaan' | 'pribadi' | 'riwayat' | 'gaji';

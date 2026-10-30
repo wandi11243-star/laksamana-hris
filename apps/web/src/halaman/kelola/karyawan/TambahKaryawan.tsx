@@ -209,9 +209,14 @@ export function TambahKaryawan() {
             <li key={p}>{p}</li>
           ))}
         </ul>
-        <Button asChild className="self-start">
-          <Link to={`/kelola/karyawan/${hasilSimpan.userId}`}>Buka profil</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild className="self-start">
+            <Link to={`/kelola/karyawan/${hasilSimpan.userId}`}>Buka profil</Link>
+          </Button>
+          <Button variant="outline" asChild className="self-start">
+            <Link to={`/kelola/payroll/struktur?id=${encodeURIComponent(hasilSimpan.userId)}`}>Lanjut isi gaji</Link>
+          </Button>
+        </div>
       </div>
     );
   }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FloppyDisk, MagnifyingGlass, Wallet } from '@phosphor-icons/react';
+import type { Karyawan, KaryawanDetail } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
@@ -9,12 +10,9 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { hitungGaji, type StatusKaryawan } from '../../lib/payroll/hitung';
 import { getPengaturan } from '../../lib/payroll-store/pengaturan';
 import { muatStrukturServer, simpanStrukturServer } from '../../lib/payroll-api';
-import {
-  ambilStruktur,
-  simpanStruktur,
-  strukturDummy,
-} from '../../lib/payroll-store/simpan';
+import { ambilStruktur, simpanStruktur, strukturDummy } from '../../lib/payroll-store/simpan';
 import type { StrukturGaji } from '../../lib/payroll-store/tipe';
+import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 
@@ -87,7 +85,37 @@ export function PayrollStruktur() {
   const [alpa, setAlpa] = useState('0');
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
+  const [cari, setCari] = useState('');
+  const [q, setQ] = useState('');
+  const [dipilih, setDipilih] = useState<Karyawan | KaryawanDetail | null>(null);
   const daring = useDaring();
+
+  // Cari nama menyusul tiap jeda ketik (pola sama seperti DaftarKaryawan).
+  useEffect(() => {
+    const t = window.setTimeout(() => setQ(cari.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [cari]);
+
+  // Deep-link dari Tab Gaji profil (?id=:userId): isi otomatis + auto-Muat.
+  // Dibaca dari window.location agar tidak butuh Router (tes render polos).
+  useEffect(() => {
+    try {
+      const idAwal = new URLSearchParams(window.location.search).get('id')?.trim() ?? '';
+      if (idAwal !== '') {
+        setUserId(idAwal);
+        setDimuat(idAwal);
+      }
+    } catch {
+      // Tanpa query: HR memakai kolom cari nama di bawah.
+    }
+    // Sekali saat mount saja; pilihan berikutnya milik HR.
+  }, []);
+
+  const cariQ = useQueryAman(
+    ['payroll-struktur-cari', q],
+    () => klien.get<Karyawan[]>(`/hris/kelola/karyawan?status=aktif${q !== '' ? `&q=${encodeURIComponent(q)}` : ''}`),
+    { enabled: q.length >= 2 },
+  );
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
   // Server switch is part of the key so flipping sumberData refetches.
@@ -125,6 +153,24 @@ export function PayrollStruktur() {
     }
   }, [dimuat, strukturQ.data]);
 
+  // Kepala identitas untuk keyakinan HR: nama + divisi/jabatan + status.
+  // Gagal diam-diam saat luring; struktur tetap bisa dimuat via ID manual.
+  const karyawanQ = useQueryAman(
+    ['payroll-struktur-karyawan', dimuat ?? ''],
+    () => klien.get<KaryawanDetail>(`/hris/kelola/karyawan/${encodeURIComponent(dimuat ?? '')}`),
+    { enabled: dimuat !== null && dimuat !== '' },
+  );
+  const kepala: Karyawan | KaryawanDetail | null = karyawanQ.data ?? dipilih;
+  const pilihHasil = (k: Karyawan) => {
+    setDipilih(k);
+    setCari(k.nama);
+    setUserId(k.user_id);
+    setSalah('');
+    setOk('');
+    setDraft(null);
+    setDimuat(k.user_id);
+  };
+
   const p: StrukturGaji = draft ?? strukturQ.data?.struktur ?? strukturDummy();
   const ubah = (patch: Partial<StrukturGaji>) => {
     setDraft({ ...p, ...patch });
@@ -158,7 +204,7 @@ export function PayrollStruktur() {
   const muat = () => {
     const id = userId.trim();
     if (id === '') {
-      setSalah('Isi ID karyawan dulu.');
+      setSalah('Cari nama karyawan dulu, lalu pilih dari hasil.');
       setOk('');
       return;
     }
@@ -171,7 +217,7 @@ export function PayrollStruktur() {
   const simpan = async () => {
     const id = (dimuat ?? userId).trim();
     if (id === '') {
-      setSalah('Isi ID karyawan dulu.');
+      setSalah('Cari nama karyawan dulu, lalu pilih dari hasil.');
       setOk('');
       return;
     }
@@ -232,14 +278,73 @@ export function PayrollStruktur() {
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
       <section aria-label="Karyawan" className={cardVariants()}>
-        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto]">
-          <Label>
-            ID karyawan
-            <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="mis. u9" />
-          </Label>
-          <Button onClick={muat} variant="outline" className="self-end">
-            <MagnifyingGlass size={18} aria-hidden /> Muat
-          </Button>
+        <CardContent className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto]">
+            <Label>
+              Cari nama karyawan
+              <Input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Ketik nama, minimal 2 huruf"
+                role="combobox"
+                aria-expanded={(cariQ.data ?? []).length > 0}
+                aria-controls="payroll-cari-hasil"
+                aria-autocomplete="list"
+              />
+            </Label>
+            <Button onClick={muat} variant="outline" className="self-end">
+              <MagnifyingGlass size={18} aria-hidden /> Muat
+            </Button>
+          </div>
+          {q.length >= 2 && (cariQ.isPending || cariQ.isError) && (
+            <p role="status" className="text-sm text-steel">
+              {cariQ.isPending ? 'Mencari karyawan…' : 'Pencarian gagal. Coba lagi atau pakai ID manual di bawah.'}
+            </p>
+          )}
+          {q.length >= 2 && cariQ.data && (
+            cariQ.data.length === 0 ? (
+              <p role="status" className="text-sm text-steel">Tidak ada karyawan aktif dengan nama itu.</p>
+            ) : (
+              <ul id="payroll-cari-hasil" role="listbox" aria-label="Hasil cari karyawan" className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+                {cariQ.data.slice(0, 20).map((k) => (
+                  <li key={k.user_id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={dimuat === k.user_id}
+                      onClick={() => pilihHasil(k)}
+                      className={`baris-tekan flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left ${dimuat === k.user_id ? 'bg-yellow-light' : 'hover:bg-surface'}`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink">{k.nama}</span>
+                        <span className="block truncate text-xs text-steel">
+                          {[k.divisi?.nama, k.jabatan?.nama].filter(Boolean).join(' · ') || 'Belum dipetakan'}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs font-medium text-steel">{dimuat === k.user_id ? 'Dipilih' : 'Pilih'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+          {kepala && dimuat && (
+            <div className="rounded-xl bg-surface px-3 py-2 text-sm" aria-live="polite">
+              <p className="font-semibold text-ink">{kepala.nama}</p>
+              <p className="text-steel">
+                {[kepala.divisi?.nama, kepala.jabatan?.nama].filter(Boolean).join(' · ') || 'Belum dipetakan'}
+                {' · '}{kepala.status_kerja || 'Status belum diisi'}
+              </p>
+            </div>
+          )}
+          <details className="rounded-xl border border-hairline-soft px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium text-steel">Cari pakai ID manual</summary>
+            <Label className="mt-2 block">
+              ID karyawan
+              <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="mis. u9" />
+            </Label>
+            <p className="mt-1 text-xs text-steel">Cadangan saat pencarian nama tidak ketemu atau saat luring.</p>
+          </details>
         </CardContent>
         {dimuat && (strukturQ.isPending || strukturQ.isError) && (
           <StatusAsync

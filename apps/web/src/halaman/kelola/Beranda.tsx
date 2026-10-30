@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { type HrisSettings, type RosterRingkasan, type SaldoMe } from '@laksamana/api';
-import { ArrowRight, CalendarCheck, CaretRight, Coins, IdentificationCard, Info, Wallet } from '@phosphor-icons/react';
+import { ArrowRight, CalendarCheck, CaretRight, Coins, IdentificationCard, Info, Play, Wallet } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { cardVariants } from '@/komponen/ui/card';
@@ -21,6 +21,7 @@ const TUGAS = [
   { ke: '/kelola/roster', judul: 'Roster bulan depan', teks: 'Lihat jadwal per divisi dan aktivitas Kepala Divisi', Ikon: CalendarCheck },
   { ke: '/kelola/uang-makan', judul: 'Rekap uang makan', teks: 'Periksa lalu kunci periode bulan lalu', Ikon: Coins },
   { ke: '/kelola/karyawan', judul: 'Karyawan', teks: 'Tambah kru dan ubah data kru', Ikon: IdentificationCard },
+  { ke: '/kelola/payroll/run', judul: 'Run payroll', teks: 'Hitung, kunci, dan bayar gaji bulan ini', Ikon: Play },
   { ke: '/kelola/payroll/struktur', judul: 'Struktur gaji', teks: 'Atur pokok, tunjangan, dan pajak per karyawan', Ikon: Wallet },
 ];
 

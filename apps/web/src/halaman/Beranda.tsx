@@ -3,10 +3,13 @@ import {
   CalendarDots,
   ClipboardText,
   Clock,
+  ClockCountdown,
   Fingerprint,
   ListBullets,
+  Receipt,
   Table,
   User,
+  Wallet,
 } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type JadwalSayaItem, type PengumumanDetail, type PengumumanRingkas, type TodayResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -114,6 +117,9 @@ export function Beranda() {
     { ke: '/jadwal', label: 'Jadwal', Ikon: CalendarDots },
     { ke: '/roster', label: 'Roster tim', Ikon: Table },
     { ke: '/riwayat', label: 'Riwayat', Ikon: ListBullets },
+    { ke: '/lembur', label: 'Lembur', Ikon: ClockCountdown },
+    { ke: '/klaim', label: 'Klaim', Ikon: Receipt },
+    { ke: '/slip', label: 'Slip gaji', Ikon: Wallet },
     t.wajahTerdaftar
       ? { ke: '/profil', label: 'Akun Saya', Ikon: User }
       : { ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint },

@@ -45,14 +45,14 @@ describe('PayrollStruktur', () => {
   it('menampilkan status probation dan preview bersih', async () => {
     tampil();
     expect(screen.getByLabelText(/status karyawan/i)).toBeTruthy();
-    expect(await screen.findByText(/perkiraan bersih/i)).toBeTruthy();
+    expect((await screen.findAllByText(/perkiraan bersih/i)).length).toBeGreaterThan(0);
   });
 
   it('menyimpan struktur dan menampilkan sukses', async () => {
     tampil();
     fireEvent.change(screen.getByLabelText(/id karyawan/i), { target: { value: 'u9' } });
     fireEvent.change(screen.getByLabelText(/gaji pokok/i), { target: { value: '3200000' } });
-    fireEvent.click(screen.getByRole('button', { name: /simpan struktur/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /simpan struktur/i })[0]!);
     expect(await screen.findByRole('status')).toHaveTextContent(/tersimpan/i);
     expect(ambilStruktur('u9').pokok).toBe(3200000);
   });
@@ -61,7 +61,7 @@ describe('PayrollStruktur', () => {
     tampil();
     fireEvent.change(screen.getByLabelText(/id karyawan/i), { target: { value: 'u9' } });
     fireEvent.change(screen.getByLabelText(/tunjangan transport/i), { target: { value: '-500' } });
-    fireEvent.click(screen.getByRole('button', { name: /simpan struktur/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /simpan struktur/i })[0]!);
     expect(await screen.findByRole('alert')).toHaveTextContent(/negatif/i);
     expect(ambilStruktur('u9').tunjanganTransport.nilai).toBe(0);
   });
