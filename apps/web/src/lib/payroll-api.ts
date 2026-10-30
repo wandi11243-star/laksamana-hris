@@ -243,11 +243,31 @@ function statusKlaim(s: unknown): PengajuanKlaim['status'] {
   }
 }
 
+// Ids that arrived from the backend in this tab session (every mapped
+// POST response registers here). Kelola screens decide via server ONLY for
+// these ids — local-store ids would 404 in production, so their buttons
+// stay disabled in server mode.
+const idServer = new Set<string>();
+
+/** True when the id came from a server response in this session. */
+export function idDariServer(id: string): boolean {
+  return idServer.has(id);
+}
+
+// diajukan_at is documented as ms, but a seconds value would silently land
+// in 1970 — anything below 1e12 is treated as seconds.
+function waktuDiajukan(v: unknown): string {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return new Date().toISOString();
+  return new Date(v < 1e12 ? v * 1000 : v).toISOString();
+}
+
 /** Map one HrisLembur row → local proposal (server carries no jabatan or red-date flags). */
 export function petakanLembur(s: Skema['HrisLembur']): PengajuanLembur {
-  const dibuat = typeof s.diajukan_at === 'number' ? new Date(s.diajukan_at).toISOString() : new Date().toISOString();
+  const dibuat = waktuDiajukan(s.diajukan_at);
+  const id = teks(s.id);
+  if (id !== '') idServer.add(id);
   return {
-    id: teks(s.id),
+    id,
     antreanId: '',
     tanggal: teks(s.tanggal),
     mulai: teks(s.mulai),
@@ -267,9 +287,11 @@ export function petakanLembur(s: Skema['HrisLembur']): PengajuanLembur {
 
 /** Map one HrisKlaim row → local proposal (server carries no catatan). */
 export function petakanKlaim(s: Skema['HrisKlaim']): PengajuanKlaim {
-  const dibuat = typeof s.diajukan_at === 'number' ? new Date(s.diajukan_at).toISOString() : new Date().toISOString();
+  const dibuat = waktuDiajukan(s.diajukan_at);
+  const id = teks(s.id);
+  if (id !== '') idServer.add(id);
   return {
-    id: teks(s.id),
+    id,
     antreanId: '',
     kategori: teks(s.kategori).toLowerCase() as PengajuanKlaim['kategori'],
     nominal: angka(s.nominal),
@@ -349,6 +371,8 @@ export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturServer {
       tunjanganTransport: nilai.tunjanganTransport,
       tunjanganMakan: nilai.tunjanganMakan,
       tunjanganKehadiran: nilai.tunjanganKehadiran,
+      // Explicit, not silent: the backend carries no TER category, so the
+      // local preview assumes 'A' until HR picks the real one.
       kategoriTer: 'A',
     },
     bank: teks(s.bank_nama),

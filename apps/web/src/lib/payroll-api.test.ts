@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, type components } from '@laksamana/api';
 import { klien } from './api';
 import {
+  idDariServer,
   kirimKlaimServer,
   kirimLemburServer,
   kunciRunServer,
@@ -395,5 +396,34 @@ describe('payrollApi server: petakan snake_case → tipe lokal', () => {
     const laporan = await muatLaporanServer('2026-10');
     expect(ambilKlien().get).toHaveBeenCalledWith('/hris/payroll/laporan?bulan=2026-10');
     expect(laporan.total).toBe(4160000);
+  });
+});
+
+describe('payrollApi server: id sesi + normalisasi', () => {
+  function keServer(): void {
+    simpanPengaturan({ ...getPengaturan(), sumberData: 'server' });
+  }
+
+  it('id respons server terdaftar; id lokal tidak', async () => {
+    keServer();
+    ambilKlien().post.mockResolvedValue({ ...LEMBUR_SERVER, id: 'lb-sesi-9' });
+    const item = await kirimLemburServer({
+      tanggal: '2026-10-20',
+      mulai: '18:00',
+      selesai: '20:00',
+      alasan: 'bantu event malam',
+      pra_setuju: true,
+    });
+    expect(idDariServer(item.id)).toBe(true);
+    expect(idDariServer('id-lokal-xyz')).toBe(false);
+  });
+
+  it('diajukan_at detik ternormalisasi ke mili', () => {
+    const item = petakanLembur({ ...LEMBUR_SERVER, diajukan_at: 1760918400 });
+    expect(item.dibuat).toBe(new Date(1760918400000).toISOString());
+  });
+
+  it('kategoriTer eksplisit A (backend tak kirim kategori)', () => {
+    expect(petakanStruktur(STRUKTUR_SERVER).struktur.kategoriTer).toBe('A');
   });
 });

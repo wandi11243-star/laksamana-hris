@@ -252,7 +252,7 @@ export function Lembur() {
             {[...riwayat].reverse().map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas p-3">
                 <span className="text-sm text-ink">
-                  {r.tanggal} · {r.mulai}–{r.selesai} · {r.jam} jam · {rp(tarifLemburFlat(r.jam, pengaturan.tarifLemburJam))}
+                  {r.tanggal} · {r.mulai}–{r.selesai} · {r.jam} jam{server ? '' : ` · ${rp(tarifLemburFlat(r.jam, pengaturan.tarifLemburJam))}`}
                 </span>
                 <span className="flex items-center gap-2">
                   {lewatCutOff(r.tanggal, pengaturan.cutOffTanggal) && (

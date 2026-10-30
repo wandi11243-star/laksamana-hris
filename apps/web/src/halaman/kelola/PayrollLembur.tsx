@@ -9,7 +9,7 @@ import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { tarifLemburFlat } from '../../lib/payroll/hitung';
 import { getPengaturan, simpanPengaturan } from '../../lib/payroll-store/pengaturan';
-import { putuskanLemburServer } from '../../lib/payroll-api';
+import { putuskanLemburServer, idDariServer } from '../../lib/payroll-api';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import {
@@ -66,7 +66,12 @@ export function PayrollLembur() {
     setOk('');
     // Server mode sends the verdict to the backend and swaps in the mapped
     // row, keeping client-only flags (jabatan label, red-date marks) intact.
+    // Only session-server ids may go out — local-store ids would 404.
     if (pengaturanQ.data?.sumberData === 'server') {
+      if (!idDariServer(id)) {
+        setSalah('Item ini dari penyimpanan lokal — putusan server hanya untuk kiriman sesi ini.');
+        return;
+      }
       try {
         const hasil = await putuskanLemburServer(id, setuju, tahap);
         setItems((semua) =>
@@ -136,6 +141,7 @@ export function PayrollLembur() {
     );
   }
   const pengaturan = pengaturanQ.data;
+  const server = pengaturan.sumberData === 'server';
   const daftar = items.filter((i) => i.bulan === bulan);
   const antre = daftar.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
   const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
@@ -157,11 +163,13 @@ export function PayrollLembur() {
       <section aria-label="Antrean lembur" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
         {antre.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari pengajuan lembur kru bulan ini.</p>
+          <p className="mt-2 text-sm text-steel">{server ? 'Backend belum sediakan daftar antrean — persetujuan di sini hanya untuk kiriman sesi ini.' : 'Belum ada data — mulai dari pengajuan lembur kru bulan ini.'}</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {antre.map((r) => {
               const merah = r.tanggalMerah || merahKalender.has(r.tanggal);
+              // Server mode decides only session-server ids; local ids would 404.
+              const bisaPutus = !server || idDariServer(r.id);
               return (
                 <li key={r.id} className="flex flex-col gap-2 rounded-xl border border-line bg-canvas p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -200,19 +208,19 @@ export function PayrollLembur() {
                   <div className="flex gap-2">
                     {r.status === 'menunggu-kepala' ? (
                       <>
-                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')}>
+                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')} disabled={!bisaPutus}>
                           <Check size={16} aria-hidden /> Setuju (kepala)
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')}>
+                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')} disabled={!bisaPutus}>
                           <X size={16} aria-hidden /> Tolak
                         </Button>
                       </>
                     ) : (
                       <>
-                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')}>
+                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')} disabled={!bisaPutus}>
                           <Check size={16} aria-hidden /> Setuju (HR)
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')}>
+                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')} disabled={!bisaPutus}>
                           <X size={16} aria-hidden /> Tolak
                         </Button>
                       </>

@@ -6,7 +6,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { getPengaturan, simpanPengaturan, type KategoriKlaim } from '../../lib/payroll-store/pengaturan';
-import { putuskanKlaimServer } from '../../lib/payroll-api';
+import { putuskanKlaimServer, idDariServer } from '../../lib/payroll-api';
 import { useQueryAman } from '../../lib/query-aman';
 import {
   akumulasiKlaim,
@@ -62,8 +62,13 @@ export function PayrollKlaim() {
     setSalah('');
     setOk('');
     // Server mode sends the verdict to the backend and swaps in the mapped
-    // row, keeping client-only fields (catatan text) intact.
+    // row, keeping client-only fields (catatan text) intact. Only
+    // session-server ids may go out — local-store ids would 404.
     if (pengaturanQ.data?.sumberData === 'server') {
+      if (!idDariServer(id)) {
+        setSalah('Item ini dari penyimpanan lokal — putusan server hanya untuk kiriman sesi ini.');
+        return;
+      }
       try {
         const hasil = await putuskanKlaimServer(id, setuju, tahap);
         setItems((semua) =>
@@ -120,6 +125,7 @@ export function PayrollKlaim() {
     );
   }
   const pengaturan = pengaturanQ.data;
+  const server = pengaturan.sumberData === 'server';
   const daftar = items.filter((i) => i.bulan === bulan);
   const antre = daftar.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
   const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
@@ -141,7 +147,7 @@ export function PayrollKlaim() {
       <section aria-label="Antrean klaim" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
         {antre.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari pengajuan klaim kru bulan ini.</p>
+          <p className="mt-2 text-sm text-steel">{server ? 'Backend belum sediakan daftar antrean — persetujuan di sini hanya untuk kiriman sesi ini.' : 'Belum ada data — mulai dari pengajuan klaim kru bulan ini.'}</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {antre.map((r) => (
@@ -165,19 +171,19 @@ export function PayrollKlaim() {
                 <div className="flex gap-2">
                   {r.status === 'menunggu-kepala' ? (
                     <>
-                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')}>
+                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')} disabled={server && !idDariServer(r.id)}>
                         <Check size={16} aria-hidden /> Setuju (kepala)
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')}>
+                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')} disabled={server && !idDariServer(r.id)}>
                         <X size={16} aria-hidden /> Tolak
                       </Button>
                     </>
                   ) : (
                     <>
-                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')}>
+                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')} disabled={server && !idDariServer(r.id)}>
                         <Check size={16} aria-hidden /> Setuju (HR)
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')}>
+                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')} disabled={server && !idDariServer(r.id)}>
                         <X size={16} aria-hidden /> Tolak
                       </Button>
                     </>
