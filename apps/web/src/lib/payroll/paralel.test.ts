@@ -39,7 +39,30 @@ describe('paralel talenta', () => {
   });
 
   it('nama talenta tanpa pasangan dilaporkan gagal', () => {
-    const { lolosSemua } = bandingCsv('nama,thp\nOrang Asing,3000000', []);
+    const { lolosSemua, hasil } = bandingCsv('nama,thp\nOrang Asing,3000000', []);
     expect(lolosSemua).toBe(false);
+    expect(hasil[0]?.hilang).toBe('tanpa-run');
+  });
+
+  it('kru run yang hilang dari csv menggagalkan eksplisit', () => {
+    const { lolosSemua, hasil } = bandingCsv('nama,thp\nKru Ada,3000000', [
+      { nama: 'Kru Ada', thp: 3000000 },
+      { nama: 'Kru Hilang', thp: 3000000 },
+    ]);
+    expect(lolosSemua).toBe(false);
+    const hilang = hasil.find((h) => h.kunci === 'Kru Hilang');
+    expect(hilang?.lolos).toBe(false);
+    expect(hilang?.hilang).toBe('tanpa-talenta');
+  });
+
+  it('csv kosong lawan run berisi gagal semua eksplisit', () => {
+    const { lolosSemua, hasil } = bandingCsv('', [{ nama: 'Kru Dummy', thp: 3000000 }]);
+    expect(lolosSemua).toBe(false);
+    expect(hasil).toHaveLength(1);
+    expect(hasil[0]?.hilang).toBe('tanpa-talenta');
+  });
+
+  it('delimiter titik-koma tidak dibaca jadi thp 0 misterius', () => {
+    expect(uraiCsvTalenta('nama;thp\nKru Dummy;3000000')).toHaveLength(0);
   });
 });

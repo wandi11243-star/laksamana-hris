@@ -631,6 +631,8 @@ export function PayrollRun() {
         </section>
       )}
 
+      {/* Kunci: backdrop tak pernah menutup (tutupLuar default false), Escape
+          dan X diblokir via sibuk, jadi tap ganda tak bisa mengunci dua kali. */}
       <LembarBawah
         pusat
         ukuran="ringkas"

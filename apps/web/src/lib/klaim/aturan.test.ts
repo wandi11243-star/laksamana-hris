@@ -1,6 +1,11 @@
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import { pengaturanBawaan } from '../payroll-store/pengaturan';
-import { akumulasiKlaim, bulanRunKlaim, validasiKlaim } from './aturan';
+import { ajukanKlaim, akumulasiKlaim, bulanRunKlaim, daftarKlaim, putuskanKlaim, validasiKlaim } from './aturan';
+
+beforeEach(() => {
+  localStorage.removeItem('hris_klaim_v1');
+  localStorage.removeItem('hris_payroll_v1');
+});
 
 it('wajib struk', () => {
   expect(validasiKlaim({ kategori: 'parkir', nominal: 50000, strukAda: false, tanggal: '2026-11-10' }).lolos).toBe(false);
@@ -58,4 +63,15 @@ it('akumulasi klaim berjalan menambah pemakaian plafon', () => {
   );
   expect(h.lolos).toBe(false);
   expect(h.alasan).toMatch(/plafon/i);
+});
+
+it('submit ganda kunci sama tidak menduplikasi; putusan ganda ditolak', () => {
+  const cfg = { ...pengaturanBawaan, plafonKlaim: { ...pengaturanBawaan.plafonKlaim, parkir: 200000 } };
+  const masuk = { kategori: 'parkir', nominal: 50000, tanggal: '2026-11-10', strukNama: 'struk.jpg' };
+  const a = ajukanKlaim(masuk, cfg, { idempotencyKey: 'klaim-1' });
+  const b = ajukanKlaim(masuk, cfg, { idempotencyKey: 'klaim-1' });
+  expect(b.id).toBe(a.id);
+  expect(daftarKlaim()).toHaveLength(1);
+  putuskanKlaim(a.id, true, 'kepala');
+  expect(() => putuskanKlaim(a.id, true, 'kepala')).toThrow(/lewat tahap/i);
 });
