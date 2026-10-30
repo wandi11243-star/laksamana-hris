@@ -13,6 +13,7 @@ export function KonfirmasiBuang({
   deskripsi = 'Perubahan belum tersimpan akan hilang. Lanjut mengedit mempertahankan semua nilai.',
   teksLanjut = 'Lanjut mengedit',
   teksBuang = 'Buang perubahan',
+  sibuk = false,
 }: {
   lanjut: () => void;
   buang: () => void;
@@ -20,6 +21,7 @@ export function KonfirmasiBuang({
   deskripsi?: string;
   teksLanjut?: string;
   teksBuang?: string;
+  sibuk?: boolean;
 }) {
   const lanjutRef = useRef<HTMLButtonElement | null>(null);
 
@@ -38,10 +40,10 @@ export function KonfirmasiBuang({
         {deskripsi}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button ref={lanjutRef} variant="outline" onClick={lanjut} className="flex-1">
+        <Button ref={lanjutRef} variant="outline" onClick={lanjut} disabled={sibuk} className="flex-1">
           {teksLanjut}
         </Button>
-        <Button variant="bahaya" onClick={buang} className="flex-1">
+        <Button variant="bahaya" onClick={buang} disabled={sibuk} className="flex-1">
           {teksBuang}
         </Button>
       </div>
