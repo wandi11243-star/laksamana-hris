@@ -24,9 +24,7 @@ describe('payroll dummy', () => {
     expect(hitungTHR(3000000, 6)).toBe(1500000);
   });
   it('bulatkan 3299850 ke ratusan', () => {
-    // Brief wrote 3300000, but nearest-hundred of 3299850 is 3299900
-    // (3300000 would be nearest-thousand, colliding with mode 'ribu' and
-    // breaking the Task 8 <Rp 100 Talenta tolerance). Corrected with note.
+    // Brief example was nearest-thousand, corrected to nearest-hundred.
     expect(bulatkanRatusan(3299850)).toBe(3299900);
   });
 });
@@ -101,12 +99,12 @@ function inputUji(): HitungInput {
 describe('hitungGaji net-up', () => {
   it('tunjangan pajak menutup PPh TER sehingga THP = angka slip', () => {
     const slip = hitungGaji(inputUji(), pengaturanUji(5));
-    // Taxable gross 3.000.000 x 5% = 150.000 borne by company.
-    expect(slip.tunjanganPajak).toBe(150000);
-    expect(slip.pphTer).toBe(150000);
+    // Fixed-point gross-up on Rp 3.000.000 at 5%: 150000 -> 157500 -> 157875.
+    expect(slip.tunjanganPajak).toBe(157875);
+    expect(slip.pphTer).toBe(157875);
     // THP = slip + tax allowance - employee BPJS (1%+2%+1% of 3.000.000).
     expect(slip.bpjsKaryawan.total).toBe(120000);
-    expect(slip.thp).toBe(3000000 + 150000 - 120000);
+    expect(slip.thp).toBe(3000000 + 157875 - 120000);
   });
 
   it('denda telat hanya untuk probation', () => {
@@ -119,13 +117,17 @@ describe('hitungGaji net-up', () => {
     expect(probation.dendaTelat).toBe(100000);
   });
 
-  it('alpa memotong upah harian + denda probation', () => {
+  it('alpa ikut prorata hadir + denda probation, tanpa potongan ganda', () => {
+    const penuh = hitungGaji(inputUji(), pengaturanUji(0));
     const slip = hitungGaji(
       { ...inputUji(), alpaHari: 1, hadir: 25, statusKaryawan: 'probation' },
       pengaturanUji(0),
     );
-    expect(slip.potonganAlpa).toBeGreaterThan(0);
+    // Single wage mechanism: no per-day deduction line on the slip.
+    expect('potonganAlpa' in slip).toBe(false);
+    expect(slip.faktorProrata).toBeCloseTo(25 / 26, 5);
     expect(slip.dendaAlpa).toBe(100000);
+    expect(slip.thp).toBeLessThan(penuh.thp);
   });
 
   it('makan digabung ke transport pada slip', () => {

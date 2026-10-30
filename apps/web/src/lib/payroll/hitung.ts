@@ -33,6 +33,8 @@ export interface HitungInput extends StrukturGaji {
   hariKerja: number;
   lemburJam: number;
   klaimDisetujui: number;
+  // Audit-only absence counts (E2): hadir already excludes these days, so
+  // they never drive a second wage deduction; probation fines use them.
   alpaHari: number;
   sakitHari: number;
   telatKali: number;
@@ -63,8 +65,6 @@ export interface SlipHitung {
   pphTer: number;
   bpjsKaryawan: { kesehatan: number; jht: number; jp: number; total: number };
   bpjsPerusahaan: BiayaBpjs;
-  potonganAlpa: number;
-  potonganSakit: number;
   dendaTelat: number;
   dendaAlpa: number;
   thp: number;
@@ -73,17 +73,23 @@ export interface SlipHitung {
 }
 
 // Flat overtime pay (B1): the /173 base below is audit-only, never the payout.
+// NOTE (Task 4+ callers): pass pengaturan.tarifLemburJam explicitly; the
+// default only preserves single-argument calls.
 export function tarifLemburFlat(jam: number, tarifPerJam = 10000): number {
   return Math.max(0, jam) * Math.max(0, tarifPerJam);
 }
 
 // Hourly base for audit/validation only (B2).
+// NOTE (Task 4+ callers): pass pengaturan.pembagiJam explicitly; the default
+// only preserves single-argument calls.
 export function dasarPerJam(gajiSebulan: number, pembagi = 173): number {
   if (!(pembagi > 0)) return 0;
   return Math.max(0, gajiSebulan) / pembagi;
 }
 
 // Earned leave days from accumulated overtime (B1).
+// NOTE (Task 4+ callers): pass pengaturan.overtimeLeaveJam explicitly; the
+// default only preserves single-argument calls.
 export function overtimeLeave(jamAkumulasi: number, ambangJam = 10): number {
   if (!(ambangJam > 0)) return 0;
   return Math.floor(Math.max(0, jamAkumulasi) / ambangJam);
@@ -151,21 +157,29 @@ export function hitungGaji(input: HitungInput, pengaturan: PengaturanPayroll): S
   const rapel = Math.round(input.rapel);
   const klaim = rupiah(input.klaimDisetujui);
 
-  // Net method (A2): allowance equals PPh TER so take-home matches the slip.
+  // Net method (A2): fixed-point gross-up. The tax allowance is itself
+  // taxable, so re-apply TER on (gross + allowance) up to 3 passes until
+  // the allowance converges.
   const brutoPajak = pokok + brutoTunjangan + lembur + thr + rapel;
-  const pphTer = hitungPphTer(brutoPajak, input.kategoriTer, tabelTer(pengaturan, input.tahun).baris);
-  const tunjanganPajak = pphTer;
+  const barisTer = tabelTer(pengaturan, input.tahun).baris;
+  let tunjanganPajak = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    const pph = hitungPphTer(brutoPajak + tunjanganPajak, input.kategoriTer, barisTer);
+    if (pph === tunjanganPajak) break;
+    tunjanganPajak = pph;
+  }
+  const pphTer = tunjanganPajak;
 
+  // Ruling: BPJS wage = pokok + BPJS-liable allowances only; overtime, THR,
+  // rapel, claims, and the tax allowance are excluded.
   const upahBpjs = pokok + upahTunjangan;
   const tabel = tabelBpjs(pengaturan, input.tahun);
   const bpjsKaryawan = hitungBpjsKaryawan(upahBpjs, tabel);
   const bpjsPerusahaan = hitungBpjsPerusahaan(upahBpjs, tabel);
 
-  // Attendance cuts (E2): daily rate from the full monthly figure. Sick days
-  // deduct the same daily rate (unpaid sick); probation adds configured fines.
-  const tarifHarian = hariKerja > 0 ? gajiSebulan / hariKerja : 0;
-  const potonganAlpa = rupiah(Math.max(0, input.alpaHari) * tarifHarian);
-  const potonganSakit = rupiah(Math.max(0, input.sakitHari) * tarifHarian);
+  // Attendance (E2): hadir already excludes alpa/sakit days, so the workday
+  // proration above is the single wage mechanism (no per-day wage cut here).
+  // Probation adds configured fines on top: per telat event, per alpa day.
   const probation = input.statusKaryawan === 'probation' && pengaturan.dendaProbation.aktif;
   const dendaTelat = probation ? rupiah(input.telatKali) * pengaturan.dendaProbation.telatPerKejadian : 0;
   const dendaAlpa = probation ? rupiah(input.alpaHari) * pengaturan.dendaProbation.alpaPerHari : 0;
@@ -181,8 +195,6 @@ export function hitungGaji(input: HitungInput, pengaturan: PengaturanPayroll): S
     tunjanganPajak +
     klaim -
     bpjsKaryawan.total -
-    potonganAlpa -
-    potonganSakit -
     dendaTelat -
     dendaAlpa;
 
@@ -201,8 +213,6 @@ export function hitungGaji(input: HitungInput, pengaturan: PengaturanPayroll): S
     pphTer,
     bpjsKaryawan,
     bpjsPerusahaan,
-    potonganAlpa,
-    potonganSakit,
     dendaTelat,
     dendaAlpa,
     thp: bulatkan(total, pengaturan.pembulatan),
