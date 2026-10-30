@@ -38,6 +38,8 @@ import { Rekrutmen } from './halaman/kelola/Rekrutmen';
 import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
+import { Lembur } from './halaman/Lembur';
+import { PayrollLembur } from './halaman/kelola/PayrollLembur';
 import { PayrollPengaturan } from './halaman/kelola/PayrollPengaturan';
 import { PayrollStruktur } from './halaman/kelola/PayrollStruktur';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
@@ -83,6 +85,7 @@ export function App() {
                 <Route path="profil" element={<Profil />} />
                 <Route path="onboarding" element={<Onboarding />} />
                 <Route path="pengumuman" element={<Pengumuman />} />
+                <Route path="lembur" element={<Lembur />} />
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
                 <Route index element={<BerandaKelola />} />
@@ -111,6 +114,7 @@ export function App() {
                 <Route path="uang-makan" element={<UangMakan />} />
                 <Route path="payroll/pengaturan" element={<PenjagaPayroll><PayrollPengaturan /></PenjagaPayroll>} />
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />
+                <Route path="payroll/lembur" element={<PenjagaPayroll><PayrollLembur /></PenjagaPayroll>} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<DaftarKaryawan />} />

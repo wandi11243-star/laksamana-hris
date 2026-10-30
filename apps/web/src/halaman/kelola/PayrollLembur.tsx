@@ -1,0 +1,233 @@
+import { useMemo, useState } from 'react';
+import { Check, X } from '@phosphor-icons/react';
+import type { KalenderHari } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { StatusAsync } from '../../komponen/StatusAsync';
+import { tarifLemburFlat } from '../../lib/payroll/hitung';
+import { getPengaturan, simpanPengaturan } from '../../lib/payroll-store/pengaturan';
+import { klien } from '../../lib/api';
+import { useQueryAman } from '../../lib/query-aman';
+import {
+  daftarLembur,
+  lewatCutOff,
+  putuskanLembur,
+  tandaiMerah,
+  type PengajuanLembur,
+} from '../../lib/lembur/aturan';
+
+const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+
+const TAHAP: Record<PengajuanLembur['status'], string> = {
+  'menunggu-kepala': 'Tahap Kepala Divisi',
+  'menunggu-hr': 'Tahap HR',
+  disetujui: 'Disetujui',
+  ditolak: 'Ditolak',
+};
+
+// Suggestions only: HR ticks what applies, then saves into pengaturan.
+const SARAN_JABATAN = ['kru', 'barista', 'kasir', 'dapur', 'keamanan', 'kapten'];
+
+function bulanBerjalan(): string {
+  const k = new Date();
+  return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// HR overtime queue: head-then-HR approval, editable eligible roles, red-date
+// flag (calendar when reachable, manual toggle otherwise), cut-off badge.
+export function PayrollLembur() {
+  const [bulan, setBulan] = useState(bulanBerjalan());
+  const [items, setItems] = useState<PengajuanLembur[]>(() => daftarLembur());
+  const [salah, setSalah] = useState('');
+  const [ok, setOk] = useState('');
+  const [eligible, setEligible] = useState<string[] | null>(null);
+
+  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  // National holidays for the red-date flag; a dead network leaves the
+  // manual toggle as the only source (documented below the list).
+  const kalenderQ = useQueryAman(['lembur-kalender', bulan], async (): Promise<KalenderHari[]> => {
+    try {
+      const jawab = await klien.get<KalenderHari[]>(`/hris/calendar?dari=${bulan}-01&sampai=${bulan}-31`);
+      return Array.isArray(jawab) ? jawab : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const segarkan = () => setItems(daftarLembur());
+
+  const putuskan = (id: string, setuju: boolean, tahap: 'kepala' | 'hr') => {
+    setSalah('');
+    setOk('');
+    try {
+      const item = putuskanLembur(id, setuju, tahap);
+      setOk(setuju ? `Lembur ${item.oleh} diteruskan.` : `Lembur ${item.oleh} ditolak.`);
+      segarkan();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal memutus lembur.');
+    }
+  };
+
+  const ubahMerah = (id: string, merah: boolean) => {
+    setSalah('');
+    try {
+      tandaiMerah(id, merah);
+      segarkan();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menandai tanggal merah.');
+    }
+  };
+
+  const simpanEligible = () => {
+    const p = pengaturanQ.data;
+    if (!p || !eligible) return;
+    simpanPengaturan({ ...p, jabatanEligible: eligible });
+    setEligible(null);
+    setOk('Daftar jabatan eligible tersimpan.');
+    void pengaturanQ.refetch();
+  };
+
+  const merahKalender = useMemo(
+    () => new Set((kalenderQ.data ?? []).filter((h) => h.jenis === 'NASIONAL').map((h) => h.tanggal)),
+    [kalenderQ.data],
+  );
+
+  if (pengaturanQ.isPending || pengaturanQ.isError) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Lembur</h1>
+        <StatusAsync
+          status={pengaturanQ.isPending ? 'memuat' : 'gagal'}
+          kosong={false}
+          salah="Gagal memuat pengaturan lembur."
+          cobaLagi={() => pengaturanQ.refetch()}
+          offline={!navigator.onLine}
+        >{() => null}</StatusAsync>
+      </div>
+    );
+  }
+  const pengaturan = pengaturanQ.data;
+  const daftar = items.filter((i) => i.bulan === bulan);
+  const antre = daftar.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
+  const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
+  const kandidat = [...new Set([...(eligible ?? pengaturan.jabatanEligible), ...SARAN_JABATAN])];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Lembur</h1>
+      <p className="text-sm text-steel">
+        Tarif {rp(pengaturan.tarifLemburJam)}/jam · maks {pengaturan.maksLemburJamHari} jam/hari · cut-off tgl {pengaturan.cutOffTanggal}.
+      </p>
+      <Label className="max-w-48">
+        Bulan run
+        <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+      </Label>
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
+
+      <section aria-label="Antrean lembur" className={cardVariants()}>
+        <CardTitle>Antrean ({antre.length})</CardTitle>
+        {antre.length === 0 ? (
+          <p className="mt-2 text-sm text-steel">Tidak ada lembur menunggu keputusan di run ini.</p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-2">
+            {antre.map((r) => {
+              const merah = r.tanggalMerah || merahKalender.has(r.tanggal);
+              return (
+                <li key={r.id} className="flex flex-col gap-2 rounded-xl border border-line bg-canvas p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-ink">{r.oleh} · {r.jabatan}</span>
+                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink">{TAHAP[r.status]}</span>
+                  </div>
+                  <span className="text-sm text-ink">
+                    {r.tanggal} · {r.mulai}–{r.selesai} · {r.jam} jam = {rp(tarifLemburFlat(r.jam, pengaturan.tarifLemburJam))}
+                  </span>
+                  <span className="text-sm text-steel">“{r.alasan}”</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {lewatCutOff(r.tanggal, pengaturan.cutOffTanggal) && (
+                      <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-ink">Ikut bulan depan</span>
+                    )}
+                    {merah && (
+                      <span className="rounded-full bg-coral px-2 py-0.5 text-xs font-medium text-ink">Tanggal merah</span>
+                    )}
+                    <label className="flex items-center gap-1 text-xs text-steel">
+                      <input type="checkbox" checked={r.tanggalMerah} onChange={(e) => ubahMerah(r.id, e.target.checked)} />
+                      Flag merah manual
+                    </label>
+                  </div>
+                  {!merahKalender.has(r.tanggal) && r.tanggalMerah && (
+                    <span className="text-xs text-steel">Kalender tak terjangkau: memakai flag manual.</span>
+                  )}
+                  <div className="flex gap-2">
+                    {r.status === 'menunggu-kepala' ? (
+                      <>
+                        <Button size="sm" onClick={() => putuskan(r.id, true, 'kepala')}>
+                          <Check size={16} aria-hidden /> Setuju (kepala)
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => putuskan(r.id, false, 'kepala')}>
+                          <X size={16} aria-hidden /> Tolak
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button size="sm" onClick={() => putuskan(r.id, true, 'hr')}>
+                          <Check size={16} aria-hidden /> Setuju (HR)
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => putuskan(r.id, false, 'hr')}>
+                          <X size={16} aria-hidden /> Tolak
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {selesai.length > 0 && (
+        <section aria-label="Sudah diputus" className={cardVariants()}>
+          <CardTitle>Sudah diputus ({selesai.length})</CardTitle>
+          <ul className="mt-2 flex flex-col gap-1">
+            {selesai.map((r) => (
+              <li key={r.id} className="text-sm text-steel">
+                {r.tanggal} · {r.oleh} · {r.jam} jam · {TAHAP[r.status]}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-label="Jabatan eligible" className={cardVariants()}>
+        <CardTitle>Jabatan boleh lembur</CardTitle>
+        <CardContent className="mt-2 flex flex-col gap-2">
+          {kandidat.map((j) => {
+            const aktif = eligible ?? pengaturan.jabatanEligible;
+            return (
+              <label key={j} className="flex items-center gap-2 text-sm text-ink">
+                <Checkbox
+                  aria-label={`Jabatan ${j} boleh lembur`}
+                  isSelected={aktif.includes(j)}
+                  onChange={() => {
+                    const dasar = eligible ?? pengaturan.jabatanEligible;
+                    setEligible(dasar.includes(j) ? dasar.filter((x) => x !== j) : [...dasar, j]);
+                  }}
+                />
+                {j}
+              </label>
+            );
+          })}
+          <div>
+            <Button size="sm" onClick={simpanEligible} disabled={eligible === null}>
+              Simpan eligible
+            </Button>
+          </div>
+        </CardContent>
+      </section>
+    </div>
+  );
+}
