@@ -15,10 +15,31 @@ export interface BarisBeku {
   bank: string;
   rekening: string;
   slip: SlipHitung;
+  // Local crew id at lock time (written by the run screen since Task 7):
+  // lets the slip/report match the row even when the server user_id differs
+  // from the id HR typed into the structure. Absent on older snapshots.
+  userId?: string;
 }
 
 export interface BarisTerkunci extends BarisBeku {
   kru: string;
+  // True when rebuilt positionally from run.snapshot instead of the by-crew
+  // copy: the crew set matched exactly, but the row pairing is not the
+  // frozen source of truth, so screens must say so.
+  takTerverifikasi?: boolean;
+}
+
+// Normalised display-name comparison: case/space-insensitive so a server
+// `nama` still matches the name HR typed into the structure.
+export function normalNama(v: string): string {
+  return v.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// Bonus rides outside the engine (kasbon/bonus phase): a snapshot may carry
+// one, the engine never does.
+export function bonusSlip(slip: SlipHitung): number {
+  const bonus = (slip as unknown as { bonus?: number }).bonus;
+  return typeof bonus === 'number' && Number.isFinite(bonus) ? bonus : 0;
 }
 
 export const KUNCI_SNAPSHOT = 'hris_payroll_snapshot_v1';
@@ -45,7 +66,10 @@ function urutanKru(bulan: string): string[] {
 }
 
 // Frozen rows for a month: by-crew snapshot first, run.snapshot fallback
-// (follow-up Task 6). Empty when the month was never locked.
+// (follow-up Task 6). The fallback is positional, so it only runs when the
+// live crew set matches the frozen row count exactly — otherwise it refuses
+// (returns []) rather than risk showing A's slip to B. Fallback rows carry
+// takTerverifikasi so screens must say so.
 export function barisTerkunci(bulan: string): BarisTerkunci[] {
   const beku = bacaBeku(bulan);
   const kunci = Object.keys(beku);
@@ -58,13 +82,36 @@ export function barisTerkunci(bulan: string): BarisTerkunci[] {
   const run = ambilRun(bulan);
   if (!run || run.terkunci !== true || !run.snapshot || run.snapshot.length === 0) return [];
   const urutan = urutanKru(bulan);
-  return run.snapshot.map((slip, i) => {
-    const kru = urutan[i] ?? `kru-${i + 1}`;
-    return { kru, nama: kru, bank: '', rekening: '', slip };
+  if (run.snapshot.length !== urutan.length) return [];
+  return run.snapshot.flatMap((slip, i) => {
+    const kru = urutan[i];
+    return kru === undefined ? [] : [{ kru, nama: kru, bank: '', rekening: '', slip, takTerverifikasi: true as const }];
   });
+}
+
+// One crew's own locked slip: exact key first, then the stored userId, then
+// the display name (raw, then normalised) — so a server user_id that differs
+// from the locally typed structure id still resolves to the right row.
+export function cariBaris(bulan: string, kandidat: string[]): BarisTerkunci | null {
+  const baris = barisTerkunci(bulan);
+  const bersih = kandidat.filter((k) => typeof k === 'string' && k !== '');
+  for (const k of bersih) {
+    const ketemu = baris.find((b) => b.kru === k);
+    if (ketemu) return ketemu;
+  }
+  for (const k of bersih) {
+    const ketemu = baris.find((b) => b.userId !== undefined && b.userId !== '' && b.userId === k);
+    if (ketemu) return ketemu;
+  }
+  for (const k of bersih) {
+    const nk = normalNama(k);
+    const ketemu = baris.find((b) => b.nama === k || normalNama(b.nama) === nk || normalNama(b.kru) === nk);
+    if (ketemu) return ketemu;
+  }
+  return null;
 }
 
 // One crew's own locked slip, or null before the month locks.
 export function slipSaya(bulan: string, kru: string): BarisTerkunci | null {
-  return barisTerkunci(bulan).find((b) => b.kru === kru) ?? null;
+  return cariBaris(bulan, [kru]);
 }

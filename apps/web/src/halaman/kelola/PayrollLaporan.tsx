@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download } from '@phosphor-icons/react';
 import type { Divisi, Karyawan } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
@@ -10,15 +10,19 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
-import { barisTerkunci } from '../../lib/payroll-store/beku';
+import { barisTerkunci, bonusSlip, normalNama, type BarisTerkunci } from '../../lib/payroll-store/beku';
 import { ambilRun, tambahAuditPayroll } from '../../lib/payroll-store/simpan';
 import { useQueryAman } from '../../lib/query-aman';
 import { susunRun } from './PayrollRun';
 
 // Payroll cost report (Task 7): month + division filter, totals for salary +
-// overtime + claims + THR + employer BPJS, xlsx export. Locked snapshot
-// first, live draft preview only while the run is still open. Every report
-// view is audit-logged, like the crew slip.
+// overtime + claims + THR + rapel + bonus + employer BPJS, xlsx export.
+// Locked snapshot first, live draft preview only while the run is still open.
+// Every report view is audit-logged, like the crew slip.
+//
+// Explicit cost decision: rapel (positive or negative correction) and bonus
+// are employer cost, so both join the total and the export — even though the
+// crew slip shows THP from the engine and bonus on its own card.
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
@@ -28,6 +32,40 @@ function bulanBerjalan(): string {
 }
 
 const SUDAH_LOG = new Set<string>();
+
+export interface RingkasBiaya {
+  gaji: number;
+  lembur: number;
+  klaim: number;
+  thr: number;
+  rapel: number;
+  bonus: number;
+  bpjsPerusahaan: number;
+  semua: number;
+}
+
+// Pure cost rollup over locked (or draft-preview) rows: unit-tested, so a
+// new engine component cannot silently drop out of the report.
+export function ringkasBiaya(baris: Array<{ slip: BarisTerkunci['slip'] }>): RingkasBiaya {
+  let gaji = 0;
+  let lembur = 0;
+  let klaim = 0;
+  let thr = 0;
+  let rapel = 0;
+  let bonus = 0;
+  let bpjsPerusahaan = 0;
+  for (const b of baris) {
+    const s = b.slip;
+    gaji += s.pokok + s.tunjanganJabatan + s.transportMakan + s.tunjanganKehadiran + s.tunjanganPajak;
+    lembur += s.lembur;
+    klaim += s.klaim;
+    thr += s.thr;
+    rapel += s.rapel;
+    bonus += bonusSlip(s);
+    bpjsPerusahaan += s.bpjsPerusahaan.total;
+  }
+  return { gaji, lembur, klaim, thr, rapel, bonus, bpjsPerusahaan, semua: gaji + lembur + klaim + thr + rapel + bonus + bpjsPerusahaan };
+}
 
 // Read-only probe: never throws, so the report degrades instead of erroring
 // when nothing is stored yet.
@@ -64,7 +102,7 @@ export function PayrollLaporan() {
 
   // Locked rows when the month is frozen, draft preview while still open —
   // the same source-of-truth order as the run screen.
-  const { baris, terkunci } = useMemo(() => {
+  const { baris, terkunci } = useMemo((): { baris: BarisTerkunci[]; terkunci: boolean } => {
     const beku = barisTerkunci(bulan);
     const terkunci = runTerkunci(bulan);
     if (beku.length > 0) return { baris: beku, terkunci };
@@ -81,35 +119,35 @@ export function PayrollLaporan() {
     return { baris: [], terkunci };
   }, [bulan]);
 
+  // Division lookup: server user_id first, then the stored lock id, then the
+  // display name (normalised) — the draft crew ids are locally typed and may
+  // differ from server user_ids.
   const petaDivisi = useMemo(() => {
     const peta = new Map<string, string>();
     for (const k of kruQ.data ?? []) {
-      if (k.divisi) peta.set(k.user_id, k.divisi.nama);
+      if (!k.divisi) continue;
+      peta.set(k.user_id, k.divisi.nama);
+      peta.set(`nama:${normalNama(k.nama)}`, k.divisi.nama);
     }
     return peta;
   }, [kruQ.data]);
 
-  const tampil = useMemo(
-    () => (divisi === '' ? baris : baris.filter((b) => (petaDivisi.get(b.kru) ?? '') === divisi)),
-    [baris, divisi, petaDivisi],
+  const divisiBaris = useCallback(
+    (b: BarisTerkunci): string =>
+      petaDivisi.get(b.userId ?? '') ??
+      petaDivisi.get(b.kru) ??
+      petaDivisi.get(`nama:${normalNama(b.nama)}`) ??
+      petaDivisi.get(`nama:${normalNama(b.kru)}`) ??
+      '—',
+    [petaDivisi],
   );
 
-  const total = useMemo(() => {
-    let gaji = 0;
-    let lembur = 0;
-    let klaim = 0;
-    let thr = 0;
-    let bpjsPerusahaan = 0;
-    for (const b of tampil) {
-      const s = b.slip;
-      gaji += s.pokok + s.tunjanganJabatan + s.transportMakan + s.tunjanganKehadiran + s.tunjanganPajak;
-      lembur += s.lembur;
-      klaim += s.klaim;
-      thr += s.thr;
-      bpjsPerusahaan += s.bpjsPerusahaan.total;
-    }
-    return { gaji, lembur, klaim, thr, bpjsPerusahaan, semua: gaji + lembur + klaim + thr + bpjsPerusahaan };
-  }, [tampil]);
+  const tampil = useMemo(
+    () => (divisi === '' ? baris : baris.filter((b) => divisiBaris(b) === divisi)),
+    [baris, divisi, divisiBaris],
+  );
+
+  const total = useMemo(() => ringkasBiaya(tampil), [tampil]);
 
   useEffect(() => {
     const kunci = `${bulan}:${divisi}`;
@@ -137,11 +175,13 @@ export function PayrollLaporan() {
       const lembar = tampil.map((b) => ({
         kru: b.kru,
         nama: b.nama,
-        divisi: petaDivisi.get(b.kru) ?? '—',
+        divisi: divisiBaris(b),
         gaji_pokok_tunjangan: b.slip.pokok + b.slip.tunjanganJabatan + b.slip.transportMakan + b.slip.tunjanganKehadiran + b.slip.tunjanganPajak,
         lembur: b.slip.lembur,
         klaim: b.slip.klaim,
         thr: b.slip.thr,
+        rapel: b.slip.rapel,
+        bonus: bonusSlip(b.slip),
         bpjs_perusahaan: b.slip.bpjsPerusahaan.total,
       }));
       await eksporXlsx(`laporan-payroll-${bulan}${divisi === '' ? '' : `-${divisi}`}${terkunci ? '' : '-draft'}.xlsx`, [[bulan, lembar]]);
@@ -174,7 +214,7 @@ export function PayrollLaporan() {
         <Badge variant="netral">{bulan}</Badge>
         {terkunci ? <Badge variant="sukses">Terkunci</Badge> : <Badge variant="tunggu">Preview draf</Badge>}
       </div>
-      <p className="text-sm text-steel">Biaya gaji per divisi per bulan: gaji + lembur + klaim + THR + BPJS perusahaan.</p>
+      <p className="text-sm text-steel">Biaya gaji per divisi per bulan: gaji + lembur + klaim + THR + rapel + bonus + BPJS perusahaan.</p>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
 
       <section aria-label="Filter" className={cardVariants()}>
@@ -212,6 +252,14 @@ export function PayrollLaporan() {
           <p className="text-[13px] font-medium text-steel">THR</p>
           <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.thr)}</p>
         </div>
+        <div className="rounded-2xl bg-steel-light p-4">
+          <p className="text-[13px] font-medium text-steel">Rapel</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.rapel)}</p>
+        </div>
+        <div className="rounded-2xl bg-mint-light p-4">
+          <p className="text-[13px] font-medium text-steel">Bonus</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.bonus)}</p>
+        </div>
         <div className="rounded-2xl bg-teal-light p-4">
           <p className="text-[13px] font-medium text-steel">BPJS perusahaan</p>
           <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.bpjsPerusahaan)}</p>
@@ -237,6 +285,8 @@ export function PayrollLaporan() {
                   <th scope="col" className="py-1 pr-2 text-right font-medium">Lembur</th>
                   <th scope="col" className="py-1 pr-2 text-right font-medium">Klaim</th>
                   <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Rapel</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Bonus</th>
                   <th scope="col" className="py-1 pr-2 text-right font-medium">BPJS perusahaan</th>
                 </tr>
               </thead>
@@ -244,11 +294,13 @@ export function PayrollLaporan() {
                 {tampil.map((b) => (
                   <tr key={b.kru} className="border-t border-hairline-soft text-ink">
                     <td className="py-1 pr-2">{b.nama}</td>
-                    <td className="py-1 pr-2">{petaDivisi.get(b.kru) ?? '—'}</td>
+                    <td className="py-1 pr-2">{divisiBaris(b)}</td>
                     <td className="py-1 pr-2 text-right">{rp(b.slip.pokok + b.slip.tunjanganJabatan + b.slip.transportMakan + b.slip.tunjanganKehadiran + b.slip.tunjanganPajak)}</td>
                     <td className="py-1 pr-2 text-right">{rp(b.slip.lembur)}</td>
                     <td className="py-1 pr-2 text-right">{rp(b.slip.klaim)}</td>
                     <td className="py-1 pr-2 text-right">{rp(b.slip.thr)}</td>
+                    <td className="py-1 pr-2 text-right">{rp(b.slip.rapel)}</td>
+                    <td className="py-1 pr-2 text-right">{rp(bonusSlip(b.slip))}</td>
                     <td className="py-1 pr-2 text-right">{rp(b.slip.bpjsPerusahaan.total)}</td>
                   </tr>
                 ))}

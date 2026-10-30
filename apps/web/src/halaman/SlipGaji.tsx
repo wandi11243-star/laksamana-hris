@@ -8,7 +8,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { useAuth } from '../lib/auth';
-import { slipSaya, type BarisTerkunci } from '../lib/payroll-store/beku';
+import { bonusSlip, cariBaris, normalNama, type BarisTerkunci } from '../lib/payroll-store/beku';
 import { ambilRun, tambahAuditPayroll } from '../lib/payroll-store/simpan';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
@@ -58,18 +58,21 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const cetakRef = useRef<HTMLDivElement | null>(null);
 
   // Own identity: server id first, then the local session name. The lock
-  // snapshot keys come from the same crew ids the draft uses.
+  // snapshot rows carry the locally typed crew id (plus an optional userId),
+  // so matching runs through cariBaris: exact key, stored userId, then the
+  // display name (raw, then normalised).
   const saya = today.data?.siapa?.id ?? today.data?.siapa?.nama ?? sesi?.id ?? sesi?.nama ?? '';
   const kandidat = [today.data?.siapa?.id, today.data?.siapa?.nama, sesi?.id, sesi?.nama].filter(
     (v): v is string => typeof v === 'string' && v !== '',
   );
-  const milikOrang = typeof kruId === 'string' && kruId !== '' && !kandidat.includes(kruId);
-  const kru = milikOrang ? '' : (kruId ?? saya);
+  const milikOrang =
+    typeof kruId === 'string' && kruId !== '' && !kandidat.some((k) => normalNama(k) === normalNama(kruId));
+  const cari = milikOrang ? [] : kruId !== undefined && kruId !== '' ? [kruId, ...kandidat] : kandidat;
 
   const slipQ = useQueryAman(
-    ['slip-gaji', bulan, kru],
-    async () => (kru === '' ? null : slipSaya(bulan, kru)),
-    { enabled: !milikOrang && kru !== '' },
+    ['slip-gaji', bulan, kruId ?? saya],
+    async () => (cari.length === 0 ? null : cariBaris(bulan, cari)),
+    { enabled: !milikOrang && cari.length > 0 },
   );
   const baris = slipQ.data ?? null;
   const terkunci = ambilRunSafe(bulan);
@@ -93,7 +96,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const slip = baris?.slip ?? null;
   // Bonus rides outside the engine (kasbon/bonus phase): rendered on its own
   // card only when a snapshot actually carries one.
-  const bonus = slip === null ? 0 : (slip as unknown as { bonus?: number }).bonus ?? 0;
+  const bonus = slip === null ? 0 : bonusSlip(slip);
   const potongan = slip === null ? 0 : slip.pphTer + slip.bpjsKaryawan.total + slip.dendaTelat + slip.dendaAlpa;
 
   return (
@@ -106,7 +109,15 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
         ) : (
           <Badge variant="tunggu">Belum terkunci</Badge>
         )}
+        {baris?.takTerverifikasi === true && (
+          <Badge variant="tunggu">Tak-terverifikasi</Badge>
+        )}
       </div>
+      {baris?.takTerverifikasi === true && (
+        <p role="note" className="text-sm font-medium text-yellow-dark">
+          Baris ini disusun ulang dari arsip run (salinan per-kru hilang) — nominal belum terverifikasi silang. Hubungi HR bila ada yang janggal.
+        </p>
+      )}
 
       <section aria-label="Periode" className={cardVariants()}>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
