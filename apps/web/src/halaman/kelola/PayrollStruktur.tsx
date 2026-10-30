@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FloppyDisk, MagnifyingGlass } from '@phosphor-icons/react';
+import { FloppyDisk, MagnifyingGlass, Wallet } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
@@ -209,10 +209,25 @@ export function PayrollStruktur() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Struktur gaji</h1>
-      <p className="text-sm text-steel">
-        Gaji pokok dan tunjangan per karyawan. Centang matriks pajak/BPJS per komponen; semua ikut keduanya secara bawaan.
-      </p>
+      <section aria-label="Struktur gaji" className={cardVariants({ variant: 'teal' })}>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
+          <Wallet size={18} aria-hidden /> Langkah 1: muat karyawan, Langkah 2: isi komponen
+        </p>
+        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Struktur gaji</h1>
+        <p className="mt-1 max-w-prose text-sm text-steel">
+          Gaji pokok dan tunjangan per karyawan. Centang matriks pajak/BPJS per komponen; semua ikut keduanya secara bawaan.
+        </p>
+        {slip && (
+          <p className="mt-3 text-sm text-steel">
+            Perkiraan bersih (hadir penuh 26 hari): <span className="text-[22px] font-semibold tracking-tight text-ink">{rp(slip.thp)}</span>
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => void simpan()}>
+            <FloppyDisk size={18} aria-hidden /> Simpan struktur
+          </Button>
+        </div>
+      </section>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
@@ -352,7 +367,7 @@ export function PayrollStruktur() {
         </CardContent>
       </section>
 
-      <section aria-label="Preview gaji" className={cardVariants()}>
+      <section aria-label="Preview gaji" className={cardVariants({ variant: 'kuning' })}>
         <CardTitle>Preview gaji</CardTitle>
         {pengaturanQ.isPending || pengaturanQ.isError ? (
           <StatusAsync

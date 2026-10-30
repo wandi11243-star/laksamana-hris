@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Check, X } from '@phosphor-icons/react';
+import { Check, Clock, X } from '@phosphor-icons/react';
 import type { KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
+import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
@@ -69,7 +70,7 @@ export function PayrollLembur() {
     // Only session-server ids may go out — local-store ids would 404.
     if (pengaturanQ.data?.sumberData === 'server') {
       if (!idDariServer(id)) {
-        setSalah('Item ini dari penyimpanan lokal — putusan server hanya untuk kiriman sesi ini.');
+        setSalah('Item ini dari penyimpanan lokal - putusan server hanya untuk kiriman sesi ini.');
         return;
       }
       try {
@@ -149,43 +150,53 @@ export function PayrollLembur() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Lembur</h1>
-      <p className="text-sm text-steel">
-        Tarif {rp(pengaturan.tarifLemburJam)}/jam · maks {pengaturan.maksLemburJamHari} jam/hari · cut-off tgl {pengaturan.cutOffTanggal}.
-      </p>
-      <Label className="max-w-48">
-        Bulan run
-        <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
-      </Label>
+      <section aria-label="Lembur" className={cardVariants({ variant: 'coral' })}>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
+          <Clock size={18} aria-hidden /> {antre.length > 0 ? `${antre.length} menunggu putusan` : 'Antrean kosong'}
+        </p>
+        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Lembur</h1>
+        <p className="mt-1 max-w-prose text-sm text-steel">
+          Tarif {rp(pengaturan.tarifLemburJam)}/jam · maks {pengaturan.maksLemburJamHari} jam/hari · cut-off tgl {pengaturan.cutOffTanggal}.
+        </p>
+        <div className="mt-3">
+          <Label className="max-w-48">
+            Bulan run
+            <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+          </Label>
+        </div>
+      </section>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
       <section aria-label="Antrean lembur" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
         {antre.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">{server ? 'Backend belum sediakan daftar antrean — persetujuan di sini hanya untuk kiriman sesi ini.' : 'Belum ada data — mulai dari pengajuan lembur kru bulan ini.'}</p>
+          <p className="mt-2 text-sm text-steel">{server ? 'Backend belum sediakan daftar antrean - persetujuan di sini hanya untuk kiriman sesi ini.' : 'Belum ada data - mulai dari pengajuan lembur kru bulan ini.'}</p>
         ) : (
-          <ul className="mt-2 flex flex-col gap-2">
+          <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-2">
             {antre.map((r) => {
               const merah = r.tanggalMerah || merahKalender.has(r.tanggal);
               // Server mode decides only session-server ids; local ids would 404.
               const bisaPutus = !server || idDariServer(r.id);
               return (
-                <li key={r.id} className="flex flex-col gap-2 rounded-xl border border-line bg-canvas p-3">
+                <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-ink">{r.oleh} · {r.jabatan}</span>
-                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink">{TAHAP[r.status]}</span>
+                    <Badge variant="netral">{TAHAP[r.status]}</Badge>
                   </div>
-                  <span className="text-sm text-ink">
-                    {r.tanggal} · {r.mulai}–{r.selesai} · {r.jam} jam = {rp(tarifLemburFlat(r.jam, pengaturan.tarifLemburJam))}
+                  <span className="text-[22px] font-semibold tracking-tight text-ink">
+                    {r.jam} jam = {rp(tarifLemburFlat(r.jam, pengaturan.tarifLemburJam))}
                   </span>
-                  <span className="text-sm text-steel">“{r.alasan}”</span>
+                  <span className="text-sm text-steel">
+                    {r.tanggal} · {r.mulai}–{r.selesai}
+                  </span>
+                  <span className="text-sm text-steel">"{r.alasan}"</span>
                   <div className="flex flex-wrap items-center gap-2">
                     {lewatCutOff(r.tanggal, pengaturan.cutOffTanggal) && (
-                      <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-ink">Ikut bulan depan</span>
+                      <Badge variant="netral">Ikut bulan depan</Badge>
                     )}
                     {merah && (
-                      <span className="rounded-full bg-coral px-2 py-0.5 text-xs font-medium text-ink">Tanggal merah</span>
+                      <Badge variant="tolak">Tanggal merah</Badge>
                     )}
                     <label className="flex items-center gap-1 text-xs text-steel">
                       <input type="checkbox" checked={r.tanggalMerah} onChange={(e) => ubahMerah(r.id, e.target.checked)} />

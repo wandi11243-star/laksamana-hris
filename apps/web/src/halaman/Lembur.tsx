@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Clock } from '@phosphor-icons/react';
 import type { KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
+import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -182,10 +183,20 @@ export function Lembur() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Lembur</h1>
-      <p className="text-sm text-steel">
-        Tarif flat {rp(pengaturan.tarifLemburJam)}/jam, maks {pengaturan.maksLemburJamHari} jam per hari.
-      </p>
+      <section aria-label="Lembur" className={cardVariants({ variant: 'kuning' })}>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
+          <Clock size={18} aria-hidden /> {ok !== '' ? 'Langkah 3 dari 3: terkirim' : terbuka ? 'Langkah 2 dari 3: tinjau' : 'Langkah 1 dari 3: isi pengajuan'}
+        </p>
+        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Lembur</h1>
+        <p className="mt-1 max-w-prose text-sm text-steel">
+          Tarif flat {rp(pengaturan.tarifLemburJam)}/jam, maks {pengaturan.maksLemburJamHari} jam per hari.
+        </p>
+        {info && (
+          <p role="status" className="mt-3 text-sm text-steel">
+            Perkiraan kamu: <span className="text-[24px] font-semibold tracking-tight text-ink">{info.jam} jam = {rp(info.rupiah)}</span>
+          </p>
+        )}
+      </section>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
@@ -227,13 +238,13 @@ export function Lembur() {
           Off kedaluwarsa {pengaturan.overtimeLeaveBerlakuBulan} bulan setelah diperoleh; jam lama yang kedaluwarsa tak dihitung.
         </p>
         {info?.tanggalMerah && (
-          <p role="alert" className="mt-2 w-fit rounded-full bg-coral px-2 py-0.5 text-xs font-medium text-ink">
-            Tanggal merah — butuh persetujuan khusus HR setelah diajukan.
+          <p role="alert" className="mt-2 w-fit">
+            <Badge variant="tolak">Tanggal merah - butuh persetujuan khusus HR setelah diajukan.</Badge>
           </p>
         )}
         {ikutBulanDepan && (
-          <p className="mt-2 w-fit rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-ink">
-            Ikut bulan depan (lewat cut-off {pengaturan.cutOffTanggal})
+          <p className="mt-2 w-fit">
+            <Badge variant="netral">Ikut bulan depan (lewat cut-off {pengaturan.cutOffTanggal})</Badge>
           </p>
         )}
         <div className="mt-3">
@@ -249,19 +260,19 @@ export function Lembur() {
       <section aria-label="Riwayat lembur" className={cardVariants()}>
         <CardTitle>Riwayat saya</CardTitle>
         {riwayat.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">{server ? 'Belum ada pengajuan sesi ini — kiriman server tampil di sini.' : 'Belum ada pengajuan lembur.'}</p>
+          <p className="mt-2 text-sm text-steel">{server ? 'Belum ada pengajuan sesi ini - kiriman server tampil di sini.' : 'Belum ada pengajuan lembur.'}</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {[...riwayat].reverse().map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas p-3">
-                <span className="text-sm text-ink">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
+                <span className="text-sm font-medium text-ink">
                   {r.tanggal} · {r.mulai}–{r.selesai} · {r.jam} jam{server ? '' : ` · ${rp(tarifLemburFlat(r.jam, pengaturan.tarifLemburJam))}`}
                 </span>
                 <span className="flex items-center gap-2">
                   {lewatCutOff(r.tanggal, pengaturan.cutOffTanggal) && (
-                    <span className="rounded-full bg-canvas px-2 py-0.5 text-xs font-medium text-ink">Bulan depan</span>
+                    <Badge variant="netral">Bulan depan</Badge>
                   )}
-                  <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink">{LABEL_STATUS[r.status]}</span>
+                  <Badge variant={r.status === 'disetujui' ? 'sukses' : r.status === 'ditolak' ? 'tolak' : 'tunggu'}>{LABEL_STATUS[r.status]}</Badge>
                 </span>
               </li>
             ))}

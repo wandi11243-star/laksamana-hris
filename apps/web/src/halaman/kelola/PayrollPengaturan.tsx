@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FloppyDisk, Plus, Trash } from '@phosphor-icons/react';
+import { FloppyDisk, GearSix, Plus, Trash } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -101,10 +101,23 @@ export function PayrollPengaturan() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Pengaturan payroll</h1>
-      <p className="text-sm text-steel">
-        Semua angka gaji diatur di sini. Mesin hitung membaca angka dari halaman ini, bukan dari angka tetap di program.
-      </p>
+      <section aria-label="Pengaturan payroll" className={cardVariants({ variant: 'fitur' })}>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
+          <GearSix size={18} aria-hidden /> Mesin hitung membaca angka dari halaman ini
+        </p>
+        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Pengaturan payroll</h1>
+        <p className="mt-1 max-w-prose text-sm text-steel">
+          Semua angka gaji diatur di sini. Mesin hitung membaca angka dari halaman ini, bukan dari angka tetap di program.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Badge variant={p.sumberData === 'server' ? 'info' : 'netral'}>
+            {p.sumberData === 'server' ? 'Mode server' : 'Mode lokal'}
+          </Badge>
+          <Button onClick={simpan}>
+            <FloppyDisk size={18} aria-hidden /> Simpan pengaturan
+          </Button>
+        </div>
+      </section>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
@@ -131,8 +144,9 @@ export function PayrollPengaturan() {
         </CardContent>
       </section>
 
-      <section aria-label="Lembur dan periode" className={cardVariants()}>
+      <section aria-label="Lembur dan periode" className={cardVariants({ variant: 'fitur' })}>
         <CardTitle>Lembur &amp; periode</CardTitle>
+        <p className="mt-1 text-sm text-steel">Kelompok yang paling sering berubah tiap bulan. Cek ulang sebelum run.</p>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <Label>
             Tarif lembur per jam (Rp)
@@ -452,7 +466,7 @@ export function PayrollPengaturan() {
       <section aria-label="Riwayat perubahan" className={cardVariants()}>
         <CardTitle>Riwayat perubahan</CardTitle>
         {audit.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari menyimpan pengaturan pertama.</p>
+          <p className="mt-2 text-sm text-steel">Belum ada data - mulai dari menyimpan pengaturan pertama.</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-1">
             {[...audit].reverse().map((a, i) => (
