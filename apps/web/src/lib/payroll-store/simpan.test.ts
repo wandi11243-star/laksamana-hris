@@ -82,7 +82,7 @@ describe('rapel', () => {  it('selisih dibawa ke bulan berikut, riwayat terkunci
 });
 
 describe('ulid', () => {
-  it('26 char, time-ordered, tanpa nol tempel di depan', () => {
+  it('26 char Crockford, tanpa nol tempel di depan', () => {
     const a = ulidBaru();
     const b = ulidBaru();
     for (const u of [a, b]) {
@@ -90,6 +90,19 @@ describe('ulid', () => {
       expect(u).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
       expect(u.startsWith('000000')).toBe(false);
     }
-    expect(a <= b).toBe(true);
+  });
+
+  it('time-ordered bila timestamp beda (stub waktu, anti-flake)', () => {
+    const asli = Date.now;
+    try {
+      let t = 1761792000000;
+      Date.now = () => t++;
+      const awal = ulidBaru();
+      const akhir = ulidBaru();
+      expect(awal < akhir).toBe(true);
+      expect(awal.slice(0, 10) < akhir.slice(0, 10)).toBe(true);
+    } finally {
+      Date.now = asli;
+    }
   });
 });
