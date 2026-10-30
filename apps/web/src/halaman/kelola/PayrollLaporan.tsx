@@ -1,0 +1,267 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Download } from '@phosphor-icons/react';
+import type { Divisi, Karyawan } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
+import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { StatusAsync } from '../../komponen/StatusAsync';
+import { klien } from '../../lib/api';
+import { eksporXlsx } from '../../lib/ekspor-xlsx';
+import { barisTerkunci } from '../../lib/payroll-store/beku';
+import { ambilRun, tambahAuditPayroll } from '../../lib/payroll-store/simpan';
+import { useQueryAman } from '../../lib/query-aman';
+import { susunRun } from './PayrollRun';
+
+// Payroll cost report (Task 7): month + division filter, totals for salary +
+// overtime + claims + THR + employer BPJS, xlsx export. Locked snapshot
+// first, live draft preview only while the run is still open. Every report
+// view is audit-logged, like the crew slip.
+
+const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+
+function bulanBerjalan(): string {
+  const k = new Date();
+  return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
+}
+
+const SUDAH_LOG = new Set<string>();
+
+// Read-only probe: never throws, so the report degrades instead of erroring
+// when nothing is stored yet.
+function runTerkunci(bulan: string): boolean {
+  try {
+    return ambilRun(bulan)?.terkunci === true;
+  } catch {
+    return false;
+  }
+}
+
+export function PayrollLaporan() {
+  const [bulan, setBulan] = useState(bulanBerjalan());
+  const [divisi, setDivisi] = useState('');
+  const [eksporSibuk, setEksporSibuk] = useState(false);
+  const [salah, setSalah] = useState('');
+
+  const divisiQ = useQueryAman(['laporan-divisi'], async (): Promise<Divisi[]> => {
+    try {
+      const jawab = await klien.get<Divisi[]>('/hris/kelola/divisi');
+      return Array.isArray(jawab) ? jawab : [];
+    } catch {
+      return [];
+    }
+  });
+  const kruQ = useQueryAman(['laporan-karyawan'], async (): Promise<Karyawan[]> => {
+    try {
+      const jawab = await klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif');
+      return Array.isArray(jawab) ? jawab : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Locked rows when the month is frozen, draft preview while still open —
+  // the same source-of-truth order as the run screen.
+  const { baris, terkunci } = useMemo(() => {
+    const beku = barisTerkunci(bulan);
+    const terkunci = runTerkunci(bulan);
+    if (beku.length > 0) return { baris: beku, terkunci };
+    if (!terkunci) {
+      try {
+        return {
+          baris: susunRun(bulan).map((b) => ({ kru: b.kru, nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip })),
+          terkunci,
+        };
+      } catch {
+        return { baris: [], terkunci };
+      }
+    }
+    return { baris: [], terkunci };
+  }, [bulan]);
+
+  const petaDivisi = useMemo(() => {
+    const peta = new Map<string, string>();
+    for (const k of kruQ.data ?? []) {
+      if (k.divisi) peta.set(k.user_id, k.divisi.nama);
+    }
+    return peta;
+  }, [kruQ.data]);
+
+  const tampil = useMemo(
+    () => (divisi === '' ? baris : baris.filter((b) => (petaDivisi.get(b.kru) ?? '') === divisi)),
+    [baris, divisi, petaDivisi],
+  );
+
+  const total = useMemo(() => {
+    let gaji = 0;
+    let lembur = 0;
+    let klaim = 0;
+    let thr = 0;
+    let bpjsPerusahaan = 0;
+    for (const b of tampil) {
+      const s = b.slip;
+      gaji += s.pokok + s.tunjanganJabatan + s.transportMakan + s.tunjanganKehadiran + s.tunjanganPajak;
+      lembur += s.lembur;
+      klaim += s.klaim;
+      thr += s.thr;
+      bpjsPerusahaan += s.bpjsPerusahaan.total;
+    }
+    return { gaji, lembur, klaim, thr, bpjsPerusahaan, semua: gaji + lembur + klaim + thr + bpjsPerusahaan };
+  }, [tampil]);
+
+  useEffect(() => {
+    const kunci = `${bulan}:${divisi}`;
+    if (SUDAH_LOG.has(kunci) || baris.length === 0) return;
+    SUDAH_LOG.add(kunci);
+    try {
+      tambahAuditPayroll(`buka laporan payroll ${bulan}`, [
+        `divisi: ${divisi === '' ? 'semua' : divisi}`,
+        `baris: ${baris.length}`,
+        `total biaya: ${rp(total.semua)}`,
+      ]);
+    } catch {
+      // Audit must never block the report itself.
+    }
+  }, [bulan, divisi, baris.length, total.semua]);
+
+  const memuat = divisiQ.isPending || kruQ.isPending;
+  const gagal = divisiQ.isError || kruQ.isError;
+
+  const ekspor = async () => {
+    if (eksporSibuk || tampil.length === 0) return;
+    setEksporSibuk(true);
+    setSalah('');
+    try {
+      const lembar = tampil.map((b) => ({
+        kru: b.kru,
+        nama: b.nama,
+        divisi: petaDivisi.get(b.kru) ?? '—',
+        gaji_pokok_tunjangan: b.slip.pokok + b.slip.tunjanganJabatan + b.slip.transportMakan + b.slip.tunjanganKehadiran + b.slip.tunjanganPajak,
+        lembur: b.slip.lembur,
+        klaim: b.slip.klaim,
+        thr: b.slip.thr,
+        bpjs_perusahaan: b.slip.bpjsPerusahaan.total,
+      }));
+      await eksporXlsx(`laporan-payroll-${bulan}${divisi === '' ? '' : `-${divisi}`}${terkunci ? '' : '-draft'}.xlsx`, [[bulan, lembar]]);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal mengekspor laporan.');
+    } finally {
+      setEksporSibuk(false);
+    }
+  };
+
+  if (memuat || gagal) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Laporan payroll</h1>
+        <StatusAsync
+          status={memuat ? 'memuat' : 'gagal'}
+          kosong={false}
+          salah="Gagal memuat data divisi/karyawan."
+          cobaLagi={() => { void divisiQ.refetch(); void kruQ.refetch(); }}
+          offline={!navigator.onLine}
+        >{() => null}</StatusAsync>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">Laporan payroll</h1>
+        <Badge variant="netral">{bulan}</Badge>
+        {terkunci ? <Badge variant="sukses">Terkunci</Badge> : <Badge variant="tunggu">Preview draf</Badge>}
+      </div>
+      <p className="text-sm text-steel">Biaya gaji per divisi per bulan: gaji + lembur + klaim + THR + BPJS perusahaan.</p>
+      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+
+      <section aria-label="Filter" className={cardVariants()}>
+        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Label>
+            Bulan
+            <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+          </Label>
+          <Label>
+            Divisi
+            <NativeSelect value={divisi} onChange={(e) => setDivisi(e.target.value)} aria-label="Filter divisi">
+              <option value="">Semua divisi</option>
+              {(divisiQ.data ?? []).map((d) => (
+                <option key={d.id} value={d.nama}>{d.nama}</option>
+              ))}
+            </NativeSelect>
+          </Label>
+        </CardContent>
+      </section>
+
+      <section aria-label="Total biaya" className="grid grid-cols-2 gap-2 md:grid-cols-3">
+        <div className="rounded-2xl bg-sky-light p-4">
+          <p className="text-[13px] font-medium text-steel">Gaji + tunjangan</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.gaji)}</p>
+        </div>
+        <div className="rounded-2xl bg-mint-light p-4">
+          <p className="text-[13px] font-medium text-steel">Lembur</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.lembur)}</p>
+        </div>
+        <div className="rounded-2xl bg-steel-light p-4">
+          <p className="text-[13px] font-medium text-steel">Klaim</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.klaim)}</p>
+        </div>
+        <div className="rounded-2xl bg-surface-yellow p-4">
+          <p className="text-[13px] font-medium text-steel">THR</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.thr)}</p>
+        </div>
+        <div className="rounded-2xl bg-teal-light p-4">
+          <p className="text-[13px] font-medium text-steel">BPJS perusahaan</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.bpjsPerusahaan)}</p>
+        </div>
+        <div className="rounded-2xl bg-coral-light p-4">
+          <p className="text-[13px] font-medium text-steel">Total biaya</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-ink">{rp(total.semua)}</p>
+        </div>
+      </section>
+
+      <section aria-label="Rincian divisi" className={cardVariants()}>
+        <CardTitle>Rincian · {divisi === '' ? 'semua divisi' : divisi}</CardTitle>
+        {tampil.length === 0 ? (
+          <p className="mt-2 text-sm text-steel">Belum ada baris terkunci bulan ini. Kunci run dulu di layar Run payroll.</p>
+        ) : (
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead>
+                <tr className="text-left text-steel">
+                  <th scope="col" className="py-1 pr-2 font-medium">Kru</th>
+                  <th scope="col" className="py-1 pr-2 font-medium">Divisi</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Gaji</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Lembur</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Klaim</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">BPJS perusahaan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tampil.map((b) => (
+                  <tr key={b.kru} className="border-t border-hairline-soft text-ink">
+                    <td className="py-1 pr-2">{b.nama}</td>
+                    <td className="py-1 pr-2">{petaDivisi.get(b.kru) ?? '—'}</td>
+                    <td className="py-1 pr-2 text-right">{rp(b.slip.pokok + b.slip.tunjanganJabatan + b.slip.transportMakan + b.slip.tunjanganKehadiran + b.slip.tunjanganPajak)}</td>
+                    <td className="py-1 pr-2 text-right">{rp(b.slip.lembur)}</td>
+                    <td className="py-1 pr-2 text-right">{rp(b.slip.klaim)}</td>
+                    <td className="py-1 pr-2 text-right">{rp(b.slip.thr)}</td>
+                    <td className="py-1 pr-2 text-right">{rp(b.slip.bpjsPerusahaan.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="mt-3">
+          <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk || tampil.length === 0}>
+            <Download size={18} aria-hidden /> {eksporSibuk ? 'Mengekspor…' : 'Ekspor xlsx'}
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}

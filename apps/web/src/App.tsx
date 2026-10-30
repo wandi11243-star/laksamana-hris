@@ -40,8 +40,10 @@ import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
 import { Lembur } from './halaman/Lembur';
 import { Klaim } from './halaman/Klaim';
+import { SlipGaji } from './halaman/SlipGaji';
 import { PayrollLembur } from './halaman/kelola/PayrollLembur';
 import { PayrollKlaim } from './halaman/kelola/PayrollKlaim';
+import { PayrollLaporan } from './halaman/kelola/PayrollLaporan';
 import { PayrollRun } from './halaman/kelola/PayrollRun';
 import { PayrollPengaturan } from './halaman/kelola/PayrollPengaturan';
 import { PayrollStruktur } from './halaman/kelola/PayrollStruktur';
@@ -90,6 +92,8 @@ export function App() {
                 <Route path="pengumuman" element={<Pengumuman />} />
                 <Route path="lembur" element={<Lembur />} />
                 <Route path="klaim" element={<Klaim />} />
+                <Route path="slip" element={<SlipGaji />} />
+                <Route path="slip/:kruId" element={<SlipGaji />} />
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
                 <Route index element={<BerandaKelola />} />
@@ -121,6 +125,7 @@ export function App() {
                 <Route path="payroll/lembur" element={<PenjagaPayroll><PayrollLembur /></PenjagaPayroll>} />
                 <Route path="payroll/klaim" element={<PenjagaPayroll><PayrollKlaim /></PenjagaPayroll>} />
                 <Route path="payroll/run" element={<PenjagaPayroll><PayrollRun /></PenjagaPayroll>} />
+                <Route path="payroll/laporan" element={<PenjagaPayroll><PayrollLaporan /></PenjagaPayroll>} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<DaftarKaryawan />} />
