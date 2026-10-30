@@ -6,7 +6,7 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { StatusAsync } from '../../komponen/StatusAsync';
+import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { tarifLemburFlat } from '../../lib/payroll/hitung';
 import { getPengaturan, simpanPengaturan } from '../../lib/payroll-store/pengaturan';
 import { klien } from '../../lib/api';
@@ -44,6 +44,7 @@ export function PayrollLembur() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [eligible, setEligible] = useState<string[] | null>(null);
+  const daring = useDaring();
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
   // National holidays for the red-date flag; a dead network leaves the
@@ -104,7 +105,7 @@ export function PayrollLembur() {
           kosong={false}
           salah="Gagal memuat pengaturan lembur."
           cobaLagi={() => pengaturanQ.refetch()}
-          offline={!navigator.onLine}
+          offline={!daring}
         >{() => null}</StatusAsync>
       </div>
     );
@@ -131,7 +132,7 @@ export function PayrollLembur() {
       <section aria-label="Antrean lembur" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
         {antre.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Tidak ada lembur menunggu keputusan di run ini.</p>
+          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari pengajuan lembur kru bulan ini.</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {antre.map((r) => {

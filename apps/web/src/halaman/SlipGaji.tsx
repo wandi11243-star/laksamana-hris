@@ -6,7 +6,7 @@ import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { StatusAsync } from '../komponen/StatusAsync';
+import { StatusAsync, useDaring } from '../komponen/StatusAsync';
 import { useAuth } from '../lib/auth';
 import { bonusSlip, cariBaris, type BarisTerkunci } from '../lib/payroll-store/beku';
 import { ambilRun, tambahAuditPayroll } from '../lib/payroll-store/simpan';
@@ -56,6 +56,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const today = useToday();
   const [bulan, setBulan] = useState(bulanAwal ?? bulanBerjalan());
   const cetakRef = useRef<HTMLDivElement | null>(null);
+  const daring = useDaring();
 
   // Own identity: server id first, then the local session name. Row matching
   // is match-by-nama (exact key, then exact raw name, then normalised name
@@ -130,14 +131,14 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
         kosong={false}
         salah="Gagal memuat slip gaji."
         cobaLagi={() => void slipQ.refetch()}
-        offline={!navigator.onLine}
+        offline={!daring}
       >
         {() => (
           slip === null || baris === null ? (
             <div role="status" className={cardVariants()}>
               <CardTitle>Belum ada slip</CardTitle>
               <p className="mt-1 text-sm text-steel">
-                Slip {bulan} {terkunci ? 'tidak memuat baris untuk Anda.' : 'belum terkunci — slip muncul setelah pemilik mengunci run bulan ini.'}
+                Belum ada data — {terkunci ? 'run terkunci tidak memuat baris untuk Anda; minta HR memeriksa struktur gaji Anda.' : `mulai dari penguncian run: slip ${bulan} muncul setelah pemilik mengunci run bulan ini.`}
               </p>
             </div>
           ) : (

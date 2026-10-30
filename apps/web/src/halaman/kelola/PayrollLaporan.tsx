@@ -7,7 +7,7 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
-import { StatusAsync } from '../../komponen/StatusAsync';
+import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { barisTerkunci, bonusSlip, normalNama, type BarisTerkunci } from '../../lib/payroll-store/beku';
@@ -82,6 +82,7 @@ export function PayrollLaporan() {
   const [divisi, setDivisi] = useState('');
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [salah, setSalah] = useState('');
+  const daring = useDaring();
 
   const divisiQ = useQueryAman(['laporan-divisi'], async (): Promise<Divisi[]> => {
     try {
@@ -209,7 +210,7 @@ export function PayrollLaporan() {
           kosong={false}
           salah="Gagal memuat data divisi/karyawan."
           cobaLagi={() => { void divisiQ.refetch(); void kruQ.refetch(); }}
-          offline={!navigator.onLine}
+          offline={!daring}
         >{() => null}</StatusAsync>
       </div>
     );
@@ -281,7 +282,7 @@ export function PayrollLaporan() {
       <section aria-label="Rincian divisi" className={cardVariants()}>
         <CardTitle>Rincian · {divisi === '' ? 'semua divisi' : divisi}</CardTitle>
         {tampil.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada baris terkunci bulan ini. Kunci run dulu di layar Run payroll.</p>
+          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari mengunci run di layar Run payroll.</p>
         ) : (
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-sm">

@@ -17,7 +17,7 @@ import {
   type TabelBpjsTahun,
 } from '../../lib/payroll-store/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
-import { StatusAsync } from '../../komponen/StatusAsync';
+import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 
 const LABEL_KATEGORI: Record<KategoriKlaim, string> = {
   bbm: 'BBM',
@@ -38,6 +38,7 @@ export function PayrollPengaturan() {
   const [audit, setAudit] = useState<JejakAuditPengaturan[]>(() => getAuditPengaturan());
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
+  const daring = useDaring();
 
   if (q.isPending || q.isError) {
     return (
@@ -48,7 +49,7 @@ export function PayrollPengaturan() {
           kosong={false}
           salah="Gagal memuat pengaturan payroll."
           cobaLagi={() => q.refetch()}
-          offline={!navigator.onLine}
+          offline={!daring}
         >{() => null}</StatusAsync>
       </div>
     );
@@ -420,7 +421,7 @@ export function PayrollPengaturan() {
       <section aria-label="Riwayat perubahan" className={cardVariants()}>
         <CardTitle>Riwayat perubahan</CardTitle>
         {audit.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada perubahan tersimpan.</p>
+          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari menyimpan pengaturan pertama.</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-1">
             {[...audit].reverse().map((a, i) => (

@@ -9,7 +9,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { KonfirmasiBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
-import { StatusAsync } from '../../komponen/StatusAsync';
+import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { daftarKlaim } from '../../lib/klaim/aturan';
 import { daftarLembur } from '../../lib/lembur/aturan';
@@ -248,7 +248,9 @@ export function PayrollRun() {
   const [sibuk, setSibuk] = useState(false);
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [tanyaKunci, setTanyaKunci] = useState(false);
+  const [rapelSibuk, setRapelSibuk] = useState(false);
   const [segar, setSegar] = useState(0);
+  const daring = useDaring();
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
 
@@ -341,9 +343,12 @@ export function PayrollRun() {
     segarkan();
   };
 
+  // Double-submit guard for the lock: the store refuses a second lock,
+  // but two fast taps must never surface a confusing "sudah terkunci".
   const jalankanKunci = () => {
     setSalah('');
     setOk('');
+    if (sibuk) return;
     if (!bacaSetuju(bulan)) {
       setSalah('Minta Finance mencentang persetujuan dulu sebelum dikunci.');
       return;
@@ -383,7 +388,8 @@ export function PayrollRun() {
     setSalah('');
     setOk('');
     const beda = selisih.get(kruId) ?? 0;
-    if (beda === 0) return;
+    if (beda === 0 || rapelSibuk) return;
+    setRapelSibuk(true);
     try {
       const berikut = bulanBerikut(bulan);
       tambahRapel(berikut, beda, { idempotencyKey: kunciIdempotenBaru() });
@@ -391,6 +397,8 @@ export function PayrollRun() {
       segarkan();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal membuat rapel.');
+    } finally {
+      setRapelSibuk(false);
     }
   };
 
@@ -437,7 +445,7 @@ export function PayrollRun() {
           kosong={false}
           salah="Gagal memuat pengaturan payroll."
           cobaLagi={() => pengaturanQ.refetch()}
-          offline={!navigator.onLine}
+          offline={!daring}
         >{() => null}</StatusAsync>
       </div>
     );
@@ -495,7 +503,7 @@ export function PayrollRun() {
         <CardTitle>Slip gaji · {terkunci ? 'snapshot' : 'preview'}</CardTitle>
         {tampil.length === 0 ? (
           <p className="mt-2 text-sm text-steel">
-            Belum ada kru bulan ini. Isi struktur gaji dulu di layar Struktur gaji, atau setujui lembur/klaim bulan ini.
+            Belum ada data — mulai dari mengisi struktur gaji di layar Struktur gaji, atau menyetujui lembur/klaim bulan ini.
           </p>
         ) : (
           <div className="mt-2 overflow-x-auto">
@@ -547,6 +555,7 @@ export function PayrollRun() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => jadikanRapel(kru)}
+                                disabled={rapelSibuk}
                                 aria-label={`Jadikan selisih ${nama} rapel bulan depan`}
                               >
                                 Jadikan rapel bulan depan
@@ -573,7 +582,7 @@ export function PayrollRun() {
             <Bank size={18} aria-hidden /> Unduh file bank (csv)
           </Button>
           {!terkunci && (
-            <Button onClick={() => setTanyaKunci(true)} disabled={!hitung.setuju || tampil.length === 0}>
+            <Button onClick={() => setTanyaKunci(true)} disabled={!hitung.setuju || tampil.length === 0 || sibuk}>
               <Lock size={18} aria-hidden /> Kunci run
             </Button>
           )}
@@ -637,6 +646,7 @@ export function PayrollRun() {
           teksBuang={sibuk ? 'Mengunci…' : 'Kunci run'}
           lanjut={() => setTanyaKunci(false)}
           buang={() => { setTanyaKunci(false); jalankanKunci(); }}
+          sibuk={sibuk}
         />
       </LembarBawah>
     </div>

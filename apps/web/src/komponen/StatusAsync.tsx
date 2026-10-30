@@ -6,6 +6,24 @@ import { MS_TUNDA_MEMUAT } from '../lib/gerak';
 // One async-state wrapper for every data screen: loading, empty, error
 // (with retry) and offline each get their own first-class view. Loading
 // waits 300ms first so fast responses never flash.
+//
+// useDaring is the live online probe every screen should use for the
+// `offline` prop: navigator.onLine alone is a one-time snapshot, so an
+// offline banner fed by it would stick until the next unrelated render.
+export function useDaring(): boolean {
+  const [daring, setDaring] = useState(typeof navigator === 'undefined' || navigator.onLine);
+  useEffect(() => {
+    const nyala = () => setDaring(true);
+    const mati = () => setDaring(false);
+    window.addEventListener('online', nyala);
+    window.addEventListener('offline', mati);
+    return () => {
+      window.removeEventListener('online', nyala);
+      window.removeEventListener('offline', mati);
+    };
+  }, []);
+  return daring;
+}
 export function StatusAsync({
   status,
   kosong,
@@ -35,7 +53,7 @@ export function StatusAsync({
     return (
       <Card role="status">
         <p className="font-medium text-ink">Tidak ada koneksi internet.</p>
-        <p className="mt-1 text-sm text-steel">Absen hanya bisa dikirim saat online. Data yang tampil mungkin kedaluwarsa.</p>
+        <p className="mt-1 text-sm text-steel">Perubahan hanya tersimpan saat online. Data yang tampil mungkin kedaluwarsa.</p>
         <Button onClick={cobaLagi} className="mt-3">
           Coba lagi
         </Button>

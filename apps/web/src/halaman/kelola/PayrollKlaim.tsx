@@ -4,7 +4,7 @@ import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { StatusAsync } from '../../komponen/StatusAsync';
+import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { getPengaturan, simpanPengaturan, type KategoriKlaim } from '../../lib/payroll-store/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
 import {
@@ -45,6 +45,7 @@ export function PayrollKlaim() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [plafon, setPlafon] = useState<Record<KategoriKlaim, number> | null>(null);
+  const daring = useDaring();
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
 
@@ -96,7 +97,7 @@ export function PayrollKlaim() {
           kosong={false}
           salah="Gagal memuat pengaturan klaim."
           cobaLagi={() => pengaturanQ.refetch()}
-          offline={!navigator.onLine}
+          offline={!daring}
         >{() => null}</StatusAsync>
       </div>
     );
@@ -123,7 +124,7 @@ export function PayrollKlaim() {
       <section aria-label="Antrean klaim" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
         {antre.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Tidak ada klaim menunggu keputusan di run ini.</p>
+          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari pengajuan klaim kru bulan ini.</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {antre.map((r) => (

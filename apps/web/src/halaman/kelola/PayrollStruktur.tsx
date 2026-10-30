@@ -15,7 +15,7 @@ import {
 } from '../../lib/payroll-store/simpan';
 import type { StrukturGaji } from '../../lib/payroll-store/tipe';
 import { useQueryAman } from '../../lib/query-aman';
-import { StatusAsync } from '../../komponen/StatusAsync';
+import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 
 // Extra identity/bank fields the engine never reads: kept in a tiny
 // per-employee localStorage record next to the saved structure.
@@ -86,6 +86,7 @@ export function PayrollStruktur() {
   const [alpa, setAlpa] = useState('0');
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
+  const daring = useDaring();
 
   const strukturQ = useQueryAman(
     ['payroll-struktur', dimuat ?? ''],
@@ -192,7 +193,7 @@ export function PayrollStruktur() {
             kosong={false}
             salah="Gagal memuat struktur tersimpan."
             cobaLagi={() => strukturQ.refetch()}
-            offline={!navigator.onLine}
+            offline={!daring}
           >{() => null}</StatusAsync>
         )}
       </section>
@@ -320,7 +321,7 @@ export function PayrollStruktur() {
             kosong={false}
             salah="Gagal memuat pengaturan payroll."
             cobaLagi={() => pengaturanQ.refetch()}
-            offline={!navigator.onLine}
+            offline={!daring}
           >{() => null}</StatusAsync>
         ) : slip && (
           <>
