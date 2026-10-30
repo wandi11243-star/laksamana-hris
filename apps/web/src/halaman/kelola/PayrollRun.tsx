@@ -13,6 +13,7 @@ import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { daftarKlaim } from '../../lib/klaim/aturan';
 import { daftarLembur } from '../../lib/lembur/aturan';
+import { bacaBeku, simpanBeku } from '../../lib/payroll-store/beku';
 import { eksporBank, namaFileBank, type BarisBank } from '../../lib/payroll/bank';
 import { hitungGaji, type SlipHitung } from '../../lib/payroll/hitung';
 import { getPengaturan } from '../../lib/payroll-store/pengaturan';
@@ -48,30 +49,80 @@ export interface BarisSlip {
   klaim: number;
   rapel: number;
   masaKerja: number;
+  /** Whether this row carries THR (auto-window or manual toggle). */
+  mauThr: boolean;
+  kehadiran: KehadiranKru;
+}
+
+export interface KehadiranKru {
+  hadir: number;
+  hariKerja: number;
+  alpa: number;
+  sakit: number;
+  telat: number;
+}
+
+export const KEHADIRAN_AWAL: KehadiranKru = { hadir: 26, hariKerja: 26, alpa: 0, sakit: 0, telat: 0 };
+
+// TODO (follow-up): tarik kehadiran otomatis dari absensi/roster per kru —
+// hari ini HR mengetiknya per baris di layar run (default 26/26). Lihat
+// docs/paralel-talenta.md "Tindak lanjut".
+function kehadiranAman(k: Partial<KehadiranKru> | undefined): KehadiranKru {
+  const bulat = (v: unknown, d: number): number => {
+    const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : d;
+    return Math.max(0, n);
+  };
+  const hariKerja = Math.max(1, bulat(k?.hariKerja, 26));
+  return {
+    hadir: Math.min(hariKerja, bulat(k?.hadir, 26)),
+    hariKerja,
+    alpa: bulat(k?.alpa, 0),
+    sakit: bulat(k?.sakit, 0),
+    telat: bulat(k?.telat, 0),
+  };
 }
 
 export interface OpsiSusun {
   sertakanThr?: boolean;
   masaKerjaBulan?: number;
+  /** Attendance per crew (C2): editable per row on the run screen. */
+  kehadiran?: Record<string, Partial<KehadiranKru>>;
+  /** Feast date (YYYY-MM-DD): rows auto-include when the run month falls
+   *  within the thrHMinus window before it; manual override still wins. */
+  hariRaya?: string;
+  /** Months of service per crew for proportional THR (default 12). */
+  masaKerjaPerKru?: Record<string, number>;
+  /** Manual per-row THR toggle: true forces include, false forces exclude. */
+  thrManual?: Record<string, boolean>;
+}
+
+// Run month (YYYY-MM) overlaps [raya - thrHMinus, raya]? Then THR is paid
+// with this run (H-thrHMinus). Backward compatible: no date → no auto.
+export function bulanDalamJendelaThr(bulan: string, hariRaya: string, thrHMinus: number): boolean {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(bulan);
+  const r = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec(hariRaya);
+  if (!m || !r) return false;
+  const awalBulan = Date.UTC(Number(m[1]), Number(m[2]) - 1, 1);
+  const akhirBulan = Date.UTC(Number(m[1]), Number(m[2]), 1) - 1;
+  const raya = Date.UTC(Number(r[1]), Number(r[2]) - 1, Number(r[3]));
+  if (!Number.isFinite(raya)) return false;
+  const buka = raya - Math.max(0, Math.floor(thrHMinus)) * 86400000;
+  return awalBulan <= raya && akhirBulan >= buka;
 }
 
 const KUNCI_SETUJU = 'hris_payroll_setuju_v1';
 const KUNCI_SIDIK = 'hris_payroll_setuju_sidik_v1';
-const KUNCI_SNAPSHOT = 'hris_payroll_snapshot_v1';
+
+/** Pesan quota ramah-UI untuk tulis persetujuan/snapshot lokal. */
+const PESAN_QUOTA_RUN = 'Penyimpanan lokal penuh — perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.';
 
 interface Persetujuan {
   nama: string;
   kapan: string;
 }
 
-// One frozen row: identity + money together, keyed by kru so the locked
-// view never depends on row order.
-interface BarisBeku {
-  nama: string;
-  bank: string;
-  rekening: string;
-  slip: SlipHitung;
-}
+// Frozen-snapshot helpers live in lib/payroll-store/beku.ts (satu-satunya
+// sumber); layar ini hanya mengimpor, tanpa implementasi lokal (I1).
 
 function bacaSetuju(bulan: string): Persetujuan | null {
   try {
@@ -84,34 +135,33 @@ function bacaSetuju(bulan: string): Persetujuan | null {
 }
 
 function simpanSetuju(bulan: string, nama: string): void {
-  const semua = JSON.parse(localStorage.getItem(KUNCI_SETUJU) ?? '{}') as Record<string, Persetujuan>;
-  semua[bulan] = { nama: nama.trim(), kapan: new Date().toISOString() };
-  localStorage.setItem(KUNCI_SETUJU, JSON.stringify(semua));
-}
-
-function hapusSetuju(bulan: string): void {
-  const semua = JSON.parse(localStorage.getItem(KUNCI_SETUJU) ?? '{}') as Record<string, Persetujuan>;
-  delete semua[bulan];
-  localStorage.setItem(KUNCI_SETUJU, JSON.stringify(semua));
-}
-
-function bacaSnapshot(bulan: string): Record<string, BarisBeku> {
+  let semua: Record<string, Persetujuan>;
   try {
-    const semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT) ?? '{}') as Record<string, Record<string, BarisBeku>>;
-    const isi = semua[bulan];
-    if (typeof isi !== 'object' || isi === null) return {};
-    return Object.fromEntries(
-      Object.entries(isi).filter(([, b]) => typeof b === 'object' && b !== null && typeof (b as BarisBeku).slip === 'object'),
-    ) as Record<string, BarisBeku>;
+    semua = JSON.parse(localStorage.getItem(KUNCI_SETUJU) ?? '{}') as Record<string, Persetujuan>;
   } catch {
-    return {};
+    semua = {};
+  }
+  semua[bulan] = { nama: nama.trim(), kapan: new Date().toISOString() };
+  try {
+    localStorage.setItem(KUNCI_SETUJU, JSON.stringify(semua));
+  } catch {
+    throw new Error(PESAN_QUOTA_RUN);
   }
 }
 
-function simpanSnapshot(bulan: string, baris: Record<string, BarisBeku>): void {
-  const semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT) ?? '{}') as Record<string, Record<string, BarisBeku>>;
-  semua[bulan] = baris;
-  localStorage.setItem(KUNCI_SNAPSHOT, JSON.stringify(semua));
+function hapusSetuju(bulan: string): void {
+  let semua: Record<string, Persetujuan>;
+  try {
+    semua = JSON.parse(localStorage.getItem(KUNCI_SETUJU) ?? '{}') as Record<string, Persetujuan>;
+  } catch {
+    return;
+  }
+  delete semua[bulan];
+  try {
+    localStorage.setItem(KUNCI_SETUJU, JSON.stringify(semua));
+  } catch {
+    throw new Error(PESAN_QUOTA_RUN);
+  }
 }
 
 function bacaSidik(bulan: string): string | null {
@@ -124,15 +174,34 @@ function bacaSidik(bulan: string): string | null {
 }
 
 function simpanSidik(bulan: string, sidik: string): void {
-  const semua = JSON.parse(localStorage.getItem(KUNCI_SIDIK) ?? '{}') as Record<string, string>;
+  let semua: Record<string, string>;
+  try {
+    semua = JSON.parse(localStorage.getItem(KUNCI_SIDIK) ?? '{}') as Record<string, string>;
+  } catch {
+    semua = {};
+  }
   semua[bulan] = sidik;
-  localStorage.setItem(KUNCI_SIDIK, JSON.stringify(semua));
+  try {
+    localStorage.setItem(KUNCI_SIDIK, JSON.stringify(semua));
+  } catch {
+    throw new Error(PESAN_QUOTA_RUN);
+  }
 }
 
 function hapusSidik(bulan: string): void {
-  const semua = JSON.parse(localStorage.getItem(KUNCI_SIDIK) ?? '{}') as Record<string, string>;
+  let semua: Record<string, string>;
+  try {
+    semua = JSON.parse(localStorage.getItem(KUNCI_SIDIK) ?? '{}') as Record<string, string>;
+  } catch {
+    return;
+  }
   delete semua[bulan];
-  localStorage.setItem(KUNCI_SIDIK, JSON.stringify(semua));
+  try {
+    localStorage.setItem(KUNCI_SIDIK, JSON.stringify(semua));
+  } catch {
+    // Gagal membersihkan sidik: persetujuan sudah dihapus di atas, sidik
+    // basi akan digagalkan oleh perbandingan sidikDraf saat mengunci.
+  }
 }
 
 export function bulanBerikut(bulan: string): string {
@@ -160,14 +229,18 @@ function bagiRapel(total: number, n: number): number[] {
 
 // Draft rows for a month: crew = everyone with a saved structure plus anyone
 // with an approved overtime/claim item that month (matched on the same id).
-// Attendance defaults to a full month; probation fines come from Task 1 via
-// the stored meta. THR only when HR ticks it (paid H-thrHMinus), prorated by
-// months of service and capped at one salary by hitungTHR.
+// Attendance is per crew per row (editable on the run screen, default full
+// month) so probation fines (E2) actually fire; auto-pull from attendance/
+// roster is a follow-up (see TODO on kehadiranAman + docs/paralel-talenta.md).
+// THR auto-includes when the run month falls within the thrHMinus window
+// before the feast date, prorated per crew by months of service and capped at
+// one salary by hitungTHR; the manual per-row toggle always wins.
 export function susunRun(bulan: string, opsi?: OpsiSusun): BarisSlip[] {
   const pengaturan = getPengaturan();
   const tahun = Number(bulan.slice(0, 4));
   const sertakanThr = opsi?.sertakanThr ?? false;
-  const masaKerja = Math.min(12, Math.max(0, Math.round(opsi?.masaKerjaBulan ?? 12)));
+  const masaKerjaGlobal = Math.min(12, Math.max(0, Math.round(opsi?.masaKerjaBulan ?? 12)));
+  const otomatisThr = (opsi?.hariRaya ?? '') !== '' && bulanDalamJendelaThr(bulan, opsi?.hariRaya ?? '', pengaturan.thrHMinus);
   const lemburOk = daftarLembur().filter((i) => i.bulan === bulan && i.status === 'disetujui');
   const klaimOk = daftarKlaim().filter((i) => i.bulan === bulan && i.status === 'disetujui');
   const kru = [...new Set([...daftarStrukturId(), ...lemburOk.map((i) => i.oleh), ...klaimOk.map((i) => i.oleh)])].sort();
@@ -176,24 +249,28 @@ export function susunRun(bulan: string, opsi?: OpsiSusun): BarisSlip[] {
     const ada = daftarStrukturId().includes(id);
     const struktur = ada ? ambilStruktur(id) : strukturDummy();
     const meta = bacaMeta(id);
+    const hadir = kehadiranAman(opsi?.kehadiran?.[id]);
     const lemburJam = lemburOk.filter((l) => l.oleh === id).reduce((a, l) => a + l.jam, 0);
     const klaim = klaimOk.filter((k) => k.oleh === id).reduce((a, k) => a + k.nominal, 0);
     const rapel = rapelBagi[i] ?? 0;
+    const manual = opsi?.thrManual?.[id];
+    const mauThr = manual ?? (sertakanThr || otomatisThr);
+    const masaKerja = Math.min(12, Math.max(0, Math.round(opsi?.masaKerjaPerKru?.[id] ?? masaKerjaGlobal)));
     const slip = hitungGaji(
       {
         ...struktur,
-        hadir: 26,
-        hariKerja: 26,
+        hadir: hadir.hadir,
+        hariKerja: hadir.hariKerja,
         lemburJam,
         klaimDisetujui: klaim,
-        alpaHari: 0,
-        sakitHari: 0,
-        telatKali: 0,
+        alpaHari: hadir.alpa,
+        sakitHari: hadir.sakit,
+        telatKali: hadir.telat,
         statusKaryawan: meta.status,
         rapel,
         bulan,
         tahun,
-        ...(sertakanThr ? { thrBulanKerja: masaKerja } : {}),
+        ...(mauThr ? { thrBulanKerja: masaKerja } : {}),
       },
       pengaturan,
     );
@@ -207,14 +284,17 @@ export function susunRun(bulan: string, opsi?: OpsiSusun): BarisSlip[] {
       klaim,
       rapel,
       masaKerja,
+      mauThr,
+      kehadiran: hadir,
     };
   });
 }
 
 // Fingerprint of every amount-affecting draft input. Stored at Finance
-// approval time; the lock re-checks it so a silent edit (THR toggle, masa
-// kerja, struktur, lembur/klaim verdicts, rapel, pengaturan) invalidates the
-// approval instead of riding on it.
+// approval time; the lock re-checks it so a silent edit (THR toggle, feast
+// date, masa kerja per crew, attendance per row, struktur, lembur/klaim
+// verdicts, rapel, pengaturan) invalidates the approval instead of riding
+// on it.
 export function sidikDraf(bulan: string, opsi?: OpsiSusun): string {
   const pengaturan = getPengaturan();
   const sertakanThr = opsi?.sertakanThr ?? false;
@@ -226,6 +306,10 @@ export function sidikDraf(bulan: string, opsi?: OpsiSusun): string {
     bulan,
     sertakanThr,
     masaKerja,
+    hariRaya: opsi?.hariRaya ?? '',
+    masaKerjaPerKru: opsi?.masaKerjaPerKru ?? {},
+    thrManual: opsi?.thrManual ?? {},
+    kehadiran: Object.fromEntries(ids.map((id) => [id, kehadiranAman(opsi?.kehadiran?.[id])])),
     cutOff: pengaturan.cutOffTanggal,
     bulat: pengaturan.pembulatan,
     tarifLembur: pengaturan.tarifLemburJam,
@@ -241,6 +325,10 @@ export function PayrollRun() {
   const [bulan, setBulan] = useState(bulanBerjalan());
   const [sertakanThr, setSertakanThr] = useState(false);
   const [masaKerja, setMasaKerja] = useState('12');
+  const [hariRaya, setHariRaya] = useState('');
+  const [masaKerjaPerKru, setMasaKerjaPerKru] = useState<Record<string, number>>({});
+  const [thrManual, setThrManual] = useState<Record<string, boolean>>({});
+  const [kehadiran, setKehadiran] = useState<Record<string, KehadiranKru>>({});
   const [financeNama, setFinanceNama] = useState('');
   const [pemilikNama, setPemilikNama] = useState('');
   const [salah, setSalah] = useState('');
@@ -254,20 +342,31 @@ export function PayrollRun() {
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
 
+  // Canonical draft options (single object so approval, fingerprint, lock,
+  // and preview can never disagree).
+  const opsi: OpsiSusun = useMemo(
+    () => ({
+      sertakanThr,
+      masaKerjaBulan: Number(masaKerja) || 0,
+      hariRaya,
+      masaKerjaPerKru,
+      thrManual,
+      kehadiran,
+    }),
+    [sertakanThr, masaKerja, hariRaya, masaKerjaPerKru, thrManual, kehadiran],
+  );
+
   const hitung = useMemo(() => {
     void segar;
     const run = ambilRun(bulan);
     const antrean = daftarAntrean(bulan);
     const setuju = bacaSetuju(bulan);
     const audit = ambilAuditPayroll().filter((a) => a.aksi.includes(bulan)).slice(-10).reverse();
-    const beku = bacaSnapshot(bulan);
+    const beku = bacaBeku(bulan);
     return { run, antrean, setuju, audit, beku };
   }, [bulan, segar]);
 
-  const baris = useMemo(
-    () => susunRun(bulan, { sertakanThr, masaKerjaBulan: Number(masaKerja) || 0 }),
-    [bulan, sertakanThr, masaKerja, segar],
-  );
+  const baris = useMemo(() => susunRun(bulan, opsi), [bulan, opsi, segar]);
 
   const terkunci = hitung.run?.terkunci === true;
 
@@ -302,9 +401,14 @@ export function PayrollRun() {
   const batalkanSetujuKarena = (sebab: string) => {
     if (terkunci) return;
     if (bacaSetuju(bulan)) {
-      hapusSetuju(bulan);
-      hapusSidik(bulan);
-      tambahAuditPayroll(`persetujuan Finance batal otomatis ${bulan}`, [`sebab: ${sebab}`]);
+      try {
+        hapusSetuju(bulan);
+        hapusSidik(bulan);
+        tambahAuditPayroll(`persetujuan Finance batal otomatis ${bulan}`, [`sebab: ${sebab}`]);
+      } catch (e) {
+        setSalah(e instanceof Error ? e.message : 'Gagal membatalkan persetujuan.');
+        return;
+      }
       setOk(`Draf berubah (${sebab}); persetujuan Finance batal, minta setuju ulang.`);
       segarkan();
     }
@@ -320,25 +424,52 @@ export function PayrollRun() {
     batalkanSetujuKarena(`masa kerja THR → ${v} bulan`);
   };
 
+  const ubahHariRaya = (v: string) => {
+    setHariRaya(v);
+    batalkanSetujuKarena(v === '' ? 'tanggal Hari Raya dikosongkan' : `Hari Raya → ${v}`);
+  };
+
+  const ubahMasaKerjaKru = (kru: string, v: string) => {
+    const n = Math.min(12, Math.max(0, Math.round(Number(v) || 0)));
+    setMasaKerjaPerKru((s) => ({ ...s, [kru]: n }));
+    batalkanSetujuKarena(`masa kerja THR ${kru} → ${n} bulan`);
+  };
+
+  const ubahThrKru = (kru: string, v: boolean) => {
+    setThrManual((s) => ({ ...s, [kru]: v }));
+    batalkanSetujuKarena(`THR ${kru} ${v ? 'disertakan' : 'dibatalkan'} manual`);
+  };
+
+  const ubahHadir = (kru: string, patch: Partial<KehadiranKru>) => {
+    setKehadiran((s) => ({ ...s, [kru]: kehadiranAman({ ...s[kru], ...patch }) }));
+    batalkanSetujuKarena(`kehadiran ${kru} diubah`);
+  };
+
   const ubahSetuju = (centang: boolean) => {
     setSalah('');
     setOk('');
     if (terkunci) return;
-    if (centang) {
-      if (financeNama.trim() === '') {
-        setSalah('Isi nama Finance dulu sebelum mencentang persetujuan.');
-        return;
+    try {
+      if (centang) {
+        if (financeNama.trim() === '') {
+          setSalah('Isi nama Finance dulu sebelum mencentang persetujuan.');
+          return;
+        }
+        const nama = financeNama.trim();
+        simpanSetuju(bulan, nama);
+        simpanSidik(bulan, sidikDraf(bulan, opsi));
+        // Audit tanpa nominal gaji: hanya jumlah baris, bukan THP.
+        tambahAuditPayroll(`finance setuju run ${bulan} oleh ${nama}`, [`baris: ${baris.length}`]);
+        setOk(`Persetujuan Finance (${nama}) tercatat.`);
+      } else {
+        hapusSetuju(bulan);
+        hapusSidik(bulan);
+        tambahAuditPayroll(`finance batal setuju run ${bulan}`, []);
+        setOk('Persetujuan Finance dibatalkan; run kembali ke draf.');
       }
-      const nama = financeNama.trim();
-      simpanSetuju(bulan, nama);
-      simpanSidik(bulan, sidikDraf(bulan, { sertakanThr, masaKerjaBulan: Number(masaKerja) || 0 }));
-      tambahAuditPayroll(`finance setuju run ${bulan} oleh ${nama}`, [`baris: ${baris.length}`, `total THP: ${rp(baris.reduce((a, b) => a + b.slip.thp, 0))}`]);
-      setOk(`Persetujuan Finance (${nama}) tercatat.`);
-    } else {
-      hapusSetuju(bulan);
-      hapusSidik(bulan);
-      tambahAuditPayroll(`finance batal setuju run ${bulan}`, []);
-      setOk('Persetujuan Finance dibatalkan; run kembali ke draf.');
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan persetujuan.');
+      return;
     }
     segarkan();
   };
@@ -353,10 +484,15 @@ export function PayrollRun() {
       setSalah('Minta Finance mencentang persetujuan dulu sebelum dikunci.');
       return;
     }
-    if (bacaSidik(bulan) !== sidikDraf(bulan, { sertakanThr, masaKerjaBulan: Number(masaKerja) || 0 })) {
-      hapusSetuju(bulan);
-      hapusSidik(bulan);
-      tambahAuditPayroll(`persetujuan Finance kedaluwarsa ${bulan}`, ['draf berubah setelah disetujui']);
+    if (bacaSidik(bulan) !== sidikDraf(bulan, opsi)) {
+      try {
+        hapusSetuju(bulan);
+        hapusSidik(bulan);
+        tambahAuditPayroll(`persetujuan Finance kedaluwarsa ${bulan}`, ['draf berubah setelah disetujui']);
+      } catch (e) {
+        setSalah(e instanceof Error ? e.message : 'Gagal membatalkan persetujuan.');
+        return;
+      }
       setSalah('Draf berubah setelah disetujui Finance; persetujuan batal. Minta Finance memeriksa ulang lalu kunci lagi.');
       segarkan();
       return;
@@ -367,10 +503,10 @@ export function PayrollRun() {
     }
     setSibuk(true);
     try {
-      const draf = susunRun(bulan, { sertakanThr, masaKerjaBulan: Number(masaKerja) || 0 });
+      const draf = susunRun(bulan, opsi);
       simpanSlip(bulan, draf.map((b) => b.slip));
       const hasil = kunciRun(bulan, pemilikNama.trim(), { idempotencyKey: kunciIdempotenBaru() });
-      simpanSnapshot(
+      simpanBeku(
         bulan,
         Object.fromEntries(draf.map((b) => [b.kru, { nama: b.nama, bank: b.bank, rekening: b.rekening, slip: b.slip }])),
       );
@@ -413,21 +549,30 @@ export function PayrollRun() {
     }
   };
 
-  const unduhBank = () => {
-    const csv = eksporBank(
-      tampil
-        .filter((b) => (b.slip?.thp ?? 0) > 0)
-        .map((b) => ({ nama: b.nama, rekening: b.rekening, nominal: b.slip.thp, bank: b.bank }) satisfies BarisBank),
-    );
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = namaFileBank(bulan, terkunci);
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+  const unduhBank = async () => {
+    const format = pengaturanQ.data?.formatFileBank ?? 'csv';
+    const barisBank: BarisBank[] = tampil
+      .filter((b) => (b.slip?.thp ?? 0) > 0)
+      .map((b) => ({ nama: b.nama, rekening: b.rekening, nominal: b.slip.thp, bank: b.bank }));
+    setEksporSibuk(true);
+    try {
+      if (format === 'xlsx') {
+        await eksporXlsx(namaFileBank(bulan, terkunci, format), [[bulan, barisBank]]);
+        return;
+      }
+      const csv = eksporBank(barisBank);
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = namaFileBank(bulan, terkunci, format);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setEksporSibuk(false);
+    }
   };
 
   const lencana = terkunci
@@ -460,8 +605,8 @@ export function PayrollRun() {
         {terkunci && <Badge variant="netral">Snapshot terkunci</Badge>}
       </div>
       <p className="text-sm text-steel">
-        HR menyusun draf, Finance menyetujui, pemilik mengunci. THR proporsional ikut bila dicentang (dibayar H-
-        {pengaturanQ.data.thrHMinus}).
+        HR menyusun draf, Finance menyetujui, pemilik mengunci. THR proporsional ikut bila bulan run dalam H-
+        {pengaturanQ.data.thrHMinus} Hari Raya (atau dicentang manual per kru).
       </p>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
@@ -473,24 +618,28 @@ export function PayrollRun() {
             <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
           </Label>
           <Label>
-            Masa kerja THR (bulan)
+            Hari Raya (untuk THR otomatis)
+            <Input type="date" value={hariRaya} onChange={(e) => ubahHariRaya(e.target.value)} disabled={terkunci} />
+            <span className="text-xs font-normal text-steel">Dibayar H-{pengaturanQ.data.thrHMinus}; kosong = tanpa THR otomatis.</span>
+          </Label>
+          <Label>
+            Masa kerja THR global (bulan)
             <NativeSelect
               value={masaKerja}
               onChange={(e) => ubahMasaKerja(e.target.value)}
-              disabled={!sertakanThr}
-              aria-label="Masa kerja THR dalam bulan"
+              aria-label="Masa kerja THR global dalam bulan"
             >
               {Array.from({ length: 12 }, (_, i) => (
                 <option key={i + 1} value={String(i + 1)}>{i + 1} bulan</option>
               ))}
             </NativeSelect>
           </Label>
-          <div className="flex items-end pb-1">
-            <Checkbox isSelected={sertakanThr} onChange={ubahThr} isDisabled={terkunci}>
-              Sertakan THR proporsional
-            </Checkbox>
-          </div>
         </CardContent>
+        <div className="mt-2 flex items-end pb-1">
+          <Checkbox isSelected={sertakanThr} onChange={ubahThr} isDisabled={terkunci}>
+            Sertakan THR untuk semua kru (abaikan jendela)
+          </Checkbox>
+        </div>
         {hitung.antrean.length > 0 && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
             {hitung.antrean.length} item antrean ({hitung.antrean.map((a) => a.jenis).join(', ')}) masih menunggu — run
@@ -498,6 +647,62 @@ export function PayrollRun() {
           </p>
         )}
       </section>
+
+      {!terkunci && baris.length > 0 && (
+        <section aria-label="Kehadiran dan THR per kru" className={cardVariants()}>
+          <CardTitle>Kehadiran &amp; THR per kru</CardTitle>
+          <p className="mt-1 text-sm text-steel">Ketik manual per baris (bawaan 26/26). Penarikan otomatis dari absensi/roster menyusul.</p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-sm">
+              <thead>
+                <tr className="text-left text-steel">
+                  <th scope="col" className="py-1 pr-2 font-medium">Kru</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Hadir</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Hari kerja</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Alpa</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Sakit</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Telat</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">Masa kerja</th>
+                  <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {baris.map((b) => (
+                  <tr key={b.kru} className="border-t border-hairline-soft text-ink">
+                    <td className="py-1 pr-2">{b.nama}</td>
+                    {(Object.keys(KEHADIRAN_AWAL) as (keyof KehadiranKru)[]).map((k) => (
+                      <td key={k} className="py-1 pr-2 text-right">
+                        <Input
+                          type="number"
+                          min={0}
+                          className="ml-auto w-20 text-right"
+                          value={b.kehadiran[k]}
+                          onChange={(e) => ubahHadir(b.kru, { [k]: Number(e.target.value) || 0 })}
+                          aria-label={`${k} ${b.nama}`}
+                        />
+                      </td>
+                    ))}
+                    <td className="py-1 pr-2 text-right">
+                      <NativeSelect
+                        value={String(masaKerjaPerKru[b.kru] ?? masaKerja)}
+                        onChange={(e) => ubahMasaKerjaKru(b.kru, e.target.value)}
+                        aria-label={`Masa kerja THR ${b.nama} dalam bulan`}
+                      >
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <option key={i + 1} value={String(i + 1)}>{i + 1}</option>
+                        ))}
+                      </NativeSelect>
+                    </td>
+                    <td className="py-1 pr-2 text-right">
+                      <Checkbox isSelected={b.mauThr} onChange={(v) => ubahThrKru(b.kru, v)} aria-label={`Sertakan THR ${b.nama}`} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section aria-label="Slip gaji" className={cardVariants()}>
         <CardTitle>Slip gaji · {terkunci ? 'snapshot' : 'preview'}</CardTitle>
@@ -578,8 +783,8 @@ export function PayrollRun() {
           <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk || tampil.length === 0}>
             <Download size={18} aria-hidden /> {eksporSibuk ? 'Mengekspor…' : 'Ekspor Excel'}
           </Button>
-          <Button variant="outline" onClick={unduhBank} disabled={tampil.length === 0}>
-            <Bank size={18} aria-hidden /> Unduh file bank (csv)
+          <Button variant="outline" onClick={() => void unduhBank()} disabled={tampil.length === 0 || eksporSibuk}>
+            <Bank size={18} aria-hidden /> Unduh file bank ({pengaturanQ.data.formatFileBank})
           </Button>
           {!terkunci && (
             <Button onClick={() => setTanyaKunci(true)} disabled={!hitung.setuju || tampil.length === 0 || sibuk}>

@@ -72,10 +72,10 @@ export function PayrollLembur() {
     }
   };
 
-  const ubahMerah = (id: string, merah: boolean) => {
+  const ubahMerah = (id: string, merah: boolean, disetujui?: boolean) => {
     setSalah('');
     try {
-      tandaiMerah(id, merah);
+      tandaiMerah(id, merah, disetujui);
       segarkan();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal menandai tanggal merah.');
@@ -85,7 +85,13 @@ export function PayrollLembur() {
   const simpanEligible = () => {
     const p = pengaturanQ.data;
     if (!p || !eligible) return;
-    simpanPengaturan({ ...p, jabatanEligible: eligible });
+    setSalah('');
+    try {
+      simpanPengaturan({ ...p, jabatanEligible: eligible });
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan daftar jabatan.');
+      return;
+    }
     setEligible(null);
     setOk('Daftar jabatan eligible tersimpan.');
     void pengaturanQ.refetch();
@@ -158,6 +164,16 @@ export function PayrollLembur() {
                       <input type="checkbox" checked={r.tanggalMerah} onChange={(e) => ubahMerah(r.id, e.target.checked)} />
                       Flag merah manual
                     </label>
+                    {merah && (
+                      <label className="flex items-center gap-1 text-xs text-steel">
+                        <input
+                          type="checkbox"
+                          checked={r.merahDisetujui}
+                          onChange={(e) => ubahMerah(r.id, true, e.target.checked)}
+                        />
+                        HR setujui tanggal merah
+                      </label>
+                    )}
                   </div>
                   {!merahKalender.has(r.tanggal) && r.tanggalMerah && (
                     <span className="text-xs text-steel">Kalender tak terjangkau: memakai flag manual.</span>

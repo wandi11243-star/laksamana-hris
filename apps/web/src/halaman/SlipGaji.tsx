@@ -34,7 +34,8 @@ function catatBuka(bulan: string, baris: BarisTerkunci): void {
   if (SUDAH_LOG.has(kunci)) return;
   SUDAH_LOG.add(kunci);
   try {
-    tambahAuditPayroll(`buka slip ${bulan} (${baris.nama})`, [`THP: ${rp(baris.slip.thp)}`]);
+    // Audit tanpa nominal gaji: hanya fakta buka slip, bukan THP.
+    tambahAuditPayroll(`buka slip ${bulan} (${baris.nama})`, []);
   } catch {
     // Audit must never block the slip itself.
   }

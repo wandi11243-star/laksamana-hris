@@ -21,6 +21,19 @@ kependekan tidak pernah terbaca "semua cocok".
 4. **Nama dicocokkan ternormalisasi** (huruf kecil, spasi tunggal). Nama yang
    sama persis di dua divisi tetap satu baris — samakan dulu dengan run.
 
+## Tindak lanjut (bukan ronde ini)
+
+- **Auto-pull kehadiran**: layar run hari ini memakai ketikan manual per kru
+  per baris (bawaan hadir 26/hariKerja 26, alpa/sakit/telat 0) agar denda
+  probation (E2) berfungsi. Penarikan otomatis dari absensi/roster adalah
+  follow-up — lihat TODO pada `kehadiranAman` di
+  `apps/web/src/halaman/kelola/PayrollRun.tsx`.
+- **Offline payroll**: PenjagaPayroll menyimpan lingkup terakhir yang lolos
+  (`hris_lingkup`) — layar payroll tetap terbuka saat luring bila sesi lokal
+  masih ada dan cache lingkup = `semua`, dengan banner luring per layar.
+  Butuh satu kunjungan online dulu untuk mengisi cache; tanpa cache, bukaan
+  luring dialihkan ke beranda.
+
 ## Checklist manual manusia (tidak otomatis di ronde ini)
 
 - [ ] 1–2 periode: ekspor CSV Talenta → `bandingCsv` → semua baris lolos (< Rp 100)

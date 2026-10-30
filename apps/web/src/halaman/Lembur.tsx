@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Clock } from '@phosphor-icons/react';
+import type { KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -10,6 +11,7 @@ import { StatusAsync } from '../komponen/StatusAsync';
 import { overtimeLeave, tarifLemburFlat } from '../lib/payroll/hitung';
 import { getPengaturan } from '../lib/payroll-store/pengaturan';
 import { kunciIdempotenBaru } from '../lib/payroll-store/simpan';
+import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import {
   ajukanLembur,
@@ -17,6 +19,7 @@ import {
   bulanRunLembur,
   daftarLembur,
   hitungJamLembur,
+  jamLemburAktif,
   lewatCutOff,
   validasiLembur,
   type PengajuanLembur,
@@ -56,20 +59,39 @@ export function Lembur() {
   const [kunci, setKunci] = useState(() => kunciIdempotenBaru());
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  // National holidays for the red-date gate: the crew submit checks the
+  // calendar before sending, so a red date is rejected up front (HR can
+  // still grant the dispensation on the HR screen). Offline the lookup
+  // yields an empty set and only the manual HR flag path remains.
+  const kalenderQ = useQueryAman(['lembur-kalender-kru', tanggal.slice(0, 7)], async (): Promise<KalenderHari[]> => {
+    try {
+      const jawab = await klien.get<KalenderHari[]>(`/hris/calendar?dari=${tanggal.slice(0, 7)}-01&sampai=${tanggal.slice(0, 7)}-31`);
+      return Array.isArray(jawab) ? jawab : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const merahKalender = useMemo(
+    () => new Set((kalenderQ.data ?? []).filter((h) => h.jenis === 'NASIONAL').map((h) => h.tanggal)),
+    [kalenderQ.data],
+  );
+  const tanggalMerah = tanggal !== '' && merahKalender.has(tanggal);
 
   const info = useMemo(() => {
     const pengaturan = pengaturanQ.data;
     if (!pengaturan) return null;
     const jam = hitungJamLembur(mulai, selesai);
     const rupiah = tarifLemburFlat(jam, pengaturan.tarifLemburJam);
-    const akumulasi = akumulasiJamLembur() + jam;
-    const off = overtimeLeave(akumulasi, pengaturan.overtimeLeaveJam);
+    const semuaJam = akumulasiJamLembur() + jam;
+    const aktifJam = jamLemburAktif(daftarLembur(), pengaturan.overtimeLeaveBerlakuBulan, hariIni().slice(0, 7)) + jam;
+    const off = overtimeLeave(aktifJam, pengaturan.overtimeLeaveJam);
     const valid = validasiLembur(
-      { mulai, selesai, tanggal, jabatan, praSetuju },
+      { mulai, selesai, tanggal, jabatan, praSetuju, tanggalMerah },
       pengaturan,
     );
-    return { jam, rupiah, akumulasi, off, galat: alasan.trim() === '' ? 'Isi alasan lembur.' : valid.ditolakAlasan };
-  }, [pengaturanQ.data, mulai, selesai, tanggal, jabatan, praSetuju, alasan]);
+    return { jam, rupiah, akumulasi: semuaJam, aktifJam, off, galat: alasan.trim() === '' ? 'Isi alasan lembur.' : valid.ditolakAlasan, tanggalMerah };
+  }, [pengaturanQ.data, mulai, selesai, tanggal, jabatan, praSetuju, alasan, tanggalMerah]);
 
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
@@ -96,7 +118,7 @@ export function Lembur() {
     setOk('');
     try {
       const item = ajukanLembur(
-        { tanggal, mulai, selesai, jabatan, alasan, tanggalMerah: false },
+        { tanggal, mulai, selesai, jabatan, alasan, praSetuju, tanggalMerah },
         pengaturan,
         { idempotencyKey: kunci },
       );
@@ -153,7 +175,15 @@ export function Lembur() {
         {info && (
           <p role="status" className="mt-2 flex items-center gap-2 text-sm text-ink">
             <Clock size={16} aria-hidden />
-            {info.jam} jam = {rp(info.rupiah)} + akumulasi off: {info.akumulasi} jam ({info.off} hari off)
+            {info.jam} jam = {rp(info.rupiah)} + akumulasi off: {info.aktifJam} jam ({info.off} hari off)
+          </p>
+        )}
+        <p className="mt-1 text-xs text-steel">
+          Off kedaluwarsa {pengaturan.overtimeLeaveBerlakuBulan} bulan setelah diperoleh; jam lama yang kedaluwarsa tak dihitung.
+        </p>
+        {info?.tanggalMerah && (
+          <p role="alert" className="mt-2 w-fit rounded-full bg-coral px-2 py-0.5 text-xs font-medium text-ink">
+            Tanggal merah — butuh persetujuan khusus HR setelah diajukan.
           </p>
         )}
         {ikutBulanDepan && (

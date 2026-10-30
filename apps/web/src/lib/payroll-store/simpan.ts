@@ -19,6 +19,12 @@ import {
 const VERSI = 1;
 const KUNCI_NAMA = 'hris_nama';
 
+/** Batas riwayat audit: hanya 100 entri terakhir yang disimpan. */
+export const BATAS_AUDIT = 100;
+
+/** Pesan quota ramah-UI: setiap tulis() localStorage melempar ini. */
+export const PESAN_QUOTA = 'Penyimpanan lokal penuh — perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.';
+
 const BULAN_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // ULID (Crockford base32, time-ordered): no dependency, good enough for a
@@ -85,7 +91,11 @@ function baca(): BungkusPayroll {
 }
 
 function tulis(b: BungkusPayroll): void {
-  localStorage.setItem(KUNCI_PAYROLL, JSON.stringify(b));
+  try {
+    localStorage.setItem(KUNCI_PAYROLL, JSON.stringify(b));
+  } catch {
+    throw new Error(PESAN_QUOTA);
+  }
 }
 
 function namaPenyimpan(): string {
@@ -98,7 +108,9 @@ function namaPenyimpan(): string {
 
 function catat(b: BungkusPayroll, aksi: string, ubah: string[]): void {
   const jejak: JejakAuditPayroll = { oleh: namaPenyimpan(), kapan: new Date().toISOString(), aksi, ubah };
-  b.audit = [...b.audit, jejak];
+  // Audit tanpa nominal gaji (hanya aksi + diff struktur non-gaji) dan
+  // dibatasi 100 entri terakhir agar localStorage tidak membengkak.
+  b.audit = [...b.audit, jejak].slice(-BATAS_AUDIT);
 }
 
 function nilaiTampil(v: unknown): string {

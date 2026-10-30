@@ -3,6 +3,8 @@
 // main bank) while a per-crew bank keeps multi-bank transfers working in
 // the same file. Pure string building only — the screen owns the download.
 
+import type { FormatFileBank } from '../payroll-store/pengaturan';
+
 export interface BarisBank {
   nama: string;
   rekening: string;
@@ -23,6 +25,7 @@ export function eksporBank(baris: BarisBank[]): string {
   return ['nama,rekening,bank,nominal', ...isi].join('\n');
 }
 
-export function namaFileBank(bulan: string, terkunci: boolean): string {
-  return `gaji-${bulan}${terkunci ? '' : '-draft'}.csv`;
+export function namaFileBank(bulan: string, terkunci: boolean, format: FormatFileBank = 'csv'): string {
+  const ekstensi = format === 'xlsx' ? 'xlsx' : 'csv';
+  return `gaji-${bulan}${terkunci ? '' : '-draft'}.${ekstensi}`;
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ambilStruktur,
   ambilAuditPayroll,
@@ -7,7 +7,9 @@ import {
   hapusAntrean,
   kunciRun,
   simpanStruktur,
+  strukturDummy,
   tambahAntrean,
+  tambahAuditPayroll,
   tambahRapel,
   totalRapel,
   ulidBaru,
@@ -78,6 +80,24 @@ describe('rapel', () => {  it('selisih dibawa ke bulan berikut, riwayat terkunci
     buatRun('2026-12');
     kunciRun('2026-12', 'pemilik-1');
     expect(() => tambahRapel('2026-12', 1000)).toThrow(/terkunci/);
+  });
+});
+
+describe('audit (I4) + quota (I6)', () => {
+  it('audit dibatasi 100 entri terakhir', () => {
+    for (let i = 0; i < 150; i++) tambahAuditPayroll(`uji ${i}`, []);
+    const a = ambilAuditPayroll();
+    expect(a).toHaveLength(100);
+    expect(a[0]!.aksi).toBe('uji 50');
+    expect(a[99]!.aksi).toBe('uji 149');
+  });
+
+  it('quota penuh → pesan gagal ramah-UI', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('penuh', 'QuotaExceededError');
+    });
+    expect(() => simpanStruktur('kru-q', strukturDummy())).toThrow(/penyimpanan lokal penuh/i);
+    vi.restoreAllMocks();
   });
 });
 

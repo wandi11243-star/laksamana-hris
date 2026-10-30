@@ -7,7 +7,7 @@ import { cariBaris } from '../lib/payroll-store/beku';
 import { PenyediaAuth } from '../lib/auth';
 import { hitungGaji } from '../lib/payroll/hitung';
 import { getPengaturan } from '../lib/payroll-store/pengaturan';
-import { kunciRun, simpanSlip, simpanStruktur, strukturDummy } from '../lib/payroll-store/simpan';
+import { ambilAuditPayroll, kunciRun, simpanSlip, simpanStruktur, strukturDummy } from '../lib/payroll-store/simpan';
 
 // Crew ESS slip: read-only own slip from the locked snapshot (Task 7).
 // Dummy salary only (Rp 3jt basic pay) — never a real figure.
@@ -112,6 +112,16 @@ afterEach(() => {
 });
 
 describe('SlipGaji', () => {
+  it('audit buka slip tanpa nominal THP (I4)', async () => {
+    tampil();
+    await screen.findAllByText(/total diterima/i);
+    const buka = ambilAuditPayroll().filter((a) => a.aksi.startsWith('buka slip'));
+    expect(buka.length).toBeGreaterThan(0);
+    for (const a of buka) {
+      expect(a.ubah.join(' ')).not.toMatch(/\d/);
+    }
+  });
+
   it('slip tampilkan THP bulat', async () => {
     tampil();
     expect(await screen.findAllByText(/total diterima/i)).toBeTruthy();

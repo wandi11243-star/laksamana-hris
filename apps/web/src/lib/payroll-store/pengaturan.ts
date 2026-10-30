@@ -77,6 +77,10 @@ const KUNCI = 'hris_payroll_pengaturan_v1';
 const VERSI = 1;
 const KUNCI_NAMA = 'hris_nama';
 
+export const BATAS_AUDIT_PENGATURAN = 100;
+
+export const PESAN_QUOTA_PENGATURAN = 'Penyimpanan lokal penuh — perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.';
+
 // Starter rows only: HR/finance must verify TER brackets and BPJS caps
 // against the current regulation with their consultant before a real run.
 // Parkir follows the questionnaire example (Rp 200.000/month); a plafon of
@@ -397,7 +401,13 @@ export function simpanPengaturan(p: PengaturanPayroll): void {
   const bungkus: Bungkus = {
     versi: VERSI,
     pengaturan: baru,
-    audit: [...lama.audit, { oleh, kapan: new Date().toISOString(), aksi: 'simpan', ubah: bedaPengaturan(lama.pengaturan, baru) }],
+    audit: [...lama.audit, { oleh, kapan: new Date().toISOString(), aksi: 'simpan', ubah: bedaPengaturan(lama.pengaturan, baru) }].slice(
+      -BATAS_AUDIT_PENGATURAN,
+    ),
   };
-  localStorage.setItem(KUNCI, JSON.stringify(bungkus));
+  try {
+    localStorage.setItem(KUNCI, JSON.stringify(bungkus));
+  } catch {
+    throw new Error(PESAN_QUOTA_PENGATURAN);
+  }
 }

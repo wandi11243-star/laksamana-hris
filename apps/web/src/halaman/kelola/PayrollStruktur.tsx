@@ -160,8 +160,14 @@ export function PayrollStruktur() {
       setOk('');
       return;
     }
-    simpanStruktur(id, p);
-    simpanMeta(id, meta);
+    try {
+      simpanStruktur(id, p);
+      simpanMeta(id, meta);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan struktur.');
+      setOk('');
+      return;
+    }
     setSalah('');
     setOk(`Struktur gaji ${id} tersimpan.`);
     setDimuat(id);

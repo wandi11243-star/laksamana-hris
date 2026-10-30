@@ -163,15 +163,15 @@ export function PayrollLaporan() {
     if (SUDAH_LOG.has(kunci) || baris.length === 0) return;
     SUDAH_LOG.add(kunci);
     try {
+      // Audit tanpa nominal biaya: hanya fakta buka laporan + cakupan.
       tambahAuditPayroll(`buka laporan payroll ${bulan}`, [
         `divisi: ${divisi === '' ? 'semua' : divisi}`,
         `baris: ${baris.length}`,
-        `total biaya: ${rp(total.semua)}`,
       ]);
     } catch {
       // Audit must never block the report itself.
     }
-  }, [bulan, divisi, baris.length, total.semua]);
+  }, [bulan, divisi, baris.length]);
 
   const memuat = divisiQ.isPending || kruQ.isPending;
   const gagal = divisiQ.isError || kruQ.isError;

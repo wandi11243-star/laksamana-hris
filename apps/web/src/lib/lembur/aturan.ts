@@ -93,6 +93,8 @@ export interface PengajuanLembur {
   oleh: string;
   status: StatusLembur;
   tanggalMerah: boolean;
+  /** HR memberi dispensasi khusus sehingga tanggal merah boleh disetujui. */
+  merahDisetujui: boolean;
   dibuat: string;
   idempotencyKey: string;
   bulan: string;
@@ -100,13 +102,21 @@ export interface PengajuanLembur {
 
 const KUNCI_LEMBUR = 'hris_lembur_v1';
 
+/** Pesan quota ramah-UI: setiap tulis() localStorage melempar ini. */
+export const PESAN_QUOTA = 'Penyimpanan lokal penuh — perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.';
+
 function bacaLembur(): { items: PengajuanLembur[]; kunci: Record<string, string> } {
   try {
     const mentah = localStorage.getItem(KUNCI_LEMBUR);
     if (!mentah) return { items: [], kunci: {} };
     const o = JSON.parse(mentah) as Partial<{ items: PengajuanLembur[]; kunci: Record<string, string> }>;
+    const items = (Array.isArray(o.items) ? o.items : []).map((i) => ({
+      ...i,
+      tanggalMerah: (i as PengajuanLembur).tanggalMerah === true,
+      merahDisetujui: (i as PengajuanLembur).merahDisetujui === true,
+    }));
     return {
-      items: Array.isArray(o.items) ? o.items : [],
+      items,
       kunci: typeof o.kunci === 'object' && o.kunci !== null ? o.kunci : {},
     };
   } catch {
@@ -115,7 +125,11 @@ function bacaLembur(): { items: PengajuanLembur[]; kunci: Record<string, string>
 }
 
 function tulisLembur(v: { items: PengajuanLembur[]; kunci: Record<string, string> }): void {
-  localStorage.setItem(KUNCI_LEMBUR, JSON.stringify(v));
+  try {
+    localStorage.setItem(KUNCI_LEMBUR, JSON.stringify(v));
+  } catch {
+    throw new Error(PESAN_QUOTA);
+  }
 }
 
 function namaPengaju(): string {
@@ -127,9 +141,11 @@ function namaPengaju(): string {
 }
 
 // Crew submit: idempotent per key, joins the payroll queue so the month
-// cannot lock while this item is pending.
+// cannot lock while this item is pending. Validation runs here (never trust
+// the button-disabled state alone): praSetuju comes from the crew checkbox
+// and tanggalMerah from the calendar lookup at submit time.
 export function ajukanLembur(
-  masuk: Omit<MasukLembur, 'praSetuju'> & { tanggal: string; alasan: string },
+  masuk: Omit<MasukLembur, 'praSetuju'> & { tanggal: string; alasan: string; praSetuju?: boolean; merahDisetujui?: boolean },
   pengaturan: PengaturanPayroll,
   opsi?: { idempotencyKey?: string },
 ): PengajuanLembur {
@@ -139,7 +155,10 @@ export function ajukanLembur(
   const ada = adaId ? b.items.find((i) => i.id === adaId) : undefined;
   if (ada) return { ...ada };
 
-  const { jam, ditolakAlasan } = validasiLembur({ ...masuk, praSetuju: true }, pengaturan);
+  const { jam, ditolakAlasan } = validasiLembur(
+    { ...masuk, praSetuju: masuk.praSetuju ?? false, merahDisetujui: masuk.merahDisetujui ?? false },
+    pengaturan,
+  );
   if (ditolakAlasan) throw new Error(ditolakAlasan);
   if (masuk.alasan.trim() === '') throw new Error('Alasan lembur tidak boleh kosong.');
 
@@ -157,6 +176,7 @@ export function ajukanLembur(
     oleh: namaPengaju(),
     status: 'menunggu-kepala',
     tanggalMerah: masuk.tanggalMerah ?? false,
+    merahDisetujui: masuk.merahDisetujui ?? false,
     dibuat: new Date().toISOString(),
     idempotencyKey: kunci,
     bulan,
@@ -177,10 +197,15 @@ export function antreanLemburAktif(): number {
 
 // Two-stage approval: kepala moves menunggu-kepala → menunggu-hr, HR settles
 // it. A settled item leaves the payroll queue so the month can lock.
+// Re-validation: a red date without the HR dispensation flag can never be
+// approved at either stage (the calendar may have changed since submit).
 export function putuskanLembur(id: string, setuju: boolean, tahap: 'kepala' | 'hr'): PengajuanLembur {
   const b = bacaLembur();
   const item = b.items.find((i) => i.id === id);
   if (!item) throw new Error('Pengajuan lembur tidak ditemukan.');
+  if (setuju && item.tanggalMerah && !item.merahDisetujui) {
+    throw new Error('Tanggal merah butuh flag persetujuan khusus dari HR.');
+  }
   if (tahap === 'kepala') {
     if (item.status !== 'menunggu-kepala') throw new Error('Item ini sudah lewat tahap kepala.');
     item.status = setuju ? 'menunggu-hr' : 'ditolak';
@@ -205,13 +230,45 @@ export function akumulasiJamLembur(): number {
     .reduce((a, i) => a + i.jam, 0);
 }
 
+// Overtime-leave expiry: only approved hours earned within the last
+// `berlakuBulan` run months (counting the reference month) stay usable, so
+// the crew screen shows "kedaluwarsa" instead of hoarding old hours.
+function bulanKeAngka(bulan: string): number | null {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(bulan);
+  if (!m) return null;
+  return Number(m[1]) * 12 + Number(m[2]);
+}
+
+export function jamLemburAktif(
+  items: Pick<PengajuanLembur, 'bulan' | 'jam' | 'status'>[],
+  berlakuBulan: number,
+  bulanAcuan: string,
+): number {
+  const acuan = bulanKeAngka(bulanAcuan);
+  if (acuan === null || !(berlakuBulan >= 1)) return 0;
+  return items
+    .filter((i) => i.status !== 'ditolak')
+    .filter((i) => {
+      const b = bulanKeAngka(i.bulan);
+      return b !== null && b <= acuan && acuan - b < Math.floor(berlakuBulan);
+    })
+    .reduce((a, i) => a + i.jam, 0);
+}
+
 // HR manual flag: marks a proposal date as red (national holiday) or not.
-// The store keeps the crew's own words untouched; only the flag changes.
-export function tandaiMerah(id: string, merah: boolean): PengajuanLembur {
+// Clearing the red flag also clears the dispensation; granting the red flag
+// never implies the dispensation — HR ticks it explicitly. The store keeps
+// the crew's own words untouched; only the flags change.
+export function tandaiMerah(id: string, merah: boolean, disetujui?: boolean): PengajuanLembur {
   const b = bacaLembur();
   const item = b.items.find((i) => i.id === id);
   if (!item) throw new Error('Pengajuan lembur tidak ditemukan.');
   item.tanggalMerah = merah;
+  if (!merah) {
+    item.merahDisetujui = false;
+  } else if (typeof disetujui === 'boolean') {
+    item.merahDisetujui = disetujui;
+  }
   tulisLembur(b);
   return { ...item };
 }

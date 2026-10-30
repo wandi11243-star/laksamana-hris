@@ -64,14 +64,21 @@ export function PayrollPengaturan() {
 
   const simpan = () => {
     // Range rules live in the store (validasiPengaturan); the form only
-    // shows the first store error.
+    // shows the first store error. The store write itself can still fail
+    // (quota) — surface that message instead of a silent save.
     const galat = validasiPengaturan(p);
     if (galat.length > 0) {
       setSalah(galat[0] ?? 'Periksa kembali isian formulir.');
       setOk('');
       return;
     }
-    simpanPengaturan(p);
+    try {
+      simpanPengaturan(p);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan pengaturan.');
+      setOk('');
+      return;
+    }
     // Read back: the store merges over defaults on save, so the form
     // should show exactly what the engine will later read.
     setDraft(getPengaturan());

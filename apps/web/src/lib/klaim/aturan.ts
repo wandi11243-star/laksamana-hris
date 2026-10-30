@@ -110,7 +110,11 @@ function bacaKlaim(): { items: PengajuanKlaim[]; kunci: Record<string, string> }
 }
 
 function tulisKlaim(v: { items: PengajuanKlaim[]; kunci: Record<string, string> }): void {
-  localStorage.setItem(KUNCI_KLAIM, JSON.stringify(v));
+  try {
+    localStorage.setItem(KUNCI_KLAIM, JSON.stringify(v));
+  } catch {
+    throw new Error('Penyimpanan lokal penuh — perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.');
+  }
 }
 
 function namaPengaju(): string {

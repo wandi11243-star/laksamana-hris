@@ -60,4 +60,37 @@ describe('PenjagaPayroll', () => {
     expect(await screen.findByText('Beranda kru.')).toBeTruthy();
     expect(screen.queryByText('Pengaturan payroll.')).toBeNull();
   });
+
+  it('luring + cache lingkup penuh + sesi lokal → layar tetap terbuka (I3)', async () => {
+    localStorage.setItem('hris_token', 'tes');
+    localStorage.setItem('hris_nama', 'HR');
+    localStorage.setItem('hris_lingkup', 'semua');
+    global.fetch = vi.fn(async () => {
+      throw new TypeError('offline');
+    }) as never;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter initialEntries={['/kelola/payroll/pengaturan']}>
+        <QueryClientProvider client={qc}>
+          <PenyediaAuth>
+            <Routes>
+              <Route path="/" element={<p>Beranda kru.</p>} />
+              <Route
+                path="kelola/payroll/pengaturan"
+                element={
+                  <PenjagaPayroll>
+                    <p>Pengaturan payroll.</p>
+                  </PenjagaPayroll>
+                }
+              />
+            </Routes>
+          </PenyediaAuth>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Pengaturan payroll.')).toBeTruthy();
+    localStorage.removeItem('hris_token');
+    localStorage.removeItem('hris_nama');
+    localStorage.removeItem('hris_lingkup');
+  });
 });

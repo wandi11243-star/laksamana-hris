@@ -40,6 +40,9 @@ export function bonusSlip(slip: SlipHitung): number {
 
 export const KUNCI_SNAPSHOT = 'hris_payroll_snapshot_v1';
 
+/** Pesan quota ramah-UI, sama dengan store payroll. */
+export const PESAN_QUOTA_BEKU = 'Penyimpanan lokal penuh — perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.';
+
 export function bacaBeku(bulan: string): Record<string, BarisBeku> {
   try {
     const semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT) ?? '{}') as Record<string, Record<string, BarisBeku>>;
@@ -99,3 +102,24 @@ export function cariBaris(bulan: string, kandidat: string[]): BarisTerkunci | nu
 export function slipSaya(bulan: string, kru: string): BarisTerkunci | null {
   return cariBaris(bulan, [kru]);
 }
+
+// Single write path for the frozen snapshot (satu-satunya sumber tulis —
+// PayrollRun and tests import from here, never implement their own).
+export function simpanBeku(bulan: string, baris: Record<string, BarisBeku>): void {
+  let semua: Record<string, Record<string, BarisBeku>>;
+  try {
+    semua = JSON.parse(localStorage.getItem(KUNCI_SNAPSHOT) ?? '{}') as Record<string, Record<string, BarisBeku>>;
+  } catch {
+    semua = {};
+  }
+  semua[bulan] = baris;
+  try {
+    localStorage.setItem(KUNCI_SNAPSHOT, JSON.stringify(semua));
+  } catch {
+    throw new Error(PESAN_QUOTA_BEKU);
+  }
+}
+
+// Legacy aliases: older call-sites read `bacaSnapshot`; they resolve here so
+// the snapshot keeps exactly one implementation.
+export const bacaSnapshot = bacaBeku;

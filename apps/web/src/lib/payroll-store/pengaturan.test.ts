@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAuditPengaturan, getPengaturan, simpanPengaturan, validasiPengaturan, type PengaturanPayroll } from './pengaturan';
 
 beforeEach(() => {
@@ -162,5 +162,18 @@ describe('pengaturan payroll', () => {
     const ubah = getAuditPengaturan()[1]!.ubah;
     expect(ubah).toContain('cutOffTanggal: 25 → 27');
     expect(ubah).toContain('plafonKlaim.parkir: 200000 → 150000');
+  });
+
+  it('audit dibatasi 100 entri terakhir (I4)', () => {
+    for (let i = 0; i < 120; i++) simpanPengaturan({ ...getPengaturan(), cutOffTanggal: 25 + (i % 2) });
+    expect(getAuditPengaturan()).toHaveLength(100);
+  });
+
+  it('quota penuh → pesan gagal ramah-UI (I6)', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('penuh', 'QuotaExceededError');
+    });
+    expect(() => simpanPengaturan(getPengaturan())).toThrow(/penyimpanan lokal penuh/i);
+    vi.restoreAllMocks();
   });
 });
