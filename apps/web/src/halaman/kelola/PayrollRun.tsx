@@ -120,7 +120,7 @@ const KUNCI_SETUJU = 'hris_payroll_setuju_v1';
 const KUNCI_SIDIK = 'hris_payroll_setuju_sidik_v1';
 
 /** Pesan quota ramah-UI untuk tulis persetujuan/snapshot lokal. */
-const PESAN_QUOTA_RUN = 'Penyimpanan lokal penuh — perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.';
+const PESAN_QUOTA_RUN = 'Penyimpanan lokal penuh - perubahan tidak tersimpan. Hapus data lama atau pakai peramban lain lalu coba lagi.';
 
 interface Persetujuan {
   nama: string;
@@ -689,17 +689,26 @@ export function PayrollRun() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Run payroll</h1>
-        <Badge variant={lencana.varian}>{lencana.teks}</Badge>
-        {!terkunci && <Badge variant="netral">Preview draf</Badge>}
-        {terkunci && <Badge variant="netral">Snapshot terkunci</Badge>}
-        {server && <Badge variant="info">Mode server</Badge>}
-      </div>
-      <p className="text-sm text-steel">
-        HR menyusun draf, Finance menyetujui, pemilik mengunci. THR proporsional ikut bila bulan run dalam H-
-        {pengaturanQ.data.thrHMinus} Hari Raya (atau dicentang manual per kru).
-      </p>
+      <section aria-label="Run payroll" className={cardVariants({ variant: 'kuning' })}>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
+          <Lock size={18} aria-hidden /> HR susun - Finance setuju - pemilik kunci
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h1 className="text-[26px] font-semibold tracking-tight text-ink">Run payroll</h1>
+          <Badge variant={lencana.varian}>{lencana.teks}</Badge>
+          {!terkunci && <Badge variant="netral">Preview draf</Badge>}
+          {terkunci && <Badge variant="netral">Snapshot terkunci</Badge>}
+          {server && <Badge variant="info">Mode server</Badge>}
+        </div>
+        <p className="mt-1 max-w-prose text-sm text-steel">
+          HR menyusun draf, Finance menyetujui, pemilik mengunci. THR proporsional ikut bila bulan run dalam H-
+          {pengaturanQ.data.thrHMinus} Hari Raya (atau dicentang manual per kru).
+        </p>
+        <p className="mt-3 text-sm text-steel">
+          Total THP {tampil.length > 0 ? <span className="text-[24px] font-semibold tracking-tight text-ink">{rp(totalTampil)}</span> : <span className="font-medium text-ink">belum ada baris</span>}
+          {tampil.length > 0 && <span> · {tampil.length} kru</span>}
+        </p>
+      </section>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
@@ -734,7 +743,7 @@ export function PayrollRun() {
         </div>
         {!server && hitung.antrean.length > 0 && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
-            {hitung.antrean.length} item antrean ({hitung.antrean.map((a) => a.jenis).join(', ')}) masih menunggu — run
+            {hitung.antrean.length} item antrean ({hitung.antrean.map((a) => a.jenis).join(', ')}) masih menunggu - run
             tidak bisa dikunci sampai antrean kosong.
           </p>
         )}
@@ -810,7 +819,7 @@ export function PayrollRun() {
         <CardTitle>Slip gaji · {terkunci ? 'snapshot' : 'preview'}</CardTitle>
         {tampil.length === 0 ? (
           <p className="mt-2 text-sm text-steel">
-            Belum ada data — mulai dari mengisi struktur gaji di layar Struktur gaji, atau menyetujui lembur/klaim bulan ini.
+            Belum ada data - mulai dari mengisi struktur gaji di layar Struktur gaji, atau menyetujui lembur/klaim bulan ini.
           </p>
         ) : (
           <div className="mt-2 overflow-x-auto">
@@ -869,7 +878,7 @@ export function PayrollRun() {
                               </Button>
                             </span>
                           ) : (
-                            <span className="text-steel">—</span>
+                            <span className="text-steel">-</span>
                           )}
                         </td>
                       )}

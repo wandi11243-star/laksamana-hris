@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import { Lock, Printer } from '@phosphor-icons/react';
+import { Lock, Printer, Wallet } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -156,15 +156,25 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
             <div role="status" className={cardVariants()}>
               <CardTitle>Belum ada slip</CardTitle>
               <p className="mt-1 text-sm text-steel">
-                Belum ada data — {terkunci ? 'run terkunci tidak memuat baris untuk Anda; minta HR memeriksa struktur gaji Anda.' : `mulai dari penguncian run: slip ${bulan} muncul setelah pemilik mengunci run bulan ini.`}
+                Belum ada data - {terkunci ? 'run terkunci tidak memuat baris untuk Anda; minta HR memeriksa struktur gaji Anda.' : `mulai dari penguncian run: slip ${bulan} muncul setelah pemilik mengunci run bulan ini.`}
               </p>
             </div>
           ) : (
             <div ref={cetakRef} className="flex flex-col gap-4">
               <section aria-label="Total diterima" className={cardVariants({ variant: 'teal' })}>
-                <p className="text-sm font-medium text-steel">Total diterima (THP) · {baris.nama}</p>
-                <p className="mt-1 text-[32px] font-semibold leading-tight tracking-tight text-ink">{rp(slip.thp)}</p>
+                <p className="flex items-center gap-2 text-sm font-medium text-steel">
+                  <Wallet size={18} aria-hidden /> Total diterima (THP) · {baris.nama}
+                </p>
+                <p className="mt-1 text-[40px] font-semibold leading-tight tracking-tight text-ink">{rp(slip.thp)}</p>
+                <p className="mt-1 text-sm text-steel">
+                  Kotor {rp(slip.thp + potongan)} - potongan {rp(potongan)}
+                </p>
                 <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'} · dibulatkan ke rupiah</p>
+                <div className="mt-3">
+                  <Button variant="putih" onClick={() => window.print()}>
+                    <Printer size={18} aria-hidden /> Unduh / cetak
+                  </Button>
+                </div>
               </section>
 
               <section aria-label="Rincian gaji" className="grid grid-cols-2 gap-2 md:grid-cols-3">

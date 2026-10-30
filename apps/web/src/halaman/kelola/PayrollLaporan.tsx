@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download } from '@phosphor-icons/react';
+import { ChartBar, Download } from '@phosphor-icons/react';
 import type { Divisi, Karyawan } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -163,7 +163,7 @@ export function PayrollLaporan() {
       petaDivisi.tepat.get(b.kru) ??
       petaDivisi.namaUnik.get(`nama:${normalNama(b.nama)}`) ??
       petaDivisi.namaUnik.get(`nama:${normalNama(b.kru)}`) ??
-      '—',
+      '-',
     [petaDivisi],
   );
 
@@ -242,12 +242,25 @@ export function PayrollLaporan() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Laporan payroll</h1>
-        <Badge variant="netral">{bulan}</Badge>
-        {terkunci ? <Badge variant="sukses">Terkunci</Badge> : <Badge variant="tunggu">Preview draf</Badge>}
-      </div>
-      <p className="text-sm text-steel">Biaya gaji per divisi per bulan: gaji + lembur + klaim + THR + rapel + bonus + BPJS perusahaan.</p>
+      <section aria-label="Laporan payroll" className={cardVariants({ variant: 'teal' })}>
+        <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
+          <ChartBar size={18} aria-hidden /> Biaya perusahaan bulan {bulan}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h1 className="text-[26px] font-semibold tracking-tight text-ink">Laporan payroll</h1>
+          <Badge variant="netral">{bulan}</Badge>
+          {terkunci ? <Badge variant="sukses">Terkunci</Badge> : <Badge variant="tunggu">Preview draf</Badge>}
+        </div>
+        <p className="mt-1 max-w-prose text-sm text-steel">Biaya gaji per divisi per bulan: gaji + lembur + klaim + THR + rapel + bonus + BPJS perusahaan.</p>
+        <p className="mt-3 text-sm text-steel">
+          Total biaya{' '}
+          <span className="text-[24px] font-semibold tracking-tight text-ink">
+            {server ? rp(laporanServer?.total ?? 0) : rp(total.semua)}
+          </span>
+          {!server && <span> · {tampil.length} kru{divisi !== '' ? ` · ${divisi}` : ''}</span>}
+          {server && <span> · {laporanServer?.jumlah_orang ?? 0} orang</span>}
+        </p>
+      </section>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
 
       <section aria-label="Filter" className={cardVariants()}>
@@ -322,7 +335,7 @@ export function PayrollLaporan() {
         <CardTitle>Rincian · {divisi === '' ? 'semua divisi' : divisi}</CardTitle>
         {server ? (
           (laporanServer?.baris.length ?? 0) === 0 ? (
-            <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari mengunci run di layar Run payroll.</p>
+            <p className="mt-2 text-sm text-steel">Belum ada data - mulai dari mengunci run di layar Run payroll.</p>
           ) : (
             <div className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[480px] border-collapse text-sm">
@@ -347,7 +360,7 @@ export function PayrollLaporan() {
           )
         ) : (
           tampil.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada data — mulai dari mengunci run di layar Run payroll.</p>
+          <p className="mt-2 text-sm text-steel">Belum ada data - mulai dari mengunci run di layar Run payroll.</p>
         ) : (
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-sm">
