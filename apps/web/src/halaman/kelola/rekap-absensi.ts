@@ -16,7 +16,7 @@ export const DAFTAR_STATUS = Object.keys(KODE_STATUS) as StatusRekapAbsensi[];
 export function jumlahTotal(baris: BarisRekapAbsensi[]): TotalRekapAbsensi {
   const hasil: TotalRekapAbsensi = {
     hadir: 0, telat: 0, tidak_lengkap: 0, alfa: 0, cuti: 0, ph: 0, izin: 0,
-    libur: 0, belum_dijadwalkan: 0, akan_datang: 0, telat_menit: 0,
+    izin_dibayar: 0, izin_tak_dibayar: 0, libur: 0, belum_dijadwalkan: 0, akan_datang: 0, telat_menit: 0,
   };
   for (const b of baris) {
     for (const k of Object.keys(hasil) as (keyof TotalRekapAbsensi)[]) hasil[k] += b.total[k];

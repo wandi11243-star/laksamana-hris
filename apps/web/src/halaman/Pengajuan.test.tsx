@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { Ref } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Pengajuan } from './Pengajuan';
 import { klien } from '../lib/api';
 import { PenyediaAuth } from '../lib/auth';
@@ -63,8 +63,19 @@ function pilihTanggalKalender(hari: number) {
   fireEvent.click(tombol!);
 }
 
+const JENIS_IZIN = [
+  { id: 'j-sakit', nama: 'Sakit', dibayar: true, wajib_bukti: true, aktif: true, urutan: 1, berubah: 1 },
+  { id: 'j-lain', nama: 'Lainnya', dibayar: false, wajib_bukti: false, aktif: true, urutan: 2, berubah: 1 },
+];
+
 describe('Pengajuan empat jenis', () => {
+  beforeEach(() => {
+    // The calendar opens on the current month; the fixtures are October 2026.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-20T10:00:00+07:00') });
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     localStorage.clear();
     vi.restoreAllMocks();
@@ -254,6 +265,7 @@ describe('Pengajuan empat jenis', () => {
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {
+      if (url.includes('/hris/izin-jenis')) return Promise.resolve(JENIS_IZIN);
       if (String(url).startsWith('/hris/balances')) {
         return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
       }
@@ -264,7 +276,7 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Izin tidak masuk' }));
     pilihTanggalKalender(28);
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sakit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sakit' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ambil foto' }));
     fireEvent.click(screen.getByRole('button', { name: 'Jepret bukti' }));
     await screen.findByText(/Bukti terpasang/);
@@ -273,12 +285,38 @@ describe('Pengajuan empat jenis', () => {
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim).toHaveBeenCalledWith('/hris/requests', expect.objectContaining({
       jenis: 'IZIN',
+      izin_jenis_id: 'j-sakit',
       dari: '2026-10-28',
       alasan: 'Sakit',
       lampiran: 'cHJvb2Y=',
       lampiran_nama: 'bukti-2026-10-28.jpg',
     }));
     expect(typeof kirim.mock.calls[0]?.[1]?.idempotency_key).toBe('string');
+  });
+
+  it('jenis izin menentukan bukti dan memberi tahu dibayar atau tidak', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (url.includes('/hris/izin-jenis')) return Promise.resolve(JENIS_IZIN);
+      if (url.includes('/hris/balances') || url.includes('saldo')) {
+        return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
+      }
+      return Promise.resolve([]);
+    });
+    kirim.mockResolvedValue({});
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Izin tidak masuk' }));
+    pilihTanggalKalender(28);
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lainnya' }));
+    expect(screen.getByText(/tidak dibayar/)).toBeTruthy();
+    expect(screen.getByText('Bukti foto (opsional)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
+    await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ izin_jenis_id: 'j-lain', alasan: 'Lainnya' });
+    expect(kirim.mock.calls[0]?.[1]).not.toHaveProperty('lampiran');
   });
 
   it('kembali ke tanggal mempertahankan alasan dan tinjau menampilkan pemutus profil', async () => {
@@ -365,6 +403,7 @@ describe('Pengajuan empat jenis', () => {
   });
 
   it('form koreksi absen mengirim tanggal, arah, jam sekali setelah tinjau', async () => {
+    vi.setSystemTime(new Date('2026-10-26T10:00:00+07:00'));
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {
@@ -397,6 +436,7 @@ describe('Pengajuan empat jenis', () => {
   });
 
   it('koreksi di hari shift split mengirim nomor blok', async () => {
+    vi.setSystemTime(new Date('2026-10-26T10:00:00+07:00'));
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {

@@ -30,8 +30,9 @@ Data lama di `localStorage` perangkat (`hris_payroll_*`, `hris_lembur_v1`,
 
 ### Sisa yang diketahui
 
-- **Kehadiran masih manual**: HR mengetik per baris di layar Run (bawaan 26/26).
-  Penarikan dari absensi dikerjakan berikutnya.
+- **Daftar penerima gaji**: run masih mengambil semua yang punya struktur gaji.
+  Kru yang sudah keluar tidak punya baris rekap, jadi tampil "Tanpa jadwal"
+  dan dihitung 26/26 sampai HR memeriksanya.
 - **Laporan tanpa rincian komponen**: server hanya membawa total per orang.
 - **Setuju tak bisa dicabut**: tidak ada endpoint batal setuju; persetujuan gugur
   sendiri saat draf disusun ulang dengan angka berbeda.

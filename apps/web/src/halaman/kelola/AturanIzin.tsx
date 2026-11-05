@@ -8,6 +8,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { cn } from '@/lib/utils';
 import { AlurSaya } from '../../komponen/AlurSaya';
+import { JenisIzinKelola } from './JenisIzinKelola';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { ApiError, klien } from '../../lib/api';
@@ -138,6 +139,8 @@ export function AturanIzin() {
           Susun tahap persetujuan per jenis pengajuan. Pengajuan yang sudah berjalan memakai aturan lama.
         </p>
       </div>
+
+      <JenisIzinKelola />
 
       <Card>
         <CardHeader>

@@ -299,6 +299,8 @@ export interface BarisSlip {
   bank: string;
   rekening: string;
   slip: SlipHitung;
+  /** Days behind the meal allowance inside slip.transportMakan. */
+  hariMakanSlip: number;
 }
 
 /** Map one slip row (frozen or draft) → screen type, never recomputed here. */
@@ -312,6 +314,7 @@ export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlip {
     nama: teks(s.nama, teks(s.user_id)),
     bank: teks(s.bank_nama),
     rekening: teks(s.bank_no),
+    hariMakanSlip: angka((s as unknown as { hari_makan?: unknown }).hari_makan),
     slip: {
       pokok: angka(s.pokok),
       tunjanganJabatan: angka(s.tunjangan_jabatan),
@@ -411,19 +414,31 @@ export function petakanRun(s: Omit<Skema['HrisPayrollRun'], 'status'> & { status
   };
 }
 
+export type SumberHadir = 'absensi' | 'manual' | 'bawaan';
+
 export interface BarisRun extends BarisSlip {
   hadir: number;
   hariKerja: number;
+  hariDibayar: number;
+  telat: number;
+  alpa: number;
   masaKerja: number;
+  /** Where attendance came from; bawaan = no scheduled day, HR must review. */
+  sumberHadir: SumberHadir;
+  /** Recap counts behind the line (cuti, ph, izin_dibayar, belum_dijadwalkan, ...). */
+  rincianHadir: Record<string, number>;
+  uangMakan: number;
+  hariMakan: number;
 }
 
-/** Stored per-row draft inputs; omitted keys let the server use its default. */
+/** HR overrides per row; a null or missing key follows the attendance recap. */
 export interface MasukanBaris {
   user_id: string;
-  hadir?: number;
-  hari_kerja?: number;
-  telat_kali?: number;
-  alpa_hari?: number;
+  hadir?: number | null;
+  hari_kerja?: number | null;
+  prorata_hari?: number | null;
+  telat_kali?: number | null;
+  alpa_hari?: number | null;
   masa_kerja_bulan?: number | null;
   thr_manual?: number | null;
 }
@@ -442,7 +457,14 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     ...petakanSlip(b as unknown as Skema['HrisPayrollSlip']),
     hadir: angka(b.hadir),
     hariKerja: angka(b.hari_kerja),
+    hariDibayar: angka(b.hari_dibayar),
+    telat: angka(b.telat_kali),
+    alpa: angka(b.alpa_hari),
     masaKerja: angka(b.masa_kerja_bulan),
+    sumberHadir: (b.sumber_hadir === 'manual' || b.sumber_hadir === 'bawaan' ? b.sumber_hadir : 'absensi') as SumberHadir,
+    rincianHadir: (typeof b.rincian_hadir === 'object' && b.rincian_hadir !== null ? b.rincian_hadir : {}) as Record<string, number>,
+    uangMakan: angka(b.uang_makan),
+    hariMakan: angka(b.hari_makan),
   }));
   return {
     ...petakanRun(s),

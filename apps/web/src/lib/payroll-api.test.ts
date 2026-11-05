@@ -95,7 +95,7 @@ describe('run', () => {
     expect(c.metode).toBe('GET');
     expect(c.url).toMatch(/\/hris\/payroll\/run\/2026-11$/);
     expect(run.status).toBe('BELUM');
-    expect(run.baris[0]).toMatchObject({ kru: 'u1', hadir: 26, masaKerja: 12 });
+    expect(run.baris[0]).toMatchObject({ kru: 'u1', hadir: 26, masaKerja: 12, sumberHadir: 'absensi', hariMakan: 0 });
   });
 
   it('susun mengirim baris kehadiran', async () => {

@@ -9,7 +9,7 @@ function json(data: unknown): Response {
   return new Response(JSON.stringify({ data }), { status: 200 });
 }
 
-const BARIS = { user_id: 'u1', nama: 'Kru Satu', hadir: 26, hari_kerja: 26, masa_kerja_bulan: 12, pokok: 3000000, bpjs_karyawan: { total: 0 }, bpjs_perusahaan: { total: 0 }, thp: 3000000 };
+const BARIS = { user_id: 'u1', nama: 'Kru Satu', hadir: 20, hari_kerja: 24, hari_dibayar: 22, telat_kali: 1, alpa_hari: 2, sumber_hadir: 'absensi', rincian_hadir: { cuti: 2 }, uang_makan: 400000, hari_makan: 20, masa_kerja_bulan: 12, pokok: 3000000, bpjs_karyawan: { total: 0 }, bpjs_perusahaan: { total: 0 }, thp: 3000000 };
 
 function run(over: Record<string, unknown> = {}) {
   return { bulan: '2026-11', status: 'DRAF', sidik_draf: 's', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', baris: [BARIS], total_thp: 3000000, jumlah_baris: 1, draf_berubah: false, masukan: { baris: [], hari_raya: '' }, ...over };
@@ -53,15 +53,36 @@ describe('PayrollRun', () => {
     expect(f.mock.calls.every(([, i]) => (i?.method ?? 'GET') === 'GET')).toBe(true);
   });
 
-  it('Susun draf mengirim kehadiran yang diketik', async () => {
+  it('menampilkan angka absensi dan rinciannya', async () => {
+    tampil(run());
+    expect(await screen.findByLabelText('Hadir Kru Satu')).toHaveValue(20);
+    expect(screen.getByLabelText('Dibayar Kru Satu')).toHaveValue(22);
+    expect(screen.getByText(/cuti 2 · uang makan Rp400\.000 \(20 hari\)/)).toBeTruthy();
+  });
+
+  it('Susun draf hanya mengirim angka yang diubah HR', async () => {
     const f = tampil(run());
-    fireEvent.change(await screen.findByLabelText('Hadir Kru Satu'), { target: { value: '20' } });
-    fireEvent.change(screen.getByLabelText('Alpa Kru Satu'), { target: { value: '2' } });
+    fireEvent.change(await screen.findByLabelText('Alpa Kru Satu'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    expect(String(post[0])).toContain('/run/');
-    expect(JSON.parse(String(post[1]?.body)).baris[0]).toMatchObject({ user_id: 'u1', hadir: 20, alpa_hari: 2 });
+    const [baris] = JSON.parse(String(post[1]?.body)).baris;
+    expect(baris).toMatchObject({ user_id: 'u1', alpa_hari: 3, hadir: null, hari_kerja: null, prorata_hari: null });
+  });
+
+  it('kru tanpa jadwal diperingatkan', async () => {
+    tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'bawaan' }] }));
+    expect(await screen.findByText(/1 kru tidak punya jadwal/)).toBeTruthy();
+    expect(screen.getByText('Tanpa jadwal')).toBeTruthy();
+  });
+
+  it('Pakai absensi membuang ubahan yang tersimpan', async () => {
+    const f = tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'manual' }], masukan: { baris: [{ user_id: 'u1', hadir: 10 }], hari_raya: '' } }));
+    fireEvent.click(await screen.findByRole('button', { name: /pakai absensi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(String(post[1]?.body)).baris).toEqual([]);
   });
 
   it('kunci terkunci sampai disetujui dan antrean kosong', async () => {
@@ -92,17 +113,20 @@ describe('PayrollRun', () => {
 describe('barisSusun', () => {
   const slip = {} as RunBaca['baris'][number]['slip'];
   const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', total_thp: 0, draf_berubah: false };
-  const b = { kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hadir: 26, hariKerja: 26, masaKerja: 6 };
+  const b = { kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
-  it('masa kerja tetap kosong selama HR tidak mengubahnya', () => {
+  it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {
     const r = { ...dasar, baris: [b], masukan: { baris: [], hari_raya: '' } } as RunBaca;
-    const [m] = barisSusun(r, { u1: { hadir: 26, hariKerja: 26, alpa: 0, telat: 0, masaKerja: 6, thrManual: '' } });
-    expect(m?.masa_kerja_bulan).toBeNull();
+    expect(barisSusun(r, {})).toEqual([]);
   });
 
-  it('masa kerja hasil ubahan HR tidak hilang saat disusun ulang', () => {
-    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6 }], hari_raya: '' } } as RunBaca;
-    const [m] = barisSusun(r, { u1: { hadir: 26, hariKerja: 26, alpa: 0, telat: 0, masaKerja: 6, thrManual: '' } });
-    expect(m?.masa_kerja_bulan).toBe(6);
+  it('ubahan lama tetap ikut saat disusun ulang', () => {
+    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as RunBaca;
+    expect(barisSusun(r, {})[0]).toMatchObject({ masa_kerja_bulan: 6, alpa_hari: 1 });
+  });
+
+  it('kembali ke absensi membuang kehadiran tapi menjaga masa kerja', () => {
+    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as RunBaca;
+    expect(barisSusun(r, {}, new Set(['u1']))[0]).toMatchObject({ masa_kerja_bulan: 6, alpa_hari: null });
   });
 });

@@ -656,7 +656,6 @@ function TabGaji({ userId, nama, menunggu, gagal, cobaLagi, data }: {
         <InfoBaris label="Gaji pokok" nilai={rp(data.struktur.pokok)} />
         <InfoBaris label="Tunjangan jabatan" nilai={rp(data.struktur.tunjanganJabatan.nilai)} />
         <InfoBaris label="Tunjangan transport" nilai={rp(data.struktur.tunjanganTransport.nilai)} />
-        <InfoBaris label="Tunjangan makan" nilai={rp(data.struktur.tunjanganMakan.nilai)} />
         <InfoBaris label="Tunjangan kehadiran" nilai={rp(data.struktur.tunjanganKehadiran.nilai)} />
         <InfoBaris label="Kategori TER" nilai={data.struktur.kategoriTer} />
         <InfoBaris label="Status" nilai={data.probation ? 'Probation' : 'Tetap'} />

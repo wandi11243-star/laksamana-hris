@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Bank, Download, FileText, Lock } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -21,6 +21,7 @@ import {
   susunRun,
   unduhExportRun,
   unduhFileBank,
+  type BarisRun,
   type MasukanBaris,
   type RunBaca,
 } from '../../lib/payroll-api';
@@ -31,8 +32,9 @@ import { useQueryAman } from '../../lib/query-aman';
 // presses Susun draf, so looking at a month can never void its approval.
 
 export interface KehadiranBaris {
-  hadir: number;
   hariKerja: number;
+  hadir: number;
+  hariDibayar: number;
   alpa: number;
   telat: number;
   masaKerja: number;
@@ -47,57 +49,87 @@ function bulanBerjalan(): string {
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
-/** Editable row values: what HR typed, else what the server stored for the month. */
-export function kehadiranAwal(run: RunBaca): Record<string, KehadiranBaris> {
-  const masukan = new Map(run.masukan.baris.map((m) => [m.user_id, m]));
-  return Object.fromEntries(
-    run.baris.map((b) => {
-      const m = masukan.get(b.kru);
-      return [
-        b.kru,
-        {
-          hadir: b.hadir,
-          hariKerja: b.hariKerja,
-          alpa: m?.alpa_hari ?? 0,
-          telat: m?.telat_kali ?? 0,
-          masaKerja: b.masaKerja,
-          thrManual: m?.thr_manual === null || m?.thr_manual === undefined ? '' : String(m.thr_manual),
-        },
-      ];
-    }),
-  );
+/** The figures a row shows before HR types anything. */
+function nilaiServer(run: RunBaca, b: BarisRun): KehadiranBaris {
+  const m = run.masukan.baris.find((x) => x.user_id === b.kru);
+  return {
+    hariKerja: b.hariKerja,
+    hadir: b.hadir,
+    hariDibayar: b.hariDibayar,
+    alpa: b.alpa,
+    telat: b.telat,
+    masaKerja: b.masaKerja,
+    thrManual: m?.thr_manual === null || m?.thr_manual === undefined ? '' : String(m.thr_manual),
+  };
 }
 
-/** Body rows for susun. Masa kerja stays null (server computes it) until HR overrides it. */
-export function barisSusun(run: RunBaca, nilai: Record<string, KehadiranBaris>): MasukanBaris[] {
-  const masukan = new Map(run.masukan.baris.map((m) => [m.user_id, m]));
-  return run.baris.map((b) => {
-    const v = nilai[b.kru];
-    if (!v) return { user_id: b.kru, hadir: b.hadir, hari_kerja: b.hariKerja };
-    return {
-      user_id: b.kru,
-      hadir: v.hadir,
-      hari_kerja: v.hariKerja,
-      alpa_hari: v.alpa,
-      telat_kali: v.telat,
-      masa_kerja_bulan: v.masaKerja === b.masaKerja ? (masukan.get(b.kru)?.masa_kerja_bulan ?? null) : v.masaKerja,
-      thr_manual: v.thrManual.trim() === '' ? null : Number(v.thrManual),
-    };
-  });
+const PETA_MASUKAN = {
+  hariKerja: 'hari_kerja',
+  hadir: 'hadir',
+  hariDibayar: 'prorata_hari',
+  alpa: 'alpa_hari',
+  telat: 'telat_kali',
+  masaKerja: 'masa_kerja_bulan',
+} as const;
+
+/**
+ * Body rows for susun: only what HR overrides, so everything else keeps
+ * following attendance. Earlier overrides stay until `kembali` drops them.
+ */
+export function barisSusun(run: RunBaca, ubahan: Record<string, Partial<KehadiranBaris>>, kembali: ReadonlySet<string> = new Set()): MasukanBaris[] {
+  const keluar: MasukanBaris[] = [];
+  for (const b of run.baris) {
+    const u = ubahan[b.kru] ?? {};
+    const m = run.masukan.baris.find((x) => x.user_id === b.kru);
+    const baris: MasukanBaris = { user_id: b.kru };
+    for (const [kunci, kolom] of Object.entries(PETA_MASUKAN) as [keyof typeof PETA_MASUKAN, (typeof PETA_MASUKAN)[keyof typeof PETA_MASUKAN]][]) {
+      const lama = kolom === 'masa_kerja_bulan' || !kembali.has(b.kru) ? m?.[kolom] : null;
+      baris[kolom] = u[kunci] ?? lama ?? null;
+    }
+    const thr = u.thrManual ?? (m?.thr_manual === null || m?.thr_manual === undefined ? '' : String(m.thr_manual));
+    baris.thr_manual = thr.trim() === '' ? null : Number(thr);
+    if (Object.entries(baris).some(([k, v]) => k !== 'user_id' && v !== null)) keluar.push(baris);
+  }
+  return keluar;
 }
 
-const KOLOM_HADIR: { kunci: 'hadir' | 'hariKerja' | 'alpa' | 'telat' | 'masaKerja'; label: string }[] = [
-  { kunci: 'hadir', label: 'Hadir' },
+/** One line of what sits behind the numbers; zero counts stay out. */
+export function ringkasRincian(b: BarisRun): string {
+  const r = b.rincianHadir;
+  const potong: [string, number][] = [
+    ['cuti', r.cuti ?? 0],
+    ['PH', r.ph ?? 0],
+    ['izin dibayar', r.izin_dibayar ?? 0],
+    ['izin tak dibayar', r.izin_tak_dibayar ?? 0],
+    ['absen tak lengkap', r.tidak_lengkap ?? 0],
+    ['belum dijadwalkan', r.belum_dijadwalkan ?? 0],
+    ['belum lewat', r.akan_datang ?? 0],
+  ];
+  const teks = potong.filter(([, n]) => n > 0).map(([label, n]) => `${label} ${n}`);
+  if (b.uangMakan > 0) teks.push(`uang makan ${rp(b.uangMakan)} (${b.hariMakan} hari)`);
+  return teks.join(' · ');
+}
+
+const KOLOM_HADIR: { kunci: keyof typeof PETA_MASUKAN; label: string }[] = [
   { kunci: 'hariKerja', label: 'Hari kerja' },
+  { kunci: 'hadir', label: 'Hadir' },
+  { kunci: 'hariDibayar', label: 'Dibayar' },
   { kunci: 'alpa', label: 'Alpa' },
   { kunci: 'telat', label: 'Telat' },
   { kunci: 'masaKerja', label: 'Masa kerja' },
 ];
 
+const LABEL_SUMBER: Record<BarisRun['sumberHadir'], { teks: string; varian: 'netral' | 'info' | 'tolak' }> = {
+  absensi: { teks: 'Absensi', varian: 'netral' },
+  manual: { teks: 'Diubah HR', varian: 'info' },
+  bawaan: { teks: 'Tanpa jadwal', varian: 'tolak' },
+};
+
 export function PayrollRun() {
   const [bulan, setBulan] = useState(bulanBerjalan());
   const [hariRaya, setHariRaya] = useState<string | null>(null);
-  const [ubahan, setUbahan] = useState<Record<string, KehadiranBaris>>({});
+  const [ubahan, setUbahan] = useState<Record<string, Partial<KehadiranBaris>>>({});
+  const [kembali, setKembali] = useState<ReadonlySet<string>>(new Set());
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -116,24 +148,32 @@ export function PayrollRun() {
   });
 
   const run = runQ.data ?? null;
-  const awal = useMemo(() => (run ? kehadiranAwal(run) : {}), [run]);
-  const nilai = useMemo(() => ({ ...awal, ...ubahan }), [awal, ubahan]);
+  const nilai = (b: BarisRun): KehadiranBaris => ({ ...(run ? nilaiServer(run, b) : {} as KehadiranBaris), ...ubahan[b.kru] });
   const hariRayaAktif = hariRaya ?? run?.masukan.hari_raya ?? '';
   const terkunci = run?.status === 'TERKUNCI';
-  const berubah = Object.keys(ubahan).length > 0 || (hariRaya !== null && hariRaya !== (run?.masukan.hari_raya ?? ''));
+  const berubah = Object.keys(ubahan).length > 0 || kembali.size > 0 || (hariRaya !== null && hariRaya !== (run?.masukan.hari_raya ?? ''));
   const antrean = (antreanQ.data?.lembur ?? 0) + (antreanQ.data?.klaim ?? 0);
 
   const gantiBulan = (v: string) => {
     setBulan(v);
     setUbahan({});
+    setKembali(new Set());
     setHariRaya(null);
     setSalah('');
     setOk('');
   };
 
   const ubahHadir = (kru: string, patch: Partial<KehadiranBaris>) => {
-    const dasar = nilai[kru];
-    if (dasar) setUbahan((s) => ({ ...s, [kru]: { ...dasar, ...patch } }));
+    setUbahan((s) => ({ ...s, [kru]: { ...s[kru], ...patch } }));
+  };
+
+  const pakaiAbsensi = (kru: string) => {
+    setUbahan((s) => {
+      const sisa = { ...s };
+      delete sisa[kru];
+      return sisa;
+    });
+    setKembali((s) => new Set(s).add(kru));
   };
 
   const jalankan = async (aksi: () => Promise<string>, gagal: string) => {
@@ -156,8 +196,9 @@ export function PayrollRun() {
     jalankan(async () => {
       if (!run) return '';
       const tadinyaSetuju = run.disetujui_finance;
-      const hasil = await susunRun(bulan, { hari_raya: hariRayaAktif === '' ? null : hariRayaAktif, baris: barisSusun(run, nilai) });
+      const hasil = await susunRun(bulan, { hari_raya: hariRayaAktif === '' ? null : hariRayaAktif, baris: barisSusun(run, ubahan, kembali) });
       setUbahan({});
+      setKembali(new Set());
       setHariRaya(null);
       return tadinyaSetuju && !hasil.disetujui_finance
         ? 'Draf disusun. Angkanya berubah, jadi persetujuan Finance gugur dan perlu diulang.'
@@ -241,6 +282,8 @@ export function PayrollRun() {
         : { varian: 'netral' as const, teks: 'Belum disusun' };
 
   const baris = run?.baris ?? [];
+  const tanpaJadwal = baris.filter((b) => b.sumberHadir === 'bawaan').length;
+  const belumLewat = baris.some((b) => (b.rincianHadir.akan_datang ?? 0) > 0);
   const perluSusun = !run || run.status === 'BELUM' || run.draf_berubah || berubah;
   const alasanKunci = perluSusun
     ? 'Susun draf dulu supaya angkanya tersimpan.'
@@ -283,6 +326,14 @@ export function PayrollRun() {
             <span className="text-xs font-normal text-steel">Dibayar H-{pengaturanQ.data.thrHMinus}; kosong berarti tanpa THR otomatis.</span>
           </Label>
         </CardContent>
+        {tanpaJadwal > 0 && (
+          <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
+            {tanpaJadwal} kru tidak punya jadwal bulan ini, jadi dihitung hadir penuh 26 hari. Periksa rosternya atau isi manual.
+          </p>
+        )}
+        {belumLewat && !terkunci && (
+          <p className="mt-2 text-sm text-steel">Bulan ini belum selesai. Hari yang belum lewat dihitung dibayar sampai absensinya masuk.</p>
+        )}
         {run?.draf_berubah && !berubah && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
             Data bulan ini berubah sejak draf disusun, misalnya struktur gaji, lembur, atau klaim. Susun ulang sebelum dikunci.
@@ -307,9 +358,9 @@ export function PayrollRun() {
             {!terkunci && baris.length > 0 && (
               <section aria-label="Kehadiran dan THR per kru" className={cardVariants()}>
                 <CardTitle>Kehadiran &amp; THR per kru</CardTitle>
-                <p className="mt-1 text-sm text-steel">Ketik manual per baris, lalu Susun draf. Tanpa isian, kru dihitung hadir penuh 26 hari.</p>
+                <p className="mt-1 text-sm text-steel">Angka diambil dari absensi, cuti, dan izin. Ubah hanya bila perlu, lalu Susun draf.</p>
                 <div className="mt-2 overflow-x-auto">
-                  <table className="w-full min-w-[720px] border-collapse text-sm">
+                  <table className="w-full min-w-[860px] border-collapse text-sm">
                     <thead>
                       <tr className="text-left text-steel">
                         <th scope="col" className="py-1 pr-2 font-medium">Kru</th>
@@ -322,14 +373,23 @@ export function PayrollRun() {
                     <tbody>
                       {baris.map((b) => (
                         <tr key={b.kru} className="border-t border-hairline-soft text-ink">
-                          <td className="py-1 pr-2">{b.nama}</td>
+                          <td className="py-1 pr-2">
+                            <span className="flex flex-wrap items-center gap-2">
+                              {b.nama}
+                              <Badge variant={LABEL_SUMBER[b.sumberHadir].varian}>{LABEL_SUMBER[b.sumberHadir].teks}</Badge>
+                              {(b.sumberHadir === 'manual' || ubahan[b.kru]) && !kembali.has(b.kru) && (
+                                <Button variant="link" size="sm" onClick={() => pakaiAbsensi(b.kru)}>Pakai absensi</Button>
+                              )}
+                            </span>
+                            {ringkasRincian(b) !== '' && <span className="mt-0.5 block text-xs text-steel">{ringkasRincian(b)}</span>}
+                          </td>
                           {KOLOM_HADIR.map((k) => (
                             <td key={k.kunci} className="py-1 pr-2 text-right">
                               <Input
                                 type="number"
                                 min={0}
                                 className="ml-auto w-20 text-right"
-                                value={nilai[b.kru]?.[k.kunci] ?? 0}
+                                value={nilai(b)[k.kunci]}
                                 onChange={(e) => ubahHadir(b.kru, { [k.kunci]: Math.max(0, Number(e.target.value) || 0) })}
                                 aria-label={`${k.label} ${b.nama}`}
                               />
@@ -339,7 +399,7 @@ export function PayrollRun() {
                             <Input
                               inputMode="numeric"
                               className="ml-auto w-28 text-right"
-                              value={nilai[b.kru]?.thrManual ?? ''}
+                              value={nilai(b).thrManual}
                               onChange={(e) => ubahHadir(b.kru, { thrManual: e.target.value.replace(/[^0-9]/g, '') })}
                               aria-label={`THR manual ${b.nama}`}
                             />

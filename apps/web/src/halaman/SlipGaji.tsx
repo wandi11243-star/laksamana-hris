@@ -133,7 +133,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
               <section aria-label="Rincian gaji" className="grid grid-cols-2 gap-2 md:grid-cols-3">
                 <Kartu tint="bg-sky-light" label="Gaji pokok" nilai={rp(slip.pokok)} />
                 <Kartu tint="bg-mint-light" label="Tunj. jabatan" nilai={rp(slip.tunjanganJabatan)} />
-                <Kartu tint="bg-steel-light" label="Transport + makan" nilai={rp(slip.transportMakan)} />
+                <Kartu tint="bg-steel-light" label="Transport + makan" nilai={rp(slip.transportMakan)} sub={baris.hariMakanSlip > 0 ? `Uang makan ${baris.hariMakanSlip} hari hadir` : undefined} />
                 <Kartu tint="bg-surface-yellow" label="Tunj. kehadiran" nilai={rp(slip.tunjanganKehadiran)} />
                 <Kartu tint="bg-sky-light" label="Lembur" nilai={rp(slip.lembur)} />
                 <Kartu tint="bg-mint-light" label="Tunj. pajak (net)" nilai={rp(slip.tunjanganPajak)} sub="Agar THP bulat setelah PPh TER" />

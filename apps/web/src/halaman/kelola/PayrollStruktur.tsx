@@ -46,7 +46,7 @@ type KunciKomponen = 'tunjanganJabatan' | 'tunjanganTransport' | 'tunjanganMakan
 const KOMPONEN: { kunci: KunciKomponen; label: string; pendek: string }[] = [
   { kunci: 'tunjanganJabatan', label: 'Tunjangan jabatan (Rp)', pendek: 'Jabatan' },
   { kunci: 'tunjanganTransport', label: 'Tunjangan transport (Rp)', pendek: 'Transport' },
-  { kunci: 'tunjanganMakan', label: 'Tunjangan makan (Rp)', pendek: 'Makan' },
+  { kunci: 'tunjanganMakan', label: 'Uang makan', pendek: 'Makan' },
   { kunci: 'tunjanganKehadiran', label: 'Tunjangan kehadiran (Rp)', pendek: 'Kehadiran' },
 ];
 
@@ -156,6 +156,7 @@ export function PayrollStruktur() {
     return hitungGaji(
       {
         ...p,
+        tunjanganMakan: { ...p.tunjanganMakan, nilai: 0 },
         kategoriTer,
         hadir: 26,
         hariKerja: 26,
@@ -193,14 +194,14 @@ export function PayrollStruktur() {
       setOk('');
       return;
     }
-    const semua = [p.pokok, p.tunjanganJabatan.nilai, p.tunjanganTransport.nilai, p.tunjanganMakan.nilai, p.tunjanganKehadiran.nilai];
+    const semua = [p.pokok, p.tunjanganJabatan.nilai, p.tunjanganTransport.nilai, p.tunjanganKehadiran.nilai];
     if (!semua.every((n) => Number.isFinite(n) && n >= 0)) {
       setSalah('Nominal rupiah tidak boleh negatif.');
       setOk('');
       return;
     }
     try {
-      const hasil = await simpanStruktur(id, p, {
+      const hasil = await simpanStruktur(id, { ...p, tunjanganMakan: { ...p.tunjanganMakan, nilai: 0 } }, {
         bank: meta.bank,
         rekening: meta.rekening,
         npwp: meta.npwp,
@@ -231,7 +232,7 @@ export function PayrollStruktur() {
         </p>
         {slip && (
           <p className="mt-3 text-sm text-steel">
-            Perkiraan bersih (hadir penuh 26 hari): <span className="text-[22px] font-semibold tracking-tight text-ink">{rp(slip.thp)}</span>
+            Perkiraan bersih (hadir penuh 26 hari, belum termasuk uang makan): <span className="text-[22px] font-semibold tracking-tight text-ink">{rp(slip.thp)}</span>
           </p>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
@@ -332,15 +333,22 @@ export function PayrollStruktur() {
           </Label>
           {KOMPONEN.map((k) => (
             <div key={k.kunci} className="flex flex-col gap-2 rounded-xl border border-hairline-soft p-3">
-              <Label>
-                {k.label}
-                <Input
-                  type="number"
-                  min={0}
-                  value={p[k.kunci].nilai}
-                  onChange={(e) => ubah({ [k.kunci]: { ...p[k.kunci], nilai: angka(e.target.value) } })}
-                />
-              </Label>
+              {k.kunci === 'tunjanganMakan' ? (
+                <p className="text-sm text-ink">
+                  Uang makan
+                  <span className="mt-1 block text-xs text-steel">Dihitung dari rekap: hari hadir × tarif uang makan. Tidak diisi di sini.</span>
+                </p>
+              ) : (
+                <Label>
+                  {k.label}
+                  <Input
+                    type="number"
+                    min={0}
+                    value={p[k.kunci].nilai}
+                    onChange={(e) => ubah({ [k.kunci]: { ...p[k.kunci], nilai: angka(e.target.value) } })}
+                  />
+                </Label>
+              )}
               <div className="flex flex-wrap gap-x-4">
                 <Checkbox
                   isSelected={p[k.kunci].kenaPajak}
@@ -440,13 +448,13 @@ export function PayrollStruktur() {
         ) : slip && (
           <>
             <p className="mt-2 text-sm text-steel">
-              Perkiraan bersih (net-up, hadir penuh 26 hari{pengaturanQ.data ? `, pembulatan ${pengaturanQ.data.pembulatan}` : ''}):
+              Perkiraan bersih (net-up, hadir penuh 26 hari, belum termasuk uang makan{pengaturanQ.data ? `, pembulatan ${pengaturanQ.data.pembulatan}` : ''}):
             </p>
             <p data-testid="preview-thp" className="text-[28px] font-semibold tracking-tight text-ink">{rp(slip.thp)}</p>
             <ul className="mt-2 flex flex-col gap-1 text-sm text-ink">
               <li className="flex justify-between"><span>Pokok</span><span>{rp(slip.pokok)}</span></li>
               <li className="flex justify-between"><span>Tunjangan jabatan</span><span>{rp(slip.tunjanganJabatan)}</span></li>
-              <li className="flex justify-between"><span>Transport + makan</span><span>{rp(slip.transportMakan)}</span></li>
+              <li className="flex justify-between"><span>Transport</span><span>{rp(slip.transportMakan)}</span></li>
               <li className="flex justify-between"><span>Tunjangan kehadiran</span><span>{rp(slip.tunjanganKehadiran)}</span></li>
               <li className="flex justify-between"><span>Tunjangan pajak (PPh TER)</span><span>{rp(slip.tunjanganPajak)}</span></li>
               <li className="flex justify-between"><span>BPJS karyawan</span><span>−{rp(slip.bpjsKaryawan.total)}</span></li>
