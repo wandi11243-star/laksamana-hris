@@ -450,8 +450,10 @@ export interface OrangRun {
 
 export interface RunBaca extends RunKepala {
   baris: BarisRun[];
-  /** tanpaStruktur: employed but left out of the run. tanpaRekening: paid with no account. */
-  peringatan: { tanpaStruktur: OrangRun[]; tanpaRekening: OrangRun[] };
+  /** Employed but left out of the run. */
+  peringatan: { tanpaStruktur: OrangRun[] };
+  /** What still blocks the lock; empty when the owner may lock. */
+  prasyarat: { kode: string; jumlah: number; pesan: string }[];
   total_thp: number;
   draf_berubah: boolean;
   masukan: { baris: MasukanBaris[]; hari_raya: string };
@@ -479,8 +481,8 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     total_thp: angka(s.total_thp),
     peringatan: {
       tanpaStruktur: ((s.peringatan as { tanpa_struktur?: OrangRun[] } | undefined)?.tanpa_struktur) ?? [],
-      tanpaRekening: ((s.peringatan as { tanpa_rekening?: OrangRun[] } | undefined)?.tanpa_rekening) ?? [],
     },
+    prasyarat: Array.isArray(s.prasyarat) ? (s.prasyarat as unknown as RunBaca['prasyarat']) : [],
     draf_berubah: s.draf_berubah === true,
     masukan: { baris: Array.isArray(masukan.baris) ? masukan.baris : [], hari_raya: teks(masukan.hari_raya) },
   };

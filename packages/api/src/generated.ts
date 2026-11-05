@@ -4611,11 +4611,15 @@ export interface components {
             maksLemburJamHari: number;
             pembagiJam: number;
             overtimeLeaveJam: number;
+            overtimeLeaveBerlakuBulan: number;
+            /** @description Standard working month: joiners and leavers are paid against it. */
+            hariKerjaSebulan: number;
             /** @enum {string} */
             pembulatan: "ratusan" | "ribu" | "satuan";
             plafonKlaim: number;
             thrHMinus: number;
             bankUtama: string;
+            daftarBank: string[];
             dendaProbation: Record<string, never>;
             jabatanEligible: unknown[];
             terPerTahun: unknown[];
@@ -4646,7 +4650,9 @@ export interface components {
         };
         /** @description Drafted payroll run with computed lines (docs/api/hris.md). */
         HrisPayrollDraf: {
-            /** @description tanpa_struktur[] and tanpa_rekening[] as {user_id, nama}: employed people left out of the run, and paid lines without an account. */
+            /** @description What still blocks the lock, as {kode, jumlah, pesan}; empty when the owner may lock. */
+            prasyarat?: Record<string, never>[];
+            /** @description tanpa_struktur[] as {user_id, nama}: employed people left out of the run. */
             peringatan?: Record<string, never>;
             /** @description GET only: the live computation no longer matches sidik_draf. */
             draf_berubah?: boolean;

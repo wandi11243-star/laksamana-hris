@@ -21,7 +21,7 @@ export interface MetaStruktur {
   status: StatusKaryawan;
 }
 
-const META_AWAL: MetaStruktur = { rekening: '', bank: 'BCA', npwp: '', ptkp: 'TK/0', status: 'tetap' };
+const META_AWAL: MetaStruktur = { rekening: '', bank: '', npwp: '', ptkp: 'TK/0', status: 'tetap' };
 const PTKP_OPSI = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'];
 
 const KOMPONEN_KOSONG = { nilai: 0, kenaPajak: true, kenaBpjs: true };
@@ -104,7 +104,7 @@ export function PayrollStruktur() {
         struktur: hasil.struktur,
         meta: {
           rekening: hasil.rekening,
-          bank: hasil.bank !== '' ? hasil.bank : 'BCA',
+          bank: hasil.bank !== '' ? hasil.bank : (pengaturanQ.data?.bankUtama ?? ''),
           npwp: hasil.npwp,
           ptkp: hasil.ptkp,
           status: (hasil.probation ? 'probation' : 'tetap') as StatusKaryawan,
@@ -401,10 +401,9 @@ export function PayrollStruktur() {
               onChange={(e) => { setMeta({ ...meta, bank: e.target.value }); setOk(''); }}
               aria-label="Bank rekening"
             >
-              <option value="BCA">BCA</option>
-              <option value="BRI">BRI</option>
-              <option value="Mandiri">Mandiri</option>
-              <option value="BNI">BNI</option>
+              {[...new Set([...(pengaturanQ.data?.daftarBank ?? []), meta.bank])].filter((x) => x !== '').map((x) => (
+                <option key={x} value={x}>{x}</option>
+              ))}
             </NativeSelect>
           </Label>
           <Label>

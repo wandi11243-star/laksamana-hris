@@ -32,6 +32,7 @@ export function PayrollPengaturan() {
   const q = useQueryAman(['payroll-pengaturan'], muatPengaturan);
   const [draft, setDraft] = useState<PengaturanPayroll | null>(null);
   const [jabatanTeks, setJabatanTeks] = useState<string | null>(null);
+  const [bankTeks, setBankTeks] = useState<string | null>(null);
   const [sibuk, setSibuk] = useState(false);
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
@@ -73,6 +74,7 @@ export function PayrollPengaturan() {
       const hasil = await simpanPengaturan(p);
       setDraft(null);
       setJabatanTeks(null);
+      setBankTeks(null);
       setSalah('');
       setOk(`Pengaturan payroll tersimpan (versi ${hasil.versi}).`);
       void q.refetch();
@@ -118,6 +120,11 @@ export function PayrollPengaturan() {
         <p className="mt-1 text-sm text-steel">Periode gaji selalu tanggal 1 sampai akhir bulan.</p>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <Label>
+            Hari kerja sebulan
+            <Input type="number" min={1} max={31} value={p.hariKerjaSebulan} onChange={(e) => ubah({ hariKerjaSebulan: angka(e.target.value) })} />
+            <span className="text-xs font-normal text-steel">Dasar gaji kru yang masuk atau keluar di tengah bulan: 13 hari dibayar dari 26 berarti setengah gaji.</span>
+          </Label>
+          <Label>
             Tarif lembur per jam (Rp)
             <Input type="number" min={0} value={p.tarifLemburJam} onChange={(e) => ubah({ tarifLemburJam: angka(e.target.value) })} />
           </Label>
@@ -161,12 +168,23 @@ export function PayrollPengaturan() {
         <CardTitle>Bank</CardTitle>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Label>
+            Daftar bank (pisahkan dengan koma)
+            <Input
+              value={bankTeks ?? p.daftarBank.join(', ')}
+              onChange={(e) => {
+                setBankTeks(e.target.value);
+                ubah({ daftarBank: e.target.value.split(',').map((x) => x.trim()).filter((x) => x !== '') });
+              }}
+              placeholder="Contoh: BCA, BRI, Mandiri"
+            />
+            <span className="text-xs font-normal text-steel">Pilihan bank di form Struktur gaji.</span>
+          </Label>
+          <Label>
             Bank utama
             <NativeSelect value={p.bankUtama} onChange={(e) => ubah({ bankUtama: e.target.value })} aria-label="Bank utama">
-              <option value="BCA">BCA</option>
-              <option value="BRI">BRI</option>
-              <option value="Mandiri">Mandiri</option>
-              <option value="BNI">BNI</option>
+              {[...new Set([...p.daftarBank, p.bankUtama])].filter((x) => x !== '').map((x) => (
+                <option key={x} value={x}>{x}</option>
+              ))}
             </NativeSelect>
           </Label>
         </CardContent>

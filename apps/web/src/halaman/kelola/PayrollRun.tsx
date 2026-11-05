@@ -13,8 +13,6 @@ import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import {
   bacaRun,
-  daftarKlaim,
-  daftarLembur,
   kunciRun,
   muatPengaturan,
   rapelRun,
@@ -121,6 +119,15 @@ const KOLOM_HADIR: { kunci: keyof typeof PETA_MASUKAN; label: string }[] = [
   { kunci: 'masaKerja', label: 'Masa kerja' },
 ];
 
+const TAUTAN_PRASYARAT: Record<string, string> = {
+  ketukan_menunggu: '/kelola/keputusan?jenis=absen',
+  pengajuan_menunggu: '/kelola/keputusan?jenis=pengajuan',
+  koreksi_menunggu: '/kelola/keputusan?jenis=koreksi',
+  ubah_shift_menunggu: '/kelola/keputusan?jenis=ubah',
+  lembur_klaim_menunggu: '/kelola/payroll/lembur',
+  tanpa_struktur: '/kelola/payroll/struktur',
+};
+
 const LABEL_SUMBER: Record<BarisRun['sumberHadir'], { teks: string; varian: 'netral' | 'info' | 'tolak' }> = {
   absensi: { teks: 'Absensi', varian: 'netral' },
   manual: { teks: 'Diubah HR', varian: 'info' },
@@ -144,18 +151,13 @@ export function PayrollRun() {
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], muatPengaturan);
   const runQ = useQueryAman(['payroll-run', bulan], () => bacaRun(bulan));
-  const antreanQ = useQueryAman(['payroll-run-antrean', bulan], async () => {
-    const [lembur, klaim] = await Promise.all([daftarLembur(bulan), daftarKlaim(bulan)]);
-    const menunggu = (s: string) => s === 'menunggu-kepala' || s === 'menunggu-hr';
-    return { lembur: lembur.filter((r) => menunggu(r.status)).length, klaim: klaim.filter((r) => menunggu(r.status)).length };
-  });
 
   const run = runQ.data ?? null;
   const nilai = (b: BarisRun): KehadiranBaris => ({ ...(run ? nilaiServer(run, b) : {} as KehadiranBaris), ...ubahan[b.kru] });
   const hariRayaAktif = hariRaya ?? run?.masukan.hari_raya ?? '';
   const terkunci = run?.status === 'TERKUNCI';
   const berubah = Object.keys(ubahan).length > 0 || kembali.size > 0 || (hariRaya !== null && hariRaya !== (run?.masukan.hari_raya ?? ''));
-  const antrean = (antreanQ.data?.lembur ?? 0) + (antreanQ.data?.klaim ?? 0);
+  const prasyarat = run?.prasyarat ?? [];
 
   const gantiBulan = (v: string) => {
     setBulan(v);
@@ -187,7 +189,6 @@ export function PayrollRun() {
     try {
       setOk(await aksi());
       void runQ.refetch();
-      void antreanQ.refetch();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : gagal);
     } finally {
@@ -292,9 +293,7 @@ export function PayrollRun() {
     ? 'Susun draf dulu supaya angkanya tersimpan.'
     : run.status !== 'REVIEW'
       ? 'Minta Finance menyetujui draf dulu.'
-      : antrean > 0
-        ? `Masih ada ${antreanQ.data?.lembur ?? 0} lembur dan ${antreanQ.data?.klaim ?? 0} klaim menunggu putusan.`
-        : '';
+      : '';
 
   return (
     <div className="flex flex-col gap-4">
@@ -341,11 +340,6 @@ export function PayrollRun() {
             </ul>
           </div>
         )}
-        {(run?.peringatan.tanpaRekening.length ?? 0) > 0 && !terkunci && (
-          <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
-            Belum ada nomor rekening: {run?.peringatan.tanpaRekening.map((o) => o.nama).join(', ')}. File bank tidak bisa dipakai untuk mereka.
-          </p>
-        )}
         {tanpaJadwal > 0 && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
             {tanpaJadwal} kru tidak punya jadwal bulan ini, jadi dihitung penuh selama masa kerjanya. Periksa rosternya atau isi manual.
@@ -357,11 +351,6 @@ export function PayrollRun() {
         {run?.draf_berubah && !berubah && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
             Data bulan ini berubah sejak draf disusun, misalnya struktur gaji, lembur, atau klaim. Susun ulang sebelum dikunci.
-          </p>
-        )}
-        {!terkunci && antrean > 0 && (
-          <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
-            {antreanQ.data?.lembur ?? 0} lembur dan {antreanQ.data?.klaim ?? 0} klaim masih menunggu putusan. Run tidak bisa dikunci sampai antrean kosong.
           </p>
         )}
       </section>
@@ -507,11 +496,23 @@ export function PayrollRun() {
                   <Button variant="outline" onClick={() => void setujui()} disabled={sibuk || perluSusun || run?.disetujui_finance === true}>
                     Setujui draf
                   </Button>
-                  <Button onClick={() => setTanyaKunci(true)} disabled={sibuk || alasanKunci !== ''}>
+                  <Button onClick={() => setTanyaKunci(true)} disabled={sibuk || alasanKunci !== '' || prasyarat.length > 0}>
                     <Lock size={18} aria-hidden /> Kunci run
                   </Button>
                 </div>
                 {alasanKunci !== '' && <p className="mt-2 text-sm text-steel">{alasanKunci}</p>}
+                {prasyarat.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-sm font-medium text-ink">Sebelum bisa dikunci:</p>
+                    <ul className="mt-1 flex flex-col gap-1 text-sm text-coral-dark">
+                      {prasyarat.map((b) => (
+                        <li key={b.kode}>
+                          {TAUTAN_PRASYARAT[b.kode] ? <Link className="underline" to={TAUTAN_PRASYARAT[b.kode] ?? ''}>{b.pesan}</Link> : b.pesan}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </section>
             )}
 
@@ -557,7 +558,7 @@ export function PayrollRun() {
       >
         <KonfirmasiBuang
           judul={`Kunci run ${bulan}?`}
-          deskripsi="Mengunci run membekukan slip bulan ini. Perubahan setelah dikunci tidak mengubah slip; selisihnya dicatat sebagai rapel bulan berikutnya."
+          deskripsi="Mengunci run membekukan slip dan absensi bulan ini. Setelah itu absensi bulan ini tidak bisa diubah; koreksi gaji dicatat sebagai rapel bulan berikutnya."
           teksLanjut="Kembali"
           teksBuang={sibuk ? 'Mengunci…' : 'Kunci run'}
           lanjut={() => setTanyaKunci(false)}

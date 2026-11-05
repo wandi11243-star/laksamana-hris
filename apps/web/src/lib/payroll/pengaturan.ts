@@ -46,9 +46,13 @@ export interface PengaturanPayroll {
   overtimeLeaveJam: number;
   /** Months an earned overtime-leave day stays usable. */
   overtimeLeaveBerlakuBulan: number;
+  /** Standard working month: joiners and leavers are paid against it. */
+  hariKerjaSebulan: number;
   pembulatan: Pembulatan;
   thrHMinus: number;
   bankUtama: string;
+  /** Banks HR offers on the salary structure form. */
+  daftarBank: string[];
   plafonKlaim: Record<KategoriKlaim, number>;
   dendaProbation: DendaProbation;
   jabatanEligible: string[];
@@ -66,9 +70,11 @@ export const pengaturanBawaan: PengaturanPayroll = {
   pembagiJam: 173,
   overtimeLeaveJam: 10,
   overtimeLeaveBerlakuBulan: 3,
+  hariKerjaSebulan: 26,
   pembulatan: 'ratusan',
   thrHMinus: 7,
   bankUtama: 'BCA',
+  daftarBank: ['BCA', 'BRI', 'Mandiri', 'BNI'],
   plafonKlaim: { bbm: 0, parkir: 200000, atk: 0, medis: 0, dinas: 0 },
   dendaProbation: { aktif: true, telatPerKejadian: 0, alpaPerHari: 0 },
   jabatanEligible: [],
@@ -193,9 +199,13 @@ export function normalkanPengaturan(mentah: unknown): PengaturanPayroll {
     pembagiJam: angka(m.pembagiJam, d.pembagiJam),
     overtimeLeaveJam: angka(m.overtimeLeaveJam, d.overtimeLeaveJam),
     overtimeLeaveBerlakuBulan: angka(m.overtimeLeaveBerlakuBulan, d.overtimeLeaveBerlakuBulan),
+    hariKerjaSebulan: angka(m.hariKerjaSebulan, d.hariKerjaSebulan),
     pembulatan: m.pembulatan === 'ribu' || m.pembulatan === 'tanpa' ? m.pembulatan : 'ratusan',
     thrHMinus: angka(m.thrHMinus, d.thrHMinus),
     bankUtama: teks(m.bankUtama, d.bankUtama),
+    daftarBank: Array.isArray(m.daftarBank) && m.daftarBank.length > 0
+      ? m.daftarBank.filter((b): b is string => typeof b === 'string' && b !== '')
+      : [...d.daftarBank],
     plafonKlaim: {
       bbm: rupiah(plafon.bbm, d.plafonKlaim.bbm),
       parkir: rupiah(plafon.parkir, d.plafonKlaim.parkir),
@@ -224,6 +234,8 @@ export function validasiPengaturan(p: PengaturanPayroll): string[] {
   if (!(p.tarifLemburJam >= 0)) galat.push('Tarif lembur per jam tidak boleh negatif.');
   if (!(p.maksLemburJamHari >= 1)) galat.push('Maks lembur per hari minimal 1 jam.');
   if (!(p.pembagiJam >= 1)) galat.push('Pembagi per jam minimal 1.');
+  if (!(p.hariKerjaSebulan >= 1 && p.hariKerjaSebulan <= 31)) galat.push('Hari kerja sebulan harus 1–31.');
+  if (p.daftarBank.length === 0) galat.push('Isi minimal satu bank.');
   if (!(p.overtimeLeaveJam >= 1)) galat.push('Ambang overtime-leave minimal 1 jam.');
   if (!(p.overtimeLeaveBerlakuBulan >= 1)) galat.push('Masa berlaku overtime-leave minimal 1 bulan.');
   if (!(p.thrHMinus >= 0 && p.thrHMinus <= 30)) galat.push('H- THR harus 0–30 hari.');

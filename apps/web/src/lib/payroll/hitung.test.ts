@@ -41,6 +41,8 @@ function pengaturanUji(terPersen: number): PengaturanPayroll {
     pembulatan: 'tanpa',
     thrHMinus: 7,
     bankUtama: 'BCA',
+    daftarBank: ['BCA'],
+    hariKerjaSebulan: 26,
     plafonKlaim: { bbm: 0, parkir: 200000, atk: 0, medis: 0, dinas: 0 },
     dendaProbation: { aktif: true, telatPerKejadian: 50000, alpaPerHari: 100000 },
     jabatanEligible: ['kru'],

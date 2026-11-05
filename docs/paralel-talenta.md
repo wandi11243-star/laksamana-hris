@@ -30,8 +30,6 @@ Data lama di `localStorage` perangkat (`hris_payroll_*`, `hris_lembur_v1`,
 
 ### Sisa yang diketahui
 
-- **Kru baru tanpa struktur gaji** tidak ikut run; layar Run mendaftarkan namanya,
-  tapi run masih bisa dikunci.
 - **Pergantian probation ke tetap di tengah bulan** belum memecah gaji; menunggu
   keputusan owner (`laksamana-api/docs/riset/payroll-probation`).
 - **Laporan tanpa rincian komponen**: server hanya membawa total per orang.
