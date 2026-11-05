@@ -13,13 +13,17 @@ function json(data: unknown): Response {
 const BARIS = { user_id: 'u1', nama: 'Kru Satu', hadir: 20, hari_kerja: 24, hari_dibayar: 22, telat_kali: 1, alpa_hari: 2, sumber_hadir: 'absensi', rincian_hadir: { cuti: 2 }, uang_makan: 400000, hari_makan: 20, masa_kerja_bulan: 12, pokok: 3000000, bpjs_karyawan: { total: 0 }, bpjs_perusahaan: { total: 0 }, thp: 3000000 };
 
 function run(over: Record<string, unknown> = {}) {
-  return { bulan: '2026-11', status: 'DRAF', sidik_draf: 's', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', baris: [BARIS], total_thp: 3000000, jumlah_baris: 1, draf_berubah: false, masukan: { baris: [], hari_raya: '' }, ...over };
+  return { bulan: '2026-11', status: 'DRAF', sidik_draf: 's', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', baris: [BARIS], total_thp: 3000000, jumlah_baris: 1, draf_berubah: false, masukan: { baris: [], hari_raya: '' }, ...over };
 }
 
-function tampil(awal: Record<string, unknown>) {
+const HR = { lingkup: 'semua', bolehKelola: true, bolehFinance: false, perhatian: [] };
+const FINANCE = { lingkup: 'sendiri', bolehKelola: false, bolehFinance: true, perhatian: [] };
+
+function tampil(awal: Record<string, unknown>, today: Record<string, unknown> = HR) {
   const f = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
-    if (init?.method === 'POST') return json({ bulan: '2026-11', status: 'DRAF', disetujui_finance: false });
+    if (u.includes('/hris/me/today')) return json(today);
+    if (init?.method === 'POST') return json({ bulan: '2026-11', status: 'DRAF', disetujui_finance: false, catatan_finance: '' });
     if (u.includes('/hris/payroll/pengaturan')) return json({ versi: 1, thrHMinus: 7 });
     if (u.includes('/hris/payroll/run/')) return json(awal);
     return json(null);
@@ -156,6 +160,41 @@ describe('PayrollRun', () => {
     await screen.findAllByText('Kru Satu');
     expect(screen.queryByRole('link', { name: /lihat slip/i })).toBeNull();
   });
+
+  it('HR tidak menyetujui sendiri: hanya melihat status menunggu Finance', async () => {
+    tampil(run());
+    await screen.findAllByText('Kru Satu');
+    expect(screen.queryByRole('button', { name: /setujui draf/i })).toBeNull();
+    expect(screen.getByText('Menunggu Finance memeriksa draf.')).toBeTruthy();
+  });
+
+  it('HR melihat catatan pengembalian Finance sebagai peringatan', async () => {
+    tampil(run({ catatan_finance: 'Tunjangan transport belum masuk' }));
+    expect(await screen.findByText(/Catatan Finance: Tunjangan transport belum masuk/)).toBeTruthy();
+  });
+
+  it('Finance tidak mendapat isian draf, hanya menyetujui atau mengembalikan', async () => {
+    tampil(run(), FINANCE);
+    await screen.findAllByText('Kru Satu');
+    expect(screen.queryByRole('button', { name: /susun draf/i })).toBeNull();
+    expect(screen.queryByLabelText('Hadir Kru Satu')).toBeNull();
+    expect(screen.queryByText('Bonus dan potongan')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Setujui draf' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /kembalikan ke hr/i })).toBeTruthy();
+  });
+
+  it('Kembalikan ke HR mengirim catatan wajib', async () => {
+    const f = tampil(run(), FINANCE);
+    fireEvent.click(await screen.findByRole('button', { name: /kembalikan ke hr/i }));
+    const kirim = screen.getByRole('button', { name: 'Kembalikan' });
+    expect(kirim).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Catatan untuk HR'), { target: { value: 'Tunjangan transport belum masuk' } });
+    expect(kirim).toBeEnabled();
+    fireEvent.click(kirim);
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u).includes('/kembalikan'))).toBe(true));
+    const panggilan = f.mock.calls.find(([u]) => String(u).includes('/kembalikan'))!;
+    expect(JSON.parse(String(panggilan[1]?.body))).toEqual({ catatan: 'Tunjangan transport belum masuk' });
+  });
 });
 
 describe('barisSusun', () => {
@@ -167,7 +206,7 @@ describe('barisSusun', () => {
   });
 
   const slip = {} as RunBaca['baris'][number]['slip'];
-  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [] }, prasyarat: [], keluarBulanIni: [] };
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [] }, prasyarat: [], keluarBulanIni: [] };
   const b = { tambahan: [], potonganLain: [], kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
   it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {

@@ -1615,7 +1615,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read one run month without writing (HR) */
+        /** Read one run month without writing (HR or Finance) */
         get: operations["getApiV1HrisPayrollRun"];
         put?: never;
         post?: never;
@@ -1651,8 +1651,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve the draft, binding sidik_draf (HR) */
+        /** Approve the draft, binding sidik_draf (Finance) */
         post: operations["postApiV1HrisPayrollRunBulanSetuju"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/payroll/run/{bulan}/kembalikan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return the draft to HR with a required note (Finance) */
+        post: operations["postApiV1HrisPayrollRunBulanKembalikan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1700,7 +1717,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Transfer file from the frozen snapshot (HR) */
+        /** Transfer file from the frozen snapshot (HR or Finance) */
         get: operations["getApiV1HrisPayrollRunBulanBank"];
         put?: never;
         post?: never;
@@ -1717,7 +1734,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Snapshot workbook from the frozen snapshot (HR) */
+        /** Snapshot workbook from the frozen snapshot (HR or Finance) */
         get: operations["getApiV1HrisPayrollRunBulanExport"];
         put?: never;
         post?: never;
@@ -1751,7 +1768,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Month report over the frozen snapshot (HR; bulan, divisi?) */
+        /** Month report over the frozen snapshot (HR or Finance; bulan, divisi?) */
         get: operations["getApiV1HrisPayrollLaporan"];
         put?: never;
         post?: never;
@@ -4736,6 +4753,8 @@ export interface components {
             sidik_draf: string;
             disetujui_finance: boolean;
             disetujui_finance_oleh: string;
+            /** @description Finance's note when the draft is returned to HR; cleared on the next draft or approval. */
+            catatan_finance: string;
             kunci_oleh: string;
         };
         /** @description Drafted payroll run with computed lines (docs/api/hris.md). */
@@ -4755,6 +4774,8 @@ export interface components {
             sidik_draf: string;
             disetujui_finance: boolean;
             disetujui_finance_oleh: string;
+            /** @description Finance's note when the draft is returned to HR. */
+            catatan_finance: string;
             kunci_oleh: string;
             baris: Record<string, never>[];
             /** @description Whole rupiah. */
@@ -11662,6 +11683,88 @@ export interface operations {
             };
             /** @description Conflict (run already locked) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed (no Finance nominated) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisPayrollRunBulanKembalikan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bulan: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    catatan: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict (run already locked) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed (note required) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

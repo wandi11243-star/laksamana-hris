@@ -34,6 +34,8 @@ export type MenuItem = {
   akhir?: boolean;
   /** Hanya tampil bila lingkup bukan kru-sendiri (master org & roster). */
   perluPeran?: boolean;
+  /** Rute yang juga terbuka untuk pengguna Finance-saja. */
+  finance?: boolean;
   /** Rute lain yang termasuk item ini (tab satu layar), untuk status aktif. */
   juga?: string[];
   /** Lencana jumlah: diisi TataLetakKelola untuk Kotak keputusan. */
@@ -87,11 +89,11 @@ export const GRUP_KELOLA: GrupMenu[] = [
     id: 'payroll',
     judul: 'Payroll',
     item: [
-      { ke: '/kelola/payroll/run', label: 'Run', Ikon: Play, perluPeran: true },
+      { ke: '/kelola/payroll/run', label: 'Run', Ikon: Play, perluPeran: true, finance: true },
       { ke: '/kelola/payroll/struktur', label: 'Struktur gaji', Ikon: Wallet, perluPeran: true },
       { ke: '/kelola/payroll/lembur', label: 'Lembur', Ikon: Clock, perluPeran: true },
       { ke: '/kelola/payroll/klaim', label: 'Klaim', Ikon: Receipt, perluPeran: true },
-      { ke: '/kelola/payroll/laporan', label: 'Laporan', Ikon: FileText, perluPeran: true },
+      { ke: '/kelola/payroll/laporan', label: 'Laporan', Ikon: FileText, perluPeran: true, finance: true },
       { ke: '/kelola/payroll/pengaturan', label: 'Pengaturan payroll', Ikon: SlidersHorizontal, perluPeran: true },
     ],
   },
