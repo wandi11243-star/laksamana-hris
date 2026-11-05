@@ -578,7 +578,20 @@ export function PayrollRun() {
                     <tbody>
                       {baris.map(({ kru, nama, slip, tambahan, potonganLain }) => (
                         <tr key={kru} className="border-t border-hairline-soft text-ink">
-                          <td className="py-1 pr-2">{nama}</td>
+                          <td className="py-1 pr-2">
+                            <span className="flex flex-wrap items-center gap-2">
+                              {nama}
+                              {terkunci && (
+                                <Link
+                                  className="text-xs underline"
+                                  to={`/kelola/payroll/slip/${encodeURIComponent(kru)}?bulan=${encodeURIComponent(bulan)}`}
+                                  aria-label={`Lihat slip ${nama}`}
+                                >
+                                  Lihat slip
+                                </Link>
+                              )}
+                            </span>
+                          </td>
                           <td className="py-1 pr-2 text-right">{rp(slip.pokok)}</td>
                           <td className="py-1 pr-2 text-right">{rp(slip.tunjanganJabatan)}</td>
                           <td className="py-1 pr-2 text-right">{rp(slip.transportMakan)}</td>

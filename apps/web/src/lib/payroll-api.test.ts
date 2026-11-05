@@ -113,6 +113,12 @@ describe('slip dan laporan', () => {
     expect(await muatSlip('2026-11')).toBeNull();
   });
 
+  it('slip kru lain memakai user_id saat dibuka HR', async () => {
+    const f = pasang(() => null);
+    await muatSlip('2026-11', 'u9');
+    expect(panggilan(f).url).toContain('/hris/slip?bulan=2026-11&user_id=u9');
+  });
+
   it('laporan bulan belum terkunci berarti kosong, bukan galat', async () => {
     pasang(() => new Response(JSON.stringify({ error: { code: 'run_belum_terkunci', message: 'x' } }), { status: 409 }));
     expect(await muatLaporan('2026-11')).toBeNull();

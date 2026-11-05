@@ -127,6 +127,7 @@ export function App() {
                 <Route path="payroll/lembur" element={<PenjagaPayroll kepalaBoleh><PayrollLembur /></PenjagaPayroll>} />
                 <Route path="payroll/klaim" element={<PenjagaPayroll kepalaBoleh><PayrollKlaim /></PenjagaPayroll>} />
                 <Route path="payroll/run" element={<PenjagaPayroll><PayrollRun /></PenjagaPayroll>} />
+                <Route path="payroll/slip/:userId" element={<PenjagaPayroll><SlipGaji kelola /></PenjagaPayroll>} />
                 <Route path="payroll/laporan" element={<PenjagaPayroll><PayrollLaporan /></PenjagaPayroll>} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
                     #24–#28 with the real screens. */}

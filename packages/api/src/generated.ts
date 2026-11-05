@@ -1734,7 +1734,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Own frozen payslip, or null (crew ESS; bulan) */
+        /** Frozen payslip: own row, or anyone's for HR/Finance (bulan, user_id) */
         get: operations["getApiV1HrisSlip"];
         put?: never;
         post?: never;

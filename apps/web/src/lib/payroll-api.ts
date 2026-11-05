@@ -643,10 +643,11 @@ export function unduhExportRun(b: string): Promise<void> {
 
 // ---------------------------------------------------------------- slip + laporan
 
-/** Own frozen slip, or null when the month has no locked row. */
-export async function muatSlip(b: string): Promise<BarisSlip | null> {
+/** Own frozen slip (or another user's for HR/Finance), or null when the month has no locked row. */
+export async function muatSlip(b: string, userId?: string): Promise<BarisSlip | null> {
   return panggil(async () => {
-    const j = await klien.get<Skema['HrisPayrollSlip'] | null>(`/hris/slip?bulan=${bulan(b)}`);
+    const q = `/hris/slip?bulan=${bulan(b)}${userId ? `&user_id=${encodeURIComponent(userId)}` : ''}`;
+    const j = await klien.get<Skema['HrisPayrollSlip'] | null>(q);
     return j && typeof j === 'object' ? petakanSlip(j) : null;
   });
 }

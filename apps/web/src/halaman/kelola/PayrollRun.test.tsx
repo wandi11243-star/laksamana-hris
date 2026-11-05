@@ -147,6 +147,14 @@ describe('PayrollRun', () => {
     expect(await screen.findByRole('button', { name: /unduh file bank/i })).toBeTruthy();
     expect(screen.queryByLabelText('Hadir Kru Satu')).toBeNull();
     expect(screen.queryByRole('button', { name: /susun draf/i })).toBeNull();
+    const slip = screen.getByRole('link', { name: 'Lihat slip Kru Satu' });
+    expect(slip.getAttribute('href')).toBe('/kelola/payroll/slip/u1?bulan=2026-11');
+  });
+
+  it('draf belum terkunci tidak menautkan slip', async () => {
+    tampil(run());
+    await screen.findAllByText('Kru Satu');
+    expect(screen.queryByRole('link', { name: /lihat slip/i })).toBeNull();
   });
 });
 

@@ -30,6 +30,7 @@ function tampil(awal: string, slip: unknown) {
           <Routes>
             <Route path="/slip" element={<SlipGaji bulanAwal={BULAN} />} />
             <Route path="/slip/:kruId" element={<SlipGaji bulanAwal={BULAN} />} />
+            <Route path="/kelola/payroll/slip/:userId" element={<SlipGaji bulanAwal={BULAN} kelola />} />
           </Routes>
         </PenyediaAuth>
       </QueryClientProvider>
@@ -86,5 +87,12 @@ describe('SlipGaji', () => {
     const f = tampil('/slip/orang-lain', SLIP);
     expect(await screen.findByText(/Akses ditolak/)).toBeTruthy();
     expect(f.mock.calls.some(([u]) => String(u).includes('/hris/slip'))).toBe(false);
+  });
+
+  it('HR membuka slip kru lewat layar kelola dengan judul nama kru', async () => {
+    const f = tampil('/kelola/payroll/slip/kru2?bulan=2026-10', SLIP);
+    expect(await screen.findByRole('heading', { name: 'Slip gaji · Kru Satu' })).toBeTruthy();
+    expect(screen.queryByText(/Akses ditolak/)).toBeNull();
+    expect(f.mock.calls.some(([u]) => String(u).includes('user_id=kru2'))).toBe(true);
   });
 });
