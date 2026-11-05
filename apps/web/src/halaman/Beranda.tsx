@@ -289,7 +289,7 @@ export function Beranda() {
               // A head can lead several Divisi, so one kode may repeat.
               return (
                 <li key={`${p.kode}-${i}`} className="py-3 first:pt-1 last:pb-0">
-                  {p.kode === 'roster_bulan_depan' ? (
+                  {p.kode === 'roster_bulan_depan' || p.kode === 'draf_gaji_menunggu' || p.kode === 'draf_gaji_dikembalikan' ? (
                     <TautanLayar
                       ke={p.layar || '/kelola/roster'}
                       className="block min-h-11 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"

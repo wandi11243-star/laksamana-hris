@@ -19,8 +19,11 @@ import { useToday } from '../lib/today';
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
-function bulanBerjalan(): string {
+// Payday is the 5th of the next month, so the slip to read is last month's.
+function bulanLalu(): string {
   const k = new Date();
+  k.setDate(1);
+  k.setMonth(k.getMonth() - 1);
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
 }
 
@@ -40,7 +43,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
   const { sesi } = useAuth();
   const today = useToday();
   const bulanAwalKelola = new URLSearchParams(lokasi.search).get('bulan');
-  const [bulan, setBulan] = useState(bulanAwal ?? (kelola ? bulanAwalKelola ?? bulanBerjalan() : bulanBerjalan()));
+  const [bulan, setBulan] = useState(bulanAwal ?? (kelola ? bulanAwalKelola ?? bulanLalu() : bulanLalu()));
   const cetakRef = useRef<HTMLDivElement | null>(null);
   const daring = useDaring();
 
