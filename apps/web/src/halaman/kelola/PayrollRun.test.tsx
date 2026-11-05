@@ -161,6 +161,36 @@ describe('PayrollRun', () => {
     expect(screen.queryByRole('link', { name: /lihat slip/i })).toBeNull();
   });
 
+  it('membuka bulan lalu, karena gajian tanggal 5 mengerjakan bulan lalu', async () => {
+    const f = tampil(run());
+    await screen.findAllByText('Kru Satu');
+    const k = new Date();
+    k.setDate(1);
+    k.setMonth(k.getMonth() - 1);
+    const harap = `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
+    expect(f.mock.calls.some(([u]) => String(u).includes(`/hris/payroll/run/${harap}`))).toBe(true);
+  });
+
+  it('kolom slip yang nol di semua baris disembunyikan, Pokok dan THP tetap ada', async () => {
+    tampil(run());
+    await screen.findAllByText('Kru Satu');
+    expect(screen.getByRole('columnheader', { name: 'Pokok' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'THP' })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Tunj. jabatan' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Denda' })).toBeNull();
+    expect(screen.queryByText('−Rp0')).toBeNull();
+  });
+
+  it('kolom denda muncul begitu ada nilainya, dan baris nol tetap Rp0', async () => {
+    tampil(run({ baris: [
+      { ...BARIS, denda_telat: 1000, denda_alpa: 0 },
+      { ...BARIS, user_id: 'u2', nama: 'Kru Dua', denda_telat: 0, denda_alpa: 0 },
+    ] }));
+    await screen.findAllByText('Kru Dua');
+    expect(screen.getByRole('columnheader', { name: 'Denda' })).toBeTruthy();
+    expect(screen.queryByText('−Rp0')).toBeNull();
+  });
+
   it('HR tidak menyetujui sendiri: hanya melihat status menunggu Finance', async () => {
     tampil(run());
     await screen.findAllByText('Kru Satu');

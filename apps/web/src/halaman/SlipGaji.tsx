@@ -132,7 +132,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
                     Kotor {rp(slip.thp + potongan)} - potongan {rp(potongan)}
                   </p>
                 )}
-                <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'} · dibulatkan ke rupiah</p>
+                <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'}</p>
                 <div className="mt-3">
                   <Button variant="putih" onClick={() => window.print()}>
                     <Printer size={18} aria-hidden /> Unduh / cetak

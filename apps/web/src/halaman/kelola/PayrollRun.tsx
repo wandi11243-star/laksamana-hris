@@ -46,12 +46,18 @@ export interface KehadiranBaris {
   thrManual: string;
 }
 
-function bulanBerjalan(): string {
+// Gajian tanggal 5 mengerjakan bulan lalu, so the screen opens there.
+function bulanLalu(): string {
   const k = new Date();
+  k.setDate(1);
+  k.setMonth(k.getMonth() - 1);
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
 }
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+
+/** A deduction cell never shows minus zero: zero is plain Rp0. */
+const rpKurang = (n: number): string => (Math.round(n) > 0 ? `−${rp(n)}` : rp(0));
 
 /** One person's bonus and deduction lines while HR is editing them. */
 export interface ItemKru {
@@ -159,7 +165,7 @@ export function PayrollRun() {
   const [cari] = useSearchParams();
   const [bulan, setBulan] = useState(() => {
     const q = cari.get('bulan') ?? '';
-    return /^\d{4}-(0[1-9]|1[0-2])$/.test(q) ? q : bulanBerjalan();
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(q) ? q : bulanLalu();
   });
   const [hariRaya, setHariRaya] = useState<string | null>(null);
   const [ubahan, setUbahan] = useState<Record<string, Partial<KehadiranBaris>>>({});
@@ -349,10 +355,20 @@ export function PayrollRun() {
         : { varian: 'netral' as const, teks: 'Belum disusun' };
 
   const baris = run?.baris ?? [];
+  // A slip table only earns its width: a column that is zero for every row
+  // stays hidden, except Pokok and THP which always anchor the row.
+  const adaTunjanganJabatan = baris.some((b) => b.slip.tunjanganJabatan > 0);
+  const adaTransportMakan = baris.some((b) => b.slip.transportMakan > 0);
+  const adaTunjanganKehadiran = baris.some((b) => b.slip.tunjanganKehadiran > 0);
+  const adaLembur = baris.some((b) => b.slip.lembur > 0);
+  const adaThr = baris.some((b) => b.slip.thr > 0);
+  const adaKlaim = baris.some((b) => b.slip.klaim > 0);
+  const adaRapel = baris.some((b) => b.slip.rapel > 0);
   const adaPajak = baris.some((b) => b.slip.tunjanganPajak > 0 || b.slip.pphTer > 0);
   const adaBpjs = baris.some((b) => b.slip.bpjsKaryawan.total > 0);
   const adaBonus = baris.some((b) => b.tambahan.length > 0);
   const adaPotonganLain = baris.some((b) => b.potonganLain.length > 0);
+  const adaDenda = baris.some((b) => b.slip.dendaTelat + b.slip.dendaAlpa > 0);
   const keluar = run?.keluarBulanIni ?? [];
   const tanpaJadwal = baris.filter((b) => b.sumberHadir === 'bawaan').length;
   const belumLewat = baris.some((b) => (b.rincianHadir.akan_datang ?? 0) > 0);
@@ -583,19 +599,19 @@ export function PayrollRun() {
                       <tr className="text-left text-steel">
                         <th scope="col" className="py-1 pr-2 font-medium">Kru</th>
                         <th scope="col" className="py-1 pr-2 text-right font-medium">Pokok</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. jabatan</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Transport + makan</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. kehadiran</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Lembur</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Klaim</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Rapel</th>
+                        {adaTunjanganJabatan && <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. jabatan</th>}
+                        {adaTransportMakan && <th scope="col" className="py-1 pr-2 text-right font-medium">Transport + makan</th>}
+                        {adaTunjanganKehadiran && <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. kehadiran</th>}
+                        {adaLembur && <th scope="col" className="py-1 pr-2 text-right font-medium">Lembur</th>}
+                        {adaThr && <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>}
+                        {adaKlaim && <th scope="col" className="py-1 pr-2 text-right font-medium">Klaim</th>}
+                        {adaRapel && <th scope="col" className="py-1 pr-2 text-right font-medium">Rapel</th>}
                         {adaBonus && <th scope="col" className="py-1 pr-2 text-right font-medium">Bonus</th>}
                         {adaPajak && <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. pajak</th>}
                         {adaPajak && <th scope="col" className="py-1 pr-2 text-right font-medium">PPh TER</th>}
                         {adaBpjs && <th scope="col" className="py-1 pr-2 text-right font-medium">BPJS kry.</th>}
                         {adaPotonganLain && <th scope="col" className="py-1 pr-2 text-right font-medium">Potongan</th>}
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Denda</th>
+                        {adaDenda && <th scope="col" className="py-1 pr-2 text-right font-medium">Denda</th>}
                         <th scope="col" className="py-1 pr-2 text-right font-medium">THP</th>
                       </tr>
                     </thead>
@@ -608,7 +624,7 @@ export function PayrollRun() {
                               {terkunci && (
                                 <Link
                                   className="text-xs underline"
-                                  to={`/kelola/payroll/slip/${encodeURIComponent(kru)}?bulan=${encodeURIComponent(bulan)}`}
+                                  to={`/kelola/payroll/slip/${encodeURIComponent(kru)}?bulan=${encodeURIComponent(run?.bulan ?? bulan)}`}
                                   aria-label={`Lihat slip ${nama}`}
                                 >
                                   Lihat slip
@@ -617,19 +633,19 @@ export function PayrollRun() {
                             </span>
                           </td>
                           <td className="py-1 pr-2 text-right">{rp(slip.pokok)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.tunjanganJabatan)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.transportMakan)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.tunjanganKehadiran)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.lembur)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.thr)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.klaim)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.rapel)}</td>
+                          {adaTunjanganJabatan && <td className="py-1 pr-2 text-right">{rp(slip.tunjanganJabatan)}</td>}
+                          {adaTransportMakan && <td className="py-1 pr-2 text-right">{rp(slip.transportMakan)}</td>}
+                          {adaTunjanganKehadiran && <td className="py-1 pr-2 text-right">{rp(slip.tunjanganKehadiran)}</td>}
+                          {adaLembur && <td className="py-1 pr-2 text-right">{rp(slip.lembur)}</td>}
+                          {adaThr && <td className="py-1 pr-2 text-right">{rp(slip.thr)}</td>}
+                          {adaKlaim && <td className="py-1 pr-2 text-right">{rp(slip.klaim)}</td>}
+                          {adaRapel && <td className="py-1 pr-2 text-right">{rp(slip.rapel)}</td>}
                           {adaBonus && <td className="py-1 pr-2 text-right">{rp(tambahan.reduce((n, t) => n + t.nominal, 0))}</td>}
                           {adaPajak && <td className="py-1 pr-2 text-right">{rp(slip.tunjanganPajak)}</td>}
                           {adaPajak && <td className="py-1 pr-2 text-right">{rp(slip.pphTer)}</td>}
-                          {adaBpjs && <td className="py-1 pr-2 text-right">−{rp(slip.bpjsKaryawan.total)}</td>}
-                          {adaPotonganLain && <td className="py-1 pr-2 text-right">−{rp(potonganLain.reduce((n, p) => n + p.nominal, 0))}</td>}
-                          <td className="py-1 pr-2 text-right">−{rp(slip.dendaTelat + slip.dendaAlpa)}</td>
+                          {adaBpjs && <td className="py-1 pr-2 text-right">{rpKurang(slip.bpjsKaryawan.total)}</td>}
+                          {adaPotonganLain && <td className="py-1 pr-2 text-right">{rpKurang(potonganLain.reduce((n, p) => n + p.nominal, 0))}</td>}
+                          {adaDenda && <td className="py-1 pr-2 text-right">{rpKurang(slip.dendaTelat + slip.dendaAlpa)}</td>}
                           <td className="py-1 pr-2 text-right font-semibold">{rp(slip.thp)}</td>
                         </tr>
                       ))}
