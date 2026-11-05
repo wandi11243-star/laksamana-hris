@@ -4646,6 +4646,8 @@ export interface components {
         };
         /** @description Drafted payroll run with computed lines (docs/api/hris.md). */
         HrisPayrollDraf: {
+            /** @description tanpa_struktur[] and tanpa_rekening[] as {user_id, nama}: employed people left out of the run, and paid lines without an account. */
+            peringatan?: Record<string, never>;
             /** @description GET only: the live computation no longer matches sidik_draf. */
             draf_berubah?: boolean;
             /** @description GET only: stored draft inputs (baris[], hari_raya). */

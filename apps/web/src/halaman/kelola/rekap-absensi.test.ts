@@ -5,7 +5,7 @@ import { barisHarian, barisRingkasan, jumlahTotal, KODE_STATUS } from './rekap-a
 const orang: BarisRekapAbsensi = {
   user_id: 'u1', nama: 'Ayu', divisi_id: '1', divisi: 'Dapur', jabatan: 'Koki',
   hari: { '2026-10-01': { status: 'TELAT', shift: 'Pagi', masuk: '07:10', pulang: '16:00', telat_menit: 10 } },
-  total: { hadir: 1, telat: 1, tidak_lengkap: 0, alfa: 2, cuti: 0, ph: 0, izin: 0, izin_dibayar: 0, izin_tak_dibayar: 0, libur: 0, belum_dijadwalkan: 1, akan_datang: 0, telat_menit: 10 },
+  total: { hadir: 1, telat: 1, tidak_lengkap: 0, alfa: 2, cuti: 0, ph: 0, izin: 0, izin_dibayar: 0, izin_tak_dibayar: 0, luar_masa: 0, libur: 0, belum_dijadwalkan: 1, akan_datang: 0, telat_menit: 10 },
 };
 
 describe('rekap absensi transforms', () => {

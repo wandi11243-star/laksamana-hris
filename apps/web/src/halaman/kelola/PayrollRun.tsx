@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Bank, Download, FileText, Lock } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -106,6 +107,7 @@ export function ringkasRincian(b: BarisRun): string {
     ['belum lewat', r.akan_datang ?? 0],
   ];
   const teks = potong.filter(([, n]) => n > 0).map(([label, n]) => `${label} ${n}`);
+  if ((r.hari_bulan ?? 0) > 0 && (r.hari_aktif ?? 0) < (r.hari_bulan ?? 0)) teks.unshift(`aktif ${r.hari_aktif ?? 0} dari ${r.hari_bulan} hari`);
   if (b.uangMakan > 0) teks.push(`uang makan ${rp(b.uangMakan)} (${b.hariMakan} hari)`);
   return teks.join(' · ');
 }
@@ -123,6 +125,7 @@ const LABEL_SUMBER: Record<BarisRun['sumberHadir'], { teks: string; varian: 'net
   absensi: { teks: 'Absensi', varian: 'netral' },
   manual: { teks: 'Diubah HR', varian: 'info' },
   bawaan: { teks: 'Tanpa jadwal', varian: 'tolak' },
+  keluar: { teks: 'Sudah keluar', varian: 'netral' },
 };
 
 export function PayrollRun() {
@@ -326,9 +329,26 @@ export function PayrollRun() {
             <span className="text-xs font-normal text-steel">Dibayar H-{pengaturanQ.data.thrHMinus}; kosong berarti tanpa THR otomatis.</span>
           </Label>
         </CardContent>
+        {(run?.peringatan.tanpaStruktur.length ?? 0) > 0 && !terkunci && (
+          <div role="alert" className="mt-2 text-sm font-medium text-coral-dark">
+            <p>{run?.peringatan.tanpaStruktur.length} karyawan belum punya struktur gaji, jadi tidak ikut run ini:</p>
+            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-normal">
+              {run?.peringatan.tanpaStruktur.map((o) => (
+                <li key={o.user_id}>
+                  <Link className="underline" to={`/kelola/payroll/struktur?id=${encodeURIComponent(o.user_id)}`}>{o.nama}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {(run?.peringatan.tanpaRekening.length ?? 0) > 0 && !terkunci && (
+          <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
+            Belum ada nomor rekening: {run?.peringatan.tanpaRekening.map((o) => o.nama).join(', ')}. File bank tidak bisa dipakai untuk mereka.
+          </p>
+        )}
         {tanpaJadwal > 0 && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
-            {tanpaJadwal} kru tidak punya jadwal bulan ini, jadi dihitung hadir penuh 26 hari. Periksa rosternya atau isi manual.
+            {tanpaJadwal} kru tidak punya jadwal bulan ini, jadi dihitung penuh selama masa kerjanya. Periksa rosternya atau isi manual.
           </p>
         )}
         {belumLewat && !terkunci && (

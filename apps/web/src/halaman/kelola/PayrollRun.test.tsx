@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { barisSusun, PayrollRun } from './PayrollRun';
 import { PenyediaAuth } from '../../lib/auth';
@@ -28,11 +29,13 @@ function tampil(awal: Record<string, unknown>, antrean: unknown[] = []) {
   global.fetch = f as never;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <PayrollRun />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <PayrollRun />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
   return f;
 }
@@ -76,6 +79,18 @@ describe('PayrollRun', () => {
     expect(screen.getByText('Tanpa jadwal')).toBeTruthy();
   });
 
+  it('karyawan tanpa struktur dan tanpa rekening diperingatkan', async () => {
+    tampil(run({ peringatan: { tanpa_struktur: [{ user_id: 'u2', nama: 'Kru Baru' }], tanpa_rekening: [{ user_id: 'u1', nama: 'Kru Satu' }] } }));
+    const tautan = await screen.findByRole('link', { name: 'Kru Baru' });
+    expect(tautan.getAttribute('href')).toBe('/kelola/payroll/struktur?id=u2');
+    expect(screen.getByText(/Belum ada nomor rekening: Kru Satu/)).toBeTruthy();
+  });
+
+  it('kru keluar pertengahan bulan menampilkan hari aktifnya', async () => {
+    tampil(run({ baris: [{ ...BARIS, rincian_hadir: { hari_aktif: 15, hari_bulan: 30 } }] }));
+    expect(await screen.findByText(/aktif 15 dari 30 hari/)).toBeTruthy();
+  });
+
   it('Pakai absensi membuang ubahan yang tersimpan', async () => {
     const f = tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'manual' }], masukan: { baris: [{ user_id: 'u1', hadir: 10 }], hari_raya: '' } }));
     fireEvent.click(await screen.findByRole('button', { name: /pakai absensi/i }));
@@ -112,7 +127,7 @@ describe('PayrollRun', () => {
 
 describe('barisSusun', () => {
   const slip = {} as RunBaca['baris'][number]['slip'];
-  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', total_thp: 0, draf_berubah: false };
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], tanpaRekening: [] } };
   const b = { kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
   it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {

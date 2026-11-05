@@ -17,8 +17,8 @@ const payload: RekapAbsensi = {
   bulan: '2026-10', terkunci: false, dikunci_oleh: null, dikunci_at: null,
   tanggal: ['2026-10-01', '2026-10-02'],
   baris: [
-    { user_id: 'u1', nama: 'Ayu', divisi_id: '1', divisi: 'Dapur', jabatan: 'Koki', hari: { '2026-10-01': { status: 'HADIR', shift: 'Pagi', masuk: '07:00', pulang: '16:00', telat_menit: 0 } }, total: { hadir: 1, telat: 0, tidak_lengkap: 0, alfa: 1, cuti: 0, ph: 0, izin: 0, izin_dibayar: 0, izin_tak_dibayar: 0, libur: 0, belum_dijadwalkan: 0, akan_datang: 0, telat_menit: 0 } },
-    { user_id: 'u2', nama: 'Bima', divisi_id: '2', divisi: 'Bar', jabatan: 'Pelayan', hari: {}, total: { hadir: 2, telat: 1, tidak_lengkap: 0, alfa: 0, cuti: 0, ph: 0, izin: 1, izin_dibayar: 0, izin_tak_dibayar: 1, libur: 0, belum_dijadwalkan: 1, akan_datang: 0, telat_menit: 15 } },
+    { user_id: 'u1', nama: 'Ayu', divisi_id: '1', divisi: 'Dapur', jabatan: 'Koki', hari: { '2026-10-01': { status: 'HADIR', shift: 'Pagi', masuk: '07:00', pulang: '16:00', telat_menit: 0 } }, total: { hadir: 1, telat: 0, tidak_lengkap: 0, alfa: 1, cuti: 0, ph: 0, izin: 0, izin_dibayar: 0, izin_tak_dibayar: 0, luar_masa: 0, libur: 0, belum_dijadwalkan: 0, akan_datang: 0, telat_menit: 0 } },
+    { user_id: 'u2', nama: 'Bima', divisi_id: '2', divisi: 'Bar', jabatan: 'Pelayan', hari: {}, total: { hadir: 2, telat: 1, tidak_lengkap: 0, alfa: 0, cuti: 0, ph: 0, izin: 1, izin_dibayar: 0, izin_tak_dibayar: 1, luar_masa: 0, libur: 0, belum_dijadwalkan: 1, akan_datang: 0, telat_menit: 15 } },
   ],
 };
 

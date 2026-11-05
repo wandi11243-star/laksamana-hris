@@ -2,13 +2,14 @@ import type { BarisRekapAbsensi, StatusRekapAbsensi, TotalRekapAbsensi } from '@
 
 export const KODE_STATUS: Record<StatusRekapAbsensi, string> = {
   HADIR: 'H', TELAT: 'T', TIDAK_LENGKAP: 'TL', ALFA: 'A', CUTI: 'C',
-  PH: 'PH', IZIN: 'I', LIBUR: 'L', BELUM_DIJADWALKAN: '–', AKAN_DATANG: '·',
+  PH: 'PH', IZIN: 'I', LIBUR: 'L', BELUM_DIJADWALKAN: '–', AKAN_DATANG: '·', LUAR_MASA: '/',
 };
 
 export const LABEL_STATUS: Record<StatusRekapAbsensi, string> = {
   HADIR: 'Hadir', TELAT: 'Telat', TIDAK_LENGKAP: 'Tidak lengkap', ALFA: 'ALFA',
   CUTI: 'Cuti', PH: 'PH', IZIN: 'Izin', LIBUR: 'Libur',
   BELUM_DIJADWALKAN: 'Belum dijadwalkan', AKAN_DATANG: 'Akan datang',
+  LUAR_MASA: 'Di luar masa kerja',
 };
 
 export const DAFTAR_STATUS = Object.keys(KODE_STATUS) as StatusRekapAbsensi[];
@@ -16,7 +17,7 @@ export const DAFTAR_STATUS = Object.keys(KODE_STATUS) as StatusRekapAbsensi[];
 export function jumlahTotal(baris: BarisRekapAbsensi[]): TotalRekapAbsensi {
   const hasil: TotalRekapAbsensi = {
     hadir: 0, telat: 0, tidak_lengkap: 0, alfa: 0, cuti: 0, ph: 0, izin: 0,
-    izin_dibayar: 0, izin_tak_dibayar: 0, libur: 0, belum_dijadwalkan: 0, akan_datang: 0, telat_menit: 0,
+    izin_dibayar: 0, izin_tak_dibayar: 0, luar_masa: 0, libur: 0, belum_dijadwalkan: 0, akan_datang: 0, telat_menit: 0,
   };
   for (const b of baris) {
     for (const k of Object.keys(hasil) as (keyof TotalRekapAbsensi)[]) hasil[k] += b.total[k];

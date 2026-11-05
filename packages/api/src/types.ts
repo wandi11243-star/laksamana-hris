@@ -228,7 +228,7 @@ export interface PunchesResponse {
 
 export type StatusRekapAbsensi =
   | 'HADIR' | 'TELAT' | 'TIDAK_LENGKAP' | 'ALFA' | 'CUTI' | 'PH' | 'IZIN'
-  | 'LIBUR' | 'BELUM_DIJADWALKAN' | 'AKAN_DATANG';
+  | 'LIBUR' | 'BELUM_DIJADWALKAN' | 'AKAN_DATANG' | 'LUAR_MASA';
 
 export interface HariRekapAbsensi {
   status: StatusRekapAbsensi;
@@ -248,6 +248,7 @@ export interface TotalRekapAbsensi {
   izin: number;
   izin_dibayar: number;
   izin_tak_dibayar: number;
+  luar_masa: number;
   libur: number;
   belum_dijadwalkan: number;
   akan_datang: number;

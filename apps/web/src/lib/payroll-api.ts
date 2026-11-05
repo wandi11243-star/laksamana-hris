@@ -414,7 +414,7 @@ export function petakanRun(s: Omit<Skema['HrisPayrollRun'], 'status'> & { status
   };
 }
 
-export type SumberHadir = 'absensi' | 'manual' | 'bawaan';
+export type SumberHadir = 'absensi' | 'manual' | 'bawaan' | 'keluar';
 
 export interface BarisRun extends BarisSlip {
   hadir: number;
@@ -423,7 +423,7 @@ export interface BarisRun extends BarisSlip {
   telat: number;
   alpa: number;
   masaKerja: number;
-  /** Where attendance came from; bawaan = no scheduled day, HR must review. */
+  /** Where attendance came from: bawaan = no scheduled day, keluar = not employed this month. */
   sumberHadir: SumberHadir;
   /** Recap counts behind the line (cuti, ph, izin_dibayar, belum_dijadwalkan, ...). */
   rincianHadir: Record<string, number>;
@@ -443,8 +443,15 @@ export interface MasukanBaris {
   thr_manual?: number | null;
 }
 
+export interface OrangRun {
+  user_id: string;
+  nama: string;
+}
+
 export interface RunBaca extends RunKepala {
   baris: BarisRun[];
+  /** tanpaStruktur: employed but left out of the run. tanpaRekening: paid with no account. */
+  peringatan: { tanpaStruktur: OrangRun[]; tanpaRekening: OrangRun[] };
   total_thp: number;
   draf_berubah: boolean;
   masukan: { baris: MasukanBaris[]; hari_raya: string };
@@ -461,7 +468,7 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     telat: angka(b.telat_kali),
     alpa: angka(b.alpa_hari),
     masaKerja: angka(b.masa_kerja_bulan),
-    sumberHadir: (b.sumber_hadir === 'manual' || b.sumber_hadir === 'bawaan' ? b.sumber_hadir : 'absensi') as SumberHadir,
+    sumberHadir: (b.sumber_hadir === 'manual' || b.sumber_hadir === 'bawaan' || b.sumber_hadir === 'keluar' ? b.sumber_hadir : 'absensi') as SumberHadir,
     rincianHadir: (typeof b.rincian_hadir === 'object' && b.rincian_hadir !== null ? b.rincian_hadir : {}) as Record<string, number>,
     uangMakan: angka(b.uang_makan),
     hariMakan: angka(b.hari_makan),
@@ -470,6 +477,10 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     ...petakanRun(s),
     baris,
     total_thp: angka(s.total_thp),
+    peringatan: {
+      tanpaStruktur: ((s.peringatan as { tanpa_struktur?: OrangRun[] } | undefined)?.tanpa_struktur) ?? [],
+      tanpaRekening: ((s.peringatan as { tanpa_rekening?: OrangRun[] } | undefined)?.tanpa_rekening) ?? [],
+    },
     draf_berubah: s.draf_berubah === true,
     masukan: { baris: Array.isArray(masukan.baris) ? masukan.baris : [], hari_raya: teks(masukan.hari_raya) },
   };

@@ -143,6 +143,10 @@ export function PayrollStruktur() {
 
   const p: StrukturGaji = draft ?? strukturQ.data?.struktur ?? STRUKTUR_KOSONG;
   const kategoriTer = kategoriTerDariPtkp(meta.ptkp);
+  // Karyawan is the record of employment; the form's own choice only serves
+  // an id without one.
+  const statusKerja = kepala?.status_kerja ?? '';
+  const statusEfektif: StatusKaryawan = statusKerja !== '' ? (statusKerja.toUpperCase() === 'PROBATION' ? 'probation' : 'tetap') : meta.status;
   const ubah = (patch: Partial<StrukturGaji>) => {
     setDraft({ ...p, ...patch });
     setOk('');
@@ -165,14 +169,14 @@ export function PayrollStruktur() {
         alpaHari: angka(alpa),
         sakitHari: 0,
         telatKali: angka(telat),
-        statusKaryawan: meta.status,
+        statusKaryawan: statusEfektif,
         rapel: 0,
         bulan,
         tahun: Number(bulan.slice(0, 4)),
       },
       pengaturan,
     );
-  }, [pengaturanQ.data, p, kategoriTer, meta.status, telat, alpa]);
+  }, [pengaturanQ.data, p, kategoriTer, statusEfektif, telat, alpa]);
 
   const muat = () => {
     const id = userId.trim();
@@ -206,7 +210,7 @@ export function PayrollStruktur() {
         rekening: meta.rekening,
         npwp: meta.npwp,
         ptkp: meta.ptkp,
-        probation: meta.status === 'probation',
+        probation: statusEfektif === 'probation',
       });
       setDraft(hasil.struktur);
     } catch (e) {
@@ -371,18 +375,25 @@ export function PayrollStruktur() {
       <section aria-label="Status dan bank" className={cardVariants()}>
         <CardTitle>Status &amp; bank</CardTitle>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <Label>
-            Status karyawan
-            <NativeSelect
-              value={meta.status}
-              onChange={(e) => { setMeta({ ...meta, status: e.target.value as StatusKaryawan }); setOk(''); }}
-              aria-label="Status karyawan"
-            >
-              <option value="probation">Probation (denda aktif)</option>
-              <option value="tetap">Lulus (tetap)</option>
-            </NativeSelect>
-            <span className="text-xs font-normal text-steel">Denda telat/alpa hanya untuk probation.</span>
-          </Label>
+          {statusKerja !== '' ? (
+            <p className="text-sm text-ink">
+              Status karyawan: <span className="font-semibold">{statusKerja}</span>
+              <span className="mt-1 block text-xs text-steel">Mengikuti data karyawan. Denda telat dan alpa hanya untuk probation.</span>
+            </p>
+          ) : (
+            <Label>
+              Status karyawan
+              <NativeSelect
+                value={meta.status}
+                onChange={(e) => { setMeta({ ...meta, status: e.target.value as StatusKaryawan }); setOk(''); }}
+                aria-label="Status karyawan"
+              >
+                <option value="probation">Probation (denda aktif)</option>
+                <option value="tetap">Lulus (tetap)</option>
+              </NativeSelect>
+              <span className="text-xs font-normal text-steel">Denda telat/alpa hanya untuk probation.</span>
+            </Label>
+          )}
           <Label>
             Bank
             <NativeSelect

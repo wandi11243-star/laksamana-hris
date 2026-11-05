@@ -458,6 +458,7 @@ export function ProfilKaryawan() {
       {tab === 'gaji' && (bolehGaji ? <TabGaji
         userId={userId}
         nama={d.nama}
+        statusKerja={d.status_kerja ?? ''}
         menunggu={gajiQ.isPending}
         gagal={gajiQ.isError}
         cobaLagi={() => void gajiQ.refetch()}
@@ -626,9 +627,10 @@ function samarkanRekening(no: string): string {
   return bersih.length <= 4 ? '****' : `****${bersih.slice(-4)}`;
 }
 
-function TabGaji({ userId, nama, menunggu, gagal, cobaLagi, data }: {
+function TabGaji({ userId, nama, statusKerja, menunggu, gagal, cobaLagi, data }: {
   userId: string;
   nama: string;
+  statusKerja: string;
   menunggu: boolean;
   gagal: boolean;
   cobaLagi: () => void;
@@ -658,7 +660,7 @@ function TabGaji({ userId, nama, menunggu, gagal, cobaLagi, data }: {
         <InfoBaris label="Tunjangan transport" nilai={rp(data.struktur.tunjanganTransport.nilai)} />
         <InfoBaris label="Tunjangan kehadiran" nilai={rp(data.struktur.tunjanganKehadiran.nilai)} />
         <InfoBaris label="Kategori TER" nilai={data.struktur.kategoriTer} />
-        <InfoBaris label="Status" nilai={data.probation ? 'Probation' : 'Tetap'} />
+        <InfoBaris label="Status" nilai={statusKerja !== '' ? statusKerja : 'Belum diisi'} />
         <InfoBaris label="Bank" nilai={data.bank !== '' ? data.bank : 'Belum diisi'} />
         <InfoBaris label="Rekening" nilai={samarkanRekening(data.rekening)} />
         <InfoBaris label="NPWP" nilai={data.npwp !== '' ? data.npwp : 'Belum diisi'} />
