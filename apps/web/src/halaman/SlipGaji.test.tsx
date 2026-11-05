@@ -56,6 +56,26 @@ describe('SlipGaji', () => {
     expect(screen.getByText('Terkunci')).toBeTruthy();
   });
 
+  it('tanpa pajak dan BPJS: baris potongan tidak ditampilkan', async () => {
+    tampil('/slip', { ...SLIP, bpjs_karyawan: { total: 0 }, bpjs_perusahaan: { total: 0 }, thp: 3000000 });
+    expect(await screen.findByText(/Total diterima/)).toBeTruthy();
+    expect(screen.queryByText('PPh TER')).toBeNull();
+    expect(screen.queryByText('Total potongan')).toBeNull();
+    expect(screen.queryByText('Tunj. pajak (net)')).toBeNull();
+  });
+
+  it('menampilkan bonus dan potongan lain', async () => {
+    tampil('/slip', { ...SLIP, tambahan: [{ nama: 'Bonus event', nominal: 500000 }], potongan_lain: [{ nama: 'Ganti seragam', nominal: 100000 }] });
+    expect(await screen.findByText('Bonus event')).toBeTruthy();
+    expect(screen.getByText('Ganti seragam')).toBeTruthy();
+    expect(screen.getByText('Rp220.000')).toBeTruthy();
+  });
+
+  it('slip beku lama tetap menampilkan BPJS-nya', async () => {
+    tampil('/slip', SLIP);
+    expect(await screen.findByText('BPJS karyawan (kes + JHT + JP)')).toBeTruthy();
+  });
+
   it('bulan tanpa slip menampilkan keadaan kosong', async () => {
     tampil('/slip', null);
     expect(await screen.findByText('Belum ada slip')).toBeTruthy();

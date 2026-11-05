@@ -71,6 +71,29 @@ describe('PayrollRun', () => {
     expect(baris).toMatchObject({ user_id: 'u1', alpa_hari: 3, hadir: null, hari_kerja: null, prorata_hari: null });
   });
 
+  it('bonus yang ditambahkan ikut terkirim saat Susun draf', async () => {
+    const f = tampil(run());
+    fireEvent.change(await screen.findByLabelText('Kru bonus atau potongan'), { target: { value: 'u1' } });
+    fireEvent.change(screen.getByLabelText('Keterangan'), { target: { value: 'Bonus event' } });
+    fireEvent.change(screen.getByLabelText(/nominal/i), { target: { value: '500000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah' }));
+    expect(screen.getByText(/Kru Satu · Bonus event/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(String(post[1]?.body)).baris[0].tambahan).toEqual([{ nama: 'Bonus event', nominal: 500000 }]);
+  });
+
+  it('kompensasi sisa cuti hanya masuk setelah ditambahkan HR', async () => {
+    const f = tampil(run({ keluar_bulan_ini: [{ user_id: 'u1', nama: 'Kru Satu', tanggal_keluar: '2026-11-15', sisa_cuti: 3, upah_harian: 100000, usulan_kompensasi: 300000 }] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambahkan kompensasi' }));
+    expect(screen.getByText('Kompensasi ditambahkan')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(String(post[1]?.body)).baris[0].tambahan[0]).toMatchObject({ nominal: 300000, kompensasi_cuti_hari: 3 });
+  });
+
   it('kru tanpa jadwal diperingatkan', async () => {
     tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'bawaan' }] }));
     expect(await screen.findByText(/1 kru tidak punya jadwal/)).toBeTruthy();
@@ -128,9 +151,16 @@ describe('PayrollRun', () => {
 });
 
 describe('barisSusun', () => {
+  it('mengirim bonus dan potongan yang diubah, dan menjaga yang tersimpan', () => {
+    const r = { baris: [{ kru: 'u1' }], masukan: { baris: [{ user_id: 'u1', tambahan: [{ nama: 'Lama', nominal: 1 }] }], hari_raya: '' } } as never;
+    expect(barisSusun(r, {})[0]).toMatchObject({ tambahan: [{ nama: 'Lama', nominal: 1 }], potongan_lain: null });
+    const ubah = { u1: { tambahan: [], potongan: [{ nama: 'Seragam', nominal: 5 }] } };
+    expect(barisSusun(r, {}, new Set(), ubah)[0]).toMatchObject({ tambahan: null, potongan_lain: [{ nama: 'Seragam', nominal: 5 }] });
+  });
+
   const slip = {} as RunBaca['baris'][number]['slip'];
-  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [] }, prasyarat: [] };
-  const b = { kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [] }, prasyarat: [], keluarBulanIni: [] };
+  const b = { tambahan: [], potonganLain: [], kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
   it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {
     const r = { ...dasar, baris: [b], masukan: { baris: [], hari_raya: '' } } as RunBaca;

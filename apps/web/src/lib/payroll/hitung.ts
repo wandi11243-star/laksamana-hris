@@ -3,7 +3,7 @@
 // below keep documented defaults only so single-argument calls stay valid,
 // while hitungGaji always forwards the configured values.
 
-import type { Pembulatan, PengaturanPayroll } from './pengaturan';
+import type { Pembulatan, PengaturanPayroll, TabelBpjsTahun } from './pengaturan';
 import { hitungBpjsKaryawan, hitungBpjsPerusahaan, type BiayaBpjs } from './bpjs';
 import { tabelBpjs, tabelTer } from './tabel';
 import { adalahBulanDesember, hitungPphTer } from './ter';
@@ -130,6 +130,20 @@ function rupiah(n: number): number {
   return Math.round(Math.max(0, n));
 }
 
+const BPJS_NOL: TabelBpjsTahun = {
+  tahun: 0,
+  kesehatanPersenKaryawan: 0,
+  kesehatanPersenPerusahaan: 0,
+  batasUpahKesehatan: 0,
+  jhtPersenKaryawan: 0,
+  jhtPersenPerusahaan: 0,
+  jpPersenKaryawan: 0,
+  jpPersenPerusahaan: 0,
+  batasUpahJp: 0,
+  jkkPersenPerusahaan: 0,
+  jkmPersenPerusahaan: 0,
+};
+
 export function hitungGaji(input: HitungInput, pengaturan: PengaturanPayroll): SlipHitung {
   const tunjangan = [
     input.tunjanganJabatan,
@@ -164,7 +178,8 @@ export function hitungGaji(input: HitungInput, pengaturan: PengaturanPayroll): S
   // taxable, so re-apply TER on (gross + allowance) up to 3 passes until
   // the allowance converges.
   const brutoPajak = pokok + brutoTunjangan + lembur + thr + rapel;
-  const barisTer = tabelTer(pengaturan, input.tahun).baris;
+  // Tax and BPJS are off unless HR turns them on; no rows means every rate is 0.
+  const barisTer = pengaturan.pajakAktif ? tabelTer(pengaturan, input.tahun).baris : [];
   let tunjanganPajak = 0;
   for (let pass = 0; pass < 3; pass++) {
     const pph = hitungPphTer(brutoPajak + tunjanganPajak, input.kategoriTer, barisTer);
@@ -176,7 +191,7 @@ export function hitungGaji(input: HitungInput, pengaturan: PengaturanPayroll): S
   // Ruling: BPJS wage = pokok + BPJS-liable allowances only; overtime, THR,
   // rapel, claims, and the tax allowance are excluded.
   const upahBpjs = pokok + upahTunjangan;
-  const tabel = tabelBpjs(pengaturan, input.tahun);
+  const tabel = pengaturan.bpjsAktif ? tabelBpjs(pengaturan, input.tahun) : BPJS_NOL;
   const bpjsKaryawan = hitungBpjsKaryawan(upahBpjs, tabel);
   const bpjsPerusahaan = hitungBpjsPerusahaan(upahBpjs, tabel);
 

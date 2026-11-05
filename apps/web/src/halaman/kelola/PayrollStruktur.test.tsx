@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PayrollStruktur } from './PayrollStruktur';
@@ -13,17 +14,19 @@ function tampil() {
     const u = String(url);
     if (init?.method === 'PUT') return json({ pokok: 3200000, tunjangan: [], ptkp: 'TK/0' });
     if (u.includes('/hris/payroll/struktur')) return json({ pokok: 3000000, tunjangan: [{ nama: 'Jabatan', nominal: 500000 }], bank_nama: 'BRI', bank_no: '99', npwp: '', ptkp: 'K/3', probation: true });
-    if (u.includes('/hris/payroll/pengaturan')) return json({ versi: 1, pembulatan: 'ratusan' });
+    if (u.includes('/hris/payroll/pengaturan')) return json({ versi: 1, pembulatan: 'ratusan', pajakAktif: true, bpjsAktif: true });
     return json(null);
   });
   global.fetch = f as never;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <PayrollStruktur />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <PayrollStruktur />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
   return f;
 }
@@ -43,16 +46,29 @@ afterEach(() => {
 });
 
 describe('PayrollStruktur', () => {
-  it('mulai kosong dengan matriks pajak dan BPJS aktif', () => {
+  it('menjadwalkan perubahan gaji mulai bulan tertentu', async () => {
+    const f = tampil();
+    muatU9();
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    fireEvent.change(screen.getByLabelText(/berlaku mulai/i), { target: { value: '2027-01' } });
+    fireEvent.change(screen.getByLabelText(/gaji pokok baru/i), { target: { value: '4000000' } });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan gaji/i }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/mulai 2027-01/);
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(String(post[0])).toContain('/struktur/u9/perubahan');
+    expect(JSON.parse(String(post[1]?.body))).toMatchObject({ berlaku_bulan: '2027-01', pokok: 4000000 });
+  });
+
+  it('mulai kosong dengan matriks pajak dan BPJS aktif', async () => {
     tampil();
-    expect(screen.getByLabelText(/gaji pokok/i)).toHaveValue(0);
-    expect(screen.getByRole('checkbox', { name: 'Jabatan kena pajak' })).toBeChecked();
+    expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(0);
+    expect(await screen.findByRole('checkbox', { name: 'Jabatan kena pajak' })).toBeChecked();
   });
 
   it('memuat dari server dan kategori TER mengikuti PTKP', async () => {
     tampil();
     muatU9();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
     expect(screen.getByLabelText(/tunjangan jabatan/i)).toHaveValue(500000);
     expect(screen.getByText(/Kategori TER mengikuti PTKP: C/)).toBeTruthy();
   });
@@ -60,8 +76,8 @@ describe('PayrollStruktur', () => {
   it('menyimpan lewat PUT dengan tunjangan rinci dan probation', async () => {
     const f = tampil();
     muatU9();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok/i)).toHaveValue(3000000));
-    fireEvent.change(screen.getByLabelText(/gaji pokok/i), { target: { value: '3200000' } });
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    fireEvent.change(screen.getByLabelText(/gaji pokok \(rp\)/i), { target: { value: '3200000' } });
     fireEvent.click(screen.getAllByRole('button', { name: /simpan struktur/i })[0]!);
     expect(await screen.findByRole('status')).toHaveTextContent(/tersimpan/i);
     const put = f.mock.calls.find(([, i]) => i?.method === 'PUT')!;
@@ -75,7 +91,7 @@ describe('PayrollStruktur', () => {
   it('menolak nominal negatif tanpa mengirim', async () => {
     const f = tampil();
     muatU9();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
     fireEvent.change(screen.getByLabelText(/tunjangan transport/i), { target: { value: '-500' } });
     fireEvent.click(screen.getAllByRole('button', { name: /simpan struktur/i })[0]!);
     expect(await screen.findByRole('alert')).toHaveTextContent(/negatif/i);

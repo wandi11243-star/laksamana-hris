@@ -55,6 +55,10 @@ export interface PengaturanPayroll {
   daftarBank: string[];
   plafonKlaim: Record<KategoriKlaim, number>;
   dendaProbation: DendaProbation;
+  /** Off: no tax allowance or PPh on any slip; the TER tables are ignored. */
+  pajakAktif: boolean;
+  /** Off: no employee or employer BPJS on any slip; the tables are ignored. */
+  bpjsAktif: boolean;
   jabatanEligible: string[];
   terPerTahun: TabelTerTahun[];
   bpjsPerTahun: TabelBpjsTahun[];
@@ -77,6 +81,8 @@ export const pengaturanBawaan: PengaturanPayroll = {
   daftarBank: ['BCA', 'BRI', 'Mandiri', 'BNI'],
   plafonKlaim: { bbm: 0, parkir: 200000, atk: 0, medis: 0, dinas: 0 },
   dendaProbation: { aktif: true, telatPerKejadian: 0, alpaPerHari: 0 },
+  pajakAktif: false,
+  bpjsAktif: false,
   jabatanEligible: [],
   terPerTahun: [
     {
@@ -201,6 +207,8 @@ export function normalkanPengaturan(mentah: unknown): PengaturanPayroll {
     overtimeLeaveBerlakuBulan: angka(m.overtimeLeaveBerlakuBulan, d.overtimeLeaveBerlakuBulan),
     hariKerjaSebulan: angka(m.hariKerjaSebulan, d.hariKerjaSebulan),
     pembulatan: m.pembulatan === 'ribu' || m.pembulatan === 'tanpa' ? m.pembulatan : 'ratusan',
+    pajakAktif: m.pajakAktif === true,
+    bpjsAktif: m.bpjsAktif === true,
     thrHMinus: angka(m.thrHMinus, d.thrHMinus),
     bankUtama: teks(m.bankUtama, d.bankUtama),
     daftarBank: Array.isArray(m.daftarBank) && m.daftarBank.length > 0
@@ -245,39 +253,44 @@ export function validasiPengaturan(p: PengaturanPayroll): string[] {
   if (!(p.dendaProbation.telatPerKejadian >= 0 && p.dendaProbation.alpaPerHari >= 0)) {
     galat.push('Denda probation tidak boleh negatif.');
   }
-  for (const t of p.terPerTahun) {
-    if (!Number.isInteger(t.tahun) || t.tahun < 2000 || t.tahun > 2100) {
-      galat.push('Tabel TER: tahun harus 2000–2100.');
-      break;
+  // A switched-off table is hidden on the form, so it must not block saving.
+  if (p.pajakAktif) {
+    for (const t of p.terPerTahun) {
+      if (!Number.isInteger(t.tahun) || t.tahun < 2000 || t.tahun > 2100) {
+        galat.push('Tabel TER: tahun harus 2000–2100.');
+        break;
+      }
+    }
+    if (!p.terPerTahun.every((t) => t.baris.every((b) => b.penghasilanSampai >= 0))) {
+      galat.push('Tabel TER: batas penghasilan tidak boleh negatif.');
+    }
+    if (!p.terPerTahun.every((t) => t.baris.every((b) => b.tarifPersen >= 0 && b.tarifPersen <= 100))) {
+      galat.push('Tabel TER: tarif harus 0–100%.');
     }
   }
-  if (!p.terPerTahun.every((t) => t.baris.every((b) => b.penghasilanSampai >= 0))) {
-    galat.push('Tabel TER: batas penghasilan tidak boleh negatif.');
-  }
-  if (!p.terPerTahun.every((t) => t.baris.every((b) => b.tarifPersen >= 0 && b.tarifPersen <= 100))) {
-    galat.push('Tabel TER: tarif harus 0–100%.');
-  }
-  for (const t of p.bpjsPerTahun) {
-    if (!Number.isInteger(t.tahun) || t.tahun < 2000 || t.tahun > 2100) {
-      galat.push('Tabel BPJS: tahun harus 2000–2100.');
-      break;
+  if (p.bpjsAktif) {
+    for (const t of p.bpjsPerTahun) {
+      if (!Number.isInteger(t.tahun) || t.tahun < 2000 || t.tahun > 2100) {
+        galat.push('Tabel BPJS: tahun harus 2000–2100.');
+        break;
+      }
     }
-  }
-  const persenBpjs = (t: TabelBpjsTahun): number[] => [
-    t.kesehatanPersenKaryawan,
-    t.kesehatanPersenPerusahaan,
-    t.jhtPersenKaryawan,
-    t.jhtPersenPerusahaan,
-    t.jpPersenKaryawan,
-    t.jpPersenPerusahaan,
-    t.jkkPersenPerusahaan,
-    t.jkmPersenPerusahaan,
-  ];
-  if (!p.bpjsPerTahun.every((t) => persenBpjs(t).every((x) => x >= 0 && x <= 100))) {
-    galat.push('Tabel BPJS: persen harus 0–100%.');
-  }
-  if (!p.bpjsPerTahun.every((t) => t.batasUpahKesehatan >= 0 && t.batasUpahJp >= 0)) {
-    galat.push('Tabel BPJS: batas upah tidak boleh negatif.');
+    const persenBpjs = (t: TabelBpjsTahun): number[] => [
+      t.kesehatanPersenKaryawan,
+      t.kesehatanPersenPerusahaan,
+      t.jhtPersenKaryawan,
+      t.jhtPersenPerusahaan,
+      t.jpPersenKaryawan,
+      t.jpPersenPerusahaan,
+      t.jkkPersenPerusahaan,
+      t.jkmPersenPerusahaan,
+    ];
+    if (!p.bpjsPerTahun.every((t) => persenBpjs(t).every((x) => x >= 0 && x <= 100))) {
+      galat.push('Tabel BPJS: persen harus 0–100%.');
+    }
+    if (!p.bpjsPerTahun.every((t) => t.batasUpahKesehatan >= 0 && t.batasUpahJp >= 0)) {
+      galat.push('Tabel BPJS: batas upah tidak boleh negatif.');
+    }
   }
   return galat;
 }
