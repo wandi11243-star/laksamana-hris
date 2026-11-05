@@ -1,0 +1,149 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { barisSusun, PayrollRun } from './PayrollRun';
+import { PenyediaAuth } from '../../lib/auth';
+import type { RunBaca } from '../../lib/payroll-api';
+
+function json(data: unknown): Response {
+  return new Response(JSON.stringify({ data }), { status: 200 });
+}
+
+const BARIS = { user_id: 'u1', nama: 'Kru Satu', hadir: 20, hari_kerja: 24, hari_dibayar: 22, telat_kali: 1, alpa_hari: 2, sumber_hadir: 'absensi', rincian_hadir: { cuti: 2 }, uang_makan: 400000, hari_makan: 20, masa_kerja_bulan: 12, pokok: 3000000, bpjs_karyawan: { total: 0 }, bpjs_perusahaan: { total: 0 }, thp: 3000000 };
+
+function run(over: Record<string, unknown> = {}) {
+  return { bulan: '2026-11', status: 'DRAF', sidik_draf: 's', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', baris: [BARIS], total_thp: 3000000, jumlah_baris: 1, draf_berubah: false, masukan: { baris: [], hari_raya: '' }, ...over };
+}
+
+function tampil(awal: Record<string, unknown>) {
+  const f = vi.fn(async (url: string, init?: RequestInit) => {
+    const u = String(url);
+    if (init?.method === 'POST') return json({ bulan: '2026-11', status: 'DRAF', disetujui_finance: false });
+    if (u.includes('/hris/payroll/pengaturan')) return json({ versi: 1, thrHMinus: 7 });
+    if (u.includes('/hris/payroll/run/')) return json(awal);
+    return json(null);
+  });
+  global.fetch = f as never;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <PayrollRun />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  return f;
+}
+
+beforeEach(() => {
+  localStorage.setItem('hris_token', 'tes');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('PayrollRun', () => {
+  it('membuka layar tidak menulis apa pun', async () => {
+    const f = tampil(run());
+    await screen.findAllByText('Kru Satu');
+    expect(f.mock.calls.every(([, i]) => (i?.method ?? 'GET') === 'GET')).toBe(true);
+  });
+
+  it('menampilkan angka absensi dan rinciannya', async () => {
+    tampil(run());
+    expect(await screen.findByLabelText('Hadir Kru Satu')).toHaveValue(20);
+    expect(screen.getByLabelText('Dibayar Kru Satu')).toHaveValue(22);
+    expect(screen.getByText(/cuti 2 · uang makan Rp400\.000 \(20 hari\)/)).toBeTruthy();
+  });
+
+  it('Susun draf hanya mengirim angka yang diubah HR', async () => {
+    const f = tampil(run());
+    fireEvent.change(await screen.findByLabelText('Alpa Kru Satu'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    const [baris] = JSON.parse(String(post[1]?.body)).baris;
+    expect(baris).toMatchObject({ user_id: 'u1', alpa_hari: 3, hadir: null, hari_kerja: null, prorata_hari: null });
+  });
+
+  it('kru tanpa jadwal diperingatkan', async () => {
+    tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'bawaan' }] }));
+    expect(await screen.findByText(/1 kru tidak punya jadwal/)).toBeTruthy();
+    expect(screen.getByText('Tanpa jadwal')).toBeTruthy();
+  });
+
+  it('karyawan tanpa struktur diperingatkan dengan tautan ke formnya', async () => {
+    tampil(run({ peringatan: { tanpa_struktur: [{ user_id: 'u2', nama: 'Kru Baru' }] } }));
+    const tautan = await screen.findByRole('link', { name: 'Kru Baru' });
+    expect(tautan.getAttribute('href')).toBe('/kelola/payroll/struktur?id=u2');
+  });
+
+  it('kru keluar pertengahan bulan menampilkan hari aktifnya', async () => {
+    tampil(run({ baris: [{ ...BARIS, rincian_hadir: { hari_aktif: 15, hari_bulan: 30 } }] }));
+    expect(await screen.findByText(/aktif 15 dari 30 hari/)).toBeTruthy();
+  });
+
+  it('Pakai absensi membuang ubahan yang tersimpan', async () => {
+    const f = tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'manual' }], masukan: { baris: [{ user_id: 'u1', hadir: 10 }], hari_raya: '' } }));
+    fireEvent.click(await screen.findByRole('button', { name: /pakai absensi/i }));
+    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(String(post[1]?.body)).baris).toEqual([]);
+  });
+
+  it('kunci nonaktif selama ada prasyarat, dengan tautan ke layarnya', async () => {
+    tampil(run({ status: 'REVIEW', disetujui_finance: true, disetujui_finance_oleh: 'Finance', prasyarat: [
+      { kode: 'pengajuan_menunggu', jumlah: 2, pesan: '2 cuti/PH/izin menunggu putusan.' },
+      { kode: 'bulan_belum_selesai', jumlah: 1, pesan: 'Bulan ini belum selesai.' },
+    ] }));
+    const tautan = await screen.findByRole('link', { name: /2 cuti\/PH\/izin/ });
+    expect(tautan.getAttribute('href')).toBe('/kelola/keputusan?jenis=pengajuan');
+    expect(screen.getByText('Bulan ini belum selesai.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /kunci run/i })).toBeDisabled();
+  });
+
+  it('draf yang disetujui tanpa prasyarat boleh dikunci', async () => {
+    tampil(run({ status: 'REVIEW', disetujui_finance: true, disetujui_finance_oleh: 'Finance' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /kunci run/i })).toBeEnabled());
+  });
+
+  it('menandai draf yang tidak lagi cocok dengan datanya', async () => {
+    tampil(run({ draf_berubah: true }));
+    expect(await screen.findByText(/berubah sejak draf disusun/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /kunci run/i })).toBeDisabled();
+  });
+
+  it('bulan terkunci tidak bisa diedit dan menawarkan file bank', async () => {
+    tampil(run({ status: 'TERKUNCI', kunci_oleh: 'Pemilik' }));
+    expect(await screen.findByRole('button', { name: /unduh file bank/i })).toBeTruthy();
+    expect(screen.queryByLabelText('Hadir Kru Satu')).toBeNull();
+    expect(screen.queryByRole('button', { name: /susun draf/i })).toBeNull();
+  });
+});
+
+describe('barisSusun', () => {
+  const slip = {} as RunBaca['baris'][number]['slip'];
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [] }, prasyarat: [] };
+  const b = { kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
+
+  it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {
+    const r = { ...dasar, baris: [b], masukan: { baris: [], hari_raya: '' } } as RunBaca;
+    expect(barisSusun(r, {})).toEqual([]);
+  });
+
+  it('ubahan lama tetap ikut saat disusun ulang', () => {
+    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as RunBaca;
+    expect(barisSusun(r, {})[0]).toMatchObject({ masa_kerja_bulan: 6, alpa_hari: 1 });
+  });
+
+  it('kembali ke absensi membuang kehadiran tapi menjaga masa kerja', () => {
+    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as RunBaca;
+    expect(barisSusun(r, {}, new Set(['u1']))[0]).toMatchObject({ masa_kerja_bulan: 6, alpa_hari: null });
+  });
+});

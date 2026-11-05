@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Receipt } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
@@ -6,23 +6,19 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
-import { Textarea } from '@/komponen/ui/textarea';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
-import { getPengaturan } from '../lib/payroll-store/pengaturan';
-import { kirimKlaimServer } from '../lib/payroll-api';
-import { kunciIdempotenBaru } from '../lib/payroll-store/simpan';
+import { bulanRun } from '../lib/payroll/hitung';
+import { kirimKlaim, muatPengaturanKru, riwayatKlaimSaya } from '../lib/payroll-api';
+import type { KategoriKlaim } from '../lib/payroll/pengaturan';
 import { useQueryAman } from '../lib/query-aman';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
 import { SegeraHadir } from './SegeraHadir';
+import { kunciBaru } from './pengajuan/bersama';
 import {
-  ajukanKlaim,
   akumulasiKlaim,
-  bulanRunKlaim,
-  daftarKlaim,
   KATEGORI_KLAIM,
   LABEL_KATEGORI,
-  lewatCutOff,
   validasiKlaim,
   type PengajuanKlaim,
 } from '../lib/klaim/aturan';
@@ -48,10 +44,9 @@ function hariIni(): string {
 // payroll queue. Kasbon and bonus wait for the next phase.
 export function Klaim() {
   const [tab, setTab] = useState<TabJenis>('klaim');
-  const [kategori, setKategori] = useState('parkir');
+  const [kategori, setKategori] = useState<KategoriKlaim>('parkir');
   const [nominalTeks, setNominalTeks] = useState('');
   const [tanggal, setTanggal] = useState(hariIni());
-  const [catatan, setCatatan] = useState('');
   const [struk, setStruk] = useState<{ nama: string } | null>(null);
   const [motoTerbuka, setMotoTerbuka] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -60,40 +55,25 @@ export function Klaim() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [terbuka, setTerbuka] = useState(false);
-  const [riwayat, setRiwayat] = useState<PengajuanKlaim[]>([]);
-  // One key per filled form: a retried submit reuses it so the store
-  // dedupes instead of queueing twice.
-  const [kunci, setKunci] = useState(() => kunciIdempotenBaru());
+  // One key per filled form: a retried submit reuses it so the server
+  // replays instead of queueing twice.
+  const [kunci, setKunci] = useState(() => kunciBaru());
 
-  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
+  const riwayatQ = useQueryAman(['klaim-saya'], riwayatKlaimSaya);
+  const riwayat: PengajuanKlaim[] = useMemo(() => riwayatQ.data ?? [], [riwayatQ.data]);
 
   const nominal = Number(nominalTeks.replace(/[^0-9]/g, '') || 0);
-  const bulan = tanggal !== '' && pengaturanQ.data ? bulanRunKlaim(tanggal, pengaturanQ.data.cutOffTanggal) : '';
+  const bulan = tanggal !== '' ? bulanRun(tanggal) : '';
 
   const info = useMemo(() => {
     const pengaturan = pengaturanQ.data;
     if (!pengaturan || bulan === '') return null;
-    // Read inside the memo so the history refresh recomputes usage.
     const terpakai = akumulasiKlaim(kategori, bulan, riwayat);
-    const valid = validasiKlaim({ kategori, nominal, strukAda: struk !== null, tanggal, terpakai }, pengaturan);
-    const plafon = pengaturan.plafonKlaim[kategori as keyof typeof pengaturan.plafonKlaim] ?? 0;
+    const valid = validasiKlaim({ kategori, nominal, strukAda: struk !== null, terpakai }, pengaturan.plafonKlaim);
+    const plafon = pengaturan.plafonKlaim[kategori] ?? 0;
     return { galat: valid.lolos ? undefined : valid.alasan, plafon, terpakai, sisa: Math.max(0, plafon - terpakai) };
-  }, [pengaturanQ.data, kategori, nominal, struk, tanggal, bulan, riwayat]);
-
-  const serverAwal = pengaturanQ.data?.sumberData === 'server';
-
-  // Hooks stay above the loading early-return (Rules of Hooks).
-  useEffect(() => {
-    if (serverAwal) {
-      setRiwayat([]);
-      return;
-    }
-    try {
-      setRiwayat(daftarKlaim());
-    } catch {
-      // Local store unreadable: keep the list as is.
-    }
-  }, [serverAwal]);
+  }, [pengaturanQ.data, kategori, nominal, struk, bulan, riwayat]);
 
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
@@ -109,27 +89,7 @@ export function Klaim() {
       </div>
     );
   }
-  const pengaturan = pengaturanQ.data;
-  // Server mode writes through payrollApi and lists only this session's
-  // mapped responses (the backend has no list endpoint yet); local mode
-  // keeps the exact legacy store behavior.
-  const server = serverAwal;
-  const ikutBulanDepan = tanggal !== '' && lewatCutOff(tanggal, pengaturan.cutOffTanggal);
-
-  // Client gate: full local rules in local mode; server mode only checks the
-  // basics and lets the backend validate plafon/kategori (422 tampil teks).
-  const galatKirim = server
-    ? (!info || !struk || !(nominal > 0) ? 'Lengkapi kategori, nominal, tanggal, dan foto struk.' : undefined)
-    : info?.galat;
-
-  const segarkan = () => {
-    if (server) return;
-    try {
-      setRiwayat(daftarKlaim());
-    } catch {
-      // Local store unreadable: keep the list as is.
-    }
-  };
+  const galatKirim = info?.galat;
 
   const bacaBerkasGambar = (berkas: File) => {
     setSalah('');
@@ -161,35 +121,19 @@ export function Klaim() {
     setSalah('');
     setOk('');
     try {
-      if (server) {
-        const item = await kirimKlaimServer({
-          tanggal,
-          kategori,
-          nominal,
-          struk_nama: struk?.nama ?? '',
-          idempotency_key: kunci,
-        });
-        setOk(`Klaim ${rp(item.nominal)} terkirim, menunggu kepala. Ikut run ${item.bulan}, dibayar bareng gaji.`);
-        setRiwayat((s) => [...s, item]);
-        setKunci(kunciIdempotenBaru());
-        setNominalTeks('');
-        setCatatan('');
-        setStruk(null);
-        setTerbuka(false);
-        return;
-      }
-      const item = ajukanKlaim(
-        { kategori, nominal, tanggal, strukNama: struk?.nama ?? '', catatan },
-        pengaturan,
-        { idempotencyKey: kunci },
-      );
+      const item = await kirimKlaim({
+        tanggal,
+        kategori,
+        nominal,
+        struk_nama: struk?.nama ?? '',
+        idempotency_key: kunci,
+      });
       setOk(`Klaim ${rp(item.nominal)} terkirim, menunggu kepala. Ikut run ${item.bulan}, dibayar bareng gaji.`);
-      setKunci(kunciIdempotenBaru());
+      setKunci(kunciBaru());
       setNominalTeks('');
-      setCatatan('');
       setStruk(null);
       setTerbuka(false);
-      segarkan();
+      void riwayatQ.refetch();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal mengirim klaim.');
     } finally {
@@ -225,7 +169,7 @@ export function Klaim() {
       ) : (
       <>
       <p className="text-sm text-steel">
-        Struk foto wajib. Klaim lewat cut-off tgl {pengaturan.cutOffTanggal} ikut bulan depan, dibayar bareng gaji.
+        Struk foto wajib. Klaim ikut run bulan tanggal struknya, dibayar bareng gaji.
       </p>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
@@ -235,7 +179,7 @@ export function Klaim() {
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Label>
             Kategori
-            <NativeSelect value={kategori} onChange={(e) => setKategori(e.target.value)}>
+            <NativeSelect value={kategori} onChange={(e) => setKategori(e.target.value as KategoriKlaim)}>
               {KATEGORI_KLAIM.map((k) => (
                 <option key={k} value={k}>{LABEL_KATEGORI[k]}</option>
               ))}
@@ -253,10 +197,6 @@ export function Klaim() {
           <Label>
             Tanggal struk
             <Input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-          </Label>
-          <Label>
-            Catatan
-            <Textarea value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: bensin antar galon" rows={2} />
           </Label>
           <div className="flex flex-col gap-2 md:col-span-2">
             <Label htmlFor="struk-klaim">Foto struk (wajib)</Label>
@@ -306,12 +246,7 @@ export function Klaim() {
         {info && (
           <p role="status" className="mt-2 flex items-center gap-2 text-sm text-ink">
             <Receipt size={16} aria-hidden />
-            Plafon {LABEL_KATEGORI[kategori as keyof typeof LABEL_KATEGORI] ?? kategori} {rp(info.plafon)}/bulan · terpakai {rp(info.terpakai)} · sisa {rp(info.sisa)}
-          </p>
-        )}
-        {ikutBulanDepan && (
-          <p className="mt-2 w-fit">
-            <Badge variant="netral">Ikut bulan depan (lewat cut-off {pengaturan.cutOffTanggal}), dibayar bareng gaji</Badge>
+            Plafon {LABEL_KATEGORI[kategori]} {rp(info.plafon)}/bulan · terpakai {rp(info.terpakai)} · sisa {rp(info.sisa)}
           </p>
         )}
         <div className="mt-3">
@@ -329,30 +264,34 @@ export function Klaim() {
 
       <section aria-label="Riwayat klaim" className={cardVariants()}>
         <CardTitle>Riwayat saya</CardTitle>
-        {riwayat.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">{server ? 'Belum ada pengajuan sesi ini - kiriman server tampil di sini.' : 'Belum ada pengajuan klaim.'}</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2">
-            {[...riwayat].reverse().map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
-                <span className="text-sm font-medium text-ink">
-                  {r.tanggal} · {LABEL_KATEGORI[r.kategori]} · {rp(r.nominal)}
-                </span>
-                <span className="flex items-center gap-2">
-                  {lewatCutOff(r.tanggal, pengaturan.cutOffTanggal) && (
-                    <Badge variant="netral">Bulan depan</Badge>
-                  )}
-                  <Badge variant={r.status === 'disetujui' ? 'sukses' : r.status === 'ditolak' ? 'tolak' : 'tunggu'}>{LABEL_STATUS[r.status]}</Badge>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <StatusAsync
+          status={riwayatQ.isPending ? 'memuat' : riwayatQ.isError ? 'gagal' : 'siap'}
+          kosong={riwayat.length === 0}
+          salah="Gagal memuat riwayat klaim."
+          cobaLagi={() => riwayatQ.refetch()}
+          offline={!navigator.onLine}
+        >
+          {() => (
+            <ul className="mt-2 flex flex-col gap-2">
+              {riwayat.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
+                  <span className="text-sm font-medium text-ink">
+                    {r.tanggal} · {LABEL_KATEGORI[r.kategori]} · {rp(r.nominal)}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Badge variant="netral">Run {r.bulan}</Badge>
+                    <Badge variant={r.status === 'disetujui' ? 'sukses' : r.status === 'ditolak' ? 'tolak' : 'tunggu'}>{LABEL_STATUS[r.status]}</Badge>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </StatusAsync>
       </section>
 
       <LembarBawah terbuka={terbuka} tutup={() => setTerbuka(false)} judul="Kirim klaim?" sibuk={sibuk}>
         <p className="text-sm text-ink">
-          {LABEL_KATEGORI[kategori as keyof typeof LABEL_KATEGORI] ?? kategori} · {tanggal} · {rp(nominal)}. Ikut run {tanggal !== '' ? bulanRunKlaim(tanggal, pengaturan.cutOffTanggal) : '–'}, dibayar bareng gaji.
+          {LABEL_KATEGORI[kategori]} · {tanggal} · {rp(nominal)}. Ikut run {bulan !== '' ? bulan : '–'}, dibayar bareng gaji.
         </p>
         <div className="mt-3 flex gap-2">
           <Button onClick={() => void kirim()} disabled={sibuk}>Kirim</Button>

@@ -122,8 +122,8 @@ export function App() {
                 <Route path="uang-makan" element={<UangMakan />} />
                 <Route path="payroll/pengaturan" element={<PenjagaPayroll><PayrollPengaturan /></PenjagaPayroll>} />
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />
-                <Route path="payroll/lembur" element={<PenjagaPayroll><PayrollLembur /></PenjagaPayroll>} />
-                <Route path="payroll/klaim" element={<PenjagaPayroll><PayrollKlaim /></PenjagaPayroll>} />
+                <Route path="payroll/lembur" element={<PenjagaPayroll kepalaBoleh><PayrollLembur /></PenjagaPayroll>} />
+                <Route path="payroll/klaim" element={<PenjagaPayroll kepalaBoleh><PayrollKlaim /></PenjagaPayroll>} />
                 <Route path="payroll/run" element={<PenjagaPayroll><PayrollRun /></PenjagaPayroll>} />
                 <Route path="payroll/laporan" element={<PenjagaPayroll><PayrollLaporan /></PenjagaPayroll>} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues

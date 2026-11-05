@@ -3,7 +3,7 @@
 // below keep documented defaults only so single-argument calls stay valid,
 // while hitungGaji always forwards the configured values.
 
-import type { Pembulatan, PengaturanPayroll } from '../payroll-store/pengaturan';
+import type { Pembulatan, PengaturanPayroll } from './pengaturan';
 import { hitungBpjsKaryawan, hitungBpjsPerusahaan, type BiayaBpjs } from './bpjs';
 import { tabelBpjs, tabelTer } from './tabel';
 import { adalahBulanDesember, hitungPphTer } from './ter';
@@ -75,6 +75,15 @@ export interface SlipHitung {
 // Flat overtime pay (B1): the /173 base below is audit-only, never the payout.
 // NOTE (Task 4+ callers): pass pengaturan.tarifLemburJam explicitly; the
 // default only preserves single-argument calls.
+// Same PTKP → TER mapping as HrisPayrollHitung::kategoriTerDariPtkp; the
+// server derives the category at run time, this only drives the preview.
+export function kategoriTerDariPtkp(ptkp: string): 'A' | 'B' | 'C' {
+  const p = ptkp.trim().toUpperCase();
+  if (['TK/2', 'TK/3', 'K/1', 'K/2', 'KI/1', 'KI/2'].includes(p)) return 'B';
+  if (['K/3', 'KI/3'].includes(p)) return 'C';
+  return 'A';
+}
+
 export function tarifLemburFlat(jam: number, tarifPerJam = 10000): number {
   return Math.max(0, jam) * Math.max(0, tarifPerJam);
 }
@@ -112,15 +121,9 @@ export function hitungTHR(gaji: number, bulanKerja: number): number {
   return Math.round((Math.max(0, gaji) * bulan) / 12);
 }
 
-// Cut-off gate (E1): period YYYY-MM runs from the 26th of the previous
-// month through cutOffTanggal; later dates belong to the next run.
-export function dalamPeriodeCutOff(tanggalISO: string, bulan: string, cutOffTanggal: number): boolean {
-  const [tahun, mon] = bulan.split('-').map(Number);
-  if (!tahun || !mon) return false;
-  const awal = new Date(Date.UTC(tahun, mon - 2, cutOffTanggal + 1));
-  const akhir = new Date(Date.UTC(tahun, mon - 1, cutOffTanggal + 1));
-  const t = new Date(`${tanggalISO}T00:00:00Z`);
-  return t >= awal && t < akhir;
+// Pay period: a work date belongs to the run of its own calendar month.
+export function bulanRun(tanggalISO: string): string {
+  return tanggalISO.slice(0, 7);
 }
 
 function rupiah(n: number): number {

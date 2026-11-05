@@ -6,17 +6,14 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import { muatPengaturan, simpanPengaturan } from '../../lib/payroll-api';
 import {
-  getAuditPengaturan,
-  getPengaturan,
-  simpanPengaturan,
   validasiPengaturan,
   type BarisTer,
-  type JejakAuditPengaturan,
   type KategoriKlaim,
   type PengaturanPayroll,
   type TabelBpjsTahun,
-} from '../../lib/payroll-store/pengaturan';
+} from '../../lib/payroll/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 
@@ -30,13 +27,13 @@ const LABEL_KATEGORI: Record<KategoriKlaim, string> = {
 const KATEGORI: KategoriKlaim[] = ['bbm', 'parkir', 'atk', 'medis', 'dinas'];
 
 // Payroll settings form: every business number the engine uses is edited
-// here and saved through simpanPengaturan (versioned + audited). Nothing
-// on this screen talks to the network; the store is local-first.
+// here and saved as a new server version (audited there).
 export function PayrollPengaturan() {
-  const q = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  const q = useQueryAman(['payroll-pengaturan'], muatPengaturan);
   const [draft, setDraft] = useState<PengaturanPayroll | null>(null);
   const [jabatanTeks, setJabatanTeks] = useState<string | null>(null);
-  const [audit, setAudit] = useState<JejakAuditPengaturan[]>(() => getAuditPengaturan());
+  const [bankTeks, setBankTeks] = useState<string | null>(null);
+  const [sibuk, setSibuk] = useState(false);
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const daring = useDaring();
@@ -63,31 +60,30 @@ export function PayrollPengaturan() {
   };
   const angka = (v: string): number => (v.trim() === '' ? 0 : Number(v));
 
-  const simpan = () => {
-    // Range rules live in the store (validasiPengaturan); the form only
-    // shows the first store error. The store write itself can still fail
-    // (quota) — surface that message instead of a silent save.
+  const simpan = async () => {
+    // Range rules live in validasiPengaturan; the form only shows the first
+    // error, and the server checks every key again.
     const galat = validasiPengaturan(p);
     if (galat.length > 0) {
       setSalah(galat[0] ?? 'Periksa kembali isian formulir.');
       setOk('');
       return;
     }
+    setSibuk(true);
     try {
-      simpanPengaturan(p);
+      const hasil = await simpanPengaturan(p);
+      setDraft(null);
+      setJabatanTeks(null);
+      setBankTeks(null);
+      setSalah('');
+      setOk(`Pengaturan payroll tersimpan (versi ${hasil.versi}).`);
+      void q.refetch();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal menyimpan pengaturan.');
       setOk('');
-      return;
+    } finally {
+      setSibuk(false);
     }
-    // Read back: the store merges over defaults on save, so the form
-    // should show exactly what the engine will later read.
-    setDraft(getPengaturan());
-    setJabatanTeks(null);
-    setAudit(getAuditPengaturan());
-    setSalah('');
-    setOk('Pengaturan payroll tersimpan.');
-    void q.refetch();
   };
 
   const ubahTer = (ti: number, bi: number, patch: Partial<BarisTer>) =>
@@ -110,10 +106,8 @@ export function PayrollPengaturan() {
           Semua angka gaji diatur di sini. Mesin hitung membaca angka dari halaman ini, bukan dari angka tetap di program.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge variant={p.sumberData === 'server' ? 'info' : 'netral'}>
-            {p.sumberData === 'server' ? 'Mode server' : 'Mode lokal'}
-          </Badge>
-          <Button onClick={simpan}>
+          <Badge variant="netral">{q.data.versi > 0 ? `Versi ${q.data.versi}` : 'Belum pernah disimpan'}</Badge>
+          <Button onClick={() => void simpan()} disabled={sibuk}>
             <FloppyDisk size={18} aria-hidden /> Simpan pengaturan
           </Button>
         </div>
@@ -121,33 +115,15 @@ export function PayrollPengaturan() {
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
-      <section aria-label="Sumber data" className={cardVariants()}>
-        <CardTitle>Sumber data</CardTitle>
-        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Label>
-            Mode payroll
-            <NativeSelect
-              value={p.sumberData}
-              onChange={(e) => ubah({ sumberData: e.target.value as PengaturanPayroll['sumberData'] })}
-              aria-label="Mode sumber data payroll"
-            >
-              <option value="lokal">Lokal (perangkat ini)</option>
-              <option value="server">Server (API HRIS)</option>
-            </NativeSelect>
-            <span className="text-xs font-normal text-steel">Mode server memakai token masuk (hris_token) dan butuh koneksi.</span>
-          </Label>
-          <div className="flex items-end pb-1">
-            <Badge variant={p.sumberData === 'server' ? 'info' : 'netral'}>
-              {p.sumberData === 'server' ? 'Mode server' : 'Mode lokal'}
-            </Badge>
-          </div>
-        </CardContent>
-      </section>
-
       <section aria-label="Lembur dan periode" className={cardVariants({ variant: 'fitur' })}>
-        <CardTitle>Lembur &amp; periode</CardTitle>
-        <p className="mt-1 text-sm text-steel">Kelompok yang paling sering berubah tiap bulan. Cek ulang sebelum run.</p>
+        <CardTitle>Lembur &amp; pembulatan</CardTitle>
+        <p className="mt-1 text-sm text-steel">Periode gaji selalu tanggal 1 sampai akhir bulan.</p>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Label>
+            Hari kerja sebulan
+            <Input type="number" min={1} max={31} value={p.hariKerjaSebulan} onChange={(e) => ubah({ hariKerjaSebulan: angka(e.target.value) })} />
+            <span className="text-xs font-normal text-steel">Dasar gaji kru yang masuk atau keluar di tengah bulan: 13 hari dibayar dari 26 berarti setengah gaji.</span>
+          </Label>
           <Label>
             Tarif lembur per jam (Rp)
             <Input type="number" min={0} value={p.tarifLemburJam} onChange={(e) => ubah({ tarifLemburJam: angka(e.target.value) })} />
@@ -170,11 +146,6 @@ export function PayrollPengaturan() {
             <Input type="number" min={1} value={p.overtimeLeaveBerlakuBulan} onChange={(e) => ubah({ overtimeLeaveBerlakuBulan: angka(e.target.value) })} />
           </Label>
           <Label>
-            Tanggal cut-off
-            <Input type="number" min={1} max={31} value={p.cutOffTanggal} onChange={(e) => ubah({ cutOffTanggal: angka(e.target.value) })} />
-            <span className="text-xs font-normal text-steel">Lembur/klaim setelah tanggal ini ikut bulan depan.</span>
-          </Label>
-          <Label>
             Pembulatan gaji
             <NativeSelect
               value={p.pembulatan}
@@ -194,26 +165,26 @@ export function PayrollPengaturan() {
       </section>
 
       <section aria-label="Bank" className={cardVariants()}>
-        <CardTitle>Bank &amp; file transfer</CardTitle>
+        <CardTitle>Bank</CardTitle>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Label>
+            Daftar bank (pisahkan dengan koma)
+            <Input
+              value={bankTeks ?? p.daftarBank.join(', ')}
+              onChange={(e) => {
+                setBankTeks(e.target.value);
+                ubah({ daftarBank: e.target.value.split(',').map((x) => x.trim()).filter((x) => x !== '') });
+              }}
+              placeholder="Contoh: BCA, BRI, Mandiri"
+            />
+            <span className="text-xs font-normal text-steel">Pilihan bank di form Struktur gaji.</span>
+          </Label>
           <Label>
             Bank utama
             <NativeSelect value={p.bankUtama} onChange={(e) => ubah({ bankUtama: e.target.value })} aria-label="Bank utama">
-              <option value="BCA">BCA</option>
-              <option value="BRI">BRI</option>
-              <option value="Mandiri">Mandiri</option>
-              <option value="BNI">BNI</option>
-            </NativeSelect>
-          </Label>
-          <Label>
-            Format file bank
-            <NativeSelect
-              value={p.formatFileBank}
-              onChange={(e) => ubah({ formatFileBank: e.target.value as PengaturanPayroll['formatFileBank'] })}
-              aria-label="Format file bank"
-            >
-              <option value="csv">CSV</option>
-              <option value="xlsx">XLSX</option>
+              {[...new Set([...p.daftarBank, p.bankUtama])].filter((x) => x !== '').map((x) => (
+                <option key={x} value={x}>{x}</option>
+              ))}
             </NativeSelect>
           </Label>
         </CardContent>
@@ -289,10 +260,10 @@ export function PayrollPengaturan() {
                     .filter((j) => j !== ''),
                 });
               }}
-              placeholder="Contoh: kru, barista"
+              placeholder="Contoh: Barista, Kasir"
             />
           </Label>
-          <p className="mt-2 text-xs text-steel">Kosong berarti belum ada jabatan yang boleh lembur.</p>
+          <p className="mt-2 text-xs text-steel">Tulis persis seperti nama jabatan di Organisasi. Kosong berarti semua jabatan boleh lembur.</p>
         </CardContent>
       </section>
 
@@ -458,28 +429,11 @@ export function PayrollPengaturan() {
       </section>
 
       <div>
-        <Button onClick={simpan}>
+        <Button onClick={() => void simpan()} disabled={sibuk}>
           <FloppyDisk size={18} aria-hidden /> Simpan pengaturan
         </Button>
       </div>
 
-      <section aria-label="Riwayat perubahan" className={cardVariants()}>
-        <CardTitle>Riwayat perubahan</CardTitle>
-        {audit.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada data - mulai dari menyimpan pengaturan pertama.</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-1">
-            {[...audit].reverse().map((a, i) => (
-              <li key={`${a.kapan}-${i}`} className="text-sm text-ink">
-                {a.oleh} · {a.aksi} · {new Date(a.kapan).toLocaleString('id-ID')}
-                {a.ubah.length > 0 && (
-                  <span className="text-steel"> · {a.ubah.slice(0, 3).join('; ')}{a.ubah.length > 3 ? `; +${a.ubah.length - 3} lagi` : ''}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Employee deductions and employer cost under the versioned BPJS table
 // (D2). Pure: rates and wage caps come from PengaturanPayroll via tabel.ts.
 
-import type { TabelBpjsTahun } from '../payroll-store/pengaturan';
+import type { TabelBpjsTahun } from './pengaturan';
 
 export interface PotonganBpjs {
   kesehatan: number;

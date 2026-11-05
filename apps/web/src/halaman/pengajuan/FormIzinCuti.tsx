@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { pesanError, type JenisPengajuan, type KalenderHari, type JadwalSayaItem, type PengajuanBody, type ProfilResponse } from '@laksamana/api';
+import { pesanError, type JenisIzin, type JenisPengajuan, type KalenderHari, type JadwalSayaItem, type PengajuanBody, type ProfilResponse } from '@laksamana/api';
 import { CalendarBlank, CaretRight } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
@@ -30,13 +30,22 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   const [dari, setDari] = useState('');
   const [sampai, setSampai] = useState('');
   const [alasan, setAlasan] = useState('');
+  const [izinJenisId, setIzinJenisId] = useState('');
   const [lampiran, setLampiran] = useState<{ base64: string; nama: string; mime: string } | null>(null);
   const berkasRef = useRef<HTMLInputElement | null>(null);
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [motoTerbuka, setMotoTerbuka] = useState(false);
   const validTanggal = Boolean(dari) && (sampai === '' || sampai >= dari);
-  const validDetail = Boolean(alasan.trim()) && (jenis !== 'IZIN' || lampiran !== null);
+  const jenisIzinQ = useQueryAman(['izin-jenis'], () => klien.get<JenisIzin[]>('/hris/izin-jenis'), { enabled: jenis === 'IZIN' });
+  const izinTerpilih = (jenisIzinQ.data ?? []).find((j) => j.id === izinJenisId) ?? null;
+  const wajibBukti = jenis === 'IZIN' && (izinTerpilih?.wajib_bukti ?? true);
+  const validDetail = Boolean(alasan.trim()) && (jenis !== 'IZIN' || izinTerpilih !== null) && (!wajibBukti || lampiran !== null);
+  // One tap fills the reason with the kind's name, without overwriting a typed one.
+  const pilihJenisIzin = (j: JenisIzin) => {
+    if (alasan.trim() === '' || alasan === izinTerpilih?.nama) setAlasan(j.nama);
+    setIzinJenisId(j.id);
+  };
   const langkah = (Number(new URLSearchParams(lokasi.search).get('langkah')) || 1) as LangkahPengajuan;
   const setLangkah = (nomor: LangkahPengajuan) => {
     const q = new URLSearchParams(lokasi.search);
@@ -106,6 +115,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
     setSalah('');
     try {
       const body: PengajuanBody = { jenis, dari, alasan: alasan.trim(), idempotency_key: kunciBaru() };
+      if (jenis === 'IZIN') body.izin_jenis_id = izinJenisId;
       if (sampai !== '') body.sampai = sampai;
       if (lampiran) {
         body.lampiran = lampiran.base64;
@@ -136,8 +146,12 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
       setSalah('Isi tanggal mulai dan alasan.');
       return;
     }
-    if (jenis === 'IZIN' && !lampiran) {
-      setSalah('IZIN wajib melampirkan bukti foto.');
+    if (jenis === 'IZIN' && !izinTerpilih) {
+      setSalah('Pilih jenis izin dulu.');
+      return;
+    }
+    if (wajibBukti && !lampiran) {
+      setSalah(`Izin ${izinTerpilih?.nama ?? ''} wajib melampirkan bukti foto.`);
       return;
     }
     setLangkah(3);
@@ -280,14 +294,29 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
         </>}
         {langkah === 2 && <>
         {jenis === 'IZIN' && (
-          <div role="group" aria-label="Pilih alasan" className="flex flex-wrap gap-2">
-            {['Sakit', 'Keperluan keluarga', 'Lainnya'].map((opsi) => (
-              <Button key={opsi} type="button" size="sm" variant={alasan === opsi ? 'default' : 'outline'}
-                aria-pressed={alasan === opsi} onClick={() => setAlasan(opsi)}>
-                {opsi}
-              </Button>
-            ))}
-          </div>
+          <StatusAsync
+            status={jenisIzinQ.isPending ? 'memuat' : jenisIzinQ.isError ? 'gagal' : 'siap'}
+            kosong={(jenisIzinQ.data ?? []).length === 0}
+            salah="Gagal memuat jenis izin."
+            cobaLagi={() => jenisIzinQ.refetch()}
+            offline={!navigator.onLine}
+          >
+            {() => (
+              <div className="flex flex-col gap-2">
+                <div role="group" aria-label="Pilih jenis izin" className="flex flex-wrap gap-2">
+                  {(jenisIzinQ.data ?? []).map((j) => (
+                    <Button key={j.id} type="button" size="sm" variant={izinJenisId === j.id ? 'default' : 'outline'}
+                      aria-pressed={izinJenisId === j.id} onClick={() => pilihJenisIzin(j)}>
+                      {j.nama}
+                    </Button>
+                  ))}
+                </div>
+                {izinTerpilih && (
+                  <p className="text-sm text-steel">{izinTerpilih.dibayar ? 'Izin ini tetap dibayar.' : 'Izin ini tidak dibayar, gaji hari itu dipotong.'}</p>
+                )}
+              </div>
+            )}
+          </StatusAsync>
         )}
         <Label>
           {jenis === 'IZIN' ? 'Alasan tidak masuk' : 'Alasan'}
@@ -295,7 +324,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
         </Label>
         {jenis === 'IZIN' && (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="bukti-izin">Bukti foto (wajib)</Label>
+            <Label htmlFor="bukti-izin">Bukti foto ({wajibBukti ? 'wajib' : 'opsional'})</Label>
             <input
               ref={berkasRef}
               id="bukti-izin"

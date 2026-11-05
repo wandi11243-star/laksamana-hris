@@ -6,18 +6,13 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
-import { getPengaturan, simpanPengaturan, type KategoriKlaim } from '../../lib/payroll-store/pengaturan';
-import { putuskanKlaimServer, idDariServer } from '../../lib/payroll-api';
+import { daftarKlaim, muatPengaturanKru, putuskanKlaim, simpanPengaturan, type TahapPutus } from '../../lib/payroll-api';
+import type { KategoriKlaim } from '../../lib/payroll/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
-import {
-  akumulasiKlaim,
-  daftarKlaim,
-  KATEGORI_KLAIM,
-  LABEL_KATEGORI,
-  lewatCutOff,
-  putuskanKlaim,
-  type PengajuanKlaim,
-} from '../../lib/klaim/aturan';
+import { useToday } from '../../lib/today';
+import { akumulasiKlaim, KATEGORI_KLAIM, LABEL_KATEGORI, type PengajuanKlaim } from '../../lib/klaim/aturan';
+import { LembarTolak } from './LembarTolak';
+import { bolehPayroll } from './PenjagaPayroll';
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
@@ -33,82 +28,49 @@ function bulanBerjalan(): string {
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
 }
 
-// HR claim queue: head-then-HR approval, editable monthly plafon per
-// kategori, cut-off badge (tgl >cutoff joins next month, paid with salary).
+// Claim queue: Kepala Divisi first, then HR. HR also edits the monthly plafon
+// per kategori; a Kepala Divisi only sees the queue of the divisions they head.
 export function PayrollKlaim() {
   const [bulan, setBulan] = useState(bulanBerjalan());
-  const [items, setItems] = useState<PengajuanKlaim[]>(() => {
-    try {
-      return daftarKlaim();
-    } catch {
-      return [];
-    }
-  });
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [tolak, setTolak] = useState<{ id: string; tahap: TahapPutus } | null>(null);
   const [plafon, setPlafon] = useState<Record<KategoriKlaim, number> | null>(null);
   const daring = useDaring();
+  const today = useToday();
+  const hr = bolehPayroll(today.data);
 
-  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
+  const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
+  const daftarQ = useQueryAman(['payroll-klaim', bulan], () => daftarKlaim(bulan));
 
-  const segarkan = () => {
-    try {
-      setItems(daftarKlaim());
-    } catch {
-      // Local store unreadable: keep the list as is.
-    }
-  };
-
-  const putuskan = async (id: string, setuju: boolean, tahap: 'kepala' | 'hr') => {
+  const putuskan = async (id: string, setuju: boolean, tahap: TahapPutus, nota?: string) => {
     setSalah('');
     setOk('');
-    // Server mode sends the verdict to the backend and swaps in the mapped
-    // row, keeping client-only fields (catatan text) intact. Only
-    // session-server ids may go out — local-store ids would 404.
-    if (pengaturanQ.data?.sumberData === 'server') {
-      if (!idDariServer(id)) {
-        setSalah('Item ini dari penyimpanan lokal - putusan server hanya untuk kiriman sesi ini.');
-        return;
-      }
-      try {
-        const hasil = await putuskanKlaimServer(id, setuju, tahap);
-        setItems((semua) =>
-          semua.map((r) =>
-            r.id === id ? { ...hasil, catatan: r.catatan, antreanId: r.antreanId, dibuat: r.dibuat } : r,
-          ),
-        );
-        setOk(setuju ? `Klaim ${hasil.oleh} diteruskan.` : `Klaim ${hasil.oleh} ditolak.`);
-      } catch (e) {
-        setSalah(e instanceof Error ? e.message : 'Gagal memutus klaim.');
-      }
-      return;
-    }
+    setSibuk(true);
     try {
-      const item = putuskanKlaim(id, setuju, tahap);
-      setOk(setuju ? `Klaim ${item.oleh} diteruskan.` : `Klaim ${item.oleh} ditolak.`);
-      segarkan();
+      const hasil = await putuskanKlaim(id, setuju, tahap, nota);
+      setOk(setuju ? `Klaim ${hasil.oleh} diteruskan.` : `Klaim ${hasil.oleh} ditolak.`);
+      setTolak(null);
+      void daftarQ.refetch();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal memutus klaim.');
+    } finally {
+      setSibuk(false);
     }
   };
 
-  const simpanPlafon = () => {
-    const p = pengaturanQ.data;
-    if (!p || !plafon) return;
+  const simpanPlafon = async () => {
+    if (!plafon) return;
     setSalah('');
-    const bersih = { ...p.plafonKlaim };
-    for (const k of KATEGORI_KLAIM) {
-      const v = plafon[k];
-      if (!Number.isFinite(v) || v < 0) {
-        setSalah(`Plafon ${LABEL_KATEGORI[k]} tidak boleh negatif.`);
-        return;
-      }
-      bersih[k] = Math.round(v);
+    try {
+      await simpanPengaturan({ plafonKlaim: plafon });
+      setPlafon(null);
+      setOk('Plafon klaim tersimpan.');
+      void pengaturanQ.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan plafon.');
     }
-    simpanPengaturan({ ...p, plafonKlaim: bersih });
-    setPlafon(null);
-    setOk('Plafon klaim tersimpan.');
-    void pengaturanQ.refetch();
   };
 
   if (pengaturanQ.isPending || pengaturanQ.isError) {
@@ -126,8 +88,7 @@ export function PayrollKlaim() {
     );
   }
   const pengaturan = pengaturanQ.data;
-  const server = pengaturan.sumberData === 'server';
-  const daftar = items.filter((i) => i.bulan === bulan);
+  const daftar = daftarQ.data ?? [];
   const antre = daftar.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
   const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
   const plafonAktif = plafon ?? pengaturan.plafonKlaim;
@@ -140,7 +101,7 @@ export function PayrollKlaim() {
         </p>
         <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Klaim</h1>
         <p className="mt-1 max-w-prose text-sm text-steel">
-          Struk foto wajib · cut-off tgl {pengaturan.cutOffTanggal} (tgl &gt;cut-off ikut bulan depan, dibayar bareng gaji).
+          Struk foto wajib. Klaim ikut run bulan tanggal struknya, dibayar bareng gaji.
         </p>
         <div className="mt-3">
           <Label className="max-w-48">
@@ -154,56 +115,44 @@ export function PayrollKlaim() {
 
       <section aria-label="Antrean klaim" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
-        {antre.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">{server ? 'Backend belum sediakan daftar antrean - persetujuan di sini hanya untuk kiriman sesi ini.' : 'Belum ada data - mulai dari pengajuan klaim kru bulan ini.'}</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-2">
-            {antre.map((r) => (
-              <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-ink">{r.oleh} · {LABEL_KATEGORI[r.kategori]}</span>
-                  <Badge variant="netral">{TAHAP[r.status]}</Badge>
-                </div>
-                <span className="text-[22px] font-semibold tracking-tight text-ink">
-                  {rp(r.nominal)}
-                </span>
-                <span className="text-sm text-steel">
-                  {r.tanggal} · struk: {r.strukNama}
-                </span>
-                {r.catatan !== '' && <span className="text-sm text-steel">"{r.catatan}"</span>}
-                <div className="flex flex-wrap items-center gap-2">
-                  {lewatCutOff(r.tanggal, pengaturan.cutOffTanggal) && (
-                    <Badge variant="netral">Ikut bulan depan</Badge>
-                  )}
-                  <span className="text-xs text-steel">
-                    Terpakai {LABEL_KATEGORI[r.kategori]} run ini: {rp(akumulasiKlaim(r.kategori, r.bulan, items))}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  {r.status === 'menunggu-kepala' ? (
-                    <>
-                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')} disabled={server && !idDariServer(r.id)}>
-                        <Check size={16} aria-hidden /> Setuju (kepala)
+        <StatusAsync
+          status={daftarQ.isPending ? 'memuat' : daftarQ.isError ? 'gagal' : 'siap'}
+          kosong={antre.length === 0}
+          salah="Gagal memuat antrean klaim."
+          cobaLagi={() => daftarQ.refetch()}
+          offline={!daring}
+        >
+          {() => (
+            <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-2">
+              {antre.map((r) => {
+                const tahap: TahapPutus = r.status === 'menunggu-kepala' ? 'kepala' : 'hr';
+                return (
+                  <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-ink">{r.oleh} · {LABEL_KATEGORI[r.kategori]}</span>
+                      <Badge variant="netral">{TAHAP[r.status]}</Badge>
+                    </div>
+                    <span className="text-[22px] font-semibold tracking-tight text-ink">{rp(r.nominal)}</span>
+                    <span className="text-sm text-steel">{r.tanggal} · struk: {r.strukNama}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-steel">
+                        Terpakai {LABEL_KATEGORI[r.kategori]} run ini: {rp(akumulasiKlaim(r.kategori, r.bulan, daftar.filter((d) => d.oleh === r.oleh)))}
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void putuskan(r.id, true, tahap)} disabled={sibuk}>
+                        <Check size={16} aria-hidden /> Setuju ({tahap === 'kepala' ? 'kepala' : 'HR'})
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')} disabled={server && !idDariServer(r.id)}>
+                      <Button size="sm" variant="outline" onClick={() => setTolak({ id: r.id, tahap })} disabled={sibuk}>
                         <X size={16} aria-hidden /> Tolak
                       </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')} disabled={server && !idDariServer(r.id)}>
-                        <Check size={16} aria-hidden /> Setuju (HR)
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')} disabled={server && !idDariServer(r.id)}>
-                        <X size={16} aria-hidden /> Tolak
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </StatusAsync>
       </section>
 
       {selesai.length > 0 && (
@@ -219,32 +168,37 @@ export function PayrollKlaim() {
         </section>
       )}
 
-      <section aria-label="Plafon klaim" className={cardVariants()}>
-        <CardTitle>Plafon per bulan</CardTitle>
-        <CardContent className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {KATEGORI_KLAIM.map((k) => (
-            <Label key={k}>
-              {LABEL_KATEGORI[k]} (Rp/bulan)
-              <Input
-                inputMode="numeric"
-                value={String(plafonAktif[k])}
-                onChange={(e) => {
-                  const v = Number(e.target.value.replace(/[^0-9]/g, '') || 0);
-                  setPlafon({ ...plafonAktif, [k]: v });
-                }}
-              />
-            </Label>
-          ))}
-        </CardContent>
-        <div className="mt-2">
-          <Button size="sm" onClick={simpanPlafon} disabled={plafon === null}>
-            Simpan plafon
-          </Button>
-          {plafonAktif.parkir === 0 && (
-            <p className="mt-2 text-sm text-steel">Plafon 0 berarti belum ditetapkan - klaim kategori itu ditolak sampai HR mengisinya.</p>
-          )}
-        </div>
-      </section>
+      {hr && (
+        <section aria-label="Plafon klaim" className={cardVariants()}>
+          <CardTitle>Plafon per bulan</CardTitle>
+          <CardContent className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {KATEGORI_KLAIM.map((k) => (
+              <Label key={k}>
+                {LABEL_KATEGORI[k]} (Rp/bulan)
+                <Input
+                  inputMode="numeric"
+                  value={String(plafonAktif[k])}
+                  onChange={(e) => setPlafon({ ...plafonAktif, [k]: Number(e.target.value.replace(/[^0-9]/g, '') || 0) })}
+                />
+              </Label>
+            ))}
+          </CardContent>
+          <div className="mt-2">
+            <Button size="sm" onClick={() => void simpanPlafon()} disabled={plafon === null}>
+              Simpan plafon
+            </Button>
+            <p className="mt-2 text-sm text-steel">Plafon 0 berarti belum ditetapkan: klaim kategori itu ditolak sampai HR mengisinya.</p>
+          </div>
+        </section>
+      )}
+
+      <LembarTolak
+        terbuka={tolak !== null}
+        judul="Tolak klaim?"
+        sibuk={sibuk}
+        tutup={() => setTolak(null)}
+        kirim={(nota) => { if (tolak) void putuskan(tolak.id, false, tolak.tahap, nota); }}
+      />
     </div>
   );
 }

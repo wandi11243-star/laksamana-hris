@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react';
+import { Button } from '@/komponen/ui/button';
+import { Label } from '@/komponen/ui/label';
+import { Textarea } from '@/komponen/ui/textarea';
+import { LembarBawah } from '../../komponen/LembarBawah';
+
+// The server refuses a rejection without a note, because the crew reads it.
+export function LembarTolak({
+  terbuka,
+  judul,
+  sibuk,
+  tutup,
+  kirim,
+}: {
+  terbuka: boolean;
+  judul: string;
+  sibuk: boolean;
+  tutup: () => void;
+  kirim: (nota: string) => void;
+}) {
+  const [nota, setNota] = useState('');
+
+  useEffect(() => {
+    if (terbuka) setNota('');
+  }, [terbuka]);
+
+  return (
+    <LembarBawah terbuka={terbuka} tutup={tutup} judul={judul} sibuk={sibuk}>
+      <Label>
+        Alasan untuk kru
+        <Textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Contoh: jadwal event batal" rows={2} />
+      </Label>
+      <div className="mt-3 flex gap-2">
+        <Button onClick={() => kirim(nota.trim())} disabled={sibuk || nota.trim() === ''}>Tolak</Button>
+        <Button variant="outline" onClick={tutup} disabled={sibuk}>Batal</Button>
+      </div>
+    </LembarBawah>
+  );
+}

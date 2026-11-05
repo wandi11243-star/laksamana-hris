@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Clock, X } from '@phosphor-icons/react';
-import type { KalenderHari } from '@laksamana/api';
+import type { JabatanResponse, KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -8,18 +8,13 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
-import { tarifLemburFlat } from '../../lib/payroll/hitung';
-import { getPengaturan, simpanPengaturan } from '../../lib/payroll-store/pengaturan';
-import { putuskanLemburServer, idDariServer } from '../../lib/payroll-api';
+import { daftarLembur, muatPengaturan, muatPengaturanKru, putuskanLembur, simpanPengaturan, type TahapPutus } from '../../lib/payroll-api';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
-import {
-  daftarLembur,
-  lewatCutOff,
-  putuskanLembur,
-  tandaiMerah,
-  type PengajuanLembur,
-} from '../../lib/lembur/aturan';
+import { useToday } from '../../lib/today';
+import type { PengajuanLembur } from '../../lib/lembur/aturan';
+import { LembarTolak } from './LembarTolak';
+import { bolehPayroll } from './PenjagaPayroll';
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
@@ -30,27 +25,28 @@ const TAHAP: Record<PengajuanLembur['status'], string> = {
   ditolak: 'Ditolak',
 };
 
-// Suggestions only: HR ticks what applies, then saves into pengaturan.
-const SARAN_JABATAN = ['kru', 'barista', 'kasir', 'dapur', 'keamanan', 'kapten'];
-
 function bulanBerjalan(): string {
   const k = new Date();
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
 }
 
-// HR overtime queue: head-then-HR approval, editable eligible roles, red-date
-// flag (calendar when reachable, manual toggle otherwise), cut-off badge.
+// Overtime queue: Kepala Divisi first, then HR. HR also picks which jabatan
+// may file; a Kepala Divisi only sees the queue of the divisions they head.
 export function PayrollLembur() {
   const [bulan, setBulan] = useState(bulanBerjalan());
-  const [items, setItems] = useState<PengajuanLembur[]>(() => daftarLembur());
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [tolak, setTolak] = useState<{ id: string; tahap: TahapPutus } | null>(null);
   const [eligible, setEligible] = useState<string[] | null>(null);
   const daring = useDaring();
+  const today = useToday();
+  const hr = bolehPayroll(today.data);
 
-  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
-  // National holidays for the red-date flag; a dead network leaves the
-  // manual toggle as the only source (documented below the list).
+  const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
+  const daftarQ = useQueryAman(['payroll-lembur', bulan], () => daftarLembur(bulan));
+  const aturanHrQ = useQueryAman(['payroll-pengaturan'], muatPengaturan, { enabled: hr });
+  const jabatanQ = useQueryAman(['kelola-jabatan'], () => klien.get<JabatanResponse>('/hris/kelola/jabatan'), { enabled: hr });
   const kalenderQ = useQueryAman(['lembur-kalender', bulan], async (): Promise<KalenderHari[]> => {
     try {
       const jawab = await klien.get<KalenderHari[]>(`/hris/calendar?dari=${bulan}-01&sampai=${bulan}-31`);
@@ -59,73 +55,39 @@ export function PayrollLembur() {
       return [];
     }
   });
-
-  const segarkan = () => setItems(daftarLembur());
-
-  const putuskan = async (id: string, setuju: boolean, tahap: 'kepala' | 'hr') => {
-    setSalah('');
-    setOk('');
-    // Server mode sends the verdict to the backend and swaps in the mapped
-    // row, keeping client-only flags (jabatan label, red-date marks) intact.
-    // Only session-server ids may go out — local-store ids would 404.
-    if (pengaturanQ.data?.sumberData === 'server') {
-      if (!idDariServer(id)) {
-        setSalah('Item ini dari penyimpanan lokal - putusan server hanya untuk kiriman sesi ini.');
-        return;
-      }
-      try {
-        const hasil = await putuskanLemburServer(id, setuju, tahap);
-        setItems((semua) =>
-          semua.map((r) =>
-            r.id === id
-              ? { ...hasil, jabatan: r.jabatan, tanggalMerah: r.tanggalMerah, merahDisetujui: r.merahDisetujui, antreanId: r.antreanId, dibuat: r.dibuat }
-              : r,
-          ),
-        );
-        setOk(setuju ? `Lembur ${hasil.oleh} diteruskan.` : `Lembur ${hasil.oleh} ditolak.`);
-      } catch (e) {
-        setSalah(e instanceof Error ? e.message : 'Gagal memutus lembur.');
-      }
-      return;
-    }
-    try {
-      const item = putuskanLembur(id, setuju, tahap);
-      setOk(setuju ? `Lembur ${item.oleh} diteruskan.` : `Lembur ${item.oleh} ditolak.`);
-      segarkan();
-    } catch (e) {
-      setSalah(e instanceof Error ? e.message : 'Gagal memutus lembur.');
-    }
-  };
-
-  const ubahMerah = (id: string, merah: boolean, disetujui?: boolean) => {
-    setSalah('');
-    try {
-      tandaiMerah(id, merah, disetujui);
-      segarkan();
-    } catch (e) {
-      setSalah(e instanceof Error ? e.message : 'Gagal menandai tanggal merah.');
-    }
-  };
-
-  const simpanEligible = () => {
-    const p = pengaturanQ.data;
-    if (!p || !eligible) return;
-    setSalah('');
-    try {
-      simpanPengaturan({ ...p, jabatanEligible: eligible });
-    } catch (e) {
-      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan daftar jabatan.');
-      return;
-    }
-    setEligible(null);
-    setOk('Daftar jabatan eligible tersimpan.');
-    void pengaturanQ.refetch();
-  };
-
   const merahKalender = useMemo(
     () => new Set((kalenderQ.data ?? []).filter((h) => h.jenis === 'NASIONAL').map((h) => h.tanggal)),
     [kalenderQ.data],
   );
+
+  const putuskan = async (id: string, setuju: boolean, tahap: TahapPutus, nota?: string) => {
+    setSalah('');
+    setOk('');
+    setSibuk(true);
+    try {
+      const hasil = await putuskanLembur(id, setuju, tahap, nota);
+      setOk(setuju ? `Lembur ${hasil.oleh} diteruskan.` : `Lembur ${hasil.oleh} ditolak.`);
+      setTolak(null);
+      void daftarQ.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal memutus lembur.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const simpanEligible = async () => {
+    if (!eligible) return;
+    setSalah('');
+    try {
+      await simpanPengaturan({ jabatanEligible: eligible });
+      setEligible(null);
+      setOk('Daftar jabatan boleh lembur tersimpan.');
+      void aturanHrQ.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan daftar jabatan.');
+    }
+  };
 
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
@@ -142,11 +104,11 @@ export function PayrollLembur() {
     );
   }
   const pengaturan = pengaturanQ.data;
-  const server = pengaturan.sumberData === 'server';
-  const daftar = items.filter((i) => i.bulan === bulan);
+  const daftar = daftarQ.data ?? [];
   const antre = daftar.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
   const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
-  const kandidat = [...new Set([...(eligible ?? pengaturan.jabatanEligible), ...SARAN_JABATAN])];
+  const aktif = eligible ?? aturanHrQ.data?.jabatanEligible ?? [];
+  const kandidat = [...new Set([...(jabatanQ.data?.jabatan ?? []).map((j) => j.nama), ...aktif])];
 
   return (
     <div className="flex flex-col gap-4">
@@ -156,7 +118,7 @@ export function PayrollLembur() {
         </p>
         <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Lembur</h1>
         <p className="mt-1 max-w-prose text-sm text-steel">
-          Tarif {rp(pengaturan.tarifLemburJam)}/jam · maks {pengaturan.maksLemburJamHari} jam/hari · cut-off tgl {pengaturan.cutOffTanggal}.
+          Tarif {rp(pengaturan.tarifLemburJam)}/jam · maks {pengaturan.maksLemburJamHari} jam/hari.
         </p>
         <div className="mt-3">
           <Label className="max-w-48">
@@ -170,78 +132,47 @@ export function PayrollLembur() {
 
       <section aria-label="Antrean lembur" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
-        {antre.length === 0 ? (
-          <p className="mt-2 text-sm text-steel">{server ? 'Backend belum sediakan daftar antrean - persetujuan di sini hanya untuk kiriman sesi ini.' : 'Belum ada data - mulai dari pengajuan lembur kru bulan ini.'}</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-2">
-            {antre.map((r) => {
-              const merah = r.tanggalMerah || merahKalender.has(r.tanggal);
-              // Server mode decides only session-server ids; local ids would 404.
-              const bisaPutus = !server || idDariServer(r.id);
-              return (
-                <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-ink">{r.oleh} · {r.jabatan}</span>
-                    <Badge variant="netral">{TAHAP[r.status]}</Badge>
-                  </div>
-                  <span className="text-[22px] font-semibold tracking-tight text-ink">
-                    {r.jam} jam = {rp(tarifLemburFlat(r.jam, pengaturan.tarifLemburJam))}
-                  </span>
-                  <span className="text-sm text-steel">
-                    {r.tanggal} · {r.mulai}–{r.selesai}
-                  </span>
-                  <span className="text-sm text-steel">"{r.alasan}"</span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {lewatCutOff(r.tanggal, pengaturan.cutOffTanggal) && (
-                      <Badge variant="netral">Ikut bulan depan</Badge>
-                    )}
-                    {merah && (
-                      <Badge variant="tolak">Tanggal merah</Badge>
-                    )}
-                    <label className="flex items-center gap-1 text-xs text-steel">
-                      <input type="checkbox" checked={r.tanggalMerah} onChange={(e) => ubahMerah(r.id, e.target.checked)} />
-                      Flag merah manual
-                    </label>
-                    {merah && (
-                      <label className="flex items-center gap-1 text-xs text-steel">
-                        <input
-                          type="checkbox"
-                          checked={r.merahDisetujui}
-                          onChange={(e) => ubahMerah(r.id, true, e.target.checked)}
-                        />
-                        HR setujui tanggal merah
-                      </label>
-                    )}
-                  </div>
-                  {!merahKalender.has(r.tanggal) && r.tanggalMerah && (
-                    <span className="text-xs text-steel">Kalender tak terjangkau: memakai flag manual.</span>
-                  )}
-                  <div className="flex gap-2">
-                    {r.status === 'menunggu-kepala' ? (
-                      <>
-                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'kepala')} disabled={!bisaPutus}>
-                          <Check size={16} aria-hidden /> Setuju (kepala)
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'kepala')} disabled={!bisaPutus}>
-                          <X size={16} aria-hidden /> Tolak
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button size="sm" onClick={() => void putuskan(r.id, true, 'hr')} disabled={!bisaPutus}>
-                          <Check size={16} aria-hidden /> Setuju (HR)
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => void putuskan(r.id, false, 'hr')} disabled={!bisaPutus}>
-                          <X size={16} aria-hidden /> Tolak
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <StatusAsync
+          status={daftarQ.isPending ? 'memuat' : daftarQ.isError ? 'gagal' : 'siap'}
+          kosong={antre.length === 0}
+          salah="Gagal memuat antrean lembur."
+          cobaLagi={() => daftarQ.refetch()}
+          offline={!daring}
+        >
+          {() => (
+            <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-2">
+              {antre.map((r) => {
+                const tahap: TahapPutus = r.status === 'menunggu-kepala' ? 'kepala' : 'hr';
+                return (
+                  <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-ink">{r.oleh}</span>
+                      <Badge variant="netral">{TAHAP[r.status]}</Badge>
+                    </div>
+                    <span className="text-[22px] font-semibold tracking-tight text-ink">
+                      {r.jam} jam = {rp(r.nominal)}
+                    </span>
+                    <span className="text-sm text-steel">
+                      {r.tanggal} · {r.mulai}–{r.selesai}
+                    </span>
+                    <span className="text-sm text-steel">"{r.alasan}"</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {merahKalender.has(r.tanggal) && <Badge variant="tolak">Tanggal merah, dengan dispensasi</Badge>}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void putuskan(r.id, true, tahap)} disabled={sibuk}>
+                        <Check size={16} aria-hidden /> Setuju ({tahap === 'kepala' ? 'kepala' : 'HR'})
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setTolak({ id: r.id, tahap })} disabled={sibuk}>
+                        <X size={16} aria-hidden /> Tolak
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </StatusAsync>
       </section>
 
       {selesai.length > 0 && (
@@ -257,32 +188,36 @@ export function PayrollLembur() {
         </section>
       )}
 
-      <section aria-label="Jabatan eligible" className={cardVariants()}>
-        <CardTitle>Jabatan boleh lembur</CardTitle>
-        <CardContent className="mt-2 flex flex-col gap-2">
-          {kandidat.map((j) => {
-            const aktif = eligible ?? pengaturan.jabatanEligible;
-            return (
-              <label key={j} className="flex items-center gap-2 text-sm text-ink">
-                <Checkbox
-                  aria-label={`Jabatan ${j} boleh lembur`}
-                  isSelected={aktif.includes(j)}
-                  onChange={() => {
-                    const dasar = eligible ?? pengaturan.jabatanEligible;
-                    setEligible(dasar.includes(j) ? dasar.filter((x) => x !== j) : [...dasar, j]);
-                  }}
-                />
+      {hr && (
+        <section aria-label="Jabatan boleh lembur" className={cardVariants()}>
+          <CardTitle>Jabatan boleh lembur</CardTitle>
+          <p className="mt-1 text-sm text-steel">Tidak ada yang dicentang berarti semua jabatan boleh lembur.</p>
+          <CardContent className="mt-2 flex flex-col gap-2">
+            {kandidat.map((j) => (
+              <Checkbox
+                key={j}
+                isSelected={aktif.includes(j)}
+                onChange={() => setEligible(aktif.includes(j) ? aktif.filter((x) => x !== j) : [...aktif, j])}
+              >
                 {j}
-              </label>
-            );
-          })}
-          <div>
-            <Button size="sm" onClick={simpanEligible} disabled={eligible === null}>
-              Simpan eligible
-            </Button>
-          </div>
-        </CardContent>
-      </section>
+              </Checkbox>
+            ))}
+            <div>
+              <Button size="sm" onClick={() => void simpanEligible()} disabled={eligible === null}>
+                Simpan jabatan
+              </Button>
+            </div>
+          </CardContent>
+        </section>
+      )}
+
+      <LembarTolak
+        terbuka={tolak !== null}
+        judul="Tolak lembur?"
+        sibuk={sibuk}
+        tutup={() => setTolak(null)}
+        kirim={(nota) => { if (tolak) void putuskan(tolak.id, false, tolak.tahap, nota); }}
+      />
     </div>
   );
 }

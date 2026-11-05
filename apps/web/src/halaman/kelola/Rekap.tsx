@@ -185,6 +185,7 @@ function SelHari({ baris, tanggal }: { baris: BarisRekapAbsensi; tanggal: string
   const warna: Record<string, string> = {
     ALFA: 'bg-brand-red text-ink',
     BELUM_DIJADWALKAN: 'bg-brand-red text-ink',
+    LUAR_MASA: 'bg-surface text-steel',
     TELAT: 'bg-brand-orange-light text-ink',
     TIDAK_LENGKAP: 'bg-yellow-light text-ink',
     HADIR: 'bg-teal-light text-ink',

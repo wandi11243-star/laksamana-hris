@@ -27,7 +27,10 @@ export function bacaLingkupCache(): string | null {
   }
 }
 
-export function PenjagaPayroll({ children }: { children: ReactNode }) {
+// Kepala Divisi decide the first approval step, so the overtime and claim
+// queues also open for scope 'divisi' (the server narrows them to the
+// divisions they head). Every other payroll screen stays full-scope.
+export function PenjagaPayroll({ children, kepalaBoleh = false }: { children: ReactNode; kepalaBoleh?: boolean }) {
   const today = useToday();
   const { sesi } = useAuth();
   const daring = useDaring();
@@ -46,7 +49,7 @@ export function PenjagaPayroll({ children }: { children: ReactNode }) {
 
   if (today.isPending) return <p role="status" className="p-6 text-sm text-steel">Memeriksa akses…</p>;
   if (today.data) {
-    if (!bolehPayroll(today.data)) return <Navigate to="/" replace />;
+    if (!bolehPayroll(today.data) && !(kepalaBoleh && today.data.lingkup === 'divisi')) return <Navigate to="/" replace />;
     return <>{children}</>;
   }
   // Offline (or error) with a locally cached full-scope session: keep the

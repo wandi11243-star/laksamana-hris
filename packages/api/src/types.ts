@@ -228,7 +228,7 @@ export interface PunchesResponse {
 
 export type StatusRekapAbsensi =
   | 'HADIR' | 'TELAT' | 'TIDAK_LENGKAP' | 'ALFA' | 'CUTI' | 'PH' | 'IZIN'
-  | 'LIBUR' | 'BELUM_DIJADWALKAN' | 'AKAN_DATANG';
+  | 'LIBUR' | 'BELUM_DIJADWALKAN' | 'AKAN_DATANG' | 'LUAR_MASA';
 
 export interface HariRekapAbsensi {
   status: StatusRekapAbsensi;
@@ -246,6 +246,9 @@ export interface TotalRekapAbsensi {
   cuti: number;
   ph: number;
   izin: number;
+  izin_dibayar: number;
+  izin_tak_dibayar: number;
+  luar_masa: number;
   libur: number;
   belum_dijadwalkan: number;
   akan_datang: number;
@@ -349,8 +352,20 @@ export interface Pengajuan {
 }
 
 /** POST /hris/requests body: note the dari/sampai keys. */
+export interface JenisIzin {
+  id: string;
+  nama: string;
+  dibayar: boolean;
+  wajib_bukti: boolean;
+  aktif: boolean;
+  urutan: number;
+  berubah: number;
+}
+
 export interface PengajuanBody {
   jenis: JenisPengajuan;
+  // Required for IZIN: an active kind from GET /hris/izin-jenis.
+  izin_jenis_id?: string;
   dari: string;
   sampai?: string;
   alasan: string;

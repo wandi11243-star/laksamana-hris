@@ -1,7 +1,7 @@
 // Versioned payroll table lookup. Every rate lives in PengaturanPayroll
 // (Task 0); this module only selects the row set for a given year.
 
-import type { PengaturanPayroll, TabelBpjsTahun, TabelTerTahun } from '../payroll-store/pengaturan';
+import type { PengaturanPayroll, TabelBpjsTahun, TabelTerTahun } from './pengaturan';
 
 // Newest table at or before the requested year; when the year predates all
 // stored tables, the earliest table applies so old runs stay reproducible.
