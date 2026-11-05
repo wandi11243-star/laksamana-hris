@@ -123,7 +123,7 @@ export function PayrollPengaturan() {
           <Label>
             Hari kerja sebulan
             <Input type="number" min={1} max={31} value={p.hariKerjaSebulan} onChange={(e) => ubah({ hariKerjaSebulan: angka(e.target.value) })} />
-            <span className="text-xs font-normal text-steel">Dasar gaji kru yang masuk atau keluar di tengah bulan: 13 hari dibayar dari 26 berarti setengah gaji.</span>
+            <span className="text-xs font-normal text-steel">Dipakai untuk kru tanpa jadwal dan upah harian kompensasi cuti.</span>
           </Label>
           <Label>
             Tarif lembur per jam (Rp)

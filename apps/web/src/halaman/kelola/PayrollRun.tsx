@@ -64,7 +64,8 @@ function itemServer(run: RunBaca, kru: string): ItemKru {
 function nilaiServer(run: RunBaca, b: BarisRun): KehadiranBaris {
   const m = run.masukan.baris.find((x) => x.user_id === b.kru);
   return {
-    hariKerja: b.hariKerja,
+    // A partial month stretches the roster, so scheduled days can be fractional.
+    hariKerja: Math.round(b.hariKerja * 100) / 100,
     hadir: b.hadir,
     hariDibayar: b.hariDibayar,
     alpa: b.alpa,
