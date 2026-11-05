@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { FloppyDisk, MagnifyingGlass, Wallet } from '@phosphor-icons/react';
 import type { Karyawan, KaryawanDetail } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Badge } from '@/komponen/ui/badge';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { hitungGaji, kategoriTerDariPtkp, type StatusKaryawan, type StrukturGaji } from '../../lib/payroll/hitung';
-import { muatPengaturan, muatStruktur, simpanStruktur } from '../../lib/payroll-api';
+import { batalPerubahanGaji, jadwalkanPerubahanGaji, muatPengaturan, muatPerubahanGaji, muatStruktur, simpanStruktur } from '../../lib/payroll-api';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
@@ -95,6 +97,12 @@ export function PayrollStruktur() {
   );
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], muatPengaturan);
+  const [ubahGaji, setUbahGaji] = useState<StrukturGaji | null>(null);
+  const [ubahBulan, setUbahBulan] = useState('');
+  const [ubahAlasan, setUbahAlasan] = useState('');
+  const perubahanQ = useQueryAman(['payroll-perubahan', dimuat ?? ''], () => muatPerubahanGaji(dimuat ?? ''), { enabled: dimuat !== null && dimuat !== '' });
+  const pajakAktif = pengaturanQ.data?.pajakAktif === true;
+  const bpjsAktif = pengaturanQ.data?.bpjsAktif === true;
 
   const strukturQ = useQueryAman(
     ['payroll-struktur', dimuat ?? ''],
@@ -191,6 +199,43 @@ export function PayrollStruktur() {
     setDimuat(id);
   };
 
+  const jadwalkan = async () => {
+    if (!dimuat) return;
+    const isi = ubahGaji ?? p;
+    if (ubahBulan === '') {
+      setSalah('Pilih bulan mulai berlakunya.');
+      setOk('');
+      return;
+    }
+    try {
+      await jadwalkanPerubahanGaji(dimuat, ubahBulan, { ...isi, tunjanganMakan: { ...isi.tunjanganMakan, nilai: 0 } }, ubahAlasan.trim());
+      setUbahGaji(null);
+      setUbahBulan('');
+      setUbahAlasan('');
+      setSalah('');
+      setOk(`Perubahan gaji mulai ${ubahBulan} tersimpan.`);
+      void perubahanQ.refetch();
+      void strukturQ.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan perubahan gaji.');
+      setOk('');
+    }
+  };
+
+  const batalkan = async (id: string, bulan: string) => {
+    if (!dimuat) return;
+    try {
+      await batalPerubahanGaji(dimuat, id);
+      setSalah('');
+      setOk(`Perubahan gaji mulai ${bulan} dibatalkan.`);
+      void perubahanQ.refetch();
+      void strukturQ.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal membatalkan perubahan gaji.');
+      setOk('');
+    }
+  };
+
   const simpan = async () => {
     const id = (dimuat ?? userId).trim();
     if (id === '') {
@@ -232,7 +277,7 @@ export function PayrollStruktur() {
         </p>
         <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Struktur gaji</h1>
         <p className="mt-1 max-w-prose text-sm text-steel">
-          Gaji pokok dan tunjangan per karyawan. Centang matriks pajak/BPJS per komponen; semua ikut keduanya secara bawaan.
+          Gaji pokok dan tunjangan per karyawan.{(pajakAktif || bpjsAktif) && ' Centang per komponen apa yang ikut dihitung.'}
         </p>
         {slip && (
           <p className="mt-3 text-sm text-steel">
@@ -243,6 +288,7 @@ export function PayrollStruktur() {
           <Button onClick={() => void simpan()}>
             <FloppyDisk size={18} aria-hidden /> Simpan struktur
           </Button>
+          <Link className={buttonVariants({ variant: 'outline' })} to="/kelola/payroll/struktur/massal">Isi banyak sekaligus</Link>
         </div>
       </section>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
@@ -353,24 +399,82 @@ export function PayrollStruktur() {
                   />
                 </Label>
               )}
-              <div className="flex flex-wrap gap-x-4">
-                <Checkbox
-                  isSelected={p[k.kunci].kenaPajak}
-                  onChange={(v) => ubah({ [k.kunci]: { ...p[k.kunci], kenaPajak: v } })}
-                >
-                  {k.pendek} kena pajak
-                </Checkbox>
-                <Checkbox
-                  isSelected={p[k.kunci].kenaBpjs}
-                  onChange={(v) => ubah({ [k.kunci]: { ...p[k.kunci], kenaBpjs: v } })}
-                >
-                  {k.pendek} kena BPJS
-                </Checkbox>
-              </div>
+              {(pajakAktif || bpjsAktif) && (
+                <div className="flex flex-wrap gap-x-4">
+                  {pajakAktif && (
+                    <Checkbox
+                      isSelected={p[k.kunci].kenaPajak}
+                      onChange={(v) => ubah({ [k.kunci]: { ...p[k.kunci], kenaPajak: v } })}
+                    >
+                      {k.pendek} kena pajak
+                    </Checkbox>
+                  )}
+                  {bpjsAktif && (
+                    <Checkbox
+                      isSelected={p[k.kunci].kenaBpjs}
+                      onChange={(v) => ubah({ [k.kunci]: { ...p[k.kunci], kenaBpjs: v } })}
+                    >
+                      {k.pendek} kena BPJS
+                    </Checkbox>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </CardContent>
       </section>
+
+      {dimuat && (
+        <section aria-label="Perubahan gaji" className={cardVariants()}>
+          <CardTitle>Perubahan gaji</CardTitle>
+          <p className="mt-1 text-sm text-steel">Berlaku mulai tanggal 1 bulan yang dipilih. Bulan sebelumnya tetap memakai gaji lama. Selisih bulan yang sudah terkunci dibayar lewat rapel.</p>
+          {(perubahanQ.data ?? []).length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1 text-sm text-ink">
+              {(perubahanQ.data ?? []).map((u) => (
+                <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline-soft py-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Badge variant={u.berlakuBulan <= bulanBerjalan() ? 'sukses' : 'tunggu'}>{u.berlakuBulan <= bulanBerjalan() ? 'Berlaku' : 'Terjadwal'}</Badge>
+                    Mulai {u.berlakuBulan} · pokok {rp(u.pokok)} · tunjangan {rp(u.totalTunjangan)}
+                    {u.alasan !== '' && <span className="text-steel">· {u.alasan}</span>}
+                  </span>
+                  <Button size="sm" variant="link" aria-label={`Batalkan perubahan mulai ${u.berlakuBulan}`} onClick={() => void batalkan(u.id, u.berlakuBulan)}>Batalkan</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <CardContent className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-3">
+            <Label>
+              Berlaku mulai
+              <Input type="month" value={ubahBulan} onChange={(e) => setUbahBulan(e.target.value)} />
+            </Label>
+            <Label>
+              Gaji pokok baru (Rp)
+              <Input type="number" min={0} value={(ubahGaji ?? p).pokok} onChange={(e) => setUbahGaji({ ...(ubahGaji ?? p), pokok: angka(e.target.value) })} />
+            </Label>
+            {KOMPONEN.filter((k) => k.kunci !== 'tunjanganMakan').map((k) => (
+              <Label key={k.kunci}>
+                {k.pendek} baru (Rp)
+                <Input
+                  type="number"
+                  min={0}
+                  value={(ubahGaji ?? p)[k.kunci].nilai}
+                  onChange={(e) => {
+                    const isi = ubahGaji ?? p;
+                    setUbahGaji({ ...isi, [k.kunci]: { ...isi[k.kunci], nilai: angka(e.target.value) } });
+                  }}
+                />
+              </Label>
+            ))}
+            <Label className="md:col-span-3">
+              Alasan
+              <Input value={ubahAlasan} maxLength={255} onChange={(e) => setUbahAlasan(e.target.value)} placeholder="Contoh: Kenaikan tahunan" />
+            </Label>
+          </CardContent>
+          <div className="mt-2">
+            <Button size="sm" variant="outline" onClick={() => void jadwalkan()}>Simpan perubahan gaji</Button>
+          </div>
+        </section>
+      )}
 
       <section aria-label="Status dan bank" className={cardVariants()}>
         <CardTitle>Status &amp; bank</CardTitle>
@@ -410,23 +514,27 @@ export function PayrollStruktur() {
             Nomor rekening
             <Input value={meta.rekening} onChange={(e) => setMeta({ ...meta, rekening: e.target.value })} placeholder="No. rekening" />
           </Label>
-          <Label>
-            NPWP
-            <Input value={meta.npwp} onChange={(e) => setMeta({ ...meta, npwp: e.target.value })} placeholder="16 digit" />
-          </Label>
-          <Label>
-            PTKP
-            <NativeSelect
-              value={meta.ptkp}
-              onChange={(e) => { setMeta({ ...meta, ptkp: e.target.value }); setOk(''); }}
-              aria-label="PTKP"
-            >
-              {PTKP_OPSI.map((o) => (
-                <option key={o} value={o}>{o}</option>
-              ))}
-            </NativeSelect>
-            <span className="text-xs font-normal text-steel">Kategori TER mengikuti PTKP: {kategoriTer}.</span>
-          </Label>
+          {pajakAktif && (
+            <>
+              <Label>
+                NPWP
+                <Input value={meta.npwp} onChange={(e) => setMeta({ ...meta, npwp: e.target.value })} placeholder="16 digit" />
+              </Label>
+              <Label>
+                PTKP
+                <NativeSelect
+                  value={meta.ptkp}
+                  onChange={(e) => { setMeta({ ...meta, ptkp: e.target.value }); setOk(''); }}
+                  aria-label="PTKP"
+                >
+                  {PTKP_OPSI.map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </NativeSelect>
+                <span className="text-xs font-normal text-steel">Kategori TER mengikuti PTKP: {kategoriTer}.</span>
+              </Label>
+            </>
+          )}
         </CardContent>
       </section>
 
@@ -458,7 +566,7 @@ export function PayrollStruktur() {
         ) : slip && (
           <>
             <p className="mt-2 text-sm text-steel">
-              Perkiraan bersih (net-up, hadir penuh 26 hari, belum termasuk uang makan{pengaturanQ.data ? `, pembulatan ${pengaturanQ.data.pembulatan}` : ''}):
+              Perkiraan bersih (hadir penuh 26 hari, belum termasuk uang makan{pengaturanQ.data ? `, pembulatan ${pengaturanQ.data.pembulatan}` : ''}):
             </p>
             <p data-testid="preview-thp" className="text-[28px] font-semibold tracking-tight text-ink">{rp(slip.thp)}</p>
             <ul className="mt-2 flex flex-col gap-1 text-sm text-ink">
@@ -466,8 +574,8 @@ export function PayrollStruktur() {
               <li className="flex justify-between"><span>Tunjangan jabatan</span><span>{rp(slip.tunjanganJabatan)}</span></li>
               <li className="flex justify-between"><span>Transport</span><span>{rp(slip.transportMakan)}</span></li>
               <li className="flex justify-between"><span>Tunjangan kehadiran</span><span>{rp(slip.tunjanganKehadiran)}</span></li>
-              <li className="flex justify-between"><span>Tunjangan pajak (PPh TER)</span><span>{rp(slip.tunjanganPajak)}</span></li>
-              <li className="flex justify-between"><span>BPJS karyawan</span><span>−{rp(slip.bpjsKaryawan.total)}</span></li>
+              {pajakAktif && <li className="flex justify-between"><span>Tunjangan pajak (PPh TER)</span><span>{rp(slip.tunjanganPajak)}</span></li>}
+              {bpjsAktif && <li className="flex justify-between"><span>BPJS karyawan</span><span>−{rp(slip.bpjsKaryawan.total)}</span></li>}
               {(slip.dendaTelat > 0 || slip.dendaAlpa > 0) && (
                 <li className="flex justify-between text-coral-dark"><span>Denda probation</span><span>−{rp(slip.dendaTelat + slip.dendaAlpa)}</span></li>
               )}

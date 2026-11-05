@@ -3,6 +3,7 @@ import { FloppyDisk, GearSix, Plus, Trash } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
@@ -267,7 +268,16 @@ export function PayrollPengaturan() {
         </CardContent>
       </section>
 
-      <section aria-label="Tabel TER per tahun" className={cardVariants()}>
+      <section aria-label="Pajak dan BPJS" className={cardVariants()}>
+        <CardTitle>Pajak dan BPJS</CardTitle>
+        <p className="mt-1 text-sm text-steel">Saat mati, draf gaji tidak menghitung keduanya. Slip yang sudah terkunci tidak berubah.</p>
+        <div className="mt-3 flex flex-col gap-2">
+          <Checkbox isSelected={p.pajakAktif} onChange={(v) => ubah({ pajakAktif: v })}>Hitung PPh 21 (TER)</Checkbox>
+          <Checkbox isSelected={p.bpjsAktif} onChange={(v) => ubah({ bpjsAktif: v })}>Hitung BPJS</Checkbox>
+        </div>
+      </section>
+
+      {p.pajakAktif && <section aria-label="Tabel TER per tahun" className={cardVariants()}>
         <CardTitle>Tabel TER per tahun</CardTitle>
         <p className="mt-1 text-sm text-steel">Cek baris ini ke konsultan pajak sebelum run asli; baris awal hanya titik mulai.</p>
         <div className="mt-3 flex flex-col gap-4">
@@ -360,9 +370,9 @@ export function PayrollPengaturan() {
         >
           <Plus size={16} aria-hidden /> Tambah tahun TER
         </Button>
-      </section>
+      </section>}
 
-      <section aria-label="Tabel BPJS per tahun" className={cardVariants()}>
+      {p.bpjsAktif && <section aria-label="Tabel BPJS per tahun" className={cardVariants()}>
         <CardTitle>Tabel BPJS per tahun</CardTitle>
         <p className="mt-1 text-sm text-steel">Cek persen dan batas upah ke aturan BPJS tahun berjalan sebelum run asli.</p>
         <div className="mt-3 flex flex-col gap-4">
@@ -426,7 +436,7 @@ export function PayrollPengaturan() {
         >
           <Plus size={16} aria-hidden /> Tambah tahun BPJS
         </Button>
-      </section>
+      </section>}
 
       <div>
         <Button onClick={() => void simpan()} disabled={sibuk}>

@@ -13,7 +13,6 @@ import { kirimKlaim, muatPengaturanKru, riwayatKlaimSaya } from '../lib/payroll-
 import type { KategoriKlaim } from '../lib/payroll/pengaturan';
 import { useQueryAman } from '../lib/query-aman';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
-import { SegeraHadir } from './SegeraHadir';
 import { kunciBaru } from './pengajuan/bersama';
 import {
   akumulasiKlaim,
@@ -32,8 +31,6 @@ const LABEL_STATUS: Record<PengajuanKlaim['status'], string> = {
   ditolak: 'Ditolak',
 };
 
-type TabJenis = 'klaim' | 'kasbon' | 'bonus';
-
 function hariIni(): string {
   const k = new Date();
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}-${String(k.getDate()).padStart(2, '0')}`;
@@ -43,7 +40,6 @@ function hariIni(): string {
 // gallery, IZIN pattern), live plafon preview, idempotent submit into the
 // payroll queue. Kasbon and bonus wait for the next phase.
 export function Klaim() {
-  const [tab, setTab] = useState<TabJenis>('klaim');
   const [kategori, setKategori] = useState<KategoriKlaim>('parkir');
   const [nominalTeks, setNominalTeks] = useState('');
   const [tanggal, setTanggal] = useState(hariIni());
@@ -148,15 +144,7 @@ export function Klaim() {
           <Receipt size={18} aria-hidden /> {ok !== '' ? 'Langkah 3 dari 3: terkirim' : terbuka ? 'Langkah 2 dari 3: tinjau' : 'Langkah 1 dari 3: isi pengajuan'}
         </p>
         <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Klaim</h1>
-        <div role="group" aria-label="Jenis pengajuan" className="mt-3 flex flex-wrap gap-2">
-          {(['klaim', 'kasbon', 'bonus'] as TabJenis[]).map((t) => (
-            <Button key={t} type="button" size="sm" variant={tab === t ? 'default' : 'outline'}
-              aria-pressed={tab === t} onClick={() => setTab(t)}>
-              {t === 'klaim' ? 'Reimbursement' : t === 'kasbon' ? 'Kasbon' : 'Bonus'}
-            </Button>
-          ))}
-        </div>
-        {tab === 'klaim' && info && (
+        {info && (
           <p role="status" className="mt-3 text-sm text-steel">
             Sisa plafon bulan ini: <span className="text-[24px] font-semibold tracking-tight text-ink">{rp(info.sisa)}</span>
             <span> · terpakai {rp(info.terpakai)} dari {rp(info.plafon)}</span>
@@ -164,10 +152,6 @@ export function Klaim() {
         )}
       </section>
 
-      {tab !== 'klaim' ? (
-        <SegeraHadir judul={tab === 'kasbon' ? 'Kasbon' : 'Bonus'} />
-      ) : (
-      <>
       <p className="text-sm text-steel">
         Struk foto wajib. Klaim ikut run bulan tanggal struknya, dibayar bareng gaji.
       </p>
@@ -298,8 +282,6 @@ export function Klaim() {
           <Button variant="outline" onClick={() => setTerbuka(false)} disabled={sibuk}>Batal</Button>
         </div>
       </LembarBawah>
-      </>
-      )}
     </div>
   );
 }

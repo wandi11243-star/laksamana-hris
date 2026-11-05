@@ -69,7 +69,8 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   }
 
   const slip = baris?.slip ?? null;
-  const potongan = slip === null ? 0 : slip.pphTer + slip.bpjsKaryawan.total + slip.dendaTelat + slip.dendaAlpa;
+  const potonganLain = baris?.potonganLain ?? [];
+  const potongan = slip === null ? 0 : slip.pphTer + slip.bpjsKaryawan.total + slip.dendaTelat + slip.dendaAlpa + potonganLain.reduce((n, p) => n + p.nominal, 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -119,9 +120,11 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
                   <Wallet size={18} aria-hidden /> Total diterima (THP) · {baris.nama}
                 </p>
                 <p className="mt-1 text-[40px] font-semibold leading-tight tracking-tight text-ink">{rp(slip.thp)}</p>
-                <p className="mt-1 text-sm text-steel">
-                  Kotor {rp(slip.thp + potongan)} - potongan {rp(potongan)}
-                </p>
+                {potongan > 0 && (
+                  <p className="mt-1 text-sm text-steel">
+                    Kotor {rp(slip.thp + potongan)} - potongan {rp(potongan)}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'} · dibulatkan ke rupiah</p>
                 <div className="mt-3">
                   <Button variant="putih" onClick={() => window.print()}>
@@ -136,23 +139,27 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
                 <Kartu tint="bg-steel-light" label="Transport + makan" nilai={rp(slip.transportMakan)} sub={baris.hariMakanSlip > 0 ? `Uang makan ${baris.hariMakanSlip} hari hadir` : undefined} />
                 <Kartu tint="bg-surface-yellow" label="Tunj. kehadiran" nilai={rp(slip.tunjanganKehadiran)} />
                 <Kartu tint="bg-sky-light" label="Lembur" nilai={rp(slip.lembur)} />
-                <Kartu tint="bg-mint-light" label="Tunj. pajak (net)" nilai={rp(slip.tunjanganPajak)} sub="Agar THP bulat setelah PPh TER" />
+                {slip.tunjanganPajak > 0 && <Kartu tint="bg-mint-light" label="Tunj. pajak (net)" nilai={rp(slip.tunjanganPajak)} sub="Agar THP bulat setelah PPh TER" />}
                 {slip.thr > 0 && <Kartu tint="bg-surface-yellow" label="THR proporsional" nilai={rp(slip.thr)} />}
                 {slip.klaim > 0 && <Kartu tint="bg-teal-light" label="Klaim disetujui" nilai={rp(slip.klaim)} />}
+                {baris.tambahan.map((t, i) => <Kartu key={i} tint="bg-surface-yellow" label={t.nama} nilai={rp(t.nominal)} />)}
                 {slip.rapel !== 0 && <Kartu tint="bg-steel-light" label="Rapel koreksi" nilai={rp(slip.rapel)} sub="Selisih run terkunci lalu" />}
               </section>
 
-              <section aria-label="Potongan" className={cardVariants({ variant: 'coral' })}>
+              {potongan > 0 && <section aria-label="Potongan" className={cardVariants({ variant: 'coral' })}>
                 <CardTitle>Potongan</CardTitle>
                 <dl className="mt-2 flex flex-col gap-1 text-sm text-ink">
-                  <div className="flex justify-between gap-2"><dt>PPh TER</dt><dd className="font-medium">{rp(slip.pphTer)}</dd></div>
-                  <div className="flex justify-between gap-2"><dt>BPJS karyawan (kes + JHT + JP)</dt><dd className="font-medium">{rp(slip.bpjsKaryawan.total)}</dd></div>
+                  {slip.pphTer > 0 && <div className="flex justify-between gap-2"><dt>PPh TER</dt><dd className="font-medium">{rp(slip.pphTer)}</dd></div>}
+                  {slip.bpjsKaryawan.total > 0 && <div className="flex justify-between gap-2"><dt>BPJS karyawan (kes + JHT + JP)</dt><dd className="font-medium">{rp(slip.bpjsKaryawan.total)}</dd></div>}
+                  {potonganLain.map((p, i) => (
+                    <div key={i} className="flex justify-between gap-2"><dt>{p.nama}</dt><dd className="font-medium">{rp(p.nominal)}</dd></div>
+                  ))}
                   {(slip.dendaTelat + slip.dendaAlpa) > 0 && (
                     <div className="flex justify-between gap-2"><dt>Denda probation</dt><dd className="font-medium">{rp(slip.dendaTelat + slip.dendaAlpa)}</dd></div>
                   )}
                   <div className="flex justify-between gap-2 border-t border-hairline-soft pt-1 font-semibold"><dt>Total potongan</dt><dd>{rp(potongan)}</dd></div>
                 </dl>
-              </section>
+              </section>}
             </div>
           )
         )}

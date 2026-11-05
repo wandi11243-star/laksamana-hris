@@ -293,6 +293,18 @@ export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturKaryawan 
   };
 }
 
+/** One-off line on a month's draft: a bonus or another deduction. */
+export interface ItemRun {
+  nama: string;
+  nominal: number;
+  /** Leave days this line pays out; the lock takes them off the balance. */
+  kompensasi_cuti_hari?: number;
+}
+
+function itemDari(v: unknown): ItemRun[] {
+  return Array.isArray(v) ? (v as ItemRun[]) : [];
+}
+
 export interface BarisSlip {
   kru: string;
   nama: string;
@@ -301,6 +313,8 @@ export interface BarisSlip {
   slip: SlipHitung;
   /** Days behind the meal allowance inside slip.transportMakan. */
   hariMakanSlip: number;
+  tambahan: ItemRun[];
+  potonganLain: ItemRun[];
 }
 
 /** Map one slip row (frozen or draft) → screen type, never recomputed here. */
@@ -315,6 +329,8 @@ export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlip {
     bank: teks(s.bank_nama),
     rekening: teks(s.bank_no),
     hariMakanSlip: angka((s as unknown as { hari_makan?: unknown }).hari_makan),
+    tambahan: itemDari(s.tambahan),
+    potonganLain: itemDari(s.potongan_lain),
     slip: {
       pokok: angka(s.pokok),
       tunjanganJabatan: angka(s.tunjangan_jabatan),
@@ -368,17 +384,94 @@ function komponenTulis(k: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean
   return { nominal: k.nilai, kena_pajak: k.kenaPajak, kena_bpjs: k.kenaBpjs };
 }
 
+function tunjanganTulis(s: Pick<StrukturGaji, 'tunjanganJabatan' | 'tunjanganTransport' | 'tunjanganMakan' | 'tunjanganKehadiran'>) {
+  return [
+    { nama: 'Jabatan', ...komponenTulis(s.tunjanganJabatan) },
+    { nama: 'Transport', ...komponenTulis(s.tunjanganTransport) },
+    { nama: 'Makan', ...komponenTulis(s.tunjanganMakan) },
+    { nama: 'Kehadiran', ...komponenTulis(s.tunjanganKehadiran) },
+  ];
+}
+
+export async function muatStrukturSemua(): Promise<(StrukturKaryawan & { userId: string })[]> {
+  return panggil(async () => {
+    const baris = await klien.get<Skema['HrisGajiStruktur'][]>(`${AWAL}/struktur/semua`);
+    return (Array.isArray(baris) ? baris : []).map((s) => ({ ...petakanStruktur(s), userId: teks(s.user_id) }));
+  });
+}
+
+export interface IsianMassal {
+  userId: string;
+  /** Current row: keeps each allowance's tax flags. */
+  lama?: StrukturKaryawan;
+  pokok: number;
+  jabatan: number;
+  transport: number;
+  kehadiran: number;
+  bank: string;
+  rekening: string;
+}
+
+/** Saves every row or none; returns how many were saved. */
+export async function simpanStrukturMassal(rows: IsianMassal[]): Promise<number> {
+  const bendera = { nilai: 0, kenaPajak: true, kenaBpjs: true };
+  const baris = rows.map((r) => {
+    const l = r.lama?.struktur;
+    return {
+      user_id: r.userId,
+      pokok: r.pokok,
+      tunjangan: tunjanganTulis({
+        tunjanganJabatan: { ...(l?.tunjanganJabatan ?? bendera), nilai: r.jabatan },
+        tunjanganTransport: { ...(l?.tunjanganTransport ?? bendera), nilai: r.transport },
+        tunjanganMakan: { ...(l?.tunjanganMakan ?? bendera), nilai: 0 },
+        tunjanganKehadiran: { ...(l?.tunjanganKehadiran ?? bendera), nilai: r.kehadiran },
+      }),
+      bank_nama: r.bank,
+      bank_no: r.rekening,
+    };
+  });
+  return panggil(async () => angka((await klien.post<{ tersimpan?: unknown }>(`${AWAL}/struktur/massal`, { baris })).tersimpan));
+}
+
+export interface PerubahanGaji {
+  id: string;
+  berlakuBulan: string;
+  pokok: number;
+  totalTunjangan: number;
+  alasan: string;
+  oleh: string;
+}
+
+export async function muatPerubahanGaji(userId: string): Promise<PerubahanGaji[]> {
+  return panggil(async () => {
+    const baris = await klien.get<Record<string, unknown>[]>(`${AWAL}/struktur/${encodeURIComponent(userId)}/perubahan`);
+    return (Array.isArray(baris) ? baris : []).map((p) => ({
+      id: teks(p.id),
+      berlakuBulan: teks(p.berlaku_bulan),
+      pokok: angka(p.pokok),
+      totalTunjangan: (Array.isArray(p.tunjangan) ? (p.tunjangan as BarisTunjangan[]) : []).reduce((n, t) => n + angka(t.nominal), 0),
+      alasan: teks(p.alasan),
+      oleh: teks(p.oleh),
+    }));
+  });
+}
+
+export async function jadwalkanPerubahanGaji(userId: string, berlakuBulan: string, struktur: StrukturGaji, alasan: string): Promise<void> {
+  await panggil(() => klien.post(`${AWAL}/struktur/${encodeURIComponent(userId)}/perubahan`, {
+    berlaku_bulan: berlakuBulan, pokok: struktur.pokok, tunjangan: tunjanganTulis(struktur), alasan,
+  }));
+}
+
+export async function batalPerubahanGaji(userId: string, id: string): Promise<void> {
+  await panggil(() => klien.del(`${AWAL}/struktur/${encodeURIComponent(userId)}/perubahan/${encodeURIComponent(id)}`));
+}
+
 export async function simpanStruktur(userId: string, struktur: StrukturGaji, meta: MetaStrukturTulis): Promise<StrukturKaryawan> {
   return panggil(async () =>
     petakanStruktur(
       await klien.put<Skema['HrisGajiStruktur']>(`${AWAL}/struktur/${encodeURIComponent(userId)}`, {
         pokok: struktur.pokok,
-        tunjangan: [
-          { nama: 'Jabatan', ...komponenTulis(struktur.tunjanganJabatan) },
-          { nama: 'Transport', ...komponenTulis(struktur.tunjanganTransport) },
-          { nama: 'Makan', ...komponenTulis(struktur.tunjanganMakan) },
-          { nama: 'Kehadiran', ...komponenTulis(struktur.tunjanganKehadiran) },
-        ],
+        tunjangan: tunjanganTulis(struktur),
         bank_nama: meta.bank,
         bank_no: meta.rekening,
         npwp: meta.npwp,
@@ -441,6 +534,18 @@ export interface MasukanBaris {
   alpa_hari?: number | null;
   masa_kerja_bulan?: number | null;
   thr_manual?: number | null;
+  tambahan?: ItemRun[] | null;
+  potongan_lain?: ItemRun[] | null;
+}
+
+/** Someone whose last day falls in the run month, with what their unused leave would pay. */
+export interface KeluarBulanIni {
+  userId: string;
+  nama: string;
+  tanggalKeluar: string;
+  sisaCuti: number;
+  upahHarian: number;
+  usulanKompensasi: number;
 }
 
 export interface OrangRun {
@@ -457,6 +562,7 @@ export interface RunBaca extends RunKepala {
   total_thp: number;
   draf_berubah: boolean;
   masukan: { baris: MasukanBaris[]; hari_raya: string };
+  keluarBulanIni: KeluarBulanIni[];
 }
 
 export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
@@ -485,6 +591,14 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     prasyarat: Array.isArray(s.prasyarat) ? (s.prasyarat as unknown as RunBaca['prasyarat']) : [],
     draf_berubah: s.draf_berubah === true,
     masukan: { baris: Array.isArray(masukan.baris) ? masukan.baris : [], hari_raya: teks(masukan.hari_raya) },
+    keluarBulanIni: (Array.isArray(s.keluar_bulan_ini) ? (s.keluar_bulan_ini as Record<string, unknown>[]) : []).map((k) => ({
+      userId: teks(k.user_id),
+      nama: teks(k.nama),
+      tanggalKeluar: teks(k.tanggal_keluar),
+      sisaCuti: angka(k.sisa_cuti),
+      upahHarian: angka(k.upah_harian),
+      usulanKompensasi: angka(k.usulan_kompensasi),
+    })),
   };
 }
 

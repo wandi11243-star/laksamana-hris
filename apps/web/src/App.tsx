@@ -47,6 +47,7 @@ import { PayrollLaporan } from './halaman/kelola/PayrollLaporan';
 import { PayrollRun } from './halaman/kelola/PayrollRun';
 import { PayrollPengaturan } from './halaman/kelola/PayrollPengaturan';
 import { PayrollStruktur } from './halaman/kelola/PayrollStruktur';
+import { PayrollStrukturMassal } from './halaman/kelola/PayrollStrukturMassal';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
 import { DaftarKaryawan } from './halaman/kelola/karyawan/DaftarKaryawan';
 import { ProfilKaryawan } from './halaman/kelola/karyawan/ProfilKaryawan';
@@ -122,6 +123,7 @@ export function App() {
                 <Route path="uang-makan" element={<UangMakan />} />
                 <Route path="payroll/pengaturan" element={<PenjagaPayroll><PayrollPengaturan /></PenjagaPayroll>} />
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />
+                <Route path="payroll/struktur/massal" element={<PenjagaPayroll><PayrollStrukturMassal /></PenjagaPayroll>} />
                 <Route path="payroll/lembur" element={<PenjagaPayroll kepalaBoleh><PayrollLembur /></PenjagaPayroll>} />
                 <Route path="payroll/klaim" element={<PenjagaPayroll kepalaBoleh><PayrollKlaim /></PenjagaPayroll>} />
                 <Route path="payroll/run" element={<PenjagaPayroll><PayrollRun /></PenjagaPayroll>} />

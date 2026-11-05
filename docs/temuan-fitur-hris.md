@@ -30,7 +30,7 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 2. Kasbon dan pinjaman dipakai rutin?
    - Jawaban: tidak dibutuhkan (F09).
 3. Siapa yang mengurus pelaporan pajak dan BPJS sekarang: HR, Finance, atau konsultan?
-   - Jawaban: pajak dan BPJS memang tidak dipakai di Talenta (owner, 5 November 2026).
+   - Jawaban: pajak dan BPJS memang tidak dipakai di Talenta (owner, 5 November 2026). Keduanya dimatikan di mesin payroll lewat Pengaturan payroll, dan bisa dinyalakan lagi.
 
 ---
 
@@ -58,25 +58,25 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 - Di HRIS lain: CATAPA, Talenta.
 - Di aplikasi kita: tanggal keluar dan prorata ada, penyelesaian akhirnya belum.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: sudah dibuat: usulan kompensasi sisa cuti ditambahkan HR ke draf; saldo terpotong saat run dikunci.
 
 ### F05. Komponen gaji fleksibel: bonus, potongan lain, tunjangan tambahan
 - Di HRIS lain: umum di semua.
 - Di aplikasi kita: layar hanya punya 4 tunjangan tetap; bonus belum ada.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: sudah dibuat: bonus dan potongan diisi per orang per bulan di Run payroll.
 
 ### F06. Perubahan gaji berlaku mulai tanggal tertentu
 - Di HRIS lain: Talenta.
 - Di aplikasi kita: belum ada.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: sudah dibuat: berlaku mulai tanggal 1 bulan yang dipilih, tidak di tengah bulan.
 
 ### F07. Impor data dari Talenta
 - Di HRIS lain: kebutuhan saat pindah sistem.
 - Di aplikasi kita: saldo punya endpoint impor, struktur gaji belum. Butuh contoh CSV asli.
-- Keputusan: [ ] Butuh  [x] Nanti  [ ] Tidak
-- Catatan:
+- Keputusan: [ ] Butuh  [ ] Nanti  [x] Tidak
+- Catatan: tidak impor dari Talenta; sistem gaji Talenta jarang dipakai, gaji dijalankan dari aplikasi kita (owner, 5 November 2026).
 
 ---
 

@@ -21,6 +21,7 @@ import {
   unduhExportRun,
   unduhFileBank,
   type BarisRun,
+  type ItemRun,
   type MasukanBaris,
   type RunBaca,
 } from '../../lib/payroll-api';
@@ -47,6 +48,17 @@ function bulanBerjalan(): string {
 }
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+
+/** One person's bonus and deduction lines while HR is editing them. */
+export interface ItemKru {
+  tambahan: ItemRun[];
+  potongan: ItemRun[];
+}
+
+function itemServer(run: RunBaca, kru: string): ItemKru {
+  const m = run.masukan.baris.find((x) => x.user_id === kru);
+  return { tambahan: m?.tambahan ?? [], potongan: m?.potongan_lain ?? [] };
+}
 
 /** The figures a row shows before HR types anything. */
 function nilaiServer(run: RunBaca, b: BarisRun): KehadiranBaris {
@@ -75,7 +87,7 @@ const PETA_MASUKAN = {
  * Body rows for susun: only what HR overrides, so everything else keeps
  * following attendance. Earlier overrides stay until `kembali` drops them.
  */
-export function barisSusun(run: RunBaca, ubahan: Record<string, Partial<KehadiranBaris>>, kembali: ReadonlySet<string> = new Set()): MasukanBaris[] {
+export function barisSusun(run: RunBaca, ubahan: Record<string, Partial<KehadiranBaris>>, kembali: ReadonlySet<string> = new Set(), item: Record<string, ItemKru> = {}): MasukanBaris[] {
   const keluar: MasukanBaris[] = [];
   for (const b of run.baris) {
     const u = ubahan[b.kru] ?? {};
@@ -87,6 +99,9 @@ export function barisSusun(run: RunBaca, ubahan: Record<string, Partial<Kehadira
     }
     const thr = u.thrManual ?? (m?.thr_manual === null || m?.thr_manual === undefined ? '' : String(m.thr_manual));
     baris.thr_manual = thr.trim() === '' ? null : Number(thr);
+    const lines = item[b.kru] ?? itemServer(run, b.kru);
+    baris.tambahan = lines.tambahan.length > 0 ? lines.tambahan : null;
+    baris.potongan_lain = lines.potongan.length > 0 ? lines.potongan : null;
     if (Object.entries(baris).some(([k, v]) => k !== 'user_id' && v !== null)) keluar.push(baris);
   }
   return keluar;
@@ -140,6 +155,11 @@ export function PayrollRun() {
   const [hariRaya, setHariRaya] = useState<string | null>(null);
   const [ubahan, setUbahan] = useState<Record<string, Partial<KehadiranBaris>>>({});
   const [kembali, setKembali] = useState<ReadonlySet<string>>(new Set());
+  const [itemUbah, setItemUbah] = useState<Record<string, ItemKru>>({});
+  const [itemKru, setItemKru] = useState('');
+  const [itemJenis, setItemJenis] = useState<keyof ItemKru>('tambahan');
+  const [itemNama, setItemNama] = useState('');
+  const [itemNominal, setItemNominal] = useState('');
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -156,16 +176,36 @@ export function PayrollRun() {
   const nilai = (b: BarisRun): KehadiranBaris => ({ ...(run ? nilaiServer(run, b) : {} as KehadiranBaris), ...ubahan[b.kru] });
   const hariRayaAktif = hariRaya ?? run?.masukan.hari_raya ?? '';
   const terkunci = run?.status === 'TERKUNCI';
-  const berubah = Object.keys(ubahan).length > 0 || kembali.size > 0 || (hariRaya !== null && hariRaya !== (run?.masukan.hari_raya ?? ''));
+  const berubah = Object.keys(ubahan).length > 0 || Object.keys(itemUbah).length > 0 || kembali.size > 0 || (hariRaya !== null && hariRaya !== (run?.masukan.hari_raya ?? ''));
   const prasyarat = run?.prasyarat ?? [];
 
   const gantiBulan = (v: string) => {
     setBulan(v);
     setUbahan({});
     setKembali(new Set());
+    setItemUbah({});
     setHariRaya(null);
     setSalah('');
     setOk('');
+  };
+
+  const itemDari = (kru: string): ItemKru => itemUbah[kru] ?? (run ? itemServer(run, kru) : { tambahan: [], potongan: [] });
+
+  const ubahItem = (kru: string, jenis: keyof ItemKru, daftar: ItemRun[]) => {
+    setItemUbah((s) => ({ ...s, [kru]: { ...itemDari(kru), [jenis]: daftar } }));
+    setOk('');
+  };
+
+  const tambahItem = () => {
+    const nominal = Number(itemNominal);
+    if (itemKru === '' || itemNama.trim() === '' || !(nominal > 0)) {
+      setSalah('Pilih kru, isi keterangan, dan isi nominal di atas nol.');
+      return;
+    }
+    setSalah('');
+    ubahItem(itemKru, itemJenis, [...itemDari(itemKru)[itemJenis], { nama: itemNama.trim(), nominal }]);
+    setItemNama('');
+    setItemNominal('');
   };
 
   const ubahHadir = (kru: string, patch: Partial<KehadiranBaris>) => {
@@ -200,9 +240,10 @@ export function PayrollRun() {
     jalankan(async () => {
       if (!run) return '';
       const tadinyaSetuju = run.disetujui_finance;
-      const hasil = await susunRun(bulan, { hari_raya: hariRayaAktif === '' ? null : hariRayaAktif, baris: barisSusun(run, ubahan, kembali) });
+      const hasil = await susunRun(bulan, { hari_raya: hariRayaAktif === '' ? null : hariRayaAktif, baris: barisSusun(run, ubahan, kembali, itemUbah) });
       setUbahan({});
       setKembali(new Set());
+      setItemUbah({});
       setHariRaya(null);
       return tadinyaSetuju && !hasil.disetujui_finance
         ? 'Draf disusun. Angkanya berubah, jadi persetujuan Finance gugur dan perlu diulang.'
@@ -240,7 +281,8 @@ export function PayrollRun() {
       if (terkunci) {
         await unduhExportRun(bulan);
       } else {
-        const lembar = run.baris.map(({ kru, nama, bank, rekening, slip }) => ({ kru, nama, bank, rekening, ...slip }));
+        const jumlah = (d: ItemRun[]) => d.reduce((n, i) => n + i.nominal, 0);
+        const lembar = run.baris.map(({ kru, nama, bank, rekening, slip, tambahan, potonganLain }) => ({ kru, nama, bank, rekening, ...slip, bonus: jumlah(tambahan), potonganLain: jumlah(potonganLain) }));
         await eksporXlsx(`payroll-${bulan}-draft.xlsx`, [[bulan, lembar]]);
       }
     } catch (e) {
@@ -286,6 +328,11 @@ export function PayrollRun() {
         : { varian: 'netral' as const, teks: 'Belum disusun' };
 
   const baris = run?.baris ?? [];
+  const adaPajak = baris.some((b) => b.slip.tunjanganPajak > 0 || b.slip.pphTer > 0);
+  const adaBpjs = baris.some((b) => b.slip.bpjsKaryawan.total > 0);
+  const adaBonus = baris.some((b) => b.tambahan.length > 0);
+  const adaPotonganLain = baris.some((b) => b.potonganLain.length > 0);
+  const keluar = run?.keluarBulanIni ?? [];
   const tanpaJadwal = baris.filter((b) => b.sumberHadir === 'bawaan').length;
   const belumLewat = baris.some((b) => (b.rincianHadir.akan_datang ?? 0) > 0);
   const perluSusun = !run || run.status === 'BELUM' || run.draf_berubah || berubah;
@@ -421,6 +468,85 @@ export function PayrollRun() {
               </section>
             )}
 
+            {!terkunci && keluar.length > 0 && (
+              <section aria-label="Karyawan keluar bulan ini" className={cardVariants()}>
+                <CardTitle>Karyawan keluar bulan ini</CardTitle>
+                <p className="mt-1 text-sm text-steel">Gaji akhir mengikuti hari kerjanya sampai tanggal keluar. Kompensasi sisa cuti hanya dibayar kalau ditambahkan di sini; saldonya terpotong saat run dikunci.</p>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {keluar.map((k) => {
+                    const adaBaris = baris.some((b) => b.kru === k.userId);
+                    const sudah = itemDari(k.userId).tambahan.some((t) => (t.kompensasi_cuti_hari ?? 0) > 0);
+                    return (
+                      <li key={k.userId} className="flex flex-col gap-2 rounded-2xl border border-hairline-soft p-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="text-sm text-ink">
+                          <p className="font-semibold">{k.nama} · keluar {k.tanggalKeluar}</p>
+                          <p className="text-steel">
+                            {k.sisaCuti > 0 ? `Sisa cuti ${k.sisaCuti} hari × ${rp(k.upahHarian)} = ${rp(k.usulanKompensasi)}` : 'Tidak ada sisa cuti.'}
+                          </p>
+                        </div>
+                        {sudah ? (
+                          <Badge variant="sukses">Kompensasi ditambahkan</Badge>
+                        ) : k.sisaCuti > 0 && (
+                          adaBaris ? (
+                            <Button size="sm" variant="outline" onClick={() => ubahItem(k.userId, 'tambahan', [...itemDari(k.userId).tambahan, { nama: `Kompensasi sisa cuti (${k.sisaCuti} hari)`, nominal: k.usulanKompensasi, kompensasi_cuti_hari: k.sisaCuti }])}>
+                              Tambahkan kompensasi
+                            </Button>
+                          ) : (
+                            <Link className="text-sm underline" to={`/kelola/payroll/struktur?id=${encodeURIComponent(k.userId)}`}>Isi struktur gajinya dulu</Link>
+                          )
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {!terkunci && baris.length > 0 && (
+              <section aria-label="Bonus dan potongan" className={cardVariants()}>
+                <CardTitle>Bonus dan potongan</CardTitle>
+                <p className="mt-1 text-sm text-steel">Hanya untuk bulan ini. Masuk ke slip setelah Susun draf.</p>
+                <CardContent className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-[1fr_140px_1fr_140px_auto] md:items-end">
+                  <Label>
+                    Kru
+                    <NativeSelect value={itemKru} onChange={(e) => setItemKru(e.target.value)} aria-label="Kru bonus atau potongan">
+                      <option value="">Pilih kru</option>
+                      {baris.map((b) => <option key={b.kru} value={b.kru}>{b.nama}</option>)}
+                    </NativeSelect>
+                  </Label>
+                  <Label>
+                    Jenis
+                    <NativeSelect value={itemJenis} onChange={(e) => setItemJenis(e.target.value as keyof ItemKru)} aria-label="Jenis">
+                      <option value="tambahan">Bonus</option>
+                      <option value="potongan">Potongan</option>
+                    </NativeSelect>
+                  </Label>
+                  <Label>
+                    Keterangan
+                    <Input value={itemNama} maxLength={64} onChange={(e) => setItemNama(e.target.value)} placeholder="Contoh: Bonus event" />
+                  </Label>
+                  <Label>
+                    Nominal (Rp)
+                    <Input inputMode="numeric" value={itemNominal} onChange={(e) => setItemNominal(e.target.value.replace(/[^0-9]/g, ''))} />
+                  </Label>
+                  <Button variant="outline" onClick={tambahItem}>Tambah</Button>
+                </CardContent>
+                {baris.some((b) => itemDari(b.kru).tambahan.length + itemDari(b.kru).potongan.length > 0) && (
+                  <ul className="mt-3 flex flex-col gap-1 text-sm text-ink">
+                    {baris.flatMap((b) => (['tambahan', 'potongan'] as const).flatMap((jenis) => itemDari(b.kru)[jenis].map((it, i) => (
+                      <li key={`${b.kru}-${jenis}-${i}`} className="flex items-center justify-between gap-2 border-t border-hairline-soft py-1">
+                        <span>{b.nama} · {it.nama}</span>
+                        <span className="flex items-center gap-2">
+                          <span className="font-medium">{jenis === 'potongan' ? '−' : '+'}{rp(it.nominal)}</span>
+                          <Button size="sm" variant="link" aria-label={`Hapus ${it.nama} ${b.nama}`} onClick={() => ubahItem(b.kru, jenis, itemDari(b.kru)[jenis].filter((_, x) => x !== i))}>Hapus</Button>
+                        </span>
+                      </li>
+                    ))))}
+                  </ul>
+                )}
+              </section>
+            )}
+
             <section aria-label="Slip gaji" className={cardVariants()}>
               <CardTitle>Slip gaji · {terkunci ? 'terkunci' : 'draf'}</CardTitle>
               {baris.length === 0 ? (
@@ -439,15 +565,17 @@ export function PayrollRun() {
                         <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>
                         <th scope="col" className="py-1 pr-2 text-right font-medium">Klaim</th>
                         <th scope="col" className="py-1 pr-2 text-right font-medium">Rapel</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. pajak</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">PPh TER</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">BPJS kry.</th>
+                        {adaBonus && <th scope="col" className="py-1 pr-2 text-right font-medium">Bonus</th>}
+                        {adaPajak && <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. pajak</th>}
+                        {adaPajak && <th scope="col" className="py-1 pr-2 text-right font-medium">PPh TER</th>}
+                        {adaBpjs && <th scope="col" className="py-1 pr-2 text-right font-medium">BPJS kry.</th>}
+                        {adaPotonganLain && <th scope="col" className="py-1 pr-2 text-right font-medium">Potongan</th>}
                         <th scope="col" className="py-1 pr-2 text-right font-medium">Denda</th>
                         <th scope="col" className="py-1 pr-2 text-right font-medium">THP</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {baris.map(({ kru, nama, slip }) => (
+                      {baris.map(({ kru, nama, slip, tambahan, potonganLain }) => (
                         <tr key={kru} className="border-t border-hairline-soft text-ink">
                           <td className="py-1 pr-2">{nama}</td>
                           <td className="py-1 pr-2 text-right">{rp(slip.pokok)}</td>
@@ -458,9 +586,11 @@ export function PayrollRun() {
                           <td className="py-1 pr-2 text-right">{rp(slip.thr)}</td>
                           <td className="py-1 pr-2 text-right">{rp(slip.klaim)}</td>
                           <td className="py-1 pr-2 text-right">{rp(slip.rapel)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.tunjanganPajak)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.pphTer)}</td>
-                          <td className="py-1 pr-2 text-right">−{rp(slip.bpjsKaryawan.total)}</td>
+                          {adaBonus && <td className="py-1 pr-2 text-right">{rp(tambahan.reduce((n, t) => n + t.nominal, 0))}</td>}
+                          {adaPajak && <td className="py-1 pr-2 text-right">{rp(slip.tunjanganPajak)}</td>}
+                          {adaPajak && <td className="py-1 pr-2 text-right">{rp(slip.pphTer)}</td>}
+                          {adaBpjs && <td className="py-1 pr-2 text-right">−{rp(slip.bpjsKaryawan.total)}</td>}
+                          {adaPotonganLain && <td className="py-1 pr-2 text-right">−{rp(potonganLain.reduce((n, p) => n + p.nominal, 0))}</td>}
                           <td className="py-1 pr-2 text-right">−{rp(slip.dendaTelat + slip.dendaAlpa)}</td>
                           <td className="py-1 pr-2 text-right font-semibold">{rp(slip.thp)}</td>
                         </tr>

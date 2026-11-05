@@ -33,6 +33,8 @@ describe('payroll dummy', () => {
 // jabatan 400.000 + transport 300.000 + makan 200.000 + kehadiran 100.000.
 function pengaturanUji(terPersen: number): PengaturanPayroll {
   return {
+    pajakAktif: true,
+    bpjsAktif: true,
     tarifLemburJam: 10000,
     maksLemburJamHari: 4,
     pembagiJam: 173,
@@ -133,5 +135,16 @@ describe('hitungGaji net-up', () => {
   it('makan digabung ke transport pada slip', () => {
     const slip = hitungGaji(inputUji(), pengaturanUji(0));
     expect(slip.transportMakan).toBe(500000);
+  });
+});
+
+describe('hitungGaji pajak dan BPJS mati', () => {
+  it('tanpa tunjangan pajak dan tanpa potongan BPJS', () => {
+    const slip = hitungGaji(inputUji(), { ...pengaturanUji(5), pajakAktif: false, bpjsAktif: false });
+    expect(slip.tunjanganPajak).toBe(0);
+    expect(slip.pphTer).toBe(0);
+    expect(slip.bpjsKaryawan.total).toBe(0);
+    expect(slip.bpjsPerusahaan.total).toBe(0);
+    expect(slip.thp).toBe(3000000);
   });
 });
