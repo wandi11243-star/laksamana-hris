@@ -288,6 +288,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
             {saldo.data && jenis === 'CUTI' && <p className="text-sm text-steel">Sisa jadi {sisaSaldo(saldo.data.CUTI.saldo, hariKerja)} hari</p>}
             {saldo.data && jenis === 'PH' && <p className="text-sm text-steel">Sisa jadi {sisaSaldo(saldo.data.PH.saldo, hariKerja)} hari</p>}
             {liburNasional.length > 0 && <p className="mt-1 text-xs text-steel">Libur nasional: {liburNasional.map((hari) => hari.nama).join(', ')}</p>}
+            <p className="mt-1 text-xs text-steel">Hari libur di jadwalmu tidak memotong saldo.</p>
           </div>
         )}
         {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}

@@ -337,6 +337,9 @@ export interface Pengajuan {
   tgl_mulai: string;
   tgl_selesai: string;
   hari: number;
+  // Days that actually charge the balance (days off excluded); older rows omit
+  // it and fall back to `hari`.
+  hari_saldo?: number;
   alasan: string;
   ada_lampiran: boolean;
   lampiran_nama: string | null;

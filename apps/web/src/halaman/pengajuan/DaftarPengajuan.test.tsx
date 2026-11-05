@@ -62,4 +62,17 @@ describe('DaftarPengajuan', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Hanya pemilik yang boleh membatalkan.');
     expect(screen.getByRole('heading', { name: 'Cuti' })).toBeTruthy();
   });
+
+  it('durasi memakai hari_saldo, bukan jumlah hari kalender', async () => {
+    pasang();
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url === '/hris/requests') return [{ ...izin, hari: 3, hari_saldo: 2 }];
+      if (url.startsWith('/hris/tim/ubah-shift')) return [];
+      if (url.startsWith('/hris/tim/koreksi-absen')) return [];
+      throw new Error(`unexpected ${url}`);
+    });
+    tampil();
+    expect(await screen.findByText('2 hari · acara keluarga')).toBeTruthy();
+    expect(screen.queryByText('3 hari · acara keluarga')).toBeNull();
+  });
 });

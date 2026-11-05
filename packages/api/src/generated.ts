@@ -4564,6 +4564,8 @@ export interface components {
             /** Format: date */
             tgl_selesai: string;
             hari: number;
+            /** @description Calendar days that count against the balance (scheduled days off and office holidays excluded); null on legacy rows means hari. */
+            hari_saldo: number;
             alasan: string;
             ada_lampiran: boolean;
             lampiran_nama: string | null;
