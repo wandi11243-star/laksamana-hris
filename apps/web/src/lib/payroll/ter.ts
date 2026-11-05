@@ -1,7 +1,7 @@
 // Monthly PPh 21 under the TER scheme (D1). Pure: the caller supplies the
 // bracket rows from PengaturanPayroll, never a hardcoded rate.
 
-import type { BarisTer } from '../payroll-store/pengaturan';
+import type { BarisTer } from './pengaturan';
 
 export type KategoriTer = 'A' | 'B' | 'C';
 

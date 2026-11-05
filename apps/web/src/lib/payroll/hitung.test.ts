@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PengaturanPayroll } from '../payroll-store/pengaturan';
+import type { PengaturanPayroll } from './pengaturan';
 import {
   bulatkanRatusan,
   dasarPerJam,
@@ -38,12 +38,9 @@ function pengaturanUji(terPersen: number): PengaturanPayroll {
     pembagiJam: 173,
     overtimeLeaveJam: 10,
     overtimeLeaveBerlakuBulan: 3,
-    cutOffTanggal: 25,
     pembulatan: 'tanpa',
     thrHMinus: 7,
     bankUtama: 'BCA',
-    formatFileBank: 'csv',
-    sumberData: 'lokal',
     plafonKlaim: { bbm: 0, parkir: 200000, atk: 0, medis: 0, dinas: 0 },
     dendaProbation: { aktif: true, telatPerKejadian: 50000, alpaPerHari: 100000 },
     jabatanEligible: ['kru'],

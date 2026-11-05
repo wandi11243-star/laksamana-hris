@@ -1,213 +1,30 @@
-// Payroll transport adapter: UI code calls payrollApi.get/post/del only.
-// The mode comes from the settings screen (PengaturanPayroll.sumberData,
-// default 'lokal'): local mode runs the sync store below, server mode
-// forwards to the HRIS API with the login Bearer token (hris_token).
-//
-// Local → server path map (server verbs in brackets when they differ):
-//   GET  /pengaturan            → GET  /hris/payroll/pengaturan
-//   POST /pengaturan            → PUT  /hris/payroll/pengaturan
-//   GET  /struktur/saya         → GET  /hris/payroll/struktur/saya
-//   GET  /struktur/:id          → GET  /hris/payroll/struktur?user_id=:id
-//   POST /struktur/:id          → PUT  /hris/payroll/struktur/:id
-//   POST /runs/:bulan/susun     → POST /hris/payroll/run/:bulan/susun
-//   POST /runs/:bulan/setuju    → POST /hris/payroll/run/:bulan/setuju
-//   POST /runs/:bulan/kunci     → POST /hris/payroll/run/:bulan/kunci
-//   POST /runs/:bulan/rapel     → POST /hris/payroll/run/:bulan/rapel
-//   GET  /runs/:bulan/bank      → GET  /hris/payroll/run/:bulan/bank
-//   GET  /runs/:bulan/export    → GET  /hris/payroll/run/:bulan/export
-//   GET  /slip?bulan=…          → GET  /hris/slip?bulan=…
-//   GET  /laporan?bulan=…       → GET  /hris/payroll/laporan?bulan=…
-//   /lembur… /klaim…            → /hris + same path (same verb)
-// Local-only routes (/runs list, /runs/:bulan, /rapel total, /antrean,
-// /audit) have no server counterpart yet and throw in server mode.
+// Payroll HTTP layer: every read and write goes to the HRIS API with the login
+// Bearer token, and screens only ever see the mapped types below. Payroll math
+// resolves on the server; run, slip and report rows are shown as received.
 
 import { ApiError, pesanError, type components } from '@laksamana/api';
 import { klien } from './api';
-import { getPengaturan } from './payroll-store/pengaturan';
+import { unduhTerlindungi } from './unduh';
 import type { PengajuanKlaim } from './klaim/aturan';
 import type { PengajuanLembur } from './lembur/aturan';
-import type { SlipHitung } from './payroll/hitung';
-import {
-  ambilAuditPayroll,
-  ambilRun,
-  ambilStruktur,
-  buatRun,
-  daftarAntrean,
-  daftarRapel,
-  daftarRun,
-  hapusAntrean,
-  kunciIdempotenBaru,
-  kunciRun,
-  simpanStruktur,
-  tambahAntrean,
-  tambahRapel,
-  totalRapel,
-} from './payroll-store/simpan';
-import type { StrukturGaji } from './payroll-store/tipe';
+import { kategoriTerDariPtkp, type SlipHitung, type StrukturGaji } from './payroll/hitung';
+import { normalkanPengaturan, type KategoriKlaim, type PengaturanPayroll } from './payroll/pengaturan';
 
-type MetodeServer = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type Skema = components['schemas'];
 
-interface TujuanServer {
-  url: string;
-  metode: MetodeServer;
-}
+const AWAL = '/hris/payroll';
 
-const AKSI_RUN = new Set(['susun', 'setuju', 'kunci', 'rapel', 'bank', 'export']);
-
-// Translate one local route to its server counterpart (see the map above).
-// Throws for local-only routes so a missing mapping surfaces in dev instead
-// of silently hitting a 404.
-function petakanServer(metode: 'GET' | 'POST' | 'DELETE', path: string): TujuanServer {
-  const [bersih, queryString] = path.split('?') as [string, string | undefined];
-  const seg = bersih.split('/').filter((s) => s !== '');
-  const query = queryString ? `?${queryString}` : '';
-
-  if (seg[0] === 'pengaturan' && seg.length === 1) {
-    if (metode === 'GET') return { url: '/hris/payroll/pengaturan', metode: 'GET' };
-    if (metode === 'POST') return { url: '/hris/payroll/pengaturan', metode: 'PUT' };
-  }
-  if (seg[0] === 'struktur' && seg[1] === 'saya' && seg.length === 2 && metode === 'GET') {
-    return { url: '/hris/payroll/struktur/saya', metode: 'GET' };
-  }
-  if (seg[0] === 'struktur' && seg[1] && seg.length === 2) {
-    if (metode === 'GET') return { url: `/hris/payroll/struktur?user_id=${encodeURIComponent(seg[1])}`, metode: 'GET' };
-    if (metode === 'POST') return { url: `/hris/payroll/struktur/${encodeURIComponent(seg[1])}`, metode: 'PUT' };
-  }
-  if (seg[0] === 'runs' && seg[1] && seg[2] && seg.length === 3 && AKSI_RUN.has(seg[2])) {
-    const url = `/hris/payroll/run/${encodeURIComponent(seg[1])}/${seg[2]}${query}`;
-    if (seg[2] === 'bank' || seg[2] === 'export') {
-      if (metode === 'GET') return { url, metode: 'GET' };
-    } else if (metode === 'POST') {
-      return { url, metode: 'POST' };
-    }
-  }
-  if (seg[0] === 'slip' && seg.length === 1 && metode === 'GET') {
-    return { url: `/hris/slip${query}`, metode: 'GET' };
-  }
-  if (seg[0] === 'laporan' && seg.length === 1 && metode === 'GET') {
-    return { url: `/hris/payroll/laporan${query}`, metode: 'GET' };
-  }
-  if ((seg[0] === 'lembur' || seg[0] === 'klaim') && (metode === 'GET' || metode === 'POST' || metode === 'DELETE')) {
-    return { url: `/hris${bersih}${query}`, metode };
-  }
-  throw new Error(`Rute payroll ${metode} ${path} belum tersedia di mode server; pakai mode lokal.`);
-}
-
-async function lewatServer<T>(metode: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  // GET/DELETE carry no body: filters travel in the query string (path), so
-  // the server sees exactly what the local router sees.
-  const tujuan = petakanServer(metode, path);
+// 403/409/422 surface as Indonesian messages; the ApiError shape (code/status)
+// stays so callers can still branch on sesiMati and friends.
+async function panggil<T>(jalan: () => Promise<T>): Promise<T> {
   try {
-    if (tujuan.metode === 'GET') return await klien.get<T>(tujuan.url);
-    if (tujuan.metode === 'DELETE') return await klien.del<T>(tujuan.url);
-    if (tujuan.metode === 'PUT') return await klien.put<T>(tujuan.url, (body ?? {}) as Record<string, unknown>);
-    return await klien.post<T>(tujuan.url, (body ?? {}) as Record<string, unknown>);
+    return await jalan();
   } catch (e) {
-    // Forward 403/409/422 as Indonesian messages, keeping the ApiError shape
-    // (code/status) so callers can still branch on sesiMati and friends.
-    if (e instanceof ApiError) {
-      e.message = pesanError(e.code, e.message);
-      throw e;
-    }
+    if (e instanceof ApiError) e.message = pesanError(e.code, e.message);
     throw e;
   }
 }
 
-// Minimal local router over the sync store. Unknown routes throw so a typo
-// surfaces in dev instead of silently returning undefined.
-function ruteLokal<T>(metode: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): T {
-  const [bersih, queryString] = path.split('?') as [string, string | undefined];
-  const seg = bersih.split('/').filter((s) => s !== '');
-  const query = new URLSearchParams(queryString ?? '');
-  const b = (body ?? {}) as Record<string, unknown>;
-
-  if (seg[0] === 'struktur' && seg[1]) {
-    if (metode === 'GET') return ambilStruktur(seg[1] as string) as T;
-    simpanStruktur(seg[1] as string, b.struktur as StrukturGaji, {
-      idempotencyKey: typeof b.idempotencyKey === 'string' ? b.idempotencyKey : undefined,
-    });
-    return ambilStruktur(seg[1] as string) as T;
-  }
-  if (seg[0] === 'runs' && seg.length === 1) {
-    if (metode === 'GET') return daftarRun() as T;
-    return buatRun(String(b.bulan ?? ''), {
-      idempotencyKey: typeof b.idempotencyKey === 'string' ? b.idempotencyKey : undefined,
-    }) as T;
-  }
-  if (seg[0] === 'runs' && seg[1] && seg[2] === 'kunci') {
-    if (metode !== 'POST') throw new Error(`Metode ${metode} tidak didukung untuk ${path}.`);
-    return kunciRun(seg[1] as string, String(b.disetujuiOleh ?? ''), {
-      idempotencyKey: typeof b.idempotencyKey === 'string' ? b.idempotencyKey : undefined,
-    }) as T;
-  }
-  if (seg[0] === 'runs' && seg[1]) {
-    if (metode !== 'GET') throw new Error(`Metode ${metode} tidak didukung untuk ${path}.`);
-    return ambilRun(seg[1] as string) as T;
-  }
-  if (seg[0] === 'rapel') {
-    if (metode === 'GET') {
-      const bulan = query.get('bulan');
-      return (bulan ? totalRapel(bulan) : daftarRapel()) as T;
-    }
-    return tambahRapel(String(b.bulanBerikut ?? ''), Number(b.selisih), {
-      idempotencyKey: typeof b.idempotencyKey === 'string' ? b.idempotencyKey : undefined,
-    }) as T;
-  }
-  if (seg[0] === 'antrean' && seg.length === 1) {
-    if (metode === 'GET') return daftarAntrean(query.get('bulan') ?? undefined) as T;
-    return tambahAntrean(String(b.bulan ?? ''), String(b.jenis ?? ''), {
-      idempotencyKey: typeof b.idempotencyKey === 'string' ? b.idempotencyKey : undefined,
-    }) as T;
-  }
-  if (seg[0] === 'antrean' && seg[1]) {
-    if (metode !== 'DELETE') throw new Error(`Metode ${metode} tidak didukung untuk ${path}.`);
-    hapusAntrean(seg[1] as string);
-    return undefined as T;
-  }
-  if (seg[0] === 'audit' && metode === 'GET') return ambilAuditPayroll() as T;
-  throw new Error(`Rute payroll tidak dikenal: ${metode} ${path}.`);
-}
-
-export const payrollApi = {
-  // GET takes no body: filters ride in the query string (GET /rapel?bulan=…).
-  async get<T>(path: string): Promise<T> {
-    if (pakaiServer()) return lewatServer<T>('GET', path);
-    return ruteLokal<T>('GET', path);
-  },
-  async post<T>(path: string, body?: unknown): Promise<T> {
-    if (pakaiServer()) return lewatServer<T>('POST', path, body);
-    return ruteLokal<T>('POST', path, body);
-  },
-  async del<T>(path: string): Promise<T> {
-    if (pakaiServer()) return lewatServer<T>('DELETE', path);
-    return ruteLokal<T>('DELETE', path);
-  },
-};
-
-// Server mode is opt-in per settings; a missing or corrupt value falls back
-// to 'lokal' inside getPengaturan, so the app keeps working offline.
-export function pakaiServer(): boolean {
-  return getPengaturan().sumberData === 'server';
-}
-
-// Fresh per-submit key for forms (retry reuses it; the store ledger dedupes).
-export { kunciIdempotenBaru };
-
-// ---------------------------------------------------------------------------
-// Server response mapping: snake_case backend shapes (docs/api/hris.md:
-// HrisLemburService/HrisKlaimService/HrisPayroll*Service shape) → local types.
-// Every screen in server mode renders these mapped values and never recomputes
-// payroll math client-side; kunci/run/slip/laporan read the frozen snapshot.
-// Unknown shapes throw a plain Error (caught by StatusAsync/contoh UI);
-// transport errors (403/409/422) keep their ApiError code via lewatServer so
-// callers can still branch on sesiMati and show pesanError text.
-// ---------------------------------------------------------------------------
-
-type Skema = components['schemas'];
-
-// Defensive readers: the server contract is snake_case JSON; a missing key
-// degrades to a neutral zero instead of NaN (same localStorage-hardening
-// style as the stores).
 function angka(v: unknown, d = 0): number {
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? n : d;
@@ -217,7 +34,11 @@ function teks(v: unknown, d = ''): string {
   return typeof v === 'string' ? v : d;
 }
 
-function statusLembur(s: unknown): PengajuanLembur['status'] {
+function bulan(b: string): string {
+  return encodeURIComponent(b);
+}
+
+function statusPengajuan(s: unknown): PengajuanLembur['status'] {
   switch (teks(s)) {
     case 'MENUNGGU_HR':
       return 'menunggu-hr';
@@ -230,84 +51,175 @@ function statusLembur(s: unknown): PengajuanLembur['status'] {
   }
 }
 
-function statusKlaim(s: unknown): PengajuanKlaim['status'] {
-  switch (teks(s)) {
-    case 'MENUNGGU_HR':
-      return 'menunggu-hr';
-    case 'DISETUJUI':
-      return 'disetujui';
-    case 'DITOLAK':
-      return 'ditolak';
-    default:
-      return 'menunggu-kepala';
+// ---------------------------------------------------------------- pengaturan
+
+const KATEGORI_SERVER: Record<KategoriKlaim, string> = {
+  bbm: 'BBM',
+  parkir: 'parkir',
+  atk: 'ATK',
+  medis: 'medis',
+  dinas: 'dinas',
+};
+
+function plafonDariServer(v: unknown): Record<KategoriKlaim, number> {
+  const kategori = Object.keys(KATEGORI_SERVER) as KategoriKlaim[];
+  const peta = typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : null;
+  return Object.fromEntries(
+    kategori.map((k) => [k, peta ? angka(peta[KATEGORI_SERVER[k]]) : angka(v)]),
+  ) as Record<KategoriKlaim, number>;
+}
+
+export type PengaturanServer = PengaturanPayroll & { versi: number };
+
+function pengaturanDariServer(mentah: Record<string, unknown>): PengaturanServer {
+  const isi = { ...mentah, plafonKlaim: plafonDariServer(mentah.plafonKlaim), pembulatan: mentah.pembulatan === 'satuan' ? 'tanpa' : mentah.pembulatan };
+  return { ...normalkanPengaturan(isi), versi: angka(mentah.versi) };
+}
+
+/** HR settings. versi 0 means nobody saved yet: the form shows starter values. */
+export async function muatPengaturan(): Promise<PengaturanServer> {
+  return panggil(async () => pengaturanDariServer(await klien.get<Record<string, unknown>>(`${AWAL}/pengaturan`)));
+}
+
+/** Writes a new settings version; a partial object leaves the other keys alone. */
+export async function simpanPengaturan(p: Partial<PengaturanPayroll>): Promise<PengaturanServer> {
+  const { plafonKlaim, pembulatan, ...sisa } = p;
+  const body: Record<string, unknown> = { ...sisa };
+  if (plafonKlaim) {
+    body.plafonKlaim = Object.fromEntries(
+      (Object.keys(KATEGORI_SERVER) as KategoriKlaim[]).map((k) => [KATEGORI_SERVER[k], plafonKlaim[k]]),
+    );
   }
+  if (pembulatan) body.pembulatan = pembulatan === 'tanpa' ? 'satuan' : pembulatan;
+  return panggil(async () => pengaturanDariServer(await klien.put<Record<string, unknown>>(`${AWAL}/pengaturan`, body)));
 }
 
-// Ids that arrived from the backend in this tab session (every mapped
-// POST response registers here). Kelola screens decide via server ONLY for
-// these ids — local-store ids would 404 in production, so their buttons
-// stay disabled in server mode.
-const idServer = new Set<string>();
-
-/** True when the id came from a server response in this session. */
-export function idDariServer(id: string): boolean {
-  return idServer.has(id);
+export interface PengaturanKru {
+  tarifLemburJam: number;
+  maksLemburJamHari: number;
+  overtimeLeaveJam: number;
+  overtimeLeaveBerlakuBulan: number;
+  plafonKlaim: Record<KategoriKlaim, number>;
 }
 
-// diajukan_at is documented as ms, but a seconds value would silently land
-// in 1970 — anything below 1e12 is treated as seconds.
-function waktuDiajukan(v: unknown): string {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return new Date().toISOString();
-  return new Date(v < 1e12 ? v * 1000 : v).toISOString();
+/** The figures crew forms and Kepala Divisi queues need; open to every login. */
+export async function muatPengaturanKru(): Promise<PengaturanKru> {
+  return panggil(async () => {
+    const m = await klien.get<Record<string, unknown>>(`${AWAL}/pengaturan/kru`);
+    return {
+      tarifLemburJam: angka(m.tarifLemburJam),
+      maksLemburJamHari: angka(m.maksLemburJamHari),
+      overtimeLeaveJam: angka(m.overtimeLeaveJam),
+      overtimeLeaveBerlakuBulan: angka(m.overtimeLeaveBerlakuBulan),
+      plafonKlaim: plafonDariServer(m.plafonKlaim),
+    };
+  });
 }
 
-/** Map one HrisLembur row → local proposal (server carries no jabatan or red-date flags). */
+// -------------------------------------------------------------------- lembur
+
 export function petakanLembur(s: Skema['HrisLembur']): PengajuanLembur {
-  const dibuat = waktuDiajukan(s.diajukan_at);
-  const id = teks(s.id);
-  if (id !== '') idServer.add(id);
   return {
-    id,
-    antreanId: '',
+    id: teks(s.id),
     tanggal: teks(s.tanggal),
     mulai: teks(s.mulai),
     selesai: teks(s.selesai),
     jam: angka(s.jam),
+    nominal: angka(s.nominal),
     alasan: teks(s.alasan),
-    jabatan: '',
     oleh: teks(s.nama, teks(s.user_id)),
-    status: statusLembur(s.status),
-    tanggalMerah: false,
-    merahDisetujui: false,
-    dibuat,
-    idempotencyKey: '',
+    status: statusPengajuan(s.status),
     bulan: teks(s.bulan_run),
   };
 }
 
-/** Map one HrisKlaim row → local proposal (server carries no catatan). */
+export async function riwayatLemburSaya(): Promise<PengajuanLembur[]> {
+  return panggil(async () => (await klien.get<Skema['HrisLembur'][]>('/hris/lembur/saya')).map(petakanLembur));
+}
+
+/** One run month: HR sees everyone, a Kepala Divisi the divisions they head. */
+export async function daftarLembur(b: string): Promise<PengajuanLembur[]> {
+  return panggil(async () => (await klien.get<Skema['HrisLembur'][]>(`/hris/lembur?bulan=${bulan(b)}`)).map(petakanLembur));
+}
+
+export interface MasukLemburServer {
+  tanggal: string;
+  mulai: string;
+  selesai: string;
+  alasan: string;
+  pra_setuju: boolean;
+  dispensasi?: boolean;
+  idempotency_key: string;
+}
+
+export async function kirimLembur(masuk: MasukLemburServer): Promise<PengajuanLembur> {
+  return panggil(async () => petakanLembur(await klien.post<Skema['HrisLembur']>('/hris/lembur', { ...masuk })));
+}
+
+export type TahapPutus = 'kepala' | 'hr';
+
+function badanPutusan(setuju: boolean, nota?: string): Record<string, unknown> {
+  const body: Record<string, unknown> = { status: setuju ? 'DISETUJUI' : 'DITOLAK' };
+  if (nota !== undefined && nota.trim() !== '') body.nota = nota.trim();
+  return body;
+}
+
+/** A rejection needs a nota for the crew (422 otherwise). */
+export async function putuskanLembur(id: string, setuju: boolean, tahap: TahapPutus, nota?: string): Promise<PengajuanLembur> {
+  return panggil(async () =>
+    petakanLembur(await klien.post<Skema['HrisLembur']>(`/hris/lembur/${encodeURIComponent(id)}/${tahap}`, badanPutusan(setuju, nota))),
+  );
+}
+
+// --------------------------------------------------------------------- klaim
+
 export function petakanKlaim(s: Skema['HrisKlaim']): PengajuanKlaim {
-  const dibuat = waktuDiajukan(s.diajukan_at);
-  const id = teks(s.id);
-  if (id !== '') idServer.add(id);
   return {
-    id,
-    antreanId: '',
-    kategori: teks(s.kategori).toLowerCase() as PengajuanKlaim['kategori'],
+    id: teks(s.id),
+    kategori: teks(s.kategori).toLowerCase() as KategoriKlaim,
     nominal: angka(s.nominal),
     tanggal: teks(s.tanggal),
     strukNama: teks(s.struk_nama),
-    catatan: '',
     oleh: teks(s.nama, teks(s.user_id)),
-    status: statusKlaim(s.status),
-    dibuat,
-    idempotencyKey: '',
+    status: statusPengajuan(s.status),
     bulan: teks(s.bulan_run),
   };
 }
 
-export interface StrukturServer {
-  struktur: import('./payroll-store/tipe').StrukturGaji;
+export async function riwayatKlaimSaya(): Promise<PengajuanKlaim[]> {
+  return panggil(async () => (await klien.get<Skema['HrisKlaim'][]>('/hris/klaim/saya')).map(petakanKlaim));
+}
+
+/** One run month: HR sees everyone, a Kepala Divisi the divisions they head. */
+export async function daftarKlaim(b: string): Promise<PengajuanKlaim[]> {
+  return panggil(async () => (await klien.get<Skema['HrisKlaim'][]>(`/hris/klaim?bulan=${bulan(b)}`)).map(petakanKlaim));
+}
+
+export interface MasukKlaimServer {
+  tanggal: string;
+  kategori: KategoriKlaim;
+  nominal: number;
+  struk_nama: string;
+  idempotency_key: string;
+}
+
+export async function kirimKlaim(masuk: MasukKlaimServer): Promise<PengajuanKlaim> {
+  return panggil(async () =>
+    petakanKlaim(await klien.post<Skema['HrisKlaim']>('/hris/klaim', { ...masuk, kategori: KATEGORI_SERVER[masuk.kategori] })),
+  );
+}
+
+/** A rejection needs a nota for the crew (422 otherwise). */
+export async function putuskanKlaim(id: string, setuju: boolean, tahap: TahapPutus, nota?: string): Promise<PengajuanKlaim> {
+  return panggil(async () =>
+    petakanKlaim(await klien.post<Skema['HrisKlaim']>(`/hris/klaim/${encodeURIComponent(id)}/${tahap}`, badanPutusan(setuju, nota))),
+  );
+}
+
+// ------------------------------------------------------------------ struktur
+
+export interface StrukturKaryawan {
+  struktur: StrukturGaji;
   bank: string;
   rekening: string;
   npwp: string;
@@ -322,8 +234,8 @@ interface BarisTunjangan {
   kena_bpjs?: unknown;
 }
 
-// Server allowance rows are free-form (max 20); the local form has four
-// fixed components. Match by name, fill remaining slots in canonical order.
+// Server allowance rows are free-form (max 20); the form has four fixed
+// components. Match by name, fill remaining slots in canonical order.
 const URUT_TUNJANGAN = ['tunjanganJabatan', 'tunjanganTransport', 'tunjanganMakan', 'tunjanganKehadiran'] as const;
 
 function kunciTunjangan(nama: string): (typeof URUT_TUNJANGAN)[number] | null {
@@ -335,8 +247,8 @@ function kunciTunjangan(nama: string): (typeof URUT_TUNJANGAN)[number] | null {
   return null;
 }
 
-/** Map one HrisGajiStruktur row → local structure + bank/PTKP meta. */
-export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturServer {
+/** Map one HrisGajiStruktur row → form structure + bank/PTKP meta. */
+export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturKaryawan {
   const mentah = Array.isArray(s.tunjangan) ? (s.tunjangan as unknown as BarisTunjangan[]) : [];
   const pakai = new Set<string>();
   const nilai: Record<(typeof URUT_TUNJANGAN)[number], { nilai: number; kenaPajak: boolean; kenaBpjs: boolean }> = {
@@ -371,9 +283,7 @@ export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturServer {
       tunjanganTransport: nilai.tunjanganTransport,
       tunjanganMakan: nilai.tunjanganMakan,
       tunjanganKehadiran: nilai.tunjanganKehadiran,
-      // Explicit, not silent: the backend carries no TER category, so the
-      // local preview assumes 'A' until HR picks the real one.
-      kategoriTer: 'A',
+      kategoriTer: kategoriTerDariPtkp(teks(s.ptkp, 'TK/0')),
     },
     bank: teks(s.bank_nama),
     rekening: teks(s.bank_no),
@@ -383,7 +293,7 @@ export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturServer {
   };
 }
 
-export interface BarisSlipServer {
+export interface BarisSlip {
   kru: string;
   nama: string;
   bank: string;
@@ -391,8 +301,8 @@ export interface BarisSlipServer {
   slip: SlipHitung;
 }
 
-/** Map one frozen HrisPayrollSlip snapshot → local slip row (no recompute). */
-export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlipServer {
+/** Map one slip row (frozen or draft) → screen type, never recomputed here. */
+export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlip {
   const kry = (s.bpjs_karyawan ?? {}) as Record<string, unknown>;
   const prs = (s.bpjs_perusahaan ?? {}) as Record<string, unknown>;
   const kryTotal = angka(kry.total, angka(kry.kesehatan) + angka(kry.jht) + angka(kry.jp));
@@ -438,170 +348,12 @@ export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlipServer {
   };
 }
 
-export interface RunServer {
-  bulan: string;
-  status: 'DRAF' | 'REVIEW' | 'TERKUNCI';
-  sidik_draf: string;
-  disetujui_finance: boolean;
-  disetujui_finance_oleh: string;
-  kunci_oleh: string;
+
+export async function muatStruktur(userId: string): Promise<StrukturKaryawan> {
+  return panggil(async () => petakanStruktur(await klien.get<Skema['HrisGajiStruktur']>(`${AWAL}/struktur?user_id=${encodeURIComponent(userId)}`)));
 }
 
-/** Map one HrisPayrollRun header → local run state (no local recompute). */
-export function petakanRun(s: Skema['HrisPayrollRun']): RunServer {
-  const status = teks(s.status);
-  return {
-    bulan: teks(s.bulan),
-    status: status === 'TERKUNCI' ? 'TERKUNCI' : status === 'REVIEW' ? 'REVIEW' : 'DRAF',
-    sidik_draf: teks(s.sidik_draf),
-    disetujui_finance: s.disetujui_finance === true,
-    disetujui_finance_oleh: teks(s.disetujui_finance_oleh),
-    kunci_oleh: teks(s.kunci_oleh),
-  };
-}
-
-export interface DrafServer extends RunServer {
-  baris: BarisSlipServer[];
-  total_thp: number;
-  jumlah_baris: number;
-}
-
-/** Map one HrisPayrollDraf (computed server-side) → snapshot rows + totals. */
-export function petakanDraf(s: Skema['HrisPayrollDraf']): DrafServer {
-  const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Skema['HrisPayrollSlip'][]) : [];
-  const baris = mentah.map((b) => petakanSlip(b));
-  return {
-    ...petakanRun(s),
-    baris,
-    total_thp: angka(s.total_thp, baris.reduce((a, b) => a + b.slip.thp, 0)),
-    jumlah_baris: angka(s.jumlah_baris, baris.length),
-  };
-}
-
-export interface BarisLaporanServer {
-  user_id: string;
-  nama: string;
-  divisi: string;
-  total: number;
-}
-
-export interface LaporanServer {
-  bulan: string;
-  divisi: string | null;
-  baris: BarisLaporanServer[];
-  jumlah_orang: number;
-  total: number;
-}
-
-/** Map one HrisPayrollLaporan (employer-cost total) → local report. */
-export function petakanLaporan(s: Skema['HrisPayrollLaporan']): LaporanServer {
-  const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Record<string, unknown>[]) : [];
-  const baris = mentah.map((b) => ({
-    user_id: teks(b.user_id),
-    nama: teks(b.nama, teks(b.user_id)),
-    divisi: teks(b.divisi, '—'),
-    total: angka(b.total),
-  }));
-  return {
-    bulan: teks(s.bulan),
-    divisi: typeof s.divisi === 'string' ? s.divisi : null,
-    baris,
-    jumlah_orang: angka(s.jumlah_orang, baris.length),
-    total: angka(s.total, baris.reduce((a, b) => a + b.total, 0)),
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Typed server operations used by the six screens. Each goes through
-// payrollApi (mode-checked there) and maps the snake_case payload to the
-// local type; 403/409/422 keep their ApiError code with an Indonesian message.
-// ---------------------------------------------------------------------------
-
-export interface MasukLemburServer {
-  tanggal: string;
-  mulai: string;
-  selesai: string;
-  alasan: string;
-  pra_setuju: boolean;
-  dispensasi?: boolean;
-  idempotency_key?: string;
-}
-
-/** Crew submit: POST /lembur (201 replay 200) → mapped proposal. */
-export async function kirimLemburServer(masuk: MasukLemburServer): Promise<PengajuanLembur> {
-  const body: Record<string, unknown> = {
-    tanggal: masuk.tanggal,
-    mulai: masuk.mulai,
-    selesai: masuk.selesai,
-    alasan: masuk.alasan,
-    pra_setuju: masuk.pra_setuju,
-  };
-  if (masuk.dispensasi !== undefined) body.dispensasi = masuk.dispensasi;
-  if (masuk.idempotency_key) body.idempotency_key = masuk.idempotency_key;
-  const jawab = await payrollApi.post<Skema['HrisLembur']>('/lembur', body);
-  return petakanLembur(jawab);
-}
-
-/** Head/HR decision: POST /lembur/{id}/kepala|hr {status, nota?} → mapped row. */
-export async function putuskanLemburServer(
-  id: string,
-  setuju: boolean,
-  tahap: 'kepala' | 'hr',
-  nota?: string,
-): Promise<PengajuanLembur> {
-  const body: Record<string, unknown> = { status: setuju ? 'DISETUJUI' : 'DITOLAK' };
-  if (nota !== undefined && nota.trim() !== '') body.nota = nota.trim();
-  const jawab = await payrollApi.post<Skema['HrisLembur']>(
-    `/lembur/${encodeURIComponent(id)}/${tahap === 'kepala' ? 'kepala' : 'hr'}`,
-    body,
-  );
-  return petakanLembur(jawab);
-}
-
-export interface MasukKlaimServer {
-  tanggal: string;
-  kategori: string;
-  nominal: number;
-  struk_nama: string;
-  idempotency_key?: string;
-}
-
-/** Crew submit: POST /klaim (struk_nama = receipt FILE NAME) → mapped proposal. */
-export async function kirimKlaimServer(masuk: MasukKlaimServer): Promise<PengajuanKlaim> {
-  const body: Record<string, unknown> = {
-    tanggal: masuk.tanggal,
-    kategori: masuk.kategori,
-    nominal: masuk.nominal,
-    struk_nama: masuk.struk_nama,
-  };
-  if (masuk.idempotency_key) body.idempotency_key = masuk.idempotency_key;
-  const jawab = await payrollApi.post<Skema['HrisKlaim']>('/klaim', body);
-  return petakanKlaim(jawab);
-}
-
-/** Head/HR decision: POST /klaim/{id}/kepala|hr {status, nota?} → mapped row. */
-export async function putuskanKlaimServer(
-  id: string,
-  setuju: boolean,
-  tahap: 'kepala' | 'hr',
-  nota?: string,
-): Promise<PengajuanKlaim> {
-  const body: Record<string, unknown> = { status: setuju ? 'DISETUJUI' : 'DITOLAK' };
-  if (nota !== undefined && nota.trim() !== '') body.nota = nota.trim();
-  const jawab = await payrollApi.post<Skema['HrisKlaim']>(
-    `/klaim/${encodeURIComponent(id)}/${tahap === 'kepala' ? 'kepala' : 'hr'}`,
-    body,
-  );
-  return petakanKlaim(jawab);
-}
-
-/** HR read: GET /struktur/:id (?user_id=) → structure + meta. */
-export async function muatStrukturServer(userId: string): Promise<StrukturServer> {
-  const jawab = await payrollApi.get<Skema['HrisGajiStruktur']>(`/struktur/${encodeURIComponent(userId)}`);
-  return petakanStruktur(jawab);
-}
-
-export interface MetaTulisServer {
+export interface MetaStrukturTulis {
   bank: string;
   rekening: string;
   npwp: string;
@@ -609,100 +361,178 @@ export interface MetaTulisServer {
   probation: boolean;
 }
 
-/** HR write: PUT /struktur/:id {pokok, tunjangan[], bank_*, npwp, ptkp, probation}. */
-export async function simpanStrukturServer(
-  userId: string,
-  struktur: import('./payroll-store/tipe').StrukturGaji,
-  meta: MetaTulisServer,
-): Promise<StrukturServer> {
-  const tunjangan = [
-    { nama: 'Jabatan', ...komponenTulis(struktur.tunjanganJabatan) },
-    { nama: 'Transport', ...komponenTulis(struktur.tunjanganTransport) },
-    { nama: 'Makan', ...komponenTulis(struktur.tunjanganMakan) },
-    { nama: 'Kehadiran', ...komponenTulis(struktur.tunjanganKehadiran) },
-  ];
-  const jawab = await payrollApi.post<Skema['HrisGajiStruktur']>(`/struktur/${encodeURIComponent(userId)}`, {
-    pokok: struktur.pokok,
-    tunjangan,
-    bank_nama: meta.bank,
-    bank_no: meta.rekening,
-    npwp: meta.npwp,
-    ptkp: meta.ptkp,
-    probation: meta.probation,
-  });
-  return petakanStruktur(jawab);
-}
-
-function komponenTulis(k: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean }): {
-  nominal: number;
-  kena_pajak: boolean;
-  kena_bpjs: boolean;
-} {
+function komponenTulis(k: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean }) {
   return { nominal: k.nilai, kena_pajak: k.kenaPajak, kena_bpjs: k.kenaBpjs };
 }
 
-export interface OpsiSusunServer {
-  hari_raya?: string;
-  baris?: Array<{
-    user_id: string;
-    hadir?: number;
-    hari_kerja?: number;
-    prorata_hari?: number;
-    telat_kali?: number;
-    alpa_hari?: number;
-    masa_kerja_bulan?: number;
-    thr_manual?: boolean;
-  }>;
+export async function simpanStruktur(userId: string, struktur: StrukturGaji, meta: MetaStrukturTulis): Promise<StrukturKaryawan> {
+  return panggil(async () =>
+    petakanStruktur(
+      await klien.put<Skema['HrisGajiStruktur']>(`${AWAL}/struktur/${encodeURIComponent(userId)}`, {
+        pokok: struktur.pokok,
+        tunjangan: [
+          { nama: 'Jabatan', ...komponenTulis(struktur.tunjanganJabatan) },
+          { nama: 'Transport', ...komponenTulis(struktur.tunjanganTransport) },
+          { nama: 'Makan', ...komponenTulis(struktur.tunjanganMakan) },
+          { nama: 'Kehadiran', ...komponenTulis(struktur.tunjanganKehadiran) },
+        ],
+        bank_nama: meta.bank,
+        bank_no: meta.rekening,
+        npwp: meta.npwp,
+        ptkp: meta.ptkp,
+        probation: meta.probation,
+      }),
+    ),
+  );
 }
 
-/** HR draft: POST /run/:bulan/susun → server-computed snapshot rows. */
-export async function susunRunServer(bulan: string, opsi?: OpsiSusunServer): Promise<DrafServer> {
-  const body: Record<string, unknown> = {};
-  if (opsi?.hari_raya) body.hari_raya = opsi.hari_raya;
-  if (opsi?.baris) body.baris = opsi.baris;
-  const jawab = await payrollApi.post<Skema['HrisPayrollDraf']>(`/runs/${encodeURIComponent(bulan)}/susun`, body);
-  return petakanDraf(jawab);
+// ----------------------------------------------------------------------- run
+
+export type StatusRun = 'BELUM' | 'DRAF' | 'REVIEW' | 'TERKUNCI';
+
+export interface RunKepala {
+  bulan: string;
+  status: StatusRun;
+  sidik_draf: string;
+  disetujui_finance: boolean;
+  disetujui_finance_oleh: string;
+  kunci_oleh: string;
 }
 
-/** Finance approval: POST /run/:bulan/setuju → binds server sidik_draf. */
-export async function setujuRunServer(bulan: string): Promise<RunServer> {
-  const jawab = await payrollApi.post<Skema['HrisPayrollRun']>(`/runs/${encodeURIComponent(bulan)}/setuju`, {});
-  return petakanRun(jawab);
+export function petakanRun(s: Omit<Skema['HrisPayrollRun'], 'status'> & { status: string }): RunKepala {
+  const status = teks(s.status);
+  return {
+    bulan: teks(s.bulan),
+    status: status === 'TERKUNCI' || status === 'REVIEW' || status === 'BELUM' ? status : 'DRAF',
+    sidik_draf: teks(s.sidik_draf),
+    disetujui_finance: s.disetujui_finance === true,
+    disetujui_finance_oleh: teks(s.disetujui_finance_oleh),
+    kunci_oleh: teks(s.kunci_oleh),
+  };
 }
 
-/** Owner lock: POST /run/:bulan/kunci → 422 when unapproved/queue non-empty, 409 when already locked. */
-export async function kunciRunServer(bulan: string): Promise<RunServer> {
-  const jawab = await payrollApi.post<Skema['HrisPayrollRun']>(`/runs/${encodeURIComponent(bulan)}/kunci`, {});
-  return petakanRun(jawab);
+export interface BarisRun extends BarisSlip {
+  hadir: number;
+  hariKerja: number;
+  masaKerja: number;
 }
 
-export interface RapelServer {
-  id: string;
-  bulanBerikut: string;
-  selisih: number;
+/** Stored per-row draft inputs; omitted keys let the server use its default. */
+export interface MasukanBaris {
+  user_id: string;
+  hadir?: number;
+  hari_kerja?: number;
+  telat_kali?: number;
+  alpa_hari?: number;
+  masa_kerja_bulan?: number | null;
+  thr_manual?: number | null;
 }
 
-/** HR correction: POST /run/:bulan/rapel {user_id, selisih, alasan?} → signed rapel. */
-export async function rapelRunServer(
-  bulan: string,
-  masuk: { user_id: string; selisih: number; alasan?: string },
-): Promise<RapelServer> {
-  const body: Record<string, unknown> = { user_id: masuk.user_id, selisih: masuk.selisih };
-  if (masuk.alasan !== undefined && masuk.alasan.trim() !== '') body.alasan = masuk.alasan.trim();
-  const jawab = await payrollApi.post<Skema['HrisPayrollRapel']>(`/runs/${encodeURIComponent(bulan)}/rapel`, body);
-  return { id: teks(jawab.id), bulanBerikut: teks(jawab.bulan_target), selisih: angka(jawab.selisih) };
+export interface RunBaca extends RunKepala {
+  baris: BarisRun[];
+  total_thp: number;
+  draf_berubah: boolean;
+  masukan: { baris: MasukanBaris[]; hari_raya: string };
 }
 
-/** ESS read: GET /slip?bulan= → frozen row, or null when the month has no locked row. */
-export async function muatSlipServer(bulan: string): Promise<BarisSlipServer | null> {
-  const jawab = await payrollApi.get<Skema['HrisPayrollSlip'] | null>(`/slip?bulan=${encodeURIComponent(bulan)}`);
-  if (!jawab || typeof jawab !== 'object') return null;
-  return petakanSlip(jawab);
+export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
+  const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Record<string, unknown>[]) : [];
+  const masukan = (s.masukan ?? {}) as { baris?: MasukanBaris[]; hari_raya?: string };
+  const baris = mentah.map((b) => ({
+    ...petakanSlip(b as unknown as Skema['HrisPayrollSlip']),
+    hadir: angka(b.hadir),
+    hariKerja: angka(b.hari_kerja),
+    masaKerja: angka(b.masa_kerja_bulan),
+  }));
+  return {
+    ...petakanRun(s),
+    baris,
+    total_thp: angka(s.total_thp),
+    draf_berubah: s.draf_berubah === true,
+    masukan: { baris: Array.isArray(masukan.baris) ? masukan.baris : [], hari_raya: teks(masukan.hari_raya) },
+  };
 }
 
-/** HR report: GET /laporan?bulan=&divisi= → employer-cost total + per-person rows. */
-export async function muatLaporanServer(bulan: string, divisi?: string): Promise<LaporanServer> {
-  const query = `/laporan?bulan=${encodeURIComponent(bulan)}${divisi ? `&divisi=${encodeURIComponent(divisi)}` : ''}`;
-  const jawab = await payrollApi.get<Skema['HrisPayrollLaporan']>(query);
-  return petakanLaporan(jawab);
+/** Read-only: opening a screen never drafts anything. */
+export async function bacaRun(b: string): Promise<RunBaca> {
+  return panggil(async () => petakanRunBaca(await klien.get<Skema['HrisPayrollDraf']>(`${AWAL}/run/${bulan(b)}`)));
+}
+
+export interface OpsiSusun {
+  hari_raya?: string | null;
+  baris?: MasukanBaris[];
+}
+
+export async function susunRun(b: string, opsi: OpsiSusun): Promise<RunKepala> {
+  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollDraf']>(`${AWAL}/run/${bulan(b)}/susun`, { ...opsi })));
+}
+
+export async function setujuRun(b: string): Promise<RunKepala> {
+  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/setuju`, {})));
+}
+
+/** 422 when unapproved or the queue is not empty, 403 for anyone but the owner. */
+export async function kunciRun(b: string): Promise<RunKepala> {
+  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/kunci`, {})));
+}
+
+/** Signed correction paid in the month after `b`; the answer names that month. */
+export async function rapelRun(b: string, masuk: { user_id: string; selisih: number }): Promise<{ bulanTarget: string; selisih: number }> {
+  return panggil(async () => {
+    const j = await klien.post<Skema['HrisPayrollRapel']>(`${AWAL}/run/${bulan(b)}/rapel`, masuk);
+    return { bulanTarget: teks(j.bulan_target), selisih: angka(j.selisih) };
+  });
+}
+
+export function unduhFileBank(b: string): Promise<void> {
+  return unduhTerlindungi(`${AWAL}/run/${bulan(b)}/bank`, `bank-${b}.csv`);
+}
+
+export function unduhExportRun(b: string): Promise<void> {
+  return unduhTerlindungi(`${AWAL}/run/${bulan(b)}/export`, `payroll-${b}.xlsx`);
+}
+
+// ---------------------------------------------------------------- slip + laporan
+
+/** Own frozen slip, or null when the month has no locked row. */
+export async function muatSlip(b: string): Promise<BarisSlip | null> {
+  return panggil(async () => {
+    const j = await klien.get<Skema['HrisPayrollSlip'] | null>(`/hris/slip?bulan=${bulan(b)}`);
+    return j && typeof j === 'object' ? petakanSlip(j) : null;
+  });
+}
+
+export interface BarisLaporan {
+  user_id: string;
+  nama: string;
+  divisi: string;
+  total: number;
+}
+
+export interface Laporan {
+  bulan: string;
+  baris: BarisLaporan[];
+  jumlah_orang: number;
+  total: number;
+}
+
+/** Month report over the frozen snapshot; null while the month is not locked. */
+export async function muatLaporan(b: string, divisi?: string): Promise<Laporan | null> {
+  return panggil(async () => {
+    try {
+      const q = `${AWAL}/laporan?bulan=${bulan(b)}${divisi ? `&divisi=${encodeURIComponent(divisi)}` : ''}`;
+      const s = await klien.get<Skema['HrisPayrollLaporan']>(q);
+      const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Record<string, unknown>[]) : [];
+      const baris = mentah.map((r) => ({
+        user_id: teks(r.user_id),
+        nama: teks(r.nama, teks(r.user_id)),
+        divisi: teks(r.divisi, '-'),
+        total: angka(r.total),
+      }));
+      return { bulan: teks(s.bulan), baris, jumlah_orang: angka(s.jumlah_orang, baris.length), total: angka(s.total) };
+    } catch (e) {
+      if (e instanceof ApiError && (e.code === 'run_belum_terkunci' || e.status === 404)) return null;
+      throw e;
+    }
+  });
 }

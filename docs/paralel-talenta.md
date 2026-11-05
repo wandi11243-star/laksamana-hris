@@ -21,75 +21,22 @@ kependekan tidak pernah terbaca "semua cocok".
 4. **Nama dicocokkan ternormalisasi** (huruf kecil, spasi tunggal). Nama yang
    sama persis di dua divisi tetap satu baris — samakan dulu dengan run.
 
-## Mode server (integrasi backend)
+## Sumber data
 
-Sumber data bawaan = Lokal (localStorage per sesi browser). Mode Server
-memakai API backend agar data payroll tersimpan pusat dan bisa dipakai
-lintas perangkat/sesi.
+Semua data payroll hanya ada di server (`/hris/...`, kontrak:
+`laksamana-api/docs/modules/payroll-hris.md`). Tidak ada lagi mode lokal.
+Data lama di `localStorage` perangkat (`hris_payroll_*`, `hris_lembur_v1`,
+`hris_klaim_v1`) tidak dibaca dan tidak dipindahkan.
 
-### Cara mengaktifkan
+### Sisa yang diketahui
 
-1. Buka **Pengaturan → Sumber data → Server**.
-2. Isi **URL API** (mis. `http://localhost:8000/api/v1`) dan **Token**.
-3. Simpan — app memanggil `GET /me` untuk verifikasi koneksi.
-
-### Prasyarat
-
-- Backend branch `feat/payroll-backend` berjalan dan bisa dijangkau.
-- Token personal Sanctum yang masih berlaku (didapat dari backend login).
-- Lingkup user backend mencakup payroll (penjaga lingkup tetap berlaku).
-
-### DAFTAR SISA JUJUR mode server
-
-- **Riwayat sesi-saja**: mutasi server tidak memicu refetch riwayat run
-  (cache sesi) — pindah layar / muat ulang untuk melihat data terbaru.
-- **Antrean kelola nonaktif + putusan id-sesi**: antrean offline tidak
-  dipakai; penulisan saat luring gagal eksplisit, dan idempotency-key
-  memakai id sesi lokal (duplikat lintas perangkat masih mungkin).
-- **Flag/plafon/eligible/audit lokal**: penanda setuju, plafon lembur,
-  kelayakan klaim, dan log audit tetap di localStorage — tidak sinkron
-  ke server / lintas perangkat.
-- **Tunjangan heuristik nama + kategori A**: pemetaan tunjangan ke
-  komponen gaji menebak dari nama; kategori tak dikenal jatuh ke
-  `kategori: "A"`.
-- **Laporan tanpa rincian komponen**: ringkasan server hanya membawa
-  total per orang — tabel laporan tidak menampilkan rincian komponen.
-- **Bank/export bytes belum dikabel**: unduh file bank dan ekspor CSV
-  memakai bytes lokal; endpoint bytes server belum disambung.
-- **Setuju tak bisa dicabut**: aksi setuju tidak ada lawan "batal setuju"
-  di server maupun lokal.
-- **Kunci 422/409**: validasi server (422) dan konflik versi (409)
-  ditampilkan sebagai pesan error mentah — belum ada penanda field
-  per kolom di form.
-
-### Langkah uji vs API lokal (docker)
-
-1. Jalankan backend lokal sesuai README backend
-   (`feat/payroll-backend`), pastikan `GET /api/v1/me` hijau.
-2. Aktifkan Mode Server di app (Pengaturan → Server) dengan URL + token.
-3. Uji tulis: buat run draf → kunci → setuju; catat status tiap langkah.
-4. Uji baca: muat ulang → riwayat dan slip menampilkan data server.
-5. Uji gagal: matikan backend → banner luring + tulis gagal eksplisit
-   (bukan diam).
-
-### Sisa manual (manusia)
-
-- [ ] Browser 390px & 1366px: Run, Slip, Lembur, Klaim, Laporan,
-      Struktur, Pengaturan (terang + mode gelap OS)
-- [ ] CSV Talenta nyata 1–2 periode → `bandingCsv` → lolos < Rp 100/orang
-
-## Tindak lanjut (bukan ronde ini)
-
-- **Auto-pull kehadiran**: layar run hari ini memakai ketikan manual per kru
-  per baris (bawaan hadir 26/hariKerja 26, alpa/sakit/telat 0) agar denda
-  probation (E2) berfungsi. Penarikan otomatis dari absensi/roster adalah
-  follow-up — lihat TODO pada `kehadiranAman` di
-  `apps/web/src/halaman/kelola/PayrollRun.tsx`.
-- **Offline payroll**: PenjagaPayroll menyimpan lingkup terakhir yang lolos
-  (`hris_lingkup`) — layar payroll tetap terbuka saat luring bila sesi lokal
-  masih ada dan cache lingkup = `semua`, dengan banner luring per layar.
-  Butuh satu kunjungan online dulu untuk mengisi cache; tanpa cache, bukaan
-  luring dialihkan ke beranda.
+- **Kehadiran masih manual**: HR mengetik per baris di layar Run (bawaan 26/26).
+  Penarikan dari absensi dikerjakan berikutnya.
+- **Laporan tanpa rincian komponen**: server hanya membawa total per orang.
+- **Setuju tak bisa dicabut**: tidak ada endpoint batal setuju; persetujuan gugur
+  sendiri saat draf disusun ulang dengan angka berbeda.
+- **Dispensasi tanggal merah**: masih pernyataan kru di form, belum ada persetujuan
+  HR yang tercatat di server.
 
 ## Checklist manual manusia (tidak otomatis di ronde ini)
 

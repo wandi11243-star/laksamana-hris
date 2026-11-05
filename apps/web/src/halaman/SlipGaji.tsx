@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Lock, Printer, Wallet } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
@@ -8,39 +8,20 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../komponen/StatusAsync';
 import { useAuth } from '../lib/auth';
-import { bonusSlip, cariBaris, type BarisTerkunci } from '../lib/payroll-store/beku';
-import { getPengaturan } from '../lib/payroll-store/pengaturan';
-import { muatSlipServer } from '../lib/payroll-api';
-import { ambilRun, tambahAuditPayroll } from '../lib/payroll-store/simpan';
+import { muatSlip } from '../lib/payroll-api';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
 
-// Crew ESS slip (Task 7): read-only own slip from the locked snapshot —
-// breakdown cards, separate THR/rapel (and bonus when present), month +
-// locked badges, print button, no edit button anywhere. Opening someone
-// else's slip answers 403; every salary view is audit-logged.
+// Crew ESS slip (Task 7): read-only own slip from the locked snapshot:
+// breakdown cards, separate THR/rapel, month + locked badges, print button,
+// no edit button anywhere. Opening someone else's slip answers 403; the
+// server audits every view.
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
 function bulanBerjalan(): string {
   const k = new Date();
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
-}
-
-// Idempotent salary-view log: one entry per month+crew even under StrictMode
-// double effects.
-const SUDAH_LOG = new Set<string>();
-
-function catatBuka(bulan: string, baris: BarisTerkunci): void {
-  const kunci = `${bulan}:${baris.kru}`;
-  if (SUDAH_LOG.has(kunci)) return;
-  SUDAH_LOG.add(kunci);
-  try {
-    // Audit tanpa nominal gaji: hanya fakta buka slip, bukan THP.
-    tambahAuditPayroll(`buka slip ${bulan} (${baris.nama})`, []);
-  } catch {
-    // Audit must never block the slip itself.
-  }
 }
 
 function Kartu({ tint, label, nilai, sub }: { tint: string; label: string; nilai: string; sub?: string }) {
@@ -60,45 +41,20 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const [bulan, setBulan] = useState(bulanAwal ?? bulanBerjalan());
   const cetakRef = useRef<HTMLDivElement | null>(null);
   const daring = useDaring();
-  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
 
-  // Own identity: server id first, then the local session name. Row matching
-  // is match-by-nama (exact key, then exact raw name, then normalised name
-  // only when unique — a collision resolves to nobody, never to someone
-  // else's slip). The :kruId gate below is deliberately EXACT: a
-  // differently-cased id is someone else's address, not ours.
+  // The :kruId gate is deliberately EXACT: a differently-cased id is someone
+  // else's address, not ours. The server refuses other users on its side too.
   const saya = today.data?.siapa?.id ?? today.data?.siapa?.nama ?? sesi?.id ?? sesi?.nama ?? '';
   const kandidat = [today.data?.siapa?.id, today.data?.siapa?.nama, sesi?.id, sesi?.nama].filter(
     (v): v is string => typeof v === 'string' && v !== '',
   );
   const milikOrang = typeof kruId === 'string' && kruId !== '' && !kandidat.includes(kruId);
-  const cari = milikOrang ? [] : kruId !== undefined && kruId !== '' ? [kruId, ...kandidat] : kandidat;
 
-  const slipQ = useQueryAman(
-    ['slip-gaji', bulan, kruId ?? saya],
-    async () => (cari.length === 0 ? null : cariBaris(bulan, cari)),
-    { enabled: !milikOrang && cari.length > 0 && pengaturanQ.data?.sumberData !== 'server' },
-  );
-  // Server mode reads the frozen snapshot scoped to the caller (asking for
-  // another user is a client-side 403 above and a server 403 below); the
-  // server audits the opening itself, so the local audit log stays local-only.
-  const server = pengaturanQ.data?.sumberData === 'server';
-  const slipServerQ = useQueryAman(
-    ['slip-gaji-server', bulan],
-    async () => muatSlipServer(bulan),
-    { enabled: server && !milikOrang },
-  );
-  const baris = server ? (slipServerQ.data ?? null) : (slipQ.data ?? null);
-  const statusSlip = server
-    ? (slipServerQ.isPending ? 'memuat' as const : slipServerQ.isError ? 'gagal' as const : 'siap' as const)
-    : (slipQ.isPending ? 'memuat' as const : slipQ.isError ? 'gagal' as const : 'siap' as const);
-  const cobaLagi = () => { void slipQ.refetch(); void slipServerQ.refetch(); };
+  const slipQ = useQueryAman(['slip-gaji', bulan], () => muatSlip(bulan), { enabled: !milikOrang });
+  const baris = slipQ.data ?? null;
+  const statusSlip = slipQ.isPending ? 'memuat' as const : slipQ.isError ? 'gagal' as const : 'siap' as const;
   // A present frozen row implies the month is locked (slips only exist frozen).
-  const terkunci = server ? baris !== null : ambilRunSafe(bulan);
-
-  useEffect(() => {
-    if (!server && baris) catatBuka(bulan, baris);
-  }, [bulan, baris, server]);
+  const terkunci = baris !== null;
 
   if (milikOrang) {
     return (
@@ -113,9 +69,6 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   }
 
   const slip = baris?.slip ?? null;
-  // Bonus rides outside the engine (kasbon/bonus phase): rendered on its own
-  // card only when a snapshot actually carries one.
-  const bonus = slip === null ? 0 : bonusSlip(slip);
   const potongan = slip === null ? 0 : slip.pphTer + slip.bpjsKaryawan.total + slip.dendaTelat + slip.dendaAlpa;
 
   return (
@@ -148,7 +101,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
         status={statusSlip}
         kosong={false}
         salah="Gagal memuat slip gaji."
-        cobaLagi={cobaLagi}
+        cobaLagi={() => slipQ.refetch()}
         offline={!daring}
       >
         {() => (
@@ -156,7 +109,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
             <div role="status" className={cardVariants()}>
               <CardTitle>Belum ada slip</CardTitle>
               <p className="mt-1 text-sm text-steel">
-                Belum ada data - {terkunci ? 'run terkunci tidak memuat baris untuk Anda; minta HR memeriksa struktur gaji Anda.' : `mulai dari penguncian run: slip ${bulan} muncul setelah pemilik mengunci run bulan ini.`}
+                Slip {bulan} muncul setelah pemilik mengunci run bulan ini. Kalau run sudah dikunci dan slip tetap kosong, minta HR memeriksa struktur gaji Anda.
               </p>
             </div>
           ) : (
@@ -187,7 +140,6 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
                 {slip.thr > 0 && <Kartu tint="bg-surface-yellow" label="THR proporsional" nilai={rp(slip.thr)} />}
                 {slip.klaim > 0 && <Kartu tint="bg-teal-light" label="Klaim disetujui" nilai={rp(slip.klaim)} />}
                 {slip.rapel !== 0 && <Kartu tint="bg-steel-light" label="Rapel koreksi" nilai={rp(slip.rapel)} sub="Selisih run terkunci lalu" />}
-                {bonus > 0 && <Kartu tint="bg-mint-light" label="Bonus" nilai={rp(bonus)} />}
               </section>
 
               <section aria-label="Potongan" className={cardVariants({ variant: 'coral' })}>
@@ -207,14 +159,4 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
       </StatusAsync>
     </div>
   );
-}
-
-// Read-only probe: never throws, so the slip screen degrades to "belum
-// terkunci" instead of an error card when nothing is stored yet.
-function ambilRunSafe(bulan: string): boolean {
-  try {
-    return ambilRun(bulan)?.terkunci === true;
-  } catch {
-    return false;
-  }
 }

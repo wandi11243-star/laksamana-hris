@@ -7,17 +7,12 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
-import { hitungGaji, type StatusKaryawan } from '../../lib/payroll/hitung';
-import { getPengaturan } from '../../lib/payroll-store/pengaturan';
-import { muatStrukturServer, simpanStrukturServer } from '../../lib/payroll-api';
-import { ambilStruktur, simpanStruktur, strukturDummy } from '../../lib/payroll-store/simpan';
-import type { StrukturGaji } from '../../lib/payroll-store/tipe';
+import { hitungGaji, kategoriTerDariPtkp, type StatusKaryawan, type StrukturGaji } from '../../lib/payroll/hitung';
+import { muatPengaturan, muatStruktur, simpanStruktur } from '../../lib/payroll-api';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 
-// Extra identity/bank fields the engine never reads: kept in a tiny
-// per-employee localStorage record next to the saved structure.
 export interface MetaStruktur {
   rekening: string;
   bank: string;
@@ -27,35 +22,17 @@ export interface MetaStruktur {
 }
 
 const META_AWAL: MetaStruktur = { rekening: '', bank: 'BCA', npwp: '', ptkp: 'TK/0', status: 'tetap' };
-const KUNCI_META = 'hris_payroll_meta_v1';
 const PTKP_OPSI = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'];
 
-export function bacaMeta(id: string): MetaStruktur {
-  try {
-    const semua = JSON.parse(localStorage.getItem(KUNCI_META) ?? '{}') as Record<string, MetaStruktur>;
-    const m = semua[id];
-    if (typeof m !== 'object' || m === null) return { ...META_AWAL };
-    return {
-      rekening: typeof m.rekening === 'string' ? m.rekening : '',
-      bank: typeof m.bank === 'string' && m.bank !== '' ? m.bank : 'BCA',
-      npwp: typeof m.npwp === 'string' ? m.npwp : '',
-      ptkp: typeof m.ptkp === 'string' && m.ptkp !== '' ? m.ptkp : 'TK/0',
-      status: m.status === 'probation' ? 'probation' : 'tetap',
-    };
-  } catch {
-    return { ...META_AWAL };
-  }
-}
-
-function simpanMeta(id: string, m: MetaStruktur): void {
-  try {
-    const semua = JSON.parse(localStorage.getItem(KUNCI_META) ?? '{}') as Record<string, MetaStruktur>;
-    semua[id] = m;
-    localStorage.setItem(KUNCI_META, JSON.stringify(semua));
-  } catch {
-    // Preview-only persistence: a full disk never blocks the salary save.
-  }
-}
+const KOMPONEN_KOSONG = { nilai: 0, kenaPajak: true, kenaBpjs: true };
+const STRUKTUR_KOSONG: StrukturGaji = {
+  pokok: 0,
+  tunjanganJabatan: KOMPONEN_KOSONG,
+  tunjanganTransport: KOMPONEN_KOSONG,
+  tunjanganMakan: KOMPONEN_KOSONG,
+  tunjanganKehadiran: KOMPONEN_KOSONG,
+  kategoriTer: 'A',
+};
 
 function bulanBerjalan(): string {
   const k = new Date();
@@ -74,8 +51,8 @@ const KOMPONEN: { kunci: KunciKomponen; label: string; pendek: string }[] = [
 ];
 
 // Itemized salary structure (Task 3): base pay + four allowances with the
-// A3 tax/BPJS matrix, TER category, probation toggle, bank/NPWP/PTKP, and a
-// live net-up preview. Dummy Rp 3jt until HR types a real figure.
+// A3 tax/BPJS matrix, probation toggle, bank/NPWP/PTKP, and a live net-up
+// preview. The TER category follows PTKP on the server, so it only shows here.
 export function PayrollStruktur() {
   const [userId, setUserId] = useState('');
   const [dimuat, setDimuat] = useState<string | null>(null);
@@ -117,29 +94,22 @@ export function PayrollStruktur() {
     { enabled: q.length >= 2 },
   );
 
-  const pengaturanQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan());
-  // Server switch is part of the key so flipping sumberData refetches.
-  const server = pengaturanQ.data?.sumberData === 'server';
+  const pengaturanQ = useQueryAman(['payroll-pengaturan'], muatPengaturan);
 
   const strukturQ = useQueryAman(
-    ['payroll-struktur', dimuat ?? '', server ? 'server' : 'lokal'],
+    ['payroll-struktur', dimuat ?? ''],
     async () => {
-      const id = dimuat ?? '';
-      if (server) {
-        // Snapshot read: tunjangan[] + bank/PTKP mapped, never recomputed.
-        const hasil = await muatStrukturServer(id);
-        return {
-          struktur: hasil.struktur,
-          meta: {
-            rekening: hasil.rekening,
-            bank: hasil.bank !== '' ? hasil.bank : 'BCA',
-            npwp: hasil.npwp,
-            ptkp: hasil.ptkp,
-            status: (hasil.probation ? 'probation' : 'tetap') as StatusKaryawan,
-          } satisfies MetaStruktur,
-        };
-      }
-      return { struktur: ambilStruktur(id), meta: bacaMeta(id) };
+      const hasil = await muatStruktur(dimuat ?? '');
+      return {
+        struktur: hasil.struktur,
+        meta: {
+          rekening: hasil.rekening,
+          bank: hasil.bank !== '' ? hasil.bank : 'BCA',
+          npwp: hasil.npwp,
+          ptkp: hasil.ptkp,
+          status: (hasil.probation ? 'probation' : 'tetap') as StatusKaryawan,
+        } satisfies MetaStruktur,
+      };
     },
     { enabled: dimuat !== null && dimuat !== '' },
   );
@@ -171,7 +141,8 @@ export function PayrollStruktur() {
     setDimuat(k.user_id);
   };
 
-  const p: StrukturGaji = draft ?? strukturQ.data?.struktur ?? strukturDummy();
+  const p: StrukturGaji = draft ?? strukturQ.data?.struktur ?? STRUKTUR_KOSONG;
+  const kategoriTer = kategoriTerDariPtkp(meta.ptkp);
   const ubah = (patch: Partial<StrukturGaji>) => {
     setDraft({ ...p, ...patch });
     setOk('');
@@ -185,6 +156,7 @@ export function PayrollStruktur() {
     return hitungGaji(
       {
         ...p,
+        kategoriTer,
         hadir: 26,
         hariKerja: 26,
         lemburJam: 0,
@@ -199,7 +171,7 @@ export function PayrollStruktur() {
       },
       pengaturan,
     );
-  }, [pengaturanQ.data, p, meta.status, telat, alpa]);
+  }, [pengaturanQ.data, p, kategoriTer, meta.status, telat, alpa]);
 
   const muat = () => {
     const id = userId.trim();
@@ -228,20 +200,14 @@ export function PayrollStruktur() {
       return;
     }
     try {
-      if (server) {
-        // PUT /struktur/:id: tunjangan[] + bank/PTKP in one write.
-        const hasil = await simpanStrukturServer(id, p, {
-          bank: meta.bank,
-          rekening: meta.rekening,
-          npwp: meta.npwp,
-          ptkp: meta.ptkp,
-          probation: meta.status === 'probation',
-        });
-        setDraft(hasil.struktur);
-      } else {
-        simpanStruktur(id, p);
-        simpanMeta(id, meta);
-      }
+      const hasil = await simpanStruktur(id, p, {
+        bank: meta.bank,
+        rekening: meta.rekening,
+        npwp: meta.npwp,
+        ptkp: meta.ptkp,
+        probation: meta.status === 'probation',
+      });
+      setDraft(hasil.struktur);
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal menyimpan struktur.');
       setOk('');
@@ -343,7 +309,7 @@ export function PayrollStruktur() {
               ID karyawan
               <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="mis. u9" />
             </Label>
-            <p className="mt-1 text-xs text-steel">Cadangan saat pencarian nama tidak ketemu atau saat luring.</p>
+            <p className="mt-1 text-xs text-steel">Cadangan saat pencarian nama tidak ketemu.</p>
           </details>
         </CardContent>
         {dimuat && (strukturQ.isPending || strukturQ.isError) && (
@@ -363,18 +329,6 @@ export function PayrollStruktur() {
           <Label>
             Gaji pokok (Rp)
             <Input type="number" min={0} value={p.pokok} onChange={(e) => ubah({ pokok: angka(e.target.value) })} />
-          </Label>
-          <Label>
-            Kategori TER
-            <NativeSelect
-              value={p.kategoriTer}
-              onChange={(e) => ubah({ kategoriTer: e.target.value as StrukturGaji['kategoriTer'] })}
-              aria-label="Kategori TER"
-            >
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="C">C</option>
-            </NativeSelect>
           </Label>
           {KOMPONEN.map((k) => (
             <div key={k.kunci} className="flex flex-col gap-2 rounded-xl border border-hairline-soft p-3">
@@ -453,6 +407,7 @@ export function PayrollStruktur() {
                 <option key={o} value={o}>{o}</option>
               ))}
             </NativeSelect>
+            <span className="text-xs font-normal text-steel">Kategori TER mengikuti PTKP: {kategoriTer}.</span>
           </Label>
         </CardContent>
       </section>

@@ -1,46 +1,42 @@
-import { describe, expect, it } from 'vitest';
-import { ringkasBiaya } from './PayrollLaporan';
-import { hitungGaji, type SlipHitung } from '../../lib/payroll/hitung';
-import { getPengaturan } from '../../lib/payroll-store/pengaturan';
-import { strukturDummy } from '../../lib/payroll-store/simpan';
+import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PayrollLaporan } from './PayrollLaporan';
+import { PenyediaAuth } from '../../lib/auth';
 
-// Cost rollup proof (Task 7 fix P3): rapel (+/-) and bonus join the report
-// total and the export columns. Dummy salary only — never a real figure.
-
-function slipDasar(rapel: number): SlipHitung {
-  return hitungGaji(
-    {
-      ...strukturDummy(),
-      hadir: 26,
-      hariKerja: 26,
-      lemburJam: 0,
-      klaimDisetujui: 0,
-      alpaHari: 0,
-      sakitHari: 0,
-      telatKali: 0,
-      statusKaryawan: 'tetap',
-      rapel,
-      bulan: '2026-10',
-      tahun: 2026,
-    },
-    getPengaturan(),
+function tampil(laporan: Response) {
+  global.fetch = vi.fn(async (url: string) =>
+    String(url).includes('/hris/payroll/laporan') ? laporan.clone() : new Response(JSON.stringify({ data: [] }), { status: 200 }),
+  ) as never;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <PenyediaAuth>
+        <PayrollLaporan />
+      </PenyediaAuth>
+    </QueryClientProvider>,
   );
 }
 
-describe('ringkasBiaya', () => {
-  it('total memuat rapel dan bonus', () => {
-    const a = slipDasar(50000);
-    const b = { ...slipDasar(-20000), bonus: 100000 } as SlipHitung;
-    const total = ringkasBiaya([{ slip: a }, { slip: b }]);
-    expect(total.rapel).toBe(30000);
-    expect(total.bonus).toBe(100000);
-    expect(total.semua).toBe(total.gaji + total.lembur + total.klaim + total.thr + 30000 + 100000 + total.bpjsPerusahaan);
+beforeEach(() => {
+  localStorage.setItem('hris_token', 'tes');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('PayrollLaporan', () => {
+  it('menampilkan total dan baris dari snapshot', async () => {
+    tampil(new Response(JSON.stringify({ data: { bulan: '2026-11', baris: [{ user_id: 'u1', nama: 'Kru Satu', divisi: 'Bar', total: 3000000 }], jumlah_orang: 1, total: 3000000 } }), { status: 200 }));
+    expect(await screen.findByText('Kru Satu')).toBeTruthy();
+    expect(screen.getByText('Terkunci')).toBeTruthy();
   });
 
-  it('nol bila tak ada rapel dan bonus', () => {
-    const total = ringkasBiaya([{ slip: slipDasar(0) }]);
-    expect(total.rapel).toBe(0);
-    expect(total.bonus).toBe(0);
-    expect(total.semua).toBe(total.gaji + total.lembur + total.klaim + total.thr + total.bpjsPerusahaan);
+  it('bulan belum terkunci menjelaskan langkahnya, bukan galat', async () => {
+    tampil(new Response(JSON.stringify({ error: { code: 'run_belum_terkunci', message: 'x' } }), { status: 409 }));
+    expect(await screen.findByText(/muncul setelah run bulan ini dikunci/)).toBeTruthy();
+    expect(screen.queryByText(/Gagal memuat laporan/)).toBeNull();
   });
 });

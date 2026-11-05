@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   ArrowLeft, CalendarBlank, CaretRight, PencilSimple, WarningCircle,
@@ -13,9 +13,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../../lib/api';
-import { muatStrukturServer } from '../../../lib/payroll-api';
-import { getPengaturan } from '../../../lib/payroll-store/pengaturan';
-import { ambilStruktur, tambahAuditPayroll } from '../../../lib/payroll-store/simpan';
+import { muatStruktur, type StrukturKaryawan } from '../../../lib/payroll-api';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { LembarBawah } from '../../../komponen/LembarBawah';
@@ -23,7 +21,6 @@ import { KonfirmasiBuang, useTanyaBuang } from '../../../komponen/KonfirmasiBuan
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { SeksiWajah } from '../../../komponen/SeksiWajah';
 import { bolehPayroll } from '../PenjagaPayroll';
-import { bacaMeta } from '../PayrollStruktur';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { KUNCI_KARYAWAN, hariIniWib, kelengkapan, sisaHari, teksSisa, type TabProfil } from './kontrak';
 import { ProsesKeluar, TombolBatalKeluar } from './ProsesKeluar';
@@ -162,36 +159,11 @@ export function ProfilKaryawan() {
     { enabled: userId !== '' && tab === 'ringkasan' },
   );
   // Tab Gaji read-only: ringkasan struktur + bank/NPWP/PTKP, tanpa edit.
-  // Mode server baca snapshot; mode lokal baca simpanan perangkat ini.
-  const pengaturanGajiQ = useQueryAman(['payroll-pengaturan'], async () => getPengaturan(), {
-    enabled: tab === 'gaji' && bolehGaji,
-  });
-  const gajiServer = pengaturanGajiQ.data?.sumberData === 'server';
-  const gajiServerQ = useQueryAman(
-    ['profil-gaji-server', userId],
-    () => muatStrukturServer(userId),
-    { enabled: userId !== '' && tab === 'gaji' && bolehGaji && gajiServer },
+  const gajiQ = useQueryAman(
+    ['profil-gaji', userId],
+    () => muatStruktur(userId),
+    { enabled: userId !== '' && tab === 'gaji' && bolehGaji },
   );
-  const gajiLokal = useMemo(() => {
-    if (tab !== 'gaji' || gajiServer || userId === '') return null;
-    try {
-      return { struktur: ambilStruktur(userId), meta: bacaMeta(userId) };
-    } catch {
-      return null;
-    }
-  }, [tab, gajiServer, userId]);
-  // Audit-buka tanpa nominal (pola SlipGaji): sekali per karyawan per sesi.
-  const sudahAuditGaji = useRef(new Set<string>());
-  useEffect(() => {
-    if (tab !== 'gaji' || !bolehGaji || userId === '' || !d) return;
-    if (sudahAuditGaji.current.has(userId)) return;
-    sudahAuditGaji.current.add(userId);
-    try {
-      tambahAuditPayroll(`buka gaji ${userId} (${d.nama})`, []);
-    } catch {
-      // Audit tidak boleh menghalangi tab gaji.
-    }
-  }, [tab, bolehGaji, userId, d]);
   const kodeDivisi = d?.divisi?.kode ?? '';
   const hariMinggu = useMemo(() => Array.from({ length: 7 }, (_, i) => tambahHari(sampai, i)), [sampai]);
   const bulanRoster = [...new Set(hariMinggu.map((tgl) => tgl.slice(0, 7)))];
@@ -486,15 +458,10 @@ export function ProfilKaryawan() {
       {tab === 'gaji' && (bolehGaji ? <TabGaji
         userId={userId}
         nama={d.nama}
-        server={gajiServer}
-        menungguPengaturan={pengaturanGajiQ.isPending}
-        gagalPengaturan={pengaturanGajiQ.isError}
-        cobaPengaturan={() => void pengaturanGajiQ.refetch()}
-        menungguServer={gajiServerQ.isPending}
-        gagalServer={gajiServerQ.isError}
-        cobaServer={() => void gajiServerQ.refetch()}
-        serverData={gajiServerQ.data ?? null}
-        lokal={gajiLokal}
+        menunggu={gajiQ.isPending}
+        gagal={gajiQ.isError}
+        cobaLagi={() => void gajiQ.refetch()}
+        data={gajiQ.data ?? null}
       /> : <p className="rounded-xl border border-hairline bg-white p-4 text-sm text-steel">
         Tab gaji hanya tersedia untuk Pengelola.
       </p>)}
@@ -659,66 +626,23 @@ function samarkanRekening(no: string): string {
   return bersih.length <= 4 ? '****' : `****${bersih.slice(-4)}`;
 }
 
-function TabGaji({ userId, nama, server, menungguPengaturan, gagalPengaturan, cobaPengaturan, menungguServer, gagalServer, cobaServer, serverData, lokal }: {
+function TabGaji({ userId, nama, menunggu, gagal, cobaLagi, data }: {
   userId: string;
   nama: string;
-  server: boolean;
-  menungguPengaturan: boolean;
-  gagalPengaturan: boolean;
-  cobaPengaturan: () => void;
-  menungguServer: boolean;
-  gagalServer: boolean;
-  cobaServer: () => void;
-  serverData: { struktur: { pokok: number; tunjanganJabatan: { nilai: number }; tunjanganTransport: { nilai: number }; tunjanganMakan: { nilai: number }; tunjanganKehadiran: { nilai: number }; kategoriTer: string }; bank: string; rekening: string; npwp: string; ptkp: string; probation: boolean } | null;
-  lokal: { struktur: { pokok: number; tunjanganJabatan: { nilai: number }; tunjanganTransport: { nilai: number }; tunjanganMakan: { nilai: number }; tunjanganKehadiran: { nilai: number }; kategoriTer: string }; meta: { rekening: string; bank: string; npwp: string; ptkp: string; status: string } } | null;
+  menunggu: boolean;
+  gagal: boolean;
+  cobaLagi: () => void;
+  data: StrukturKaryawan | null;
 }) {
   const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
-  if (menungguPengaturan) {
-    return <p role="status" className="rounded-xl border border-hairline bg-white p-4 text-sm text-steel">Memuat pengaturan payroll…</p>;
+  if (menunggu) {
+    return <p role="status" className="rounded-xl border border-hairline bg-white p-4 text-sm text-steel">Memuat struktur gaji…</p>;
   }
-  if (gagalPengaturan) {
+  if (gagal || !data) {
     return <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-white p-4 text-sm text-coral-dark">
-      <span>Gagal memuat pengaturan payroll.</span>
-      <Button variant="outline" onClick={cobaPengaturan}>Coba lagi</Button>
+      <span>Struktur gaji belum dapat dimuat.</span>
+      <Button variant="outline" onClick={cobaLagi}>Coba lagi</Button>
     </div>;
-  }
-  if (server) {
-    if (menungguServer) {
-      return <p role="status" className="rounded-xl border border-hairline bg-white p-4 text-sm text-steel">Memuat struktur gaji…</p>;
-    }
-    if (gagalServer || !serverData) {
-      return <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-white p-4 text-sm text-coral-dark">
-        <span>Struktur gaji belum dapat dimuat.</span>
-        <Button variant="outline" onClick={cobaServer}>Coba lagi</Button>
-      </div>;
-    }
-    const s = serverData;
-    return (
-      <section aria-label="Gaji" className="rounded-xl border border-hairline bg-white p-4 shadow-sm">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-ink">Gaji · {nama}</h2>
-          <Button variant="outline" asChild>
-            <Link to={`/kelola/payroll/struktur?id=${encodeURIComponent(userId)}`}>Ubah di Struktur gaji</Link>
-          </Button>
-        </div>
-        <dl>
-          <InfoBaris label="Gaji pokok" nilai={rp(s.struktur.pokok)} />
-          <InfoBaris label="Tunjangan jabatan" nilai={rp(s.struktur.tunjanganJabatan.nilai)} />
-          <InfoBaris label="Tunjangan transport" nilai={rp(s.struktur.tunjanganTransport.nilai)} />
-          <InfoBaris label="Tunjangan makan" nilai={rp(s.struktur.tunjanganMakan.nilai)} />
-          <InfoBaris label="Tunjangan kehadiran" nilai={rp(s.struktur.tunjanganKehadiran.nilai)} />
-          <InfoBaris label="Kategori TER" nilai={s.struktur.kategoriTer} />
-          <InfoBaris label="Status" nilai={s.probation ? 'Probation' : 'Tetap'} />
-          <InfoBaris label="Bank" nilai={s.bank !== '' ? s.bank : 'Belum diisi'} />
-          <InfoBaris label="Rekening" nilai={samarkanRekening(s.rekening)} />
-          <InfoBaris label="NPWP" nilai={s.npwp !== '' ? s.npwp : 'Belum diisi'} />
-          <InfoBaris label="PTKP" nilai={s.ptkp} />
-        </dl>
-      </section>
-    );
-  }
-  if (!lokal) {
-    return <p role="status" className="rounded-xl border border-hairline bg-white p-4 text-sm text-steel">Struktur gaji belum diisi.</p>;
   }
   return (
     <section aria-label="Gaji" className="rounded-xl border border-hairline bg-white p-4 shadow-sm">
@@ -729,17 +653,17 @@ function TabGaji({ userId, nama, server, menungguPengaturan, gagalPengaturan, co
         </Button>
       </div>
       <dl>
-        <InfoBaris label="Gaji pokok" nilai={rp(lokal.struktur.pokok)} />
-        <InfoBaris label="Tunjangan jabatan" nilai={rp(lokal.struktur.tunjanganJabatan.nilai)} />
-        <InfoBaris label="Tunjangan transport" nilai={rp(lokal.struktur.tunjanganTransport.nilai)} />
-        <InfoBaris label="Tunjangan makan" nilai={rp(lokal.struktur.tunjanganMakan.nilai)} />
-        <InfoBaris label="Tunjangan kehadiran" nilai={rp(lokal.struktur.tunjanganKehadiran.nilai)} />
-        <InfoBaris label="Kategori TER" nilai={lokal.struktur.kategoriTer} />
-        <InfoBaris label="Status" nilai={lokal.meta.status === 'probation' ? 'Probation' : 'Tetap'} />
-        <InfoBaris label="Bank" nilai={lokal.meta.bank !== '' ? lokal.meta.bank : 'Belum diisi'} />
-        <InfoBaris label="Rekening" nilai={samarkanRekening(lokal.meta.rekening)} />
-        <InfoBaris label="NPWP" nilai={lokal.meta.npwp !== '' ? lokal.meta.npwp : 'Belum diisi'} />
-        <InfoBaris label="PTKP" nilai={lokal.meta.ptkp} />
+        <InfoBaris label="Gaji pokok" nilai={rp(data.struktur.pokok)} />
+        <InfoBaris label="Tunjangan jabatan" nilai={rp(data.struktur.tunjanganJabatan.nilai)} />
+        <InfoBaris label="Tunjangan transport" nilai={rp(data.struktur.tunjanganTransport.nilai)} />
+        <InfoBaris label="Tunjangan makan" nilai={rp(data.struktur.tunjanganMakan.nilai)} />
+        <InfoBaris label="Tunjangan kehadiran" nilai={rp(data.struktur.tunjanganKehadiran.nilai)} />
+        <InfoBaris label="Kategori TER" nilai={data.struktur.kategoriTer} />
+        <InfoBaris label="Status" nilai={data.probation ? 'Probation' : 'Tetap'} />
+        <InfoBaris label="Bank" nilai={data.bank !== '' ? data.bank : 'Belum diisi'} />
+        <InfoBaris label="Rekening" nilai={samarkanRekening(data.rekening)} />
+        <InfoBaris label="NPWP" nilai={data.npwp !== '' ? data.npwp : 'Belum diisi'} />
+        <InfoBaris label="PTKP" nilai={data.ptkp} />
       </dl>
     </section>
   );
