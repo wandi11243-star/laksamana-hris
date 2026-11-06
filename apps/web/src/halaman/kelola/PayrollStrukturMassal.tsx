@@ -11,41 +11,65 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
-import { muatPengaturan, muatStrukturSemua, simpanStrukturMassal, type StrukturKaryawan } from '../../lib/payroll-api';
+import {
+  muatPengaturan,
+  muatStrukturSemua,
+  simpanStrukturMassal,
+  type BarisTunjangan,
+  type IsianMassal,
+  type StrukturKaryawan,
+} from '../../lib/payroll-api';
+import type { KomponenGajiAtur } from '../../lib/payroll/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
 
 // Fill many salary structures on one table. Only rows HR touched are sent, and
-// the server saves them all or none. Tax flags stay as they are on each row.
+// allowances not shown (legacy lines without codes, inactive components) are
+// preserved intact so they are never lost. Empty meal rate cell means division rate.
 
 interface Isian {
   pokok: string;
-  jabatan: string;
-  transport: string;
-  kehadiran: string;
+  komponen: Record<string, string>;
+  tarifMakan: string;
   bank: string;
   rekening: string;
 }
 
-const KOLOM_RUPIAH: { kunci: 'pokok' | 'jabatan' | 'transport' | 'kehadiran'; label: string }[] = [
-  { kunci: 'pokok', label: 'Gaji pokok' },
-  { kunci: 'jabatan', label: 'Tunj. jabatan' },
-  { kunci: 'transport', label: 'Tunj. transport' },
-  { kunci: 'kehadiran', label: 'Tunj. kehadiran' },
-];
+interface UbahanBaris {
+  pokok?: string;
+  komponen?: Record<string, string>;
+  tarifMakan?: string;
+  bank?: string;
+  rekening?: string;
+}
 
-function isianDari(s: StrukturKaryawan | undefined, bankUtama: string): Isian {
+function isianDari(
+  s: StrukturKaryawan | undefined,
+  bankUtama: string,
+  komponenAktif: KomponenGajiAtur[],
+): Isian {
+  const komponen: Record<string, string> = {};
+  for (const k of komponenAktif) {
+    const barisK = (s?.tunjangan ?? []).find((t) => t.kode === k.kode);
+    komponen[k.kode] = barisK ? String(barisK.nominal) : '0';
+  }
+
+  const barisMakan = (s?.tunjangan ?? []).find((t) => t.kode === 'makan');
+  const tarifMakan =
+    barisMakan && barisMakan.tarifHarian !== null && barisMakan.tarifHarian !== undefined
+      ? String(barisMakan.tarifHarian)
+      : '';
+
   return {
     pokok: String(s?.struktur.pokok ?? 0),
-    jabatan: String(s?.struktur.tunjanganJabatan.nilai ?? 0),
-    transport: String(s?.struktur.tunjanganTransport.nilai ?? 0),
-    kehadiran: String(s?.struktur.tunjanganKehadiran.nilai ?? 0),
+    komponen,
+    tarifMakan,
     bank: s && s.bank !== '' ? s.bank : bankUtama,
     rekening: s?.rekening ?? '',
   };
 }
 
 export function PayrollStrukturMassal() {
-  const [ubahan, setUbahan] = useState<Record<string, Partial<Isian>>>({});
+  const [ubahan, setUbahan] = useState<Record<string, UbahanBaris>>({});
   const [cari, setCari] = useState('');
   const [belumSaja, setBelumSaja] = useState(false);
   const [sibuk, setSibuk] = useState(false);
@@ -60,13 +84,31 @@ export function PayrollStrukturMassal() {
   const peta = useMemo(() => new Map((strukturQ.data ?? []).map((s) => [s.userId, s])), [strukturQ.data]);
   const karyawan = useMemo(() => (Array.isArray(karyawanQ.data) ? karyawanQ.data : []), [karyawanQ.data]);
   const bankUtama = pengaturanQ.data?.bankUtama ?? '';
+  const komponenAktif = useMemo(
+    () => (pengaturanQ.data?.komponenGaji ?? []).filter((k) => k.aktif),
+    [pengaturanQ.data?.komponenGaji],
+  );
   const belum = karyawan.filter((k) => !peta.has(k.user_id)).length;
   const tampil = karyawan.filter((k) =>
     (!belumSaja || !peta.has(k.user_id)) && k.nama.toLowerCase().includes(cari.trim().toLowerCase()));
   const jumlahUbah = Object.keys(ubahan).length;
 
-  const ubah = (uid: string, patch: Partial<Isian>) => {
+  const ubah = (uid: string, patch: Partial<UbahanBaris>) => {
     setUbahan((s) => ({ ...s, [uid]: { ...s[uid], ...patch } }));
+    setOk('');
+  };
+
+  const ubahKomponen = (uid: string, kode: string, nilai: string) => {
+    setUbahan((s) => ({
+      ...s,
+      [uid]: {
+        ...s[uid],
+        komponen: {
+          ...(s[uid]?.komponen ?? {}),
+          [kode]: nilai.replace(/[^0-9]/g, ''),
+        },
+      },
+    }));
     setOk('');
   };
 
@@ -75,13 +117,66 @@ export function PayrollStrukturMassal() {
     setSalah('');
     setOk('');
     try {
-      const hasil = await simpanStrukturMassal(Object.entries(ubahan).map(([uid, u]) => {
+      const kodeAktifSet = new Set(komponenAktif.map((k) => k.kode));
+      const baris: IsianMassal[] = Object.entries(ubahan).map(([uid, u]) => {
         const lama = peta.get(uid);
-        const isi = { ...isianDari(lama, bankUtama), ...u };
-        return { userId: uid, lama, pokok: Number(isi.pokok), jabatan: Number(isi.jabatan), transport: Number(isi.transport), kehadiran: Number(isi.kehadiran), bank: isi.bank, rekening: isi.rekening };
-      }));
+        const isiAwal = isianDari(lama, bankUtama, komponenAktif);
+        const pokok = Number(u.pokok !== undefined ? u.pokok : isiAwal.pokok);
+        const bank = u.bank !== undefined ? u.bank : isiAwal.bank;
+        const rekening = u.rekening !== undefined ? u.rekening : isiAwal.rekening;
+
+        // 1. Tunjangan yang tidak ditampilkan: baris lama tanpa kode dan komponen nonaktif
+        const tunjanganTersembunyi: BarisTunjangan[] = (lama?.tunjangan ?? []).filter((t) => {
+          if (!t.kode) return true;
+          if (t.kode === 'makan') return false;
+          return !kodeAktifSet.has(t.kode);
+        });
+
+        // 2. Komponen aktif dari katalog
+        const tunjanganAktif: BarisTunjangan[] = komponenAktif.map((k) => {
+          const tLama = (lama?.tunjangan ?? []).find((t) => t.kode === k.kode);
+          const rawNominal = u.komponen?.[k.kode] !== undefined ? u.komponen[k.kode] : isiAwal.komponen[k.kode];
+          const nominal = Math.max(0, Number(rawNominal || 0));
+          return {
+            kode: k.kode,
+            nama: k.nama,
+            nominal,
+            kenaPajak: tLama?.kenaPajak ?? true,
+            kenaBpjs: tLama?.kenaBpjs ?? true,
+          };
+        });
+
+        // 3. Uang makan per hari
+        const tMakanLama = (lama?.tunjangan ?? []).find((t) => t.kode === 'makan');
+        const rawTarif = u.tarifMakan !== undefined ? u.tarifMakan : isiAwal.tarifMakan;
+        const tarifHarian = rawTarif.trim() === '' ? null : Math.max(0, Number(rawTarif));
+        const tunjanganMakan: BarisTunjangan = {
+          kode: 'makan',
+          nama: tMakanLama?.nama || 'Uang makan',
+          nominal: 0,
+          tarifHarian,
+          kenaPajak: tMakanLama?.kenaPajak ?? false,
+          kenaBpjs: tMakanLama?.kenaBpjs ?? false,
+        };
+
+        const daftarTunjangan: BarisTunjangan[] = [
+          ...tunjanganTersembunyi,
+          ...tunjanganAktif,
+          tunjanganMakan,
+        ];
+
+        return {
+          userId: uid,
+          pokok,
+          tunjangan: daftarTunjangan,
+          bank,
+          rekening,
+        };
+      });
+
+      const totalTersimpan = await simpanStrukturMassal(baris);
       setUbahan({});
-      setOk(`Struktur gaji ${hasil} karyawan tersimpan.`);
+      setOk(`Struktur gaji ${totalTersimpan} karyawan tersimpan.`);
       void strukturQ.refetch();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal menyimpan struktur gaji. Tidak ada yang tersimpan.');
@@ -127,7 +222,11 @@ export function PayrollStrukturMassal() {
                 <thead>
                   <tr className="text-left text-steel">
                     <th scope="col" className="py-1 pr-2 font-medium">Karyawan</th>
-                    {KOLOM_RUPIAH.map((k) => <th key={k.kunci} scope="col" className="py-1 pr-2 text-right font-medium">{k.label}</th>)}
+                    <th scope="col" className="py-1 pr-2 text-right font-medium">Gaji pokok</th>
+                    {komponenAktif.map((k) => (
+                      <th key={k.kode} scope="col" className="py-1 pr-2 text-right font-medium">{k.nama}</th>
+                    ))}
+                    <th scope="col" className="py-1 pr-2 text-right font-medium">Uang makan/hari</th>
                     <th scope="col" className="py-1 pr-2 font-medium">Bank</th>
                     <th scope="col" className="py-1 pr-2 font-medium">No. rekening</th>
                   </tr>
@@ -135,8 +234,13 @@ export function PayrollStrukturMassal() {
                 <tbody>
                   {tampil.map((k) => {
                     const lama = peta.get(k.user_id);
-                    const isi = { ...isianDari(lama, bankUtama), ...ubahan[k.user_id] };
-                    const opsiBank = [...new Set([...(pengaturanQ.data?.daftarBank ?? []), isi.bank])].filter((b) => b !== '');
+                    const u = ubahan[k.user_id] ?? {};
+                    const isiAwal = isianDari(lama, bankUtama, komponenAktif);
+                    const pokokVal = u.pokok !== undefined ? u.pokok : isiAwal.pokok;
+                    const tarifMakanVal = u.tarifMakan !== undefined ? u.tarifMakan : isiAwal.tarifMakan;
+                    const bankVal = u.bank !== undefined ? u.bank : isiAwal.bank;
+                    const rekeningVal = u.rekening !== undefined ? u.rekening : isiAwal.rekening;
+                    const opsiBank = [...new Set([...(pengaturanQ.data?.daftarBank ?? []), bankVal])].filter((b) => b !== '');
                     return (
                       <tr key={k.user_id} className="border-t border-hairline-soft text-ink">
                         <td className="py-2 pr-2">
@@ -146,25 +250,47 @@ export function PayrollStrukturMassal() {
                           </span>
                           <span className="block text-xs text-steel">{[k.divisi?.nama, k.jabatan?.nama].filter(Boolean).join(' · ')}</span>
                         </td>
-                        {KOLOM_RUPIAH.map((c) => (
-                          <td key={c.kunci} className="py-2 pr-2">
-                            <Input
-                              inputMode="numeric"
-                              className="ml-auto w-28 text-right"
-                              value={isi[c.kunci]}
-                              onChange={(e) => ubah(k.user_id, { [c.kunci]: e.target.value.replace(/[^0-9]/g, '') })}
-                              aria-label={`${c.label} ${k.nama}`}
-                            />
-                          </td>
-                        ))}
                         <td className="py-2 pr-2">
-                          <NativeSelect value={isi.bank} onChange={(e) => ubah(k.user_id, { bank: e.target.value })} aria-label={`Bank ${k.nama}`}>
+                          <Input
+                            inputMode="numeric"
+                            className="ml-auto w-28 text-right"
+                            value={pokokVal}
+                            onChange={(e) => ubah(k.user_id, { pokok: e.target.value.replace(/[^0-9]/g, '') })}
+                            aria-label={`Gaji pokok ${k.nama}`}
+                          />
+                        </td>
+                        {komponenAktif.map((c) => {
+                          const nilai = u.komponen?.[c.kode] !== undefined ? u.komponen[c.kode] : isiAwal.komponen[c.kode];
+                          return (
+                            <td key={c.kode} className="py-2 pr-2">
+                              <Input
+                                inputMode="numeric"
+                                className="ml-auto w-28 text-right"
+                                value={nilai}
+                                onChange={(e) => ubahKomponen(k.user_id, c.kode, e.target.value)}
+                                aria-label={`${c.nama} ${k.nama}`}
+                              />
+                            </td>
+                          );
+                        })}
+                        <td className="py-2 pr-2">
+                          <Input
+                            inputMode="numeric"
+                            placeholder="Tarif divisi"
+                            className="ml-auto w-28 text-right"
+                            value={tarifMakanVal}
+                            onChange={(e) => ubah(k.user_id, { tarifMakan: e.target.value.replace(/[^0-9]/g, '') })}
+                            aria-label={`Uang makan per hari ${k.nama}`}
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <NativeSelect value={bankVal} onChange={(e) => ubah(k.user_id, { bank: e.target.value })} aria-label={`Bank ${k.nama}`}>
                             <option value="">Pilih bank</option>
                             {opsiBank.map((b) => <option key={b} value={b}>{b}</option>)}
                           </NativeSelect>
                         </td>
                         <td className="py-2 pr-2">
-                          <Input className="w-40" value={isi.rekening} onChange={(e) => ubah(k.user_id, { rekening: e.target.value })} aria-label={`Rekening ${k.nama}`} />
+                          <Input className="w-40" value={rekeningVal} onChange={(e) => ubah(k.user_id, { rekening: e.target.value })} aria-label={`Rekening ${k.nama}`} />
                         </td>
                       </tr>
                     );

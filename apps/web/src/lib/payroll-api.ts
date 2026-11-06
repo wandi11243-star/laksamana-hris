@@ -8,7 +8,13 @@ import { unduhTerlindungi } from './unduh';
 import type { PengajuanKlaim } from './klaim/aturan';
 import type { PengajuanLembur } from './lembur/aturan';
 import { kategoriTerDariPtkp, type SlipHitung, type StrukturGaji } from './payroll/hitung';
-import { normalkanPengaturan, type KategoriKlaim, type PengaturanPayroll } from './payroll/pengaturan';
+import {
+  normalkanPengaturan,
+  type JenisHariDibayar,
+  type KategoriKlaim,
+  type KomponenGajiAtur,
+  type PengaturanPayroll,
+} from './payroll/pengaturan';
 
 type Skema = components['schemas'];
 
@@ -69,10 +75,38 @@ function plafonDariServer(v: unknown): Record<KategoriKlaim, number> {
   ) as Record<KategoriKlaim, number>;
 }
 
+export function petakanKomponenGajiDariServer(mentah: unknown): KomponenGajiAtur[] {
+  if (!Array.isArray(mentah)) return [];
+  return mentah.map((k) => {
+    const item = (typeof k === 'object' && k !== null ? k : {}) as Record<string, unknown>;
+    const dibayarRaw = Array.isArray(item.dibayar_saat)
+      ? item.dibayar_saat
+      : Array.isArray(item.dibayarSaat)
+        ? item.dibayarSaat
+        : [];
+    const dibayarSaat = dibayarRaw.filter(
+      (d): d is JenisHariDibayar => d === 'cuti' || d === 'ph' || d === 'izin_dibayar',
+    );
+    return {
+      kode: teks(item.kode),
+      nama: teks(item.nama),
+      aktif: item.aktif !== false,
+      dibayarSaat,
+    };
+  });
+}
+
 export type PengaturanServer = PengaturanPayroll & { versi: number };
 
 function pengaturanDariServer(mentah: Record<string, unknown>): PengaturanServer {
-  const isi = { ...mentah, plafonKlaim: plafonDariServer(mentah.plafonKlaim), pembulatan: mentah.pembulatan === 'satuan' ? 'tanpa' : mentah.pembulatan };
+  const isi = {
+    ...mentah,
+    plafonKlaim: plafonDariServer(mentah.plafonKlaim),
+    pembulatan: mentah.pembulatan === 'satuan' ? 'tanpa' : mentah.pembulatan,
+    komponenGaji: Array.isArray(mentah.komponenGaji)
+      ? petakanKomponenGajiDariServer(mentah.komponenGaji)
+      : undefined,
+  };
   return { ...normalkanPengaturan(isi), versi: angka(mentah.versi) };
 }
 
@@ -83,7 +117,7 @@ export async function muatPengaturan(): Promise<PengaturanServer> {
 
 /** Writes a new settings version; a partial object leaves the other keys alone. */
 export async function simpanPengaturan(p: Partial<PengaturanPayroll>): Promise<PengaturanServer> {
-  const { plafonKlaim, pembulatan, ...sisa } = p;
+  const { plafonKlaim, pembulatan, komponenGaji, ...sisa } = p;
   const body: Record<string, unknown> = { ...sisa };
   if (plafonKlaim) {
     body.plafonKlaim = Object.fromEntries(
@@ -91,6 +125,14 @@ export async function simpanPengaturan(p: Partial<PengaturanPayroll>): Promise<P
     );
   }
   if (pembulatan) body.pembulatan = pembulatan === 'tanpa' ? 'satuan' : pembulatan;
+  if (komponenGaji) {
+    body.komponenGaji = komponenGaji.map((k) => ({
+      kode: k.kode,
+      nama: k.nama,
+      aktif: k.aktif,
+      dibayar_saat: k.dibayarSaat,
+    }));
+  }
   return panggil(async () => pengaturanDariServer(await klien.put<Record<string, unknown>>(`${AWAL}/pengaturan`, body)));
 }
 
@@ -220,20 +262,40 @@ export async function putuskanKlaim(id: string, setuju: boolean, tahap: TahapPut
 
 // ------------------------------------------------------------------ struktur
 
+export interface BarisTunjangan {
+  kode?: string;
+  nama: string;
+  nominal: number;
+  tarifHarian?: number | null;
+  kenaPajak: boolean;
+  kenaBpjs: boolean;
+}
+
+export function petakanBarisTunjangan(r: Record<string, unknown>): BarisTunjangan {
+  const baris: BarisTunjangan = {
+    nama: teks(r.nama),
+    nominal: Math.max(0, angka(r.nominal)),
+    kenaPajak: r.kena_pajak === undefined ? (r.kenaPajak === undefined ? true : r.kenaPajak === true) : r.kena_pajak === true,
+    kenaBpjs: r.kena_bpjs === undefined ? (r.kenaBpjs === undefined ? true : r.kenaBpjs === true) : r.kena_bpjs === true,
+  };
+  if (typeof r.kode === 'string' && r.kode.trim() !== '') {
+    baris.kode = r.kode.trim().toLowerCase();
+  }
+  if ('tarif_harian' in r || 'tarifHarian' in r) {
+    const th = r.tarif_harian !== undefined ? r.tarif_harian : r.tarifHarian;
+    baris.tarifHarian = th === null ? null : (typeof th === 'number' || (typeof th === 'string' && th !== '') ? angka(th) : null);
+  }
+  return baris;
+}
+
 export interface StrukturKaryawan {
   struktur: StrukturGaji;
+  tunjangan: BarisTunjangan[];
   bank: string;
   rekening: string;
   npwp: string;
   ptkp: string;
   probation: boolean;
-}
-
-interface BarisTunjangan {
-  nama?: unknown;
-  nominal?: unknown;
-  kena_pajak?: unknown;
-  kena_bpjs?: unknown;
 }
 
 // Server allowance rows are free-form (max 20); the form has four fixed
@@ -251,7 +313,8 @@ function kunciTunjangan(nama: string): (typeof URUT_TUNJANGAN)[number] | null {
 
 /** Map one HrisGajiStruktur row → form structure + bank/PTKP meta. */
 export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturKaryawan {
-  const mentah = Array.isArray(s.tunjangan) ? (s.tunjangan as unknown as BarisTunjangan[]) : [];
+  const mentah = Array.isArray(s.tunjangan) ? (s.tunjangan as unknown as Record<string, unknown>[]) : [];
+  const tunjangan = mentah.map(petakanBarisTunjangan);
   const pakai = new Set<string>();
   const nilai: Record<(typeof URUT_TUNJANGAN)[number], { nilai: number; kenaPajak: boolean; kenaBpjs: boolean }> = {
     tunjanganJabatan: { nilai: 0, kenaPajak: true, kenaBpjs: true },
@@ -287,6 +350,7 @@ export function petakanStruktur(s: Skema['HrisGajiStruktur']): StrukturKaryawan 
       tunjanganKehadiran: nilai.tunjanganKehadiran,
       kategoriTer: kategoriTerDariPtkp(teks(s.ptkp, 'TK/0')),
     },
+    tunjangan,
     bank: teks(s.bank_nama),
     rekening: teks(s.bank_no),
     npwp: teks(s.npwp),
@@ -307,6 +371,23 @@ function itemDari(v: unknown): ItemRun[] {
   return Array.isArray(v) ? (v as ItemRun[]) : [];
 }
 
+export interface KomponenSlip {
+  kode: string;
+  nama: string;
+  nilai: number;
+}
+
+export function petakanKomponenSlip(v: unknown): KomponenSlip[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((k): k is Record<string, unknown> => typeof k === 'object' && k !== null)
+    .map((k) => ({
+      kode: teks(k.kode),
+      nama: teks(k.nama),
+      nilai: Math.max(0, angka(k.nilai)),
+    }));
+}
+
 export interface BarisSlip {
   kru: string;
   nama: string;
@@ -317,6 +398,7 @@ export interface BarisSlip {
   hariMakanSlip: number;
   tambahan: ItemRun[];
   potonganLain: ItemRun[];
+  komponen?: KomponenSlip[];
 }
 
 /** Map one slip row (frozen or draft) → screen type, never recomputed here. */
@@ -333,6 +415,7 @@ export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlip {
     hariMakanSlip: angka((s as unknown as { hari_makan?: unknown }).hari_makan),
     tambahan: itemDari(s.tambahan),
     potonganLain: itemDari(s.potongan_lain),
+    komponen: petakanKomponenSlip((s as unknown as { komponen?: unknown }).komponen),
     slip: {
       pokok: angka(s.pokok),
       tunjanganJabatan: angka(s.tunjangan_jabatan),
@@ -380,6 +463,36 @@ export interface MetaStrukturTulis {
   npwp: string;
   ptkp: string;
   probation: boolean;
+  tunjangan?: BarisTunjangan[];
+}
+
+export type MasukStruktur =
+  | StrukturGaji
+  | {
+      pokok: number;
+      tunjangan?: BarisTunjangan[];
+      tunjanganJabatan?: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean };
+      tunjanganTransport?: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean };
+      tunjanganMakan?: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean };
+      tunjanganKehadiran?: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean };
+    };
+
+export function tunjanganKirim(tunjangan: BarisTunjangan[]): Record<string, unknown>[] {
+  return tunjangan.map((t) => {
+    const item: Record<string, unknown> = {
+      nama: t.nama,
+      nominal: Math.max(0, angka(t.nominal)),
+      kena_pajak: t.kenaPajak,
+      kena_bpjs: t.kenaBpjs,
+    };
+    if (typeof t.kode === 'string' && t.kode.trim() !== '') {
+      item.kode = t.kode.trim().toLowerCase();
+    }
+    if (t.tarifHarian !== undefined && t.tarifHarian !== null) {
+      item.tarif_harian = Math.max(0, angka(t.tarifHarian));
+    }
+    return item;
+  });
 }
 
 function komponenTulis(k: { nilai: number; kenaPajak: boolean; kenaBpjs: boolean }) {
@@ -404,32 +517,38 @@ export async function muatStrukturSemua(): Promise<(StrukturKaryawan & { userId:
 
 export interface IsianMassal {
   userId: string;
-  /** Current row: keeps each allowance's tax flags. */
-  lama?: StrukturKaryawan;
   pokok: number;
-  jabatan: number;
-  transport: number;
-  kehadiran: number;
-  bank: string;
-  rekening: string;
+  tunjangan?: BarisTunjangan[];
+  bank?: string;
+  rekening?: string;
+  bank_nama?: string;
+  bank_no?: string;
+  /** Current row: keeps each allowance's tax flags in legacy calls. */
+  lama?: StrukturKaryawan;
+  jabatan?: number;
+  transport?: number;
+  kehadiran?: number;
 }
 
 /** Saves every row or none; returns how many were saved. */
 export async function simpanStrukturMassal(rows: IsianMassal[]): Promise<number> {
   const bendera = { nilai: 0, kenaPajak: true, kenaBpjs: true };
   const baris = rows.map((r) => {
-    const l = r.lama?.struktur;
+    const daftarTunjangan = Array.isArray(r.tunjangan)
+      ? tunjanganKirim(r.tunjangan)
+      : tunjanganTulis({
+          tunjanganJabatan: { ...(r.lama?.struktur.tunjanganJabatan ?? bendera), nilai: r.jabatan ?? 0 },
+          tunjanganTransport: { ...(r.lama?.struktur.tunjanganTransport ?? bendera), nilai: r.transport ?? 0 },
+          tunjanganMakan: { ...(r.lama?.struktur.tunjanganMakan ?? bendera), nilai: 0 },
+          tunjanganKehadiran: { ...(r.lama?.struktur.tunjanganKehadiran ?? bendera), nilai: r.kehadiran ?? 0 },
+        });
+
     return {
       user_id: r.userId,
       pokok: r.pokok,
-      tunjangan: tunjanganTulis({
-        tunjanganJabatan: { ...(l?.tunjanganJabatan ?? bendera), nilai: r.jabatan },
-        tunjanganTransport: { ...(l?.tunjanganTransport ?? bendera), nilai: r.transport },
-        tunjanganMakan: { ...(l?.tunjanganMakan ?? bendera), nilai: 0 },
-        tunjanganKehadiran: { ...(l?.tunjanganKehadiran ?? bendera), nilai: r.kehadiran },
-      }),
-      bank_nama: r.bank,
-      bank_no: r.rekening,
+      tunjangan: daftarTunjangan,
+      bank_nama: r.bank_nama !== undefined ? r.bank_nama : (r.bank ?? ''),
+      bank_no: r.bank_no !== undefined ? r.bank_no : (r.rekening ?? ''),
     };
   });
   return panggil(async () => angka((await klien.post<{ tersimpan?: unknown }>(`${AWAL}/struktur/massal`, { baris })).tersimpan));
@@ -458,9 +577,12 @@ export async function muatPerubahanGaji(userId: string): Promise<PerubahanGaji[]
   });
 }
 
-export async function jadwalkanPerubahanGaji(userId: string, berlakuBulan: string, struktur: StrukturGaji, alasan: string): Promise<void> {
+export async function jadwalkanPerubahanGaji(userId: string, berlakuBulan: string, struktur: MasukStruktur, alasan: string): Promise<void> {
+  const daftarTunjangan = ('tunjangan' in struktur && Array.isArray(struktur.tunjangan))
+    ? tunjanganKirim(struktur.tunjangan)
+    : tunjanganTulis(struktur as StrukturGaji);
   await panggil(() => klien.post(`${AWAL}/struktur/${encodeURIComponent(userId)}/perubahan`, {
-    berlaku_bulan: berlakuBulan, pokok: struktur.pokok, tunjangan: tunjanganTulis(struktur), alasan,
+    berlaku_bulan: berlakuBulan, pokok: struktur.pokok, tunjangan: daftarTunjangan, alasan,
   }));
 }
 
@@ -468,12 +590,18 @@ export async function batalPerubahanGaji(userId: string, id: string): Promise<vo
   await panggil(() => klien.del(`${AWAL}/struktur/${encodeURIComponent(userId)}/perubahan/${encodeURIComponent(id)}`));
 }
 
-export async function simpanStruktur(userId: string, struktur: StrukturGaji, meta: MetaStrukturTulis): Promise<StrukturKaryawan> {
+export async function simpanStruktur(userId: string, struktur: MasukStruktur, meta: MetaStrukturTulis): Promise<StrukturKaryawan> {
+  const daftarTunjangan = ('tunjangan' in struktur && Array.isArray(struktur.tunjangan))
+    ? tunjanganKirim(struktur.tunjangan)
+    : Array.isArray(meta.tunjangan)
+      ? tunjanganKirim(meta.tunjangan)
+      : tunjanganTulis(struktur as StrukturGaji);
+
   return panggil(async () =>
     petakanStruktur(
       await klien.put<Skema['HrisGajiStruktur']>(`${AWAL}/struktur/${encodeURIComponent(userId)}`, {
         pokok: struktur.pokok,
-        tunjangan: tunjanganTulis(struktur),
+        tunjangan: daftarTunjangan,
         bank_nama: meta.bank,
         bank_no: meta.rekening,
         npwp: meta.npwp,
@@ -481,6 +609,135 @@ export async function simpanStruktur(userId: string, struktur: StrukturGaji, met
         probation: meta.probation,
       }),
     ),
+  );
+}
+
+export interface MasukSimulasiStruktur {
+  pokok: number;
+  tunjangan?: BarisTunjangan[];
+  hari_kerja?: number;
+  hariKerja?: number;
+  hadir?: number;
+  cuti?: number;
+  ph?: number;
+  izin_dibayar?: number;
+  izinDibayar?: number;
+  izin_tak_dibayar?: number;
+  izinTakDibayar?: number;
+  alpa?: number;
+  telat_kali?: number;
+  telatKali?: number;
+  user_id?: string;
+  userId?: string;
+  tarif_harian?: number | null;
+  tarifHarian?: number | null;
+  status?: 'probation' | 'tetap';
+  ptkp?: string;
+}
+
+export interface PotonganSimulasi {
+  denda_telat: number;
+  denda_alpa: number;
+  bpjs_karyawan: {
+    kesehatan: number;
+    jht: number;
+    jp: number;
+    total: number;
+  };
+  pph_ter: number;
+  total: number;
+}
+
+export interface HasilSimulasiStruktur {
+  komponen: KomponenSlip[];
+  tarif_harian: number | null;
+  tarifHarian?: number | null;
+  uang_makan: number;
+  uangMakan?: number;
+  potongan: PotonganSimulasi;
+  total_potongan: number;
+  totalPotongan?: number;
+  thp: number;
+}
+
+export function petakanSimulasiStruktur(r: Record<string, unknown>): HasilSimulasiStruktur {
+  const p = (typeof r.potongan === 'object' && r.potongan !== null ? r.potongan : {}) as Record<string, unknown>;
+  const bpjs = (typeof p.bpjs_karyawan === 'object' && p.bpjs_karyawan !== null ? p.bpjs_karyawan : {}) as Record<string, unknown>;
+  const tarif =
+    r.tarif_harian === null || r.tarif_harian === undefined || r.tarif_harian === ''
+      ? null
+      : angka(r.tarif_harian);
+  const uangMakan = angka(r.uang_makan);
+  const totalPotongan = angka(r.total_potongan, angka(p.total));
+  const thp = angka(r.thp);
+
+  const potongan: PotonganSimulasi = {
+    denda_telat: angka(p.denda_telat),
+    denda_alpa: angka(p.denda_alpa),
+    bpjs_karyawan: {
+      kesehatan: angka(bpjs.kesehatan),
+      jht: angka(bpjs.jht),
+      jp: angka(bpjs.jp),
+      total: angka(bpjs.total, angka(bpjs.kesehatan) + angka(bpjs.jht) + angka(bpjs.jp)),
+    },
+    pph_ter: angka(p.pph_ter),
+    total: totalPotongan,
+  };
+
+  const komponen = petakanKomponenSlip(r.komponen);
+
+  return {
+    komponen,
+    tarif_harian: tarif,
+    tarifHarian: tarif,
+    uang_makan: uangMakan,
+    uangMakan,
+    potongan,
+    total_potongan: totalPotongan,
+    totalPotongan,
+    thp,
+  };
+}
+
+/** Simulate payroll calculation without persisting (HR, Finance). */
+export async function simulasiStruktur(masuk: MasukSimulasiStruktur): Promise<HasilSimulasiStruktur> {
+  const hariKerja = masuk.hari_kerja ?? masuk.hariKerja ?? 26;
+  const hadir = masuk.hadir ?? 0;
+  const cuti = masuk.cuti ?? 0;
+  const ph = masuk.ph ?? 0;
+  const izinDibayar = masuk.izin_dibayar ?? masuk.izinDibayar ?? 0;
+  const izinTakDibayar = masuk.izin_tak_dibayar ?? masuk.izinTakDibayar ?? 0;
+  const alpa = masuk.alpa ?? 0;
+  const telatKali = masuk.telat_kali ?? masuk.telatKali ?? 0;
+
+  const tunjangan = Array.isArray(masuk.tunjangan) ? tunjanganKirim(masuk.tunjangan) : [];
+
+  const body: Record<string, unknown> = {
+    pokok: Math.max(0, angka(masuk.pokok)),
+    tunjangan,
+    hari_kerja: hariKerja,
+    hadir,
+    cuti,
+    ph,
+    izin_dibayar: izinDibayar,
+    izin_tak_dibayar: izinTakDibayar,
+    alpa,
+    telat_kali: telatKali,
+  };
+
+  const userId = masuk.user_id ?? masuk.userId;
+  if (userId) body.user_id = userId;
+
+  const tarifHarian = masuk.tarif_harian !== undefined ? masuk.tarif_harian : masuk.tarifHarian;
+  if (tarifHarian !== undefined) {
+    body.tarif_harian = tarifHarian === null ? null : angka(tarifHarian);
+  }
+
+  if (masuk.status) body.status = masuk.status;
+  if (masuk.ptkp) body.ptkp = masuk.ptkp;
+
+  return panggil(async () =>
+    petakanSimulasiStruktur(await klien.post<Record<string, unknown>>(`${AWAL}/struktur/simulasi`, body)),
   );
 }
 
@@ -585,6 +842,7 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     rincianHadir: (typeof b.rincian_hadir === 'object' && b.rincian_hadir !== null ? b.rincian_hadir : {}) as Record<string, number>,
     uangMakan: angka(b.uang_makan),
     hariMakan: angka(b.hari_makan),
+    komponen: petakanKomponenSlip((b as unknown as { komponen?: unknown }).komponen),
   }));
   return {
     ...petakanRun(s),

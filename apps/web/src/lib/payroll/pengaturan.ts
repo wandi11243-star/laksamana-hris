@@ -39,6 +39,15 @@ export interface TabelBpjsTahun {
   jkmPersenPerusahaan: number;
 }
 
+export type JenisHariDibayar = 'cuti' | 'ph' | 'izin_dibayar';
+
+export interface KomponenGajiAtur {
+  kode: string;
+  nama: string;
+  aktif: boolean;
+  dibayarSaat: JenisHariDibayar[];
+}
+
 export interface PengaturanPayroll {
   tarifLemburJam: number;
   maksLemburJamHari: number;
@@ -62,6 +71,7 @@ export interface PengaturanPayroll {
   jabatanEligible: string[];
   terPerTahun: TabelTerTahun[];
   bpjsPerTahun: TabelBpjsTahun[];
+  komponenGaji?: KomponenGajiAtur[];
 }
 
 // Starter rows only: HR/finance must verify TER brackets and BPJS caps
@@ -108,6 +118,14 @@ export const pengaturanBawaan: PengaturanPayroll = {
       jkkPersenPerusahaan: 0.24,
       jkmPersenPerusahaan: 0.3,
     },
+  ],
+  komponenGaji: [
+    { kode: 'jabatan', nama: 'Tunjangan Jabatan', aktif: true, dibayarSaat: ['cuti', 'ph', 'izin_dibayar'] },
+    { kode: 'transport', nama: 'Tunjangan Transport', aktif: true, dibayarSaat: ['cuti', 'ph', 'izin_dibayar'] },
+    { kode: 'kehadiran', nama: 'Tunjangan Kehadiran', aktif: true, dibayarSaat: ['cuti', 'ph', 'izin_dibayar'] },
+    { kode: 'kesehatan', nama: 'TJ Kesehatan', aktif: true, dibayarSaat: ['cuti', 'ph', 'izin_dibayar'] },
+    { kode: 'project', nama: 'TJ Project', aktif: true, dibayarSaat: ['cuti', 'ph', 'izin_dibayar'] },
+    { kode: 'kerajinan', nama: 'TJ Kerajinan', aktif: true, dibayarSaat: [] },
   ],
 };
 
@@ -179,6 +197,25 @@ function tabelBpjsAman(t: unknown, d: TabelBpjsTahun): TabelBpjsTahun | null {
   };
 }
 
+/** One allowance component catalog item: invalid code/name dropped, dibayarSaat sanitized. */
+function komponenGajiAman(k: unknown): KomponenGajiAtur | null {
+  if (typeof k !== 'object' || k === null) return null;
+  const r = k as Record<string, unknown>;
+  const kode = typeof r.kode === 'string' ? r.kode.trim().toLowerCase() : '';
+  const nama = typeof r.nama === 'string' ? r.nama.trim() : '';
+  if (!kode || !nama) return null;
+  const aktif = r.aktif !== false;
+  const dibayarRaw = Array.isArray(r.dibayarSaat)
+    ? r.dibayarSaat
+    : Array.isArray(r.dibayar_saat)
+      ? r.dibayar_saat
+      : [];
+  const dibayarSaat = dibayarRaw.filter(
+    (d): d is JenisHariDibayar => d === 'cuti' || d === 'ph' || d === 'izin_dibayar',
+  );
+  return { kode, nama, aktif, dibayarSaat };
+}
+
 // Merge a server payload over the starter values field by field, so a missing
 // key or an empty table still yields a complete settings object instead of
 // undefined numbers in the engine.
@@ -199,6 +236,10 @@ export function normalkanPengaturan(mentah: unknown): PengaturanPayroll {
   const bpjs = Array.isArray(m.bpjsPerTahun)
     ? m.bpjsPerTahun.map((t) => tabelBpjsAman(t, dfltBpjsTahun)).filter((t): t is TabelBpjsTahun => t !== null)
     : dfltBpjs;
+  const dfltKomponen = salin(d.komponenGaji ?? []);
+  const komponenGaji = Array.isArray(m.komponenGaji)
+    ? m.komponenGaji.map(komponenGajiAman).filter((k): k is KomponenGajiAtur => k !== null)
+    : dfltKomponen;
   return {
     tarifLemburJam: rupiah(m.tarifLemburJam, d.tarifLemburJam),
     maksLemburJamHari: angka(m.maksLemburJamHari, d.maksLemburJamHari),
@@ -231,6 +272,7 @@ export function normalkanPengaturan(mentah: unknown): PengaturanPayroll {
       : [...d.jabatanEligible],
     terPerTahun: ter.length > 0 ? ter : dfltTer,
     bpjsPerTahun: bpjs.length > 0 ? bpjs : dfltBpjs,
+    komponenGaji: komponenGaji.length > 0 ? komponenGaji : dfltKomponen,
   };
 }
 
@@ -290,6 +332,28 @@ export function validasiPengaturan(p: PengaturanPayroll): string[] {
     }
     if (!p.bpjsPerTahun.every((t) => t.batasUpahKesehatan >= 0 && t.batasUpahJp >= 0)) {
       galat.push('Tabel BPJS: batas upah tidak boleh negatif.');
+    }
+  }
+  if (Array.isArray(p.komponenGaji)) {
+    const kodeAda = new Set<string>();
+    for (const k of p.komponenGaji) {
+      if (!k.nama.trim()) {
+        galat.push('Nama komponen gaji wajib diisi.');
+        break;
+      }
+      if (!k.kode.trim()) {
+        galat.push('Kode komponen gaji wajib diisi.');
+        break;
+      }
+      if (k.kode === 'pokok' || k.kode === 'makan') {
+        galat.push(`Komponen ${k.kode} tidak boleh didefinisikan di katalog.`);
+        break;
+      }
+      if (kodeAda.has(k.kode)) {
+        galat.push(`Kode komponen gaji duplikat: ${k.kode}.`);
+        break;
+      }
+      kodeAda.add(k.kode);
     }
   }
   return galat;
