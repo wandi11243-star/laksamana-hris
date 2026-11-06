@@ -139,14 +139,14 @@ export function ambilBingkai(video: HTMLVideoElement): HTMLCanvasElement {
   return kanvas;
 }
 
-/** Frame to JPEG 720px quality 0.7 (canvas re-encode strips EXIF) + pixels. */
-export async function jepret(video: HTMLVideoElement): Promise<HasilFoto> {
+/** Frame to JPEG quality 0.7 (canvas re-encode strips EXIF) + pixels. */
+export async function jepret(video: HTMLVideoElement, lebarMaks = FOTO_LEBAR): Promise<HasilFoto> {
   if (video.readyState < 2 || video.videoWidth === 0) {
     throw new Error('Kamera belum siap. Tunggu pratinjau tampil lalu coba lagi.');
   }
   const bingkai = ambilBingkai(video);
   const piksel = pikselDariKanvas(bingkai);
-  const skala = Math.min(1, FOTO_LEBAR / bingkai.width);
+  const skala = Math.min(1, lebarMaks / bingkai.width);
   const kecil = document.createElement('canvas');
   kecil.width = Math.max(1, Math.round(bingkai.width * skala));
   kecil.height = Math.max(1, Math.round(bingkai.height * skala));

@@ -38,6 +38,7 @@ export function LembarBawah({
   pusat = false,
   ukuran = 'ringkas',
   sibuk = false,
+  pulihkanFokus = true,
   kontenPenuh,
   children,
 }: {
@@ -56,6 +57,8 @@ export function LembarBawah({
   ukuran?: 'ringkas' | 'lebar';
   /** true = request berjalan; X dan Escape diblokir sampai selesai. */
   sibuk?: boolean;
+  /** false = pemanggil mengatur fokus sendiri setelah tutup; jangan kembalikan ke pemicu. */
+  pulihkanFokus?: boolean;
   kontenPenuh?: ReactNode;
   children: ReactNode;
 }) {
@@ -326,6 +329,7 @@ export function LembarBawah({
           tabIndex={-1}
           className="sr-only"
           onFocus={() => {
+            if (!pulihkanFokus) return;
             const pemicu = pemicuRef.current;
             if (!terbuka && pemicu && document.contains(pemicu)) pemicu.focus();
           }}

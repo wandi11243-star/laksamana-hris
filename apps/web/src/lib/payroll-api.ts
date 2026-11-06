@@ -180,6 +180,7 @@ export function petakanKlaim(s: Skema['HrisKlaim']): PengajuanKlaim {
     nominal: angka(s.nominal),
     tanggal: teks(s.tanggal),
     strukNama: teks(s.struk_nama),
+    adaStruk: s.ada_struk === true,
     oleh: teks(s.nama, teks(s.user_id)),
     status: statusPengajuan(s.status),
     bulan: teks(s.bulan_run),
@@ -199,6 +200,7 @@ export interface MasukKlaimServer {
   tanggal: string;
   kategori: KategoriKlaim;
   nominal: number;
+  struk: string;
   struk_nama: string;
   idempotency_key: string;
 }

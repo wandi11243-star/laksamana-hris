@@ -16,16 +16,23 @@ function kepalaOtorisasi(): HeadersInit {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-// Authenticated download (audit photos, request attachments): <img> and
-// plain anchors cannot send Bearer headers, so fetch as blob instead.
+// Authenticated blob fetch (audit photos, receipt photos, request attachments):
+// <img> and plain anchors cannot send Bearer headers, so fetch as blob instead.
 // no-store: biometric/audit files must never sit in the HTTP cache.
-export async function unduhTerlindungi(path: string, nama: string): Promise<void> {
+export async function ambilBlobTerlindungi(
+  path: string,
+  pesan = { tidakAda: 'Berkas tidak ada.', gagal: 'Berkas gagal dimuat.' },
+): Promise<Blob> {
   const res = await fetch(`${apiBaseUrl()}${normalkanJalurServer(path)}`, {
     headers: kepalaOtorisasi(),
     cache: 'no-store',
   });
-  if (!res.ok) throw new Error(res.status === 404 ? 'Berkas tidak ada.' : 'Berkas gagal dimuat.');
-  const blob = await res.blob();
+  if (!res.ok) throw new Error(res.status === 404 ? pesan.tidakAda : pesan.gagal);
+  return res.blob();
+}
+
+export async function unduhTerlindungi(path: string, nama: string): Promise<void> {
+  const blob = await ambilBlobTerlindungi(path);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -39,12 +46,11 @@ export async function unduhTerlindungi(path: string, nama: string): Promise<void
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** Blob URL for in-page preview (face photos). Caller revokes it. */
+/** Blob URL for in-page preview (face and receipt photos). Caller revokes it. */
 export async function pratinjauTerlindungi(path: string): Promise<string> {
-  const res = await fetch(`${apiBaseUrl()}${normalkanJalurServer(path)}`, {
-    headers: kepalaOtorisasi(),
-    cache: 'no-store',
+  const blob = await ambilBlobTerlindungi(path, {
+    tidakAda: 'Foto tidak ada.',
+    gagal: 'Foto gagal dimuat.',
   });
-  if (!res.ok) throw new Error(res.status === 404 ? 'Foto tidak ada.' : 'Foto gagal dimuat.');
-  return URL.createObjectURL(await res.blob());
+  return URL.createObjectURL(blob);
 }

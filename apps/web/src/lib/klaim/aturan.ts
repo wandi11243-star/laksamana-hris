@@ -54,6 +54,7 @@ export interface PengajuanKlaim {
   nominal: number;
   tanggal: string;
   strukNama: string;
+  adaStruk: boolean;
   oleh: string;
   status: StatusKlaim;
   bulan: string;

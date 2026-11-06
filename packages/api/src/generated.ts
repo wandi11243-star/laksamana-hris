@@ -1419,6 +1419,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/klaim/{id}/struk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Claim receipt photo (owner, HR, Kepala Divisi of that division) */
+        get: operations["getApiV1HrisKlaimIdStruk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/klaim/{id}/kepala": {
         parameters: {
             query?: never;
@@ -4697,8 +4714,12 @@ export interface components {
             kategori: "BBM" | "parkir" | "ATK" | "medis" | "dinas";
             /** @description Whole rupiah. */
             nominal: number;
-            /** @description Receipt FILE NAME (no upload). */
+            /** @description Receipt file name as sent by the crew's device. */
             struk_nama: string;
+            /** @description False on claims filed before photos were stored. */
+            ada_struk: boolean;
+            /** @description Protected path of the receipt photo. */
+            struk_url: string | null;
             /** @enum {string} */
             status: "MENUNGGU" | "MENUNGGU_HR" | "DISETUJUI" | "DITOLAK";
             /** @description Calendar month of tanggal. */
@@ -10813,6 +10834,55 @@ export interface operations {
             };
             /** @description Validation failed */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKlaimIdStruk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted or outside Lingkup) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
