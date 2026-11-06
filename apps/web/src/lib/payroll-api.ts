@@ -96,7 +96,10 @@ export function petakanKomponenGajiDariServer(mentah: unknown): KomponenGajiAtur
   });
 }
 
-export type PengaturanServer = PengaturanPayroll & { versi: number };
+/** How a salary change dated inside a month pays; the server owns the rule. */
+export type PergantianGaji = 'prorata' | 'bulan_berikutnya';
+
+export type PengaturanServer = PengaturanPayroll & { versi: number; pergantianGaji: PergantianGaji };
 
 function pengaturanDariServer(mentah: Record<string, unknown>): PengaturanServer {
   const isi = {
@@ -107,7 +110,12 @@ function pengaturanDariServer(mentah: Record<string, unknown>): PengaturanServer
       ? petakanKomponenGajiDariServer(mentah.komponenGaji)
       : undefined,
   };
-  return { ...normalkanPengaturan(isi), versi: angka(mentah.versi) };
+  return {
+    ...normalkanPengaturan(isi),
+    versi: angka(mentah.versi),
+    // A server that does not name the rule splits nothing: a change pays from the 1st.
+    pergantianGaji: mentah.pergantianGaji === 'prorata' ? 'prorata' : 'bulan_berikutnya',
+  };
 }
 
 /** HR settings. versi 0 means nobody saved yet: the form shows starter values. */
@@ -125,6 +133,9 @@ export async function simpanPengaturan(p: Partial<PengaturanPayroll>): Promise<P
     );
   }
   if (pembulatan) body.pembulatan = pembulatan === 'tanpa' ? 'satuan' : pembulatan;
+  // pergantianGaji has its own admin-only save below: a form that spreads the
+  // loaded settings must not carry it along.
+  delete body.pergantianGaji;
   if (komponenGaji) {
     body.komponenGaji = komponenGaji.map((k) => ({
       kode: k.kode,
@@ -134,6 +145,11 @@ export async function simpanPengaturan(p: Partial<PengaturanPayroll>): Promise<P
     }));
   }
   return panggil(async () => pengaturanDariServer(await klien.put<Record<string, unknown>>(`${AWAL}/pengaturan`, body)));
+}
+
+/** Admin Modul HRIS only (403 otherwise). A new settings version, so an approved draft falls. */
+export async function simpanPergantianGaji(nilai: PergantianGaji): Promise<PengaturanServer> {
+  return panggil(async () => pengaturanDariServer(await klien.put<Record<string, unknown>>(`${AWAL}/pengaturan`, { pergantianGaji: nilai })));
 }
 
 export interface PengaturanKru {
@@ -399,6 +415,8 @@ export interface BarisSlip {
   tambahan: ItemRun[];
   potonganLain: ItemRun[];
   komponen?: KomponenSlip[];
+  /** Set when the month was paid in two packages: the first day of the new one. */
+  pergantianGaji?: { tanggal: string };
 }
 
 /** Map one slip row (frozen or draft) → screen type, never recomputed here. */
@@ -416,6 +434,7 @@ export function petakanSlip(s: Skema['HrisPayrollSlip']): BarisSlip {
     tambahan: itemDari(s.tambahan),
     potonganLain: itemDari(s.potongan_lain),
     komponen: petakanKomponenSlip((s as unknown as { komponen?: unknown }).komponen),
+    ...(s.pergantian_gaji?.tanggal ? { pergantianGaji: { tanggal: teks(s.pergantian_gaji.tanggal) } } : {}),
     slip: {
       pokok: angka(s.pokok),
       tunjanganJabatan: angka(s.tunjangan_jabatan),
@@ -557,6 +576,8 @@ export async function simpanStrukturMassal(rows: IsianMassal[]): Promise<number>
 export interface PerubahanGaji {
   id: string;
   berlakuBulan: string;
+  /** First day of the new pay inside berlakuBulan; null pays in full from the 1st. */
+  berlakuTanggal: string | null;
   pokok: number;
   totalTunjangan: number;
   alasan: string;
@@ -569,6 +590,7 @@ export async function muatPerubahanGaji(userId: string): Promise<PerubahanGaji[]
     return (Array.isArray(baris) ? baris : []).map((p) => ({
       id: teks(p.id),
       berlakuBulan: teks(p.berlaku_bulan),
+      berlakuTanggal: teks(p.berlaku_tanggal) === '' ? null : teks(p.berlaku_tanggal),
       pokok: angka(p.pokok),
       totalTunjangan: (Array.isArray(p.tunjangan) ? (p.tunjangan as BarisTunjangan[]) : []).reduce((n, t) => n + angka(t.nominal), 0),
       alasan: teks(p.alasan),
@@ -577,12 +599,19 @@ export async function muatPerubahanGaji(userId: string): Promise<PerubahanGaji[]
   });
 }
 
-export async function jadwalkanPerubahanGaji(userId: string, berlakuBulan: string, struktur: MasukStruktur, alasan: string): Promise<void> {
+export async function jadwalkanPerubahanGaji(
+  userId: string,
+  berlakuBulan: string,
+  struktur: MasukStruktur,
+  alasan: string,
+  berlakuTanggal: string | null = null,
+): Promise<void> {
   const daftarTunjangan = ('tunjangan' in struktur && Array.isArray(struktur.tunjangan))
     ? tunjanganKirim(struktur.tunjangan)
     : tunjanganTulis(struktur as StrukturGaji);
   await panggil(() => klien.post(`${AWAL}/struktur/${encodeURIComponent(userId)}/perubahan`, {
     berlaku_bulan: berlakuBulan, pokok: struktur.pokok, tunjangan: daftarTunjangan, alasan,
+    ...(berlakuTanggal === null ? {} : { berlaku_tanggal: berlakuTanggal }),
   }));
 }
 
@@ -784,6 +813,8 @@ export interface BarisRun extends BarisSlip {
   rincianHadir: Record<string, number>;
   uangMakan: number;
   hariMakan: number;
+  /** The package changes this month but the days could not be split: the whole month paid the old package. */
+  pergantianTertahan?: { tanggal: string; alasan: string; pesan: string };
 }
 
 /** HR overrides per row; a null or missing key follows the attendance recap. */
@@ -815,16 +846,31 @@ export interface OrangRun {
   nama: string;
 }
 
+export interface PergantianTertahan extends OrangRun {
+  tanggal: string;
+  alasan: string;
+  pesan: string;
+}
+
 export interface RunBaca extends RunKepala {
   baris: BarisRun[];
-  /** Employed but left out of the run. */
-  peringatan: { tanpaStruktur: OrangRun[] };
+  /** Employed but left out of the run, and package changes that could not be split by date. */
+  peringatan: { tanpaStruktur: OrangRun[]; pergantianGaji: PergantianTertahan[] };
   /** What still blocks the lock; empty when the owner may lock. */
   prasyarat: { kode: string; jumlah: number; pesan: string }[];
   total_thp: number;
   draf_berubah: boolean;
   masukan: { baris: MasukanBaris[]; hari_raya: string };
   keluarBulanIni: KeluarBulanIni[];
+}
+
+function petakanTertahan(o: Record<string, unknown>): { tanggal: string; alasan: string; pesan: string } {
+  return { tanggal: teks(o.tanggal), alasan: teks(o.alasan), pesan: teks(o.pesan) };
+}
+
+function daftarTertahan(v: unknown): PergantianTertahan[] {
+  return (Array.isArray(v) ? (v as Record<string, unknown>[]) : [])
+    .map((o) => ({ user_id: teks(o.user_id), nama: teks(o.nama), ...petakanTertahan(o) }));
 }
 
 export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
@@ -843,6 +889,9 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     uangMakan: angka(b.uang_makan),
     hariMakan: angka(b.hari_makan),
     komponen: petakanKomponenSlip((b as unknown as { komponen?: unknown }).komponen),
+    ...(typeof b.pergantian_gaji_tertahan === 'object' && b.pergantian_gaji_tertahan !== null
+      ? { pergantianTertahan: petakanTertahan(b.pergantian_gaji_tertahan as Record<string, unknown>) }
+      : {}),
   }));
   return {
     ...petakanRun(s),
@@ -850,6 +899,7 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
     total_thp: angka(s.total_thp),
     peringatan: {
       tanpaStruktur: ((s.peringatan as { tanpa_struktur?: OrangRun[] } | undefined)?.tanpa_struktur) ?? [],
+      pergantianGaji: daftarTertahan((s.peringatan as { pergantian_gaji?: unknown } | undefined)?.pergantian_gaji),
     },
     prasyarat: Array.isArray(s.prasyarat) ? (s.prasyarat as unknown as RunBaca['prasyarat']) : [],
     draf_berubah: s.draf_berubah === true,

@@ -6,7 +6,7 @@
 
 **Repo:** `laksamana-api` dan `laksamana-hris`, berdampingan di `/home/dwipapap/Projek/laksamana`. Titik awal: `origin/main` terbaru tiap repo.
 
-**Status:** Tahap 0 sampai 3 selesai. Tahap 4 belum.
+**Status:** Tahap 0 sampai 3 selesai dan sudah di `main`. Tahap 4 selesai ditulis di branch `feat/gaji-tengah-bulan` (kedua repo), menunggu tinjauan owner dan Tim B untuk migrasinya.
 
 ## Prinsip
 
@@ -147,9 +147,44 @@ Sudah diisi ✓          |   pokok dan tunjangan, tiap baris berlabel aturan cut
 
 Contoh: training berakhir tanggal 21, kontrak mulai tanggal 22.
 
-- **Keputusan owner:** sebaiknya prorata, dan bisa diatur. Tambah pengaturan `pergantianGaji`: `prorata` (bawaan untuk fitur ini) atau `bulan_berikutnya`.
-- **Dibutuhkan:** kolom `berlaku_tanggal` di `hris_gaji_perubahan` (migrasi `core`, tinjauan Tim B), dan rekap per periode di dalam satu bulan.
-- **Urutan:** paling berisiko, jadi dikerjakan terpisah setelah Tahap 1 sampai 3. Sampai saat itu perubahan tetap berlaku per bulan, seperti sekarang.
+**Status:** ditulis, diuji lokal, belum dirilis. Perlu satu migrasi `core` (kolom nullable `berlaku_tanggal` di `hris_gaji_perubahan`, tinjauan Tim B). Baris lama berisi `NULL`, artinya berlaku penuh mulai `berlaku_bulan`, jadi angka dan `sidik_draf` semua orang yang tidak punya perubahan bertanggal tetap sama.
+
+**Keputusan owner:** sebaiknya prorata, dan bisa diatur lewat pengaturan `pergantianGaji`: `prorata` (bawaan) atau `bulan_berikutnya`. Hanya Admin Modul HRIS yang boleh mengubahnya; mengubahnya menulis versi pengaturan baru dan menggugurkan persetujuan draf.
+
+**Rumus (prorata, tanggal berlaku lebih dari 1):**
+
+```text
+hari_dibayar_s = hadir_s + cuti_s + ph_s + izin_dibayar_s + akan_datang_s       s = lama (sebelum tanggal), baru (mulai tanggal)
+pokok          = bulatkan( jumlah_s  pokok_s x hari_dibayar_s / hari_kerja )
+komponen k     = bulatkan( jumlah_s  nominal_k,s x max(0, hari_dibayar_s - hari_tidak_dibayar_k,s) / hari_kerja )
+uang makan     = jumlah_s  hari_hadir_s x tarif_harian_s
+```
+
+`hari_kerja` adalah penyebut sebulan yang sama seperti sekarang, dan dua bagian satu komponen dijumlah sebelum dibulatkan, jadi paket yang sama di dua sisi memberi angka yang sama dengan tanpa pergantian. Komponen yang hanya ada di satu paket dibayar untuk hari paket itu saja. Contoh Oktober 2026 (27 hari kerja, 18 hari lama, 9 hari baru): pokok 2.700.000 lalu 3.240.000 menjadi 2.880.000; TJ Kesehatan 270.000 lalu 540.000 menjadi 360.000.
+
+**Yang diputuskan sendiri saat membangun** (owner boleh membalik):
+
+| Bagian | Keputusan | Alasan |
+|---|---|---|
+| THR | Satu bulan paket di akhir bulan (paket baru), tanpa campuran. Dengan `bulan_berikutnya`: paket lama | Sama dengan perubahan bertanggal 1 yang sudah ada: THR mengikuti gaji terakhir |
+| PPh 21 | Bruto = jumlah bagian kena pajak, bendera `kena_pajak` tiap paket berlaku pada harinya sendiri; gross-up TER tetap sekali untuk sebulan | Bendera bisa beda antar paket |
+| BPJS | Upah = pokok + bagian kena BPJS, bendera per paket, batas upah sama | Sama |
+| Denda training | Per kejadian, dihitung untuk sebulan penuh | Denda tetap per kejadian tidak bergantung paket |
+| Kompensasi cuti | Upah harian membaca paket akhir bulan | Saran saja, HR yang menambahkan |
+| Uang makan | `tarif_harian` paket yang berlaku pada tanggal hadir. Tarif dari tabel divisi atau grade tetap satu nilai sebulan (dibaca tanggal 28) | Tidak mengubah angka orang lain |
+| Masuk atau keluar di bulan itu | Dibayar terhadap `hari_kerja`-nya sendiri. Yang tidak bekerja sama sekali di salah satu sisi tanggal dibayar dengan paket sisi lain, tanpa penanda | Tidak ada yang perlu dibagi |
+| Koreksi manual HR (`prorata_hari`, `hari_kerja`, atau `hadir` yang menggeser hari dibayar) | Tidak ditebak. Sebulan penuh dibayar dengan paket **lama**, baris diberi `pergantian_gaji_tertahan`, draf memberi `peringatan.pergantian_gaji`. Selisihnya bisa dibayar lewat rapel | Sama dengan `bulan_berikutnya` untuk bulan itu, dan kekurangan bisa disusul, kelebihan sulit ditarik |
+| Rincian per tanggal tidak ada (orang tanpa jadwal atau tanpa data Karyawan) | Sama dengan koreksi manual, `alasan: tanpa_rincian` | Sama |
+| Peringatan dan penguncian | Peringatan tidak memblokir kunci | HR bisa sengaja mengisi koreksi |
+| Simulasi | Menghitung satu paket saja. Kalimat itu tampil di layar simulasi dan ada di dokumen API | Dua paket butuh dua struktur dan hari per segmen: terlalu rumit untuk perkiraan |
+
+**Yang berubah di tiap sisi:**
+
+- API: migrasi `2026_11_06_120000_add_berlaku_tanggal_to_hris_gaji_perubahan`; `HrisPayrollStrukturService` (`paketBulan`, aturan `pergantianGaji`, `berlaku_tanggal` di `jadwalkanPerubahan`); `HrisRekapAbsensiService` (`ringkasanGajiLengkap`, `totalRentang`); `HrisMealService`; `HrisPayrollHitung` (`komponenTunggal` dipindah apa adanya, `komponenPergantian` baru); `HrisPayrollRunService` (segmen, peringatan, sidik, slip beku); slip PDF.
+- Web: `PerubahanGajiPanel` (tanggal bila prorata, bulan bila `bulan_berikutnya`), kartu `PengaturanPergantianGaji`, penanda dan peringatan di Run, keterangan di layar slip, kalimat simulasi.
+- Dokumen: `docs/api/hris.md`, `docs/api/openapi.json`, `docs/db/hris.md`, `docs/modules/payroll-hris.md`.
+
+**Bukti:** kasus emas dari mesin `origin/main` (`tests/Fixtures/hris/mesin-gaji-emas.json`), perbandingan 60.000 kasus acak mesin lama dan baru tanpa pergantian (tanpa beda), `PergantianGajiTest` (skenario dengan hitungan tangan di komentar), dan pin kontrak di `tests/Unit/HrisOpenApiTest.php`.
 
 ## Di luar cakupan
 
@@ -166,8 +201,9 @@ F11 saldo cuti (setengah hari, prorata jatah, sisa terbawa, cuti wajib), F13 ars
 
 ## Catatan rilis
 
-- Tahap 1 sampai 3 tidak butuh migrasi.
+- Tahap 1 sampai 3 tidak butuh migrasi. Tahap 4 butuh satu migrasi aditif (`berlaku_tanggal`, nullable); jalankan lebih dulu di dev, lalu produksi.
 - Draf yang sudah disetujui gugur saat `komponenGaji` pertama kali diubah. Sebaiknya rilis di luar masa penyusunan gaji.
+- Setelah Tahap 4 dirilis, `pergantianGaji` bernilai `prorata` tanpa HR menyimpan apa pun, tetapi tidak ada baris lama yang punya tanggal, jadi tidak ada angka atau persetujuan yang berubah. Perubahan bertanggal baru yang HR isi setelah itu dibayar per tanggal.
 - Setelah rilis, HR mengisi kode komponen per karyawan. Sebelum itu, angka tetap seperti sekarang.
 - Mengubah aturan mengubah gaji. Coba satu bulan sampai tahap draf dulu, lalu cocokkan dengan hitungan HR.
 

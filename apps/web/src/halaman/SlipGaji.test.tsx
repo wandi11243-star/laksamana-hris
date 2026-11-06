@@ -198,4 +198,24 @@ describe('SlipGaji', () => {
     expect(screen.getByText('Tunj. kehadiran')).toBeTruthy();
     expect(screen.getByText('Rp150.000')).toBeTruthy();
   });
+  it('slip dari dua paket gaji menampilkan keterangan tanggal berubah dan kotor dikurangi potongan sama dengan THP', async () => {
+    tampil('/slip', {
+      ...SLIP,
+      pokok: 2880000,
+      komponen: [{ kode: 'kesehatan', nama: 'TJ Kesehatan', nilai: 360000 }],
+      pergantian_gaji: { tanggal: '2026-10-22' },
+      bpjs_karyawan: { total: 120000 },
+      thp: 3120000,
+    });
+    expect(await screen.findByText('Gaji berubah mulai 22 Oktober 2026')).toBeTruthy();
+    expect(screen.getByText('TJ Kesehatan')).toBeTruthy();
+    expect(screen.getByText('Rp360.000')).toBeTruthy();
+    expect(screen.getByText(/Kotor Rp3\.240\.000 - potongan Rp120\.000/)).toBeTruthy();
+  });
+
+  it('slip satu paket tidak menampilkan keterangan pergantian', async () => {
+    tampil('/slip', SLIP);
+    await screen.findByText(/Total diterima/);
+    expect(screen.queryByText(/Gaji berubah mulai/)).toBeNull();
+  });
 });

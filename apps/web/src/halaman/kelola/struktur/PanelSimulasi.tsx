@@ -332,6 +332,9 @@ export function PanelSimulasi({
       <p className="text-[11px] text-stone">
         Simulasi ini hanya perkiraan hitungan dan tidak menyimpan data apa pun.
       </p>
+      <p className="text-[11px] text-stone">
+        Simulasi menghitung satu paket gaji saja. Perubahan gaji di tengah bulan tidak dibagi per tanggal di sini.
+      </p>
     </aside>
   );
 }

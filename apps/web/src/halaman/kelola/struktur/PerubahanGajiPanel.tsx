@@ -9,8 +9,11 @@ import { Label } from '@/komponen/ui/label';
 import {
   batalPerubahanGaji,
   jadwalkanPerubahanGaji,
+  muatPengaturan,
   type PerubahanGaji,
 } from '@/lib/payroll-api';
+import { useQueryAman } from '@/lib/query-aman';
+import { hariIniWib, labelTanggalPanjang, mulaiBerlakuPerubahan } from '@/lib/tanggal-wib';
 import { rp, susunTunjanganSimpan } from './helpers';
 import type { FormStrukturData } from './types';
 
@@ -23,11 +26,6 @@ interface PerubahanGajiPanelProps {
   onRefresh: () => void;
 }
 
-function bulanBerjalan(): string {
-  const k = new Date();
-  return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
-}
-
 export function PerubahanGajiPanel({
   userId,
   form,
@@ -36,15 +34,22 @@ export function PerubahanGajiPanel({
   onGalat,
   onRefresh,
 }: PerubahanGajiPanelProps) {
+  // The server's rule decides the form: by date when a month is split, by month otherwise.
+  // Until the setting is known the month picker is safe: it always pays from the 1st.
+  const pengaturanQ = useQueryAman(['payroll-pengaturan'], muatPengaturan);
+  const mode = pengaturanQ.data?.pergantianGaji ?? 'bulan_berikutnya';
+  const perTanggal = mode === 'prorata' && pengaturanQ.data !== undefined;
   const [ubahBulan, setUbahBulan] = useState('');
+  const [ubahTanggal, setUbahTanggal] = useState('');
   const [pokokBaru, setPokokBaru] = useState(form.pokok);
   const [ubahAlasan, setUbahAlasan] = useState('');
   const [sedangJadwal, setSedangJadwal] = useState(false);
 
   const jadwalkan = async () => {
     if (!userId) return;
-    if (ubahBulan === '') {
-      onGalat('Pilih bulan mulai berlakunya perubahan gaji.');
+    const awal = perTanggal ? ubahTanggal : ubahBulan;
+    if (awal === '') {
+      onGalat(perTanggal ? 'Pilih tanggal mulai berlakunya perubahan gaji.' : 'Pilih bulan mulai berlakunya perubahan gaji.');
       return;
     }
     setSedangJadwal(true);
@@ -52,16 +57,18 @@ export function PerubahanGajiPanel({
       const payloadTunjangan = susunTunjanganSimpan(form.tunjangan, form.tarifMakan, []);
       await jadwalkanPerubahanGaji(
         userId,
-        ubahBulan,
+        perTanggal ? ubahTanggal.slice(0, 7) : ubahBulan,
         {
           pokok: pokokBaru,
           tunjangan: payloadTunjangan,
         },
         ubahAlasan.trim(),
+        perTanggal ? ubahTanggal : null,
       );
       setUbahBulan('');
+      setUbahTanggal('');
       setUbahAlasan('');
-      onSukses(`Perubahan gaji mulai ${ubahBulan} berhasil dijadwalkan.`);
+      onSukses(`Perubahan gaji mulai ${perTanggal ? labelTanggalPanjang(ubahTanggal) : ubahBulan} berhasil dijadwalkan.`);
       onRefresh();
     } catch (e) {
       onGalat(e instanceof Error ? e.message : 'Gagal menyimpan perubahan gaji.');
@@ -81,7 +88,7 @@ export function PerubahanGajiPanel({
     }
   };
 
-  const sekarang = bulanBerjalan();
+  const hariIni = hariIniWib();
 
   return (
     <section
@@ -91,7 +98,9 @@ export function PerubahanGajiPanel({
       <div>
         <h3 className="text-base font-bold text-ink">Perubahan Gaji Terjadwal</h3>
         <p className="text-xs text-steel">
-          Berlaku mulai tanggal 1 bulan yang dipilih. Bulan sebelumnya tetap memakai gaji lama.
+          {perTanggal
+            ? 'Gaji bulan itu dibagi per tanggal: gaji lama sampai sehari sebelum tanggal ini, gaji baru mulai tanggal ini.'
+            : 'Berlaku mulai tanggal 1 bulan yang dipilih. Bulan sebelumnya tetap memakai gaji lama.'}
         </p>
       </div>
 
@@ -99,7 +108,9 @@ export function PerubahanGajiPanel({
       {daftarPerubahan.length > 0 && (
         <ul className="flex flex-col gap-2 border-y border-hairline-soft py-3">
           {daftarPerubahan.map((u) => {
-            const isBerlaku = u.berlakuBulan <= sekarang;
+            const mulai = mulaiBerlakuPerubahan(u.berlakuBulan, u.berlakuTanggal, mode);
+            const isBerlaku = mulai <= hariIni;
+            const label = u.berlakuTanggal === null ? u.berlakuBulan : labelTanggalPanjang(mulai);
             return (
               <li
                 key={u.id}
@@ -109,7 +120,7 @@ export function PerubahanGajiPanel({
                   <Badge variant={isBerlaku ? 'sukses' : 'tunggu'}>
                     {isBerlaku ? 'Berlaku' : 'Terjadwal'}
                   </Badge>
-                  <span className="font-semibold text-ink">Mulai {u.berlakuBulan}</span>
+                  <span className="font-semibold text-ink">Mulai {label}</span>
                   <span className="text-steel">
                     Pokok: {rp(u.pokok)} · Tunjangan: {rp(u.totalTunjangan)}
                   </span>
@@ -118,8 +129,8 @@ export function PerubahanGajiPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  aria-label={`Batalkan perubahan mulai ${u.berlakuBulan}`}
-                  onClick={() => void batalkan(u.id, u.berlakuBulan)}
+                  aria-label={`Batalkan perubahan mulai ${label}`}
+                  onClick={() => void batalkan(u.id, label)}
                 >
                   Batalkan
                 </Button>
@@ -134,13 +145,22 @@ export function PerubahanGajiPanel({
         <span className="text-xs font-bold text-ink">Jadwalkan Perubahan Baru</span>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Label>
-            Berlaku mulai
-            <Input
-              type="month"
-              value={ubahBulan}
-              onChange={(e) => setUbahBulan(e.target.value)}
-              className="mt-1"
-            />
+            {perTanggal ? 'Berlaku mulai tanggal' : 'Berlaku mulai'}
+            {perTanggal ? (
+              <Input
+                type="date"
+                value={ubahTanggal}
+                onChange={(e) => setUbahTanggal(e.target.value)}
+                className="mt-1"
+              />
+            ) : (
+              <Input
+                type="month"
+                value={ubahBulan}
+                onChange={(e) => setUbahBulan(e.target.value)}
+                className="mt-1"
+              />
+            )}
           </Label>
 
           <Label>

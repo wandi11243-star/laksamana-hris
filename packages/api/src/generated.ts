@@ -1565,7 +1565,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Simulate payroll structure calculation without persisting (HR, Finance). Optional inputs: ptkp (defaults to TK/0), user_id, tarif_harian, status (probation or tetap). When both user_id and tarif_harian are omitted, outputs tarif_harian: null and uang_makan: 0. */
+        /** Simulate payroll structure calculation without persisting (HR, Finance). Optional inputs: ptkp (defaults to TK/0), user_id, tarif_harian, status (probation or tetap). When both user_id and tarif_harian are omitted, outputs tarif_harian: null and uang_makan: 0. Simulates one package only: a change dated inside a month is not split here. */
         post: operations["postApiV1HrisPayrollStrukturSimulasi"];
         delete?: never;
         options?: never;
@@ -1600,7 +1600,7 @@ export interface paths {
         /** A user's salary changes, newest month first (HR) */
         get: operations["getApiV1HrisPayrollStrukturUserIdPerubahan"];
         put?: never;
-        /** Set pay from one month on (HR) */
+        /** Set pay from one month on, or from one day of it with berlaku_tanggal (HR). Same month replaces the entry, date included. berlaku_tanggal must lie inside berlaku_bulan (422). Under pergantianGaji = prorata a date after the 1st splits that month by day; under bulan_berikutnya the package starts next month. */
         post: operations["postApiV1HrisPayrollStrukturUserIdPerubahan"];
         delete?: never;
         options?: never;
@@ -4793,6 +4793,11 @@ export interface components {
             hariKerjaSebulan: number;
             /** @enum {string} */
             pembulatan: "ratusan" | "ribu" | "satuan";
+            /**
+             * @description How a salary change dated inside a month pays. prorata (default): the month is split at berlaku_tanggal, each package paid for its own days. bulan_berikutnya: the new package starts on the 1st of the next month. Changing it writes a new versi and voids an approved draft.
+             * @enum {string}
+             */
+            pergantianGaji: "prorata" | "bulan_berikutnya";
             plafonKlaim: number;
             thrHMinus: number;
             bankUtama: string;
@@ -4835,7 +4840,7 @@ export interface components {
             keluar_bulan_ini?: Record<string, never>[];
             /** @description What still blocks the lock, as {kode, jumlah, pesan}; empty when the owner may lock. */
             prasyarat?: Record<string, never>[];
-            /** @description tanpa_struktur[] as {user_id, nama}: employed people left out of the run. */
+            /** @description tanpa_struktur[] as {user_id, nama}: employed people left out of the run. pergantian_gaji[] as {user_id, nama, tanggal, alasan, pesan}: people whose package changes this month but could not be split by date (alasan: prorata_hari, hari_kerja, hadir, tanpa_rincian, rincian_tidak_cocok); they are paid the whole month on the old package. A line that was split carries baris[].pergantian_gaji {tanggal}; a held line carries baris[].pergantian_gaji_tertahan {tanggal, alasan, pesan}. */
             peringatan?: Record<string, never>;
             /** @description GET only: the live computation no longer matches sidik_draf. */
             draf_berubah?: boolean;
@@ -4903,6 +4908,10 @@ export interface components {
             jabatan: string | null;
             /** @description Division name from employee record at lock time, null on legacy slips. */
             divisi: string | null;
+            pergantian_gaji?: {
+                /** @description YYYY-MM-DD: first day of the new package. Present only when the month was paid in two packages; komponen then holds one line per component with both shares added. */
+                tanggal: string;
+            };
         };
         /** @description One signed payroll correction (docs/api/hris.md). */
         HrisPayrollRapel: {
@@ -11233,6 +11242,11 @@ export interface operations {
                     pembagiJam?: number;
                     overtimeLeaveJam?: number;
                     pembulatan?: string;
+                    /**
+                     * @description HRIS module admin only (403 for other HR).
+                     * @enum {string}
+                     */
+                    pergantianGaji?: "prorata" | "bulan_berikutnya";
                     plafonKlaim?: number;
                     thrHMinus?: number;
                     bankUtama?: string;
@@ -11532,7 +11546,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description YYYY-MM. */
+                    berlaku_bulan: string;
+                    /** @description YYYY-MM-DD inside berlaku_bulan. Empty or null: the change pays in full from berlaku_bulan. */
+                    berlaku_tanggal?: string | null;
+                    pokok: number;
+                    tunjangan?: Record<string, never>[];
+                    alasan?: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {

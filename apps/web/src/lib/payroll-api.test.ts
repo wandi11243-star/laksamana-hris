@@ -1,15 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bacaRun,
+  jadwalkanPerubahanGaji,
   kirimKlaim,
   muatLaporan,
   muatPengaturan,
+  muatPerubahanGaji,
   muatSlip,
   petakanSlip,
   petakanStruktur,
   putuskanLembur,
   riwayatLemburSaya,
   simpanPengaturan,
+  simpanPergantianGaji,
   simpanStruktur,
   simpanStrukturMassal,
   simulasiStruktur,
@@ -333,3 +336,75 @@ describe('simulasiStruktur', () => {
   });
 });
 
+
+describe('pergantian gaji di tengah bulan', () => {
+  it('pengaturan memetakan pergantianGaji; server tanpa kunci itu dianggap tidak membagi bulan', async () => {
+    pasang(() => ({ versi: 5, pergantianGaji: 'prorata' }));
+    expect((await muatPengaturan()).pergantianGaji).toBe('prorata');
+    pasang(() => ({ versi: 5, pergantianGaji: 'bulan_berikutnya' }));
+    expect((await muatPengaturan()).pergantianGaji).toBe('bulan_berikutnya');
+    pasang(() => ({ versi: 1 }));
+    expect((await muatPengaturan()).pergantianGaji).toBe('bulan_berikutnya');
+  });
+
+  it('simpanPergantianGaji hanya mengirim pergantianGaji', async () => {
+    const f = pasang(() => ({ versi: 6, pergantianGaji: 'bulan_berikutnya' }));
+    const hasil = await simpanPergantianGaji('bulan_berikutnya');
+    expect(panggilan(f)).toMatchObject({ metode: 'PUT', body: { pergantianGaji: 'bulan_berikutnya' } });
+    expect(Object.keys(panggilan(f).body)).toEqual(['pergantianGaji']);
+    expect(hasil.versi).toBe(6);
+  });
+
+  it('simpanPengaturan tidak ikut mengirim pergantianGaji dari pengaturan yang dimuat', async () => {
+    const f = pasang(() => ({ versi: 7, pergantianGaji: 'prorata' }));
+    const dimuat = await muatPengaturan();
+    await simpanPengaturan(dimuat);
+    expect(panggilan(f, 1).body).not.toHaveProperty('pergantianGaji');
+  });
+
+  it('perubahan gaji memuat berlaku_tanggal dan mengirimnya hanya bila ada', async () => {
+    pasang(() => [
+      { id: 'a', berlaku_bulan: '2026-10', berlaku_tanggal: '2026-10-22', pokok: 3240000, tunjangan: [], alasan: 'Training selesai', oleh: 'HR' },
+      { id: 'b', berlaku_bulan: '2026-09', berlaku_tanggal: null, pokok: 2700000, tunjangan: [], alasan: '', oleh: 'HR' },
+    ]);
+    const daftar = await muatPerubahanGaji('u1');
+    expect(daftar.map((p) => p.berlakuTanggal)).toEqual(['2026-10-22', null]);
+
+    const f = pasang(() => ({}));
+    await jadwalkanPerubahanGaji('u1', '2026-10', { pokok: 3240000, tunjangan: [] } as never, 'Training selesai', '2026-10-22');
+    expect(panggilan(f).body).toMatchObject({ berlaku_bulan: '2026-10', berlaku_tanggal: '2026-10-22', pokok: 3240000 });
+    await jadwalkanPerubahanGaji('u1', '2026-11', { pokok: 3300000, tunjangan: [] } as never, '');
+    expect(panggilan(f, 1).body).not.toHaveProperty('berlaku_tanggal');
+  });
+
+  it('slip dan run membawa penanda pergantian gaji dan peringatannya', async () => {
+    expect(petakanSlip({ user_id: 'u1', pokok: 1, pergantian_gaji: { tanggal: '2026-10-22' } } as never).pergantianGaji).toEqual({ tanggal: '2026-10-22' });
+    expect(petakanSlip({ user_id: 'u1', pokok: 1 } as never).pergantianGaji).toBeUndefined();
+
+    pasang(() => ({
+      bulan: '2026-10',
+      status: 'DRAF',
+      baris: [
+        { user_id: 'u1', nama: 'Satu', pergantian_gaji: { tanggal: '2026-10-22' } },
+        { user_id: 'u2', nama: 'Dua', pergantian_gaji_tertahan: { tanggal: '2026-10-22', alasan: 'prorata_hari', pesan: 'Gaji berubah mulai 22 Oktober 2026, tetapi baris ini punya isian prorata hari.' } },
+        { user_id: 'u3', nama: 'Tiga' },
+      ],
+      peringatan: { tanpa_struktur: [], pergantian_gaji: [{ user_id: 'u2', nama: 'Dua', tanggal: '2026-10-22', alasan: 'prorata_hari', pesan: 'Pesan dua' }] },
+      total_thp: 0,
+      draf_berubah: false,
+      masukan: { baris: [], hari_raya: '' },
+    }));
+    const run = await bacaRun('2026-10');
+    expect(run.baris[0]?.pergantianGaji).toEqual({ tanggal: '2026-10-22' });
+    expect(run.baris[0]?.pergantianTertahan).toBeUndefined();
+    expect(run.baris[1]?.pergantianGaji).toBeUndefined();
+    expect(run.baris[1]?.pergantianTertahan).toMatchObject({ tanggal: '2026-10-22', alasan: 'prorata_hari' });
+    expect(run.baris[2]?.pergantianGaji).toBeUndefined();
+    expect(run.peringatan.pergantianGaji).toEqual([{ user_id: 'u2', nama: 'Dua', tanggal: '2026-10-22', alasan: 'prorata_hari', pesan: 'Pesan dua' }]);
+  });
+
+  it('run tanpa peringatan pergantian_gaji memberi daftar kosong', async () => {
+    pasang(() => ({ bulan: '2026-10', status: 'DRAF', baris: [], total_thp: 0, masukan: { baris: [], hari_raya: '' } }));
+    expect((await bacaRun('2026-10')).peringatan.pergantianGaji).toEqual([]);
+  });
+});

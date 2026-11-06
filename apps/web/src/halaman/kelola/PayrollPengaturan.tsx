@@ -20,6 +20,7 @@ import {
 import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { PengaturanKomponen } from './PengaturanKomponen';
+import { PengaturanPergantianGaji } from './PengaturanPergantianGaji';
 
 const LABEL_KATEGORI: Record<KategoriKlaim, string> = {
   bbm: 'BBM',
@@ -231,6 +232,8 @@ export function PayrollPengaturan() {
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
       <PengaturanKomponen />
+
+      <PengaturanPergantianGaji />
 
       <section aria-label="Lembur dan periode" className={cardVariants({ variant: 'fitur' })}>
         <CardTitle>Lembur &amp; pembulatan</CardTitle>
