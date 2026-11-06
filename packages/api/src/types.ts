@@ -1242,3 +1242,11 @@ export interface RiwayatKoreksiResponse {
   data: KoreksiAbsenRingkas[];
   meta: MetaHalaman & { menunggu_hr: KoreksiAbsenRingkas[] };
 }
+
+/** GET /hris/direktori: one active employee row for the crew directory (F17). */
+export interface DirektoriKaryawanItem {
+  id: string;
+  nama: string;
+  jabatan: string | null;
+  divisi: string | null;
+}
