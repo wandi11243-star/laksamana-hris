@@ -677,6 +677,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/direktori": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read-only active employee directory for crew (id, nama, jabatan, divisi only) */
+        get: operations["getApiV1HrisDirektori"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/punches": {
         parameters: {
             query?: never;
@@ -4866,6 +4883,17 @@ export interface components {
             /** @description Employer-cost total, whole rupiah. */
             total: number;
         };
+        /** @description One active employee row for the crew directory (`HrisKaryawanService::bentukDirektori()`, docs/api/hris.md). */
+        HrisDirektoriItem: {
+            /** @description Opaque employee record identifier for list keying. */
+            id: string;
+            /** @description Employee display name. */
+            nama: string;
+            /** @description Active position name, or null when unmapped. */
+            jabatan: string | null;
+            /** @description Active division name, or null when unmapped. */
+            divisi: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -8022,6 +8050,46 @@ export interface operations {
                 };
             };
             /** @description Forbidden (module not granted or outside Lingkup) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisDirektori: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: components["schemas"]["HrisDirektoriItem"][];
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted) */
             403: {
                 headers: {
                     [name: string]: unknown;

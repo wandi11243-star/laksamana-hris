@@ -9,6 +9,7 @@ import {
   Receipt,
   Table,
   User,
+  Users,
   Wallet,
 } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type JadwalSayaItem, type PengumumanDetail, type PengumumanRingkas, type TodayResponse } from '@laksamana/api';
@@ -116,6 +117,7 @@ export function Beranda() {
     { ke: '/absen', label: 'Absen', Ikon: Clock },
     { ke: '/jadwal', label: 'Jadwal', Ikon: CalendarDots },
     { ke: '/roster', label: 'Roster tim', Ikon: Table },
+    { ke: '/direktori', label: 'Direktori', Ikon: Users },
     { ke: '/riwayat', label: 'Riwayat', Ikon: ListBullets },
     { ke: '/lembur', label: 'Lembur', Ikon: ClockCountdown },
     { ke: '/klaim', label: 'Klaim', Ikon: Receipt },
