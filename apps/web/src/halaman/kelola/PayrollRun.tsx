@@ -27,6 +27,7 @@ import {
   type RunBaca,
 } from '../../lib/payroll-api';
 import { useQueryAman } from '../../lib/query-aman';
+import { labelTanggalPanjang } from '../../lib/tanggal-wib';
 import { useToday } from '../../lib/today';
 import { LembarTolak } from './LembarTolak';
 
@@ -453,6 +454,18 @@ export function PayrollRun() {
             </ul>
           </div>
         )}
+        {(run?.peringatan.pergantianGaji.length ?? 0) > 0 && !terkunci && (
+          <div role="alert" className="mt-2 text-sm font-medium text-coral-dark">
+            <p>{run?.peringatan.pergantianGaji.length} karyawan berganti gaji bulan ini, tetapi harinya tidak bisa dibagi per tanggal:</p>
+            <ul className="mt-1 flex flex-col gap-1 font-normal">
+              {run?.peringatan.pergantianGaji.map((o) => (
+                <li key={o.user_id}>
+                  <span className="font-medium">{o.nama}.</span> {o.pesan}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {tanpaJadwal > 0 && (
           <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
             {tanpaJadwal} kru tidak punya jadwal bulan ini, jadi dihitung penuh selama masa kerjanya. Periksa rosternya atau isi manual.
@@ -499,6 +512,8 @@ export function PayrollRun() {
                             <span className="flex flex-wrap items-center gap-2">
                               {b.nama}
                               <Badge variant={LABEL_SUMBER[b.sumberHadir].varian}>{LABEL_SUMBER[b.sumberHadir].teks}</Badge>
+                              {b.pergantianGaji && <Badge variant="info">Gaji berubah mulai {labelTanggalPanjang(b.pergantianGaji.tanggal)}</Badge>}
+                              {b.pergantianTertahan && <Badge variant="tolak">Gaji lama sebulan penuh</Badge>}
                               {(b.sumberHadir === 'manual' || ubahan[b.kru]) && !kembali.has(b.kru) && (
                                 <Button variant="link" size="sm" onClick={() => pakaiAbsensi(b.kru)}>Pakai absensi</Button>
                               )}

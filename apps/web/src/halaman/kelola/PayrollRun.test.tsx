@@ -280,6 +280,33 @@ describe('PayrollRun', () => {
   });
 });
 
+describe('PayrollRun pergantian gaji', () => {
+  const TERTAHAN = { tanggal: '2026-11-22', alasan: 'prorata_hari', pesan: 'Gaji berubah mulai 22 November 2026, tetapi baris ini punya isian prorata hari. Sebulan penuh dihitung dengan paket gaji lama.' };
+
+  it('baris yang dibagi per tanggal diberi penanda tanggal', async () => {
+    tampil(run({ baris: [{ ...BARIS, pergantian_gaji: { tanggal: '2026-11-22' } }] }));
+    expect(await screen.findByText('Gaji berubah mulai 22 November 2026')).toBeTruthy();
+    expect(screen.queryByText('Gaji lama sebulan penuh')).toBeNull();
+  });
+
+  it('baris yang tidak bisa dibagi diberi penanda dan peringatan dengan pesan servernya', async () => {
+    tampil(run({
+      baris: [{ ...BARIS, pergantian_gaji_tertahan: TERTAHAN }],
+      peringatan: { tanpa_struktur: [], pergantian_gaji: [{ user_id: 'u1', nama: 'Kru Satu', ...TERTAHAN }] },
+    }));
+    expect(await screen.findByText('Gaji lama sebulan penuh')).toBeTruthy();
+    expect(screen.getByText(/1 karyawan berganti gaji bulan ini, tetapi harinya tidak bisa dibagi per tanggal/)).toBeTruthy();
+    expect(screen.getByText(/Sebulan penuh dihitung dengan paket gaji lama/)).toBeTruthy();
+  });
+
+  it('tanpa pergantian tidak ada penanda atau peringatan', async () => {
+    tampil(run());
+    await screen.findAllByText('Kru Satu');
+    expect(screen.queryByText(/Gaji berubah mulai/)).toBeNull();
+    expect(screen.queryByText(/berganti gaji bulan ini/)).toBeNull();
+  });
+});
+
 describe('barisSusun', () => {
   it('mengirim bonus dan potongan yang diubah, dan menjaga yang tersimpan', () => {
     const r = { baris: [{ kru: 'u1' }], masukan: { baris: [{ user_id: 'u1', tambahan: [{ nama: 'Lama', nominal: 1 }] }], hari_raya: '' } } as never;
@@ -289,7 +316,7 @@ describe('barisSusun', () => {
   });
 
   const slip = {} as RunBaca['baris'][number]['slip'];
-  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [] }, prasyarat: [], keluarBulanIni: [] };
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], pergantianGaji: [] }, prasyarat: [], keluarBulanIni: [] };
   const b = { tambahan: [], potonganLain: [], kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
   it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {

@@ -23,3 +23,26 @@ export function bulanSasaran(tanggal: string, hariMulai: number): string {
   const sasaran = new Date(Date.UTC(tahun ?? 2000, (bulan ?? 1) - 1 + (Number(tanggal.slice(8, 10)) >= hariMulai ? 1 : 0), 1));
   return `${sasaran.getUTCFullYear()}-${String(sasaran.getUTCMonth() + 1).padStart(2, '0')}`;
 }
+
+const NAMA_BULAN = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+/** 2026-10-22 as "22 Oktober 2026"; anything else comes back unchanged. */
+export function labelTanggalPanjang(tanggal: string): string {
+  const cocok = /^(\d{4})-(\d{2})-(\d{2})/.exec(tanggal);
+  const nama = cocok ? NAMA_BULAN[Number(cocok[2]) - 1] : undefined;
+  return cocok && nama ? `${Number(cocok[3])} ${nama} ${cocok[1]}` : tanggal;
+}
+
+/** The day a salary change starts paying: its date, or the 1st; a mid-month date waits for next month when pay changes by month. */
+export function mulaiBerlakuPerubahan(
+  berlakuBulan: string,
+  berlakuTanggal: string | null,
+  mode: 'prorata' | 'bulan_berikutnya',
+): string {
+  if (berlakuTanggal === null || berlakuTanggal === '') return `${berlakuBulan}-01`;
+  if (mode === 'prorata' || berlakuTanggal.slice(8, 10) === '01') return berlakuTanggal;
+  return `${bulanSasaran(`${berlakuBulan}-28`, 1)}-01`;
+}

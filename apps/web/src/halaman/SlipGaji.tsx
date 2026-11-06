@@ -11,6 +11,7 @@ import { useAuth } from '../lib/auth';
 import { muatSlip } from '../lib/payroll-api';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
+import { labelTanggalPanjang } from '../lib/tanggal-wib';
 import { unduhTerlindungi } from '../lib/unduh';
 
 // Crew ESS slip (Task 7): read-only own slip from the locked snapshot:
@@ -161,6 +162,9 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
                   </p>
                 )}
                 <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'}</p>
+                {baris.pergantianGaji !== undefined && (
+                  <p className="mt-1 text-xs text-steel">Gaji berubah mulai {labelTanggalPanjang(baris.pergantianGaji.tanggal)}</p>
+                )}
                 <div className="mt-3">
                   <Button variant="putih" disabled={unduhSibuk} onClick={() => void aksiUnduh()}>
                     <Download size={18} aria-hidden /> {unduhSibuk ? 'Mengunduh…' : 'Unduh PDF'}
