@@ -162,6 +162,34 @@ describe('LembarBawah', () => {
     pemicu.remove();
   });
 
+  it('pulihkanFokus=false tidak mengembalikan fokus ke pemicu saat pemanggil mengatur fokus sendiri', async () => {
+    const pemicu = document.createElement('button');
+    pemicu.textContent = 'Buka';
+    const sasaran = document.createElement('p');
+    sasaran.tabIndex = -1;
+    document.body.append(pemicu, sasaran);
+    pemicu.focus();
+    const tutup = vi.fn();
+    const { rerender } = render(
+      <LembarBawah terbuka tutup={tutup} judul="Contoh" pulihkanFokus={false}>
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Contoh' })).toBeTruthy();
+    rerender(
+      <LembarBawah terbuka={false} tutup={tutup} judul="Contoh" pulihkanFokus={false}>
+        <p>Isi ringkas</p>
+      </LembarBawah>,
+    );
+    sasaran.focus();
+    await act(async () => {
+      await new Promise((selesai) => setTimeout(selesai, 10));
+    });
+    expect(document.activeElement).toBe(sasaran);
+    pemicu.remove();
+    sasaran.remove();
+  });
+
   it('sisi kanan menandai panel slideover tanpa mengubah peran dialog', () => {
     tampil({ sisi: 'kanan' });
     const dialog = screen.getByRole('dialog', { name: 'Contoh' });

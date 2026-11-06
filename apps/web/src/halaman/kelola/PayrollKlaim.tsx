@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Receipt, X } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { Textarea } from '@/komponen/ui/textarea';
+import { FotoStruk } from '../../komponen/FotoStruk';
+import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
+import { MS_KELUAR_LEMBAR } from '../../lib/gerak';
 import { daftarKlaim, muatPengaturanKru, putuskanKlaim, simpanPengaturan, type TahapPutus } from '../../lib/payroll-api';
 import type { KategoriKlaim } from '../../lib/payroll/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
@@ -36,7 +40,12 @@ export function PayrollKlaim() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [tolak, setTolak] = useState<{ id: string; tahap: TahapPutus } | null>(null);
+  const [periksa, setPeriksa] = useState<PengajuanKlaim | null>(null);
+  const [tolakPanel, setTolakPanel] = useState(false);
+  const [notaPanel, setNotaPanel] = useState('');
   const [plafon, setPlafon] = useState<Record<KategoriKlaim, number> | null>(null);
+  const okRef = useRef<HTMLParagraphElement | null>(null);
+  const [fokusOk, setFokusOk] = useState(false);
   const daring = useDaring();
   const today = useToday();
   const hr = bolehPayroll(today.data);
@@ -44,15 +53,47 @@ export function PayrollKlaim() {
   const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
   const daftarQ = useQueryAman(['payroll-klaim', bulan], () => daftarKlaim(bulan));
 
+  useEffect(() => {
+    if (!fokusOk || ok === '' || periksa !== null || tolak !== null) return;
+    const raf = window.requestAnimationFrame(() => {
+      okRef.current?.focus();
+    });
+    const timer = window.setTimeout(() => {
+      okRef.current?.focus();
+    }, MS_KELUAR_LEMBAR + 30);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [fokusOk, ok, periksa, tolak, daftarQ.dataUpdatedAt]);
+
+  const bukaPeriksa = (r: PengajuanKlaim) => {
+    setSalah('');
+    setFokusOk(false);
+    setPeriksa(r);
+    setTolakPanel(false);
+    setNotaPanel('');
+  };
+
+  const tutupPeriksa = () => {
+    setPeriksa(null);
+    setTolakPanel(false);
+    setNotaPanel('');
+  };
+
   const putuskan = async (id: string, setuju: boolean, tahap: TahapPutus, nota?: string) => {
     setSalah('');
     setOk('');
+    setFokusOk(false);
     setSibuk(true);
     try {
       const hasil = await putuskanKlaim(id, setuju, tahap, nota);
+      setFokusOk(true);
       setOk(setuju ? `Klaim ${hasil.oleh} diteruskan.` : `Klaim ${hasil.oleh} ditolak.`);
       setTolak(null);
-      void daftarQ.refetch();
+      tutupPeriksa();
+      await daftarQ.refetch();
+      okRef.current?.focus();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal memutus klaim.');
     } finally {
@@ -63,6 +104,7 @@ export function PayrollKlaim() {
   const simpanPlafon = async () => {
     if (!plafon) return;
     setSalah('');
+    setFokusOk(false);
     try {
       await simpanPengaturan({ plafonKlaim: plafon });
       setPlafon(null);
@@ -93,6 +135,9 @@ export function PayrollKlaim() {
   const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
   const plafonAktif = plafon ?? pengaturan.plafonKlaim;
 
+  const periksaBisaPutus = periksa !== null && (periksa.status === 'menunggu-kepala' || periksa.status === 'menunggu-hr');
+  const tahapPeriksa: TahapPutus = periksa?.status === 'menunggu-kepala' ? 'kepala' : 'hr';
+
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Klaim" className={cardVariants({ variant: 'rose' })}>
@@ -110,8 +155,12 @@ export function PayrollKlaim() {
           </Label>
         </div>
       </section>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
+      {salah !== '' && periksa === null && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+      {ok !== '' && (
+        <p ref={okRef} tabIndex={-1} role="status" className="text-sm font-medium text-moss-dark">
+          {ok}
+        </p>
+      )}
 
       <section aria-label="Antrean klaim" className={cardVariants()}>
         <CardTitle>Antrean ({antre.length})</CardTitle>
@@ -133,7 +182,16 @@ export function PayrollKlaim() {
                       <Badge variant="netral">{TAHAP[r.status]}</Badge>
                     </div>
                     <span className="text-[22px] font-semibold tracking-tight text-ink">{rp(r.nominal)}</span>
-                    <span className="text-sm text-steel">{r.tanggal} · struk: {r.strukNama}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-steel">
+                      <span>{r.tanggal}</span>
+                      {r.adaStruk ? (
+                        <Button size="sm" variant="outline" onClick={() => bukaPeriksa(r)} disabled={sibuk}>
+                          Periksa struk
+                        </Button>
+                      ) : (
+                        <span className="text-steel">Tanpa foto struk (klaim lama)</span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-steel">
                         Terpakai {LABEL_KATEGORI[r.kategori]} run ini: {rp(akumulasiKlaim(r.kategori, r.bulan, daftar.filter((d) => d.oleh === r.oleh)))}
@@ -158,10 +216,19 @@ export function PayrollKlaim() {
       {selesai.length > 0 && (
         <section aria-label="Sudah diputus" className={cardVariants()}>
           <CardTitle>Sudah diputus ({selesai.length})</CardTitle>
-          <ul className="mt-2 flex flex-col gap-1">
+          <ul className="mt-2 flex flex-col gap-2">
             {selesai.map((r) => (
-              <li key={r.id} className="text-sm text-steel">
-                {r.tanggal} · {r.oleh} · {LABEL_KATEGORI[r.kategori]} · {rp(r.nominal)} · {TAHAP[r.status]}
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-steel">
+                <span>
+                  {r.tanggal} · {r.oleh} · {LABEL_KATEGORI[r.kategori]} · {rp(r.nominal)} · {TAHAP[r.status]}
+                </span>
+                {r.adaStruk ? (
+                  <Button size="sm" variant="outline" onClick={() => bukaPeriksa(r)}>
+                    Lihat struk
+                  </Button>
+                ) : (
+                  <span className="text-steel">Tanpa foto struk (klaim lama)</span>
+                )}
               </li>
             ))}
           </ul>
@@ -199,6 +266,85 @@ export function PayrollKlaim() {
         tutup={() => setTolak(null)}
         kirim={(nota) => { if (tolak) void putuskan(tolak.id, false, tolak.tahap, nota); }}
       />
+
+      <LembarBawah
+        pusat
+        ukuran="lebar"
+        tutupLuar={false}
+        pulihkanFokus={!fokusOk}
+        terbuka={periksa !== null}
+        tutup={tutupPeriksa}
+        judul={periksa ? `Struk · ${periksa.oleh} · ${LABEL_KATEGORI[periksa.kategori]}` : 'Struk'}
+        sibuk={sibuk}
+      >
+        {periksa && (
+          <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:grid-rows-[auto_1fr] md:items-start md:gap-4">
+            <div className="flex flex-col gap-1 md:col-start-2 md:row-start-1">
+              <span className="text-[22px] font-semibold tracking-tight text-ink">{rp(periksa.nominal)}</span>
+              <span className="text-sm text-steel">
+                {periksa.tanggal} · {LABEL_KATEGORI[periksa.kategori]}
+              </span>
+              <span className="text-xs text-steel">
+                Terpakai {LABEL_KATEGORI[periksa.kategori]} bulan ini: {rp(akumulasiKlaim(periksa.kategori, periksa.bulan, daftar.filter((d) => d.oleh === periksa.oleh)))}
+              </span>
+            </div>
+
+            <div className="min-w-0 md:col-start-1 md:row-span-2 md:row-start-1">
+              <FotoStruk klaim={periksa} ringkas={tolakPanel} kelasFoto="md:max-h-[65dvh]" />
+            </div>
+
+            {periksaBisaPutus && (
+              <div className="flex flex-col gap-3 md:col-start-2 md:row-start-2">
+                {tolakPanel ? (
+                  <>
+                    <Label>
+                      Alasan untuk kru
+                      <Textarea
+                        value={notaPanel}
+                        onChange={(e) => setNotaPanel(e.target.value)}
+                        placeholder="Contoh: struk tidak terbaca atau nominal tidak sesuai"
+                        rows={2}
+                      />
+                    </Label>
+                    {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+                    <div className="flex gap-2">
+                      <Button
+                        onClick={() => void putuskan(periksa.id, false, tahapPeriksa, notaPanel.trim())}
+                        disabled={sibuk || notaPanel.trim() === ''}
+                      >
+                        Kirim penolakan
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setSalah('');
+                          setTolakPanel(false);
+                          setNotaPanel('');
+                        }}
+                        disabled={sibuk}
+                      >
+                        Batal
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+                    <div className="flex gap-2">
+                      <Button onClick={() => void putuskan(periksa.id, true, tahapPeriksa)} disabled={sibuk}>
+                        <Check size={16} aria-hidden /> Setuju ({tahapPeriksa === 'kepala' ? 'kepala' : 'HR'})
+                      </Button>
+                      <Button variant="outline" onClick={() => { setSalah(''); setTolakPanel(true); }} disabled={sibuk}>
+                        <X size={16} aria-hidden /> Tolak
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </LembarBawah>
     </div>
   );
 }

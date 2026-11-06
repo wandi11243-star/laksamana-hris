@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { normalkanJalurServer, unduhTerlindungi } from './unduh';
+import { ambilBlobTerlindungi, normalkanJalurServer, unduhTerlindungi } from './unduh';
 import { apiBaseUrl } from './konfig';
 
 describe('normalkanJalurServer', () => {
@@ -71,5 +71,12 @@ describe('unduhTerlindungi', () => {
     await expect(unduhTerlindungi('/hris/hilang', 'x.jpg')).rejects.toThrow('Berkas gagal dimuat.');
     expect(buatUrl).not.toHaveBeenCalled();
     expect(cabutUrl).not.toHaveBeenCalled();
+  });
+
+  it('ambilBlobTerlindungi mengembalikan blob ber-token tanpa membuat URL', async () => {
+    vi.stubGlobal('fetch', fetchSemu(200));
+    const blob = await ambilBlobTerlindungi('/hris/klaim/k1/struk');
+    expect(blob).toBeInstanceOf(Blob);
+    expect(buatUrl).not.toHaveBeenCalled();
   });
 });

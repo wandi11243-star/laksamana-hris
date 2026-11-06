@@ -76,11 +76,12 @@ describe('lembur dan klaim', () => {
     expect(c.body).toEqual({ status: 'DITOLAK', nota: 'jadwal batal' });
   });
 
-  it('kategori klaim dikirim dengan ejaan server', async () => {
-    const f = pasang(() => ({ id: 'k', kategori: 'BBM', status: 'MENUNGGU_KEPALA' }));
-    const hasil = await kirimKlaim({ tanggal: '2026-11-05', kategori: 'bbm', nominal: 1000, struk_nama: 's.png', idempotency_key: 'x' });
-    expect(panggilan(f).body.kategori).toBe('BBM');
+  it('kategori klaim dikirim dengan ejaan server beserta struk dan memetakan adaStruk', async () => {
+    const f = pasang(() => ({ id: 'k', kategori: 'BBM', status: 'MENUNGGU_KEPALA', ada_struk: true }));
+    const hasil = await kirimKlaim({ tanggal: '2026-11-05', kategori: 'bbm', nominal: 1000, struk: 'Zm90bw==', struk_nama: 's.png', idempotency_key: 'x' });
+    expect(panggilan(f).body).toMatchObject({ kategori: 'BBM', struk: 'Zm90bw==', struk_nama: 's.png' });
     expect(hasil.kategori).toBe('bbm');
+    expect(hasil.adaStruk).toBe(true);
   });
 });
 

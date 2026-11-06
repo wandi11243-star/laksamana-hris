@@ -19,7 +19,7 @@ describe('validasiKlaim', () => {
 });
 
 it('akumulasi per kategori dan bulan mengabaikan yang ditolak', () => {
-  const dasar: PengajuanKlaim = { id: 'a', kategori: 'parkir', nominal: 1000, tanggal: '2026-11-01', strukNama: 's', oleh: 'x', status: 'disetujui', bulan: '2026-11' };
+  const dasar: PengajuanKlaim = { id: 'a', kategori: 'parkir', nominal: 1000, tanggal: '2026-11-01', strukNama: 's', adaStruk: true, oleh: 'x', status: 'disetujui', bulan: '2026-11' };
   const items = [dasar, { ...dasar, id: 'b', status: 'ditolak' as const }, { ...dasar, id: 'c', kategori: 'bbm' as const }, { ...dasar, id: 'd', bulan: '2026-12' }];
   expect(akumulasiKlaim('parkir', '2026-11', items)).toBe(1000);
 });

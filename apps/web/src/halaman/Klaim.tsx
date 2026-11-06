@@ -6,6 +6,7 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import { FotoStruk } from '../komponen/FotoStruk';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { bulanRun } from '../lib/payroll/hitung';
@@ -24,6 +25,9 @@ import {
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
+const LEBAR_STRUK = 1600;
+const BATAS_STRUK_BYTES = 10 * 1024 * 1024;
+
 const LABEL_STATUS: Record<PengajuanKlaim['status'], string> = {
   'menunggu-kepala': 'Menunggu kepala',
   'menunggu-hr': 'Menunggu HR',
@@ -36,14 +40,72 @@ function hariIni(): string {
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}-${String(k.getDate()).padStart(2, '0')}`;
 }
 
+function blobKeBase64(blob: Blob): Promise<string> {
+  return new Promise((selesai, gagal) => {
+    const baca = new FileReader();
+    baca.onload = () => {
+      const base64 = String(baca.result ?? '').split(',').pop() ?? '';
+      if (base64 === '') {
+        gagal(new Error('Foto struk gagal dibaca. Pilih foto lain lalu coba lagi.'));
+        return;
+      }
+      selesai(base64);
+    };
+    baca.onerror = () => gagal(new Error('Foto struk gagal dibaca. Pilih foto lain lalu coba lagi.'));
+    baca.readAsDataURL(blob);
+  });
+}
+
+// Downscale gallery image to max 1600px JPEG via canvas so receipt text stays
+// readable while the upload stays light; smaller images keep their own width.
+async function kecilkanBerkasStruk(berkas: File): Promise<string> {
+  const dataUrl = await new Promise<string>((selesai, gagal) => {
+    const baca = new FileReader();
+    baca.onload = () => selesai(String(baca.result ?? ''));
+    baca.onerror = () => gagal(new Error('Foto struk gagal dibaca. Pilih foto lain lalu coba lagi.'));
+    baca.readAsDataURL(berkas);
+  });
+  if (!dataUrl.startsWith('data:image/')) {
+    throw new Error('Foto struk gagal dibaca. Pilih foto lain lalu coba lagi.');
+  }
+  const img = await new Promise<HTMLImageElement>((selesai, gagal) => {
+    const el = new Image();
+    el.onload = () => selesai(el);
+    el.onerror = () => gagal(new Error('Foto struk tidak bisa dibuka. Pilih foto JPG atau PNG yang jelas.'));
+    el.src = dataUrl;
+  });
+  const wAsli = img.naturalWidth || img.width;
+  const hAsli = img.naturalHeight || img.height;
+  if (!wAsli || !hAsli) {
+    throw new Error('Foto struk tidak bisa dibuka. Pilih foto JPG atau PNG yang jelas.');
+  }
+  const skala = Math.min(1, LEBAR_STRUK / wAsli);
+  const kanvas = document.createElement('canvas');
+  kanvas.width = Math.max(1, Math.round(wAsli * skala));
+  kanvas.height = Math.max(1, Math.round(hAsli * skala));
+  const ctx = kanvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Kanvas tidak bisa dibaca di peramban ini.');
+  }
+  ctx.drawImage(img, 0, 0, kanvas.width, kanvas.height);
+  const blob = await new Promise<Blob | null>((selesai) => kanvas.toBlob(selesai, 'image/jpeg', 0.8));
+  if (!blob) {
+    throw new Error('Foto struk gagal diolah. Pilih foto lain lalu coba lagi.');
+  }
+  if (blob.size > BATAS_STRUK_BYTES) {
+    throw new Error('Ukuran foto struk melebihi 10 MB. Pilih foto yang lebih kecil.');
+  }
+  return blobKeBase64(blob);
+}
+
 // Crew reimbursement proposal: kategori + nominal + receipt photo (camera or
-// gallery, IZIN pattern), live plafon preview, idempotent submit into the
+// gallery, 1600px JPEG), live plafon preview, idempotent submit into the
 // payroll queue. Kasbon and bonus wait for the next phase.
 export function Klaim() {
   const [kategori, setKategori] = useState<KategoriKlaim>('parkir');
   const [nominalTeks, setNominalTeks] = useState('');
   const [tanggal, setTanggal] = useState(hariIni());
-  const [struk, setStruk] = useState<{ nama: string } | null>(null);
+  const [struk, setStruk] = useState<{ nama: string; base64: string; mime: string } | null>(null);
   const [motoTerbuka, setMotoTerbuka] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const berkasRef = useRef<HTMLInputElement | null>(null);
@@ -51,8 +113,10 @@ export function Klaim() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [terbuka, setTerbuka] = useState(false);
+  const [lihatStruk, setLihatStruk] = useState<PengajuanKlaim | null>(null);
   // One key per filled form: a retried submit reuses it so the server
-  // replays instead of queueing twice.
+  // replays instead of queueing twice. Changing the photo mints a fresh key
+  // because the server rejects the same key with a different photo (409).
   const [kunci, setKunci] = useState(() => kunciBaru());
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
@@ -87,14 +151,20 @@ export function Klaim() {
   }
   const galatKirim = info?.galat;
 
-  const bacaBerkasGambar = (berkas: File) => {
+  const bacaBerkasGambar = async (berkas: File) => {
     setSalah('');
     if (!berkas.type.startsWith('image/')) {
       setSalah('Struk harus berupa foto (JPG atau PNG).');
       return;
     }
-    setStruk({ nama: berkas.name || `struk-${tanggal || 'tanpa-tanggal'}.jpg` });
-    setMotoTerbuka(false);
+    try {
+      const base64 = await kecilkanBerkasStruk(berkas);
+      const namaAsli = berkas.name.trim() !== '' ? berkas.name.replace(/\.[^.]+$/, '.jpg') : `struk-${tanggal || 'tanpa-tanggal'}.jpg`;
+      setStruk({ nama: namaAsli, base64, mime: 'image/jpeg' });
+      setMotoTerbuka(false);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Foto struk gagal dibaca. Pilih foto lain lalu coba lagi.');
+    }
   };
 
   const moto = async () => {
@@ -104,15 +174,22 @@ export function Klaim() {
       return;
     }
     try {
-      await jepret(video);
-      setStruk({ nama: `struk-${tanggal || 'tanpa-tanggal'}.jpg` });
+      const { blob } = await jepret(video, LEBAR_STRUK);
+      const base64 = await blobKeBase64(blob);
+      setStruk({ nama: `struk-${tanggal || 'tanpa-tanggal'}.jpg`, base64, mime: 'image/jpeg' });
       setMotoTerbuka(false);
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Foto gagal dibuat.');
     }
   };
 
+  const gantiFoto = () => {
+    setStruk(null);
+    setKunci(kunciBaru());
+  };
+
   const kirim = async () => {
+    if (!struk) return;
     setSibuk(true);
     setSalah('');
     setOk('');
@@ -121,7 +198,8 @@ export function Klaim() {
         tanggal,
         kategori,
         nominal,
-        struk_nama: struk?.nama ?? '',
+        struk: struk.base64,
+        struk_nama: struk.nama,
         idempotency_key: kunci,
       });
       setOk(`Klaim ${rp(item.nominal)} terkirim, menunggu kepala. Ikut run ${item.bulan}, dibayar bareng gaji.`);
@@ -136,6 +214,8 @@ export function Klaim() {
       setSibuk(false);
     }
   };
+
+  const srcPratinjau = struk ? `data:${struk.mime};base64,${struk.base64}` : '';
 
   return (
     <div className="flex flex-col gap-4">
@@ -193,16 +273,23 @@ export function Klaim() {
               onChange={(e) => {
                 const berkas = e.target.files?.[0];
                 e.target.value = '';
-                if (berkas) bacaBerkasGambar(berkas);
+                if (berkas) void bacaBerkasGambar(berkas);
               }}
             />
             {struk ? (
-              <p className="flex-1 text-sm text-steel">
-                Struk terpasang: {struk.nama}{' '}
-                <Button variant="link" onClick={() => setStruk(null)}>
-                  Ganti
-                </Button>
-              </p>
+              <div className="flex items-center gap-3">
+                <img
+                  src={srcPratinjau}
+                  alt={`Pratinjau struk ${struk.nama}`}
+                  className="size-16 rounded-lg border border-hairline-soft object-cover"
+                />
+                <p className="flex-1 text-sm text-steel">
+                  Struk terpasang: {struk.nama}{' '}
+                  <Button variant="link" onClick={gantiFoto}>
+                    Ganti
+                  </Button>
+                </p>
+              </div>
             ) : motoTerbuka ? (
               <div className="flex flex-col gap-2">
                 <Kamera videoRef={videoRef} />
@@ -259,9 +346,20 @@ export function Klaim() {
             <ul className="mt-2 flex flex-col gap-2">
               {riwayat.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
-                  <span className="text-sm font-medium text-ink">
-                    {r.tanggal} · {LABEL_KATEGORI[r.kategori]} · {rp(r.nominal)}
-                  </span>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-ink">
+                      {r.tanggal} · {LABEL_KATEGORI[r.kategori]} · {rp(r.nominal)}
+                    </span>
+                    {r.adaStruk ? (
+                      <div>
+                        <Button size="sm" variant="outline" onClick={() => setLihatStruk(r)}>
+                          Lihat struk
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-sm text-steel">Tanpa foto struk (klaim lama)</span>
+                    )}
+                  </div>
                   <span className="flex items-center gap-2">
                     <Badge variant="netral">Run {r.bulan}</Badge>
                     <Badge variant={r.status === 'disetujui' ? 'sukses' : r.status === 'ditolak' ? 'tolak' : 'tunggu'}>{LABEL_STATUS[r.status]}</Badge>
@@ -277,10 +375,35 @@ export function Klaim() {
         <p className="text-sm text-ink">
           {LABEL_KATEGORI[kategori]} · {tanggal} · {rp(nominal)}. Ikut run {bulan !== '' ? bulan : '–'}, dibayar bareng gaji.
         </p>
+        {struk && (
+          <img
+            src={srcPratinjau}
+            alt={`Pratinjau struk ${LABEL_KATEGORI[kategori]} tanggal ${tanggal} senilai ${rp(nominal)}`}
+            className="mt-3 max-h-48 w-full rounded-2xl border border-hairline-soft object-contain bg-surface"
+          />
+        )}
         <div className="mt-3 flex gap-2">
           <Button onClick={() => void kirim()} disabled={sibuk}>Kirim</Button>
           <Button variant="outline" onClick={() => setTerbuka(false)} disabled={sibuk}>Batal</Button>
         </div>
+      </LembarBawah>
+
+      <LembarBawah
+        pusat
+        ukuran="lebar"
+        tutupLuar={false}
+        terbuka={lihatStruk !== null}
+        tutup={() => setLihatStruk(null)}
+        judul={lihatStruk ? `Struk · ${LABEL_KATEGORI[lihatStruk.kategori]}` : 'Struk'}
+      >
+        {lihatStruk && (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-steel">
+              {lihatStruk.tanggal} · {LABEL_KATEGORI[lihatStruk.kategori]} · {rp(lihatStruk.nominal)}
+            </p>
+            <FotoStruk klaim={lihatStruk} />
+          </div>
+        )}
       </LembarBawah>
     </div>
   );
