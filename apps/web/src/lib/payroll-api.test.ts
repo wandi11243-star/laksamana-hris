@@ -5,10 +5,14 @@ import {
   muatLaporan,
   muatPengaturan,
   muatSlip,
+  petakanSlip,
   petakanStruktur,
   putuskanLembur,
   riwayatLemburSaya,
   simpanPengaturan,
+  simpanStruktur,
+  simpanStrukturMassal,
+  simulasiStruktur,
   susunRun,
 } from './payroll-api';
 
@@ -59,6 +63,42 @@ describe('pengaturan', () => {
     expect(c.url).toContain('/hris/payroll/pengaturan');
     expect(c.body).toEqual({ plafonKlaim: { BBM: 1, parkir: 2, ATK: 3, medis: 4, dinas: 5 } });
   });
+
+  it('memetakan komponenGaji dengan dibayar_saat ke dibayarSaat dan toleran data lama', async () => {
+    // Toleran data lama tanpa komponenGaji
+    pasang(() => ({ versi: 1 }));
+    const lama = await muatPengaturan();
+    expect(lama.komponenGaji?.length).toBe(6);
+    expect(lama.komponenGaji?.[0]?.kode).toBe('jabatan');
+
+    // Data baru dengan dibayar_saat
+    pasang(() => ({
+      versi: 2,
+      komponenGaji: [
+        { kode: 'kesehatan', nama: 'TJ Kesehatan', aktif: true, dibayar_saat: ['cuti', 'ph'] },
+        { kode: 'kerajinan', nama: 'TJ Kerajinan', aktif: false, dibayar_saat: [] },
+      ],
+    }));
+    const baru = await muatPengaturan();
+    expect(baru.komponenGaji).toEqual([
+      { kode: 'kesehatan', nama: 'TJ Kesehatan', aktif: true, dibayarSaat: ['cuti', 'ph'] },
+      { kode: 'kerajinan', nama: 'TJ Kerajinan', aktif: false, dibayarSaat: [] },
+    ]);
+  });
+
+  it('simpan komponenGaji mengubah dibayarSaat menjadi dibayar_saat ke server', async () => {
+    const f = pasang(() => ({ versi: 3 }));
+    await simpanPengaturan({
+      komponenGaji: [
+        { kode: 'kesehatan', nama: 'TJ Kesehatan', aktif: true, dibayarSaat: ['cuti', 'ph', 'izin_dibayar'] },
+      ],
+    });
+    const c = panggilan(f);
+    expect(c.metode).toBe('PUT');
+    expect(c.body.komponenGaji).toEqual([
+      { kode: 'kesehatan', nama: 'TJ Kesehatan', aktif: true, dibayar_saat: ['cuti', 'ph', 'izin_dibayar'] },
+    ]);
+  });
 });
 
 describe('lembur dan klaim', () => {
@@ -106,6 +146,25 @@ describe('run', () => {
     expect(c.url).toContain('/hris/payroll/run/2026-11/susun');
     expect(c.body.baris[0].hadir).toBe(20);
   });
+
+  it('bacaRun membawa komponen pada baris', async () => {
+    pasang(() => ({
+      bulan: '2026-11',
+      status: 'DRAF',
+      baris: [
+        {
+          user_id: 'u1',
+          nama: 'Kru',
+          komponen: [{ kode: 'kerajinan', nama: 'TJ Kerajinan', nilai: 100000 }],
+        },
+      ],
+      total_thp: 100000,
+      draf_berubah: false,
+      masukan: { baris: [], hari_raya: '' },
+    }));
+    const run = await bacaRun('2026-11');
+    expect(run.baris[0]?.komponen).toEqual([{ kode: 'kerajinan', nama: 'TJ Kerajinan', nilai: 100000 }]);
+  });
 });
 
 describe('slip dan laporan', () => {
@@ -124,10 +183,153 @@ describe('slip dan laporan', () => {
     pasang(() => new Response(JSON.stringify({ error: { code: 'run_belum_terkunci', message: 'x' } }), { status: 409 }));
     expect(await muatLaporan('2026-11')).toBeNull();
   });
+
+  it('petakanSlip memetakan komponen jika ada dan kosong jika tidak ada', () => {
+    const slipAda = petakanSlip({
+      user_id: 'u1',
+      pokok: 3000000,
+      komponen: [{ kode: 'kesehatan', nama: 'TJ Kesehatan', nilai: 250000 }],
+    } as never);
+    expect(slipAda.komponen).toEqual([{ kode: 'kesehatan', nama: 'TJ Kesehatan', nilai: 250000 }]);
+
+    const slipKosong = petakanSlip({ user_id: 'u2', pokok: 2000000 } as never);
+    expect(slipKosong.komponen).toEqual([]);
+  });
 });
 
 describe('struktur', () => {
   it('kategori TER mengikuti PTKP', () => {
     expect(petakanStruktur({ pokok: 1, tunjangan: [], ptkp: 'K/3' } as never).struktur.kategoriTer).toBe('C');
   });
+
+  it('petakanStruktur menyediakan tunjangan apa adanya dari server dan struktur lama', () => {
+    const hasil = petakanStruktur({
+      pokok: 3000000,
+      tunjangan: [
+        { kode: 'kesehatan', nama: 'TJ Kesehatan', nominal: 250000, kena_pajak: true, kena_bpjs: false },
+        { kode: 'makan', nama: 'Uang Makan', nominal: 0, tarif_harian: 25000, kena_pajak: false, kena_bpjs: false },
+        { nama: 'Tunjangan Lama', nominal: 150000, kena_pajak: true, kena_bpjs: true },
+      ],
+      ptkp: 'TK/0',
+    } as never);
+
+    expect(hasil.tunjangan).toEqual([
+      { kode: 'kesehatan', nama: 'TJ Kesehatan', nominal: 250000, kenaPajak: true, kenaBpjs: false },
+      { kode: 'makan', nama: 'Uang Makan', nominal: 0, tarifHarian: 25000, kenaPajak: false, kenaBpjs: false },
+      { nama: 'Tunjangan Lama', nominal: 150000, kenaPajak: true, kenaBpjs: true },
+    ]);
+    expect(hasil.struktur.pokok).toBe(3000000);
+    expect(hasil.struktur.kategoriTer).toBe('A');
+  });
+
+  it('simpanStruktur mengirim tunjangan berkode dan mempertahankan baris tanpa kode', async () => {
+    const f = pasang(() => ({ pokok: 3000000, tunjangan: [] }));
+    await simpanStruktur(
+      'u1',
+      {
+        pokok: 3000000,
+        tunjangan: [
+          { kode: 'kerajinan', nama: 'TJ Kerajinan', nominal: 100000, kenaPajak: true, kenaBpjs: true },
+          { kode: 'makan', nama: 'Uang makan', nominal: 0, tarifHarian: 20000, kenaPajak: false, kenaBpjs: false },
+          { nama: 'Tunjangan Lama', nominal: 50000, kenaPajak: true, kenaBpjs: true },
+        ],
+      },
+      { bank: 'BCA', rekening: '123', npwp: '', ptkp: 'TK/0', probation: false },
+    );
+    const c = panggilan(f);
+    expect(c.metode).toBe('PUT');
+    expect(c.url).toContain('/hris/payroll/struktur/u1');
+    expect(c.body.tunjangan).toEqual([
+      { kode: 'kerajinan', nama: 'TJ Kerajinan', nominal: 100000, kena_pajak: true, kena_bpjs: true },
+      { kode: 'makan', nama: 'Uang makan', nominal: 0, tarif_harian: 20000, kena_pajak: false, kena_bpjs: false },
+      { nama: 'Tunjangan Lama', nominal: 50000, kena_pajak: true, kena_bpjs: true },
+    ]);
+  });
+
+  it('simpanStrukturMassal mengirim satu panggilan POST dengan tunjangan berkode, baris tersembunyi, tarif_harian, pokok, dan bank', async () => {
+    const f = pasang(() => ({ tersimpan: 1 }));
+    const hasil = await simpanStrukturMassal([
+      {
+        userId: 'u1',
+        pokok: 3500000,
+        bank: 'BRI',
+        rekening: '99',
+        tunjangan: [
+          { kode: 'kesehatan', nama: 'TJ Kesehatan', nominal: 300000, kenaPajak: true, kenaBpjs: false },
+          { kode: 'kerajinan', nama: 'TJ Kerajinan', nominal: 100000, kenaPajak: true, kenaBpjs: true },
+          { kode: 'makan', nama: 'Uang makan', nominal: 0, tarifHarian: 20000, kenaPajak: false, kenaBpjs: false },
+          { nama: 'Jabatan Lama', nominal: 500000, kenaPajak: false, kenaBpjs: true },
+        ],
+      },
+    ]);
+
+    expect(hasil).toBe(1);
+    const c = panggilan(f);
+    expect(c.metode).toBe('POST');
+    expect(c.url).toContain('/hris/payroll/struktur/massal');
+    expect(c.body.baris).toHaveLength(1);
+    expect(c.body.baris[0]).toEqual({
+      user_id: 'u1',
+      pokok: 3500000,
+      bank_nama: 'BRI',
+      bank_no: '99',
+      tunjangan: [
+        { kode: 'kesehatan', nama: 'TJ Kesehatan', nominal: 300000, kena_pajak: true, kena_bpjs: false },
+        { kode: 'kerajinan', nama: 'TJ Kerajinan', nominal: 100000, kena_pajak: true, kena_bpjs: true },
+        { kode: 'makan', nama: 'Uang makan', nominal: 0, tarif_harian: 20000, kena_pajak: false, kena_bpjs: false },
+        { nama: 'Jabatan Lama', nominal: 500000, kena_pajak: false, kena_bpjs: true },
+      ],
+    });
+  });
+
+  it('simpanStrukturMassal melempar galat ketika server gagal menyimpan', async () => {
+    pasang(() => new Response(JSON.stringify({ error: { code: 'validation_error', message: 'Semua atau tidak sama sekali' } }), { status: 422 }));
+    await expect(simpanStrukturMassal([{ userId: 'u1', pokok: 1000000, bank: 'BCA', rekening: '123' }])).rejects.toThrow('Semua atau tidak sama sekali');
+  });
 });
+
+describe('simulasiStruktur', () => {
+  it('mengirim masukan simulasi dan memetakan keluaran termasuk tarif_harian null', async () => {
+    const f = pasang(() => ({
+      komponen: [
+        { kode: 'pokok', nama: 'Gaji Pokok', nilai: 3000000 },
+        { kode: 'kerajinan', nama: 'TJ Kerajinan', nilai: 100000 },
+      ],
+      tarif_harian: null,
+      uang_makan: 0,
+      potongan: {
+        denda_telat: 0,
+        denda_alpa: 0,
+        bpjs_karyawan: { kesehatan: 30000, jht: 60000, jp: 30000, total: 120000 },
+        pph_ter: 0,
+        total: 120000,
+      },
+      total_potongan: 120000,
+      thp: 2980000,
+    }));
+
+    const hasil = await simulasiStruktur({
+      pokok: 3000000,
+      hari_kerja: 26,
+      hadir: 26,
+      cuti: 0,
+      ph: 0,
+      izin_dibayar: 0,
+      izin_tak_dibayar: 0,
+      alpa: 0,
+      tarif_harian: null,
+    });
+
+    const c = panggilan(f);
+    expect(c.metode).toBe('POST');
+    expect(c.url).toContain('/hris/payroll/struktur/simulasi');
+    expect(c.body.tarif_harian).toBeNull();
+    expect(hasil.tarif_harian).toBeNull();
+    expect(hasil.thp).toBe(2980000);
+    expect(hasil.komponen).toEqual([
+      { kode: 'pokok', nama: 'Gaji Pokok', nilai: 3000000 },
+      { kode: 'kerajinan', nama: 'TJ Kerajinan', nilai: 100000 },
+    ]);
+  });
+});
+

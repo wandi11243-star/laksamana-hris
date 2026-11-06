@@ -927,7 +927,7 @@ export interface paths {
         };
         /** Attendance settings */
         get: operations["getApiV1HrisSettings"];
-        /** Save attendance settings (HR) */
+        /** Save attendance settings (HR; hr and finance lists require HRIS module admin) */
         put: operations["putApiV1HrisSettings"];
         post?: never;
         delete?: never;
@@ -1513,7 +1513,7 @@ export interface paths {
         };
         /** Payroll settings, versioned (HR) */
         get: operations["getApiV1HrisPayrollPengaturan"];
-        /** Save payroll settings as a new version (HR) */
+        /** Save payroll settings as a new version (HR; komponenGaji requires HRIS module admin) */
         put: operations["putApiV1HrisPayrollPengaturan"];
         post?: never;
         delete?: never;
@@ -1550,6 +1550,23 @@ export interface paths {
         get: operations["getApiV1HrisPayrollStrukturSemua"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/payroll/struktur/simulasi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate payroll structure calculation without persisting (HR, Finance). Optional inputs: ptkp (defaults to TK/0), user_id, tarif_harian, status (probation or tetap). When both user_id and tarif_harian are omitted, outputs tarif_harian: null and uang_makan: 0. */
+        post: operations["postApiV1HrisPayrollStrukturSimulasi"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4786,6 +4803,7 @@ export interface components {
             jabatanEligible: unknown[];
             terPerTahun: unknown[];
             bpjsPerTahun: unknown[];
+            komponenGaji: unknown[];
         };
         /** @description One salary structure as returned by HrisPayrollStrukturService::struktur (docs/api/hris.md). */
         HrisGajiStruktur: {
@@ -4850,6 +4868,7 @@ export interface components {
             tunjangan_jabatan: number;
             transport_makan: number;
             tunjangan_kehadiran: number;
+            komponen: Record<string, never>[];
             lembur_jam: number;
             lembur: number;
             thr: number;
@@ -11315,6 +11334,53 @@ export interface operations {
         };
     };
     getApiV1HrisPayrollStrukturSemua: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisPayrollStrukturSimulasi: {
         parameters: {
             query?: never;
             header?: never;

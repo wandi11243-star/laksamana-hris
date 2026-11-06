@@ -158,4 +158,44 @@ describe('SlipGaji', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Koneksi terputus.');
   });
+
+  it('kartu rincian memakai komponen dengan nama asli dan uang makan tersendiri bila ada', async () => {
+    tampil('/slip', {
+      ...SLIP,
+      komponen: [
+        { kode: 'kesehatan', nama: 'TJ Kesehatan', nilai: 250000 },
+        { kode: 'project', nama: 'TJ Project', nilai: 150000 },
+        { kode: 'makan', nama: 'Uang makan', nilai: 400000 },
+      ],
+      hari_makan: 20,
+    });
+    expect(await screen.findByText('TJ Kesehatan')).toBeTruthy();
+    expect(screen.getByText('Rp250.000')).toBeTruthy();
+    expect(screen.getByText('TJ Project')).toBeTruthy();
+    expect(screen.getByText('Rp150.000')).toBeTruthy();
+    expect(screen.getByText('Uang makan')).toBeTruthy();
+    expect(screen.getByText('Rp400.000')).toBeTruthy();
+    expect(screen.getByText('Uang makan 20 hari hadir')).toBeTruthy();
+    // Kartu lama tidak muncul
+    expect(screen.queryByText('Tunj. jabatan')).toBeNull();
+    expect(screen.queryByText('Transport + makan')).toBeNull();
+    expect(screen.queryByText('Tunj. kehadiran')).toBeNull();
+  });
+
+  it('slip lama tanpa komponen tetap menampilkan rincian lama', async () => {
+    tampil('/slip', {
+      ...SLIP,
+      tunjangan_jabatan: 500000,
+      transport_makan: 300000,
+      tunjangan_kehadiran: 150000,
+      hari_makan: 15,
+    });
+    expect(await screen.findByText('Tunj. jabatan')).toBeTruthy();
+    expect(screen.getByText('Rp500.000')).toBeTruthy();
+    expect(screen.getByText('Transport + makan')).toBeTruthy();
+    expect(screen.getByText('Rp300.000')).toBeTruthy();
+    expect(screen.getByText('Uang makan 15 hari hadir')).toBeTruthy();
+    expect(screen.getByText('Tunj. kehadiran')).toBeTruthy();
+    expect(screen.getByText('Rp150.000')).toBeTruthy();
+  });
 });

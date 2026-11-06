@@ -225,6 +225,59 @@ describe('PayrollRun', () => {
     const panggilan = f.mock.calls.find(([u]) => String(u).includes('/kembalikan'))!;
     expect(JSON.parse(String(panggilan[1]?.body))).toEqual({ catatan: 'Tunjangan transport belum masuk' });
   });
+
+  it('tabel rincian memakai komponen server satu kolom per kode tidak nol, uang makan tersendiri', async () => {
+    tampil(run({
+      baris: [
+        {
+          ...BARIS,
+          komponen: [
+            { kode: 'kesehatan', nama: 'TJ Kesehatan', nilai: 250000 },
+            { kode: 'proyek', nama: 'TJ Proyek', nilai: 0 },
+          ],
+          uang_makan: 300000,
+        },
+      ],
+    }));
+    await screen.findAllByText('Kru Satu');
+    // TJ Kesehatan muncul karena bernilai > 0
+    expect(screen.getByRole('columnheader', { name: 'TJ Kesehatan' })).toBeTruthy();
+    expect(screen.getByText('Rp250.000')).toBeTruthy();
+    // TJ Proyek disembunyikan karena nilainya 0 di semua baris
+    expect(screen.queryByRole('columnheader', { name: 'TJ Proyek' })).toBeNull();
+    // Uang makan terlihat tersendiri
+    expect(screen.getByRole('columnheader', { name: 'Uang makan' })).toBeTruthy();
+    expect(screen.getByText('Rp300.000')).toBeTruthy();
+    // Kolom lama tidak muncul
+    expect(screen.queryByRole('columnheader', { name: 'Tunj. jabatan' })).toBeNull();
+  });
+
+  it('baris lama tanpa komponen tetap memakai kolom lama', async () => {
+    tampil(run({
+      baris: [
+        {
+          ...BARIS,
+          tunjangan_jabatan: 500000,
+          transport_makan: 200000,
+          tunjangan_kehadiran: 150000,
+          uang_makan: 0,
+        },
+      ],
+    }));
+    await screen.findAllByText('Kru Satu');
+    expect(screen.getByRole('columnheader', { name: 'Tunj. jabatan' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Transport + makan' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Tunj. kehadiran' })).toBeTruthy();
+    expect(screen.getByText('Rp500.000')).toBeTruthy();
+  });
+
+  it('menampilkan petunjuk service charge dan unpaid training', async () => {
+    tampil(run());
+    expect(await screen.findByText(/Service charge diisi di sini per bulan/)).toBeTruthy();
+    expect(screen.getByText(/isi 0 untuk unpaid training saat mundur di minggu pertama/)).toBeTruthy();
+    const inputDibayar = screen.getByLabelText('Dibayar Kru Satu');
+    expect(inputDibayar.getAttribute('title')).toBe('Isi 0 untuk unpaid training saat mundur di minggu pertama');
+  });
 });
 
 describe('barisSusun', () => {

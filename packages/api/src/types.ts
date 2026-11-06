@@ -126,6 +126,8 @@ export interface TodayResponse {
   bolehFinance?: boolean;
   /** True for HR, heads, and users with an announcement-only grant. */
   bolehPengumuman?: boolean;
+  /** True when the user is allowed to manage salary components. */
+  bolehAturKomponen?: boolean;
   // A10-A26 fields: absent on old servers, always read with fallbacks.
   aturan?: AturanAbsen;
   targetMenit?: number | null;

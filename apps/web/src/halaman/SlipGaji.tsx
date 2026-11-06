@@ -170,9 +170,34 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
 
               <section aria-label="Rincian gaji" className="grid grid-cols-2 gap-2 md:grid-cols-3">
                 <Kartu tint="bg-sky-light" label="Gaji pokok" nilai={rp(slip.pokok)} />
-                <Kartu tint="bg-mint-light" label="Tunj. jabatan" nilai={rp(slip.tunjanganJabatan)} />
-                <Kartu tint="bg-steel-light" label="Transport + makan" nilai={rp(slip.transportMakan)} sub={baris.hariMakanSlip > 0 ? `Uang makan ${baris.hariMakanSlip} hari hadir` : undefined} />
-                <Kartu tint="bg-surface-yellow" label="Tunj. kehadiran" nilai={rp(slip.tunjanganKehadiran)} />
+                {Array.isArray(baris.komponen) && baris.komponen.length > 0 ? (
+                  <>
+                    {baris.komponen
+                      .filter((k) => k.kode !== 'makan' && k.kode !== 'pokok')
+                      .map((k) => (
+                        <Kartu key={k.kode} tint="bg-mint-light" label={k.nama} nilai={rp(k.nilai)} />
+                      ))}
+                    {(() => {
+                      const kMakan = baris.komponen.find((k) => k.kode === 'makan');
+                      const uangMakanMentah = (baris as unknown as { uang_makan?: unknown; uangMakan?: unknown }).uang_makan ?? (baris as unknown as { uangMakan?: unknown }).uangMakan;
+                      const nilaiUangMakan = kMakan ? kMakan.nilai : (typeof uangMakanMentah === 'number' ? uangMakanMentah : 0);
+                      return (nilaiUangMakan > 0 || kMakan || baris.hariMakanSlip > 0) ? (
+                        <Kartu
+                          tint="bg-steel-light"
+                          label={kMakan?.nama || 'Uang makan'}
+                          nilai={rp(nilaiUangMakan)}
+                          sub={baris.hariMakanSlip > 0 ? `Uang makan ${baris.hariMakanSlip} hari hadir` : undefined}
+                        />
+                      ) : null;
+                    })()}
+                  </>
+                ) : (
+                  <>
+                    <Kartu tint="bg-mint-light" label="Tunj. jabatan" nilai={rp(slip.tunjanganJabatan)} />
+                    <Kartu tint="bg-steel-light" label="Transport + makan" nilai={rp(slip.transportMakan)} sub={baris.hariMakanSlip > 0 ? `Uang makan ${baris.hariMakanSlip} hari hadir` : undefined} />
+                    <Kartu tint="bg-surface-yellow" label="Tunj. kehadiran" nilai={rp(slip.tunjanganKehadiran)} />
+                  </>
+                )}
                 <Kartu tint="bg-sky-light" label="Lembur" nilai={rp(slip.lembur)} />
                 {slip.tunjanganPajak > 0 && <Kartu tint="bg-mint-light" label="Tunj. pajak (net)" nilai={rp(slip.tunjanganPajak)} sub="Agar THP bulat setelah PPh TER" />}
                 {slip.thr > 0 && <Kartu tint="bg-surface-yellow" label="THR proporsional" nilai={rp(slip.thr)} />}
