@@ -186,7 +186,10 @@ export function PayrollPengaturan() {
     }
     setSibuk(true);
     try {
-      const hasil = await simpanPengaturan(p);
+      // Exclude komponenGaji from payload so the main payroll settings form never sends it.
+      const muatan = { ...p };
+      delete muatan.komponenGaji;
+      const hasil = await simpanPengaturan(muatan);
       setDraft(null);
       setJabatanTeks(null);
       setBankTeks(null);
