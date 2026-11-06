@@ -1,9 +1,14 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { SlipGaji } from './SlipGaji';
 import { PenyediaAuth } from '../lib/auth';
+import { unduhTerlindungi } from '../lib/unduh';
+
+vi.mock('../lib/unduh', () => ({
+  unduhTerlindungi: vi.fn(),
+}));
 
 // Crew ESS slip: read-only own slip from the locked snapshot. Dummy salary only.
 const BULAN = '2026-10';
@@ -43,6 +48,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('hris_token', 'tes');
   localStorage.setItem('hris_nama', KRU);
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
@@ -77,10 +83,11 @@ describe('SlipGaji', () => {
     expect(await screen.findByText('BPJS karyawan (kes + JHT + JP)')).toBeTruthy();
   });
 
-  it('bulan tanpa slip menampilkan keadaan kosong', async () => {
+  it('bulan tanpa slip menampilkan keadaan kosong dan tombol unduh tersembunyi', async () => {
     tampil('/slip', null);
     expect(await screen.findByText('Belum ada slip')).toBeTruthy();
     expect(screen.getByText('Belum terkunci')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Unduh PDF/i })).toBeNull();
   });
 
   it('slip orang lain ditolak tanpa bertanya ke server', async () => {
@@ -94,5 +101,61 @@ describe('SlipGaji', () => {
     expect(await screen.findByRole('heading', { name: 'Slip gaji · Kru Satu' })).toBeTruthy();
     expect(screen.queryByText(/Akses ditolak/)).toBeNull();
     expect(f.mock.calls.some(([u]) => String(u).includes('user_id=kru2'))).toBe(true);
+  });
+
+  it('mengunduh PDF dengan path benar pada mode ESS', async () => {
+    (unduhTerlindungi as Mock).mockResolvedValue(undefined);
+    tampil('/slip', SLIP);
+    const tombol = await screen.findAllByRole('button', { name: /Unduh PDF/i });
+    expect(tombol.length).toBe(2);
+    expect(tombol[0]).toBeDefined();
+    fireEvent.click(tombol[0]!);
+    expect(unduhTerlindungi).toHaveBeenCalledWith(
+      `/hris/slip/pdf?bulan=${BULAN}`,
+      `slip-gaji-${BULAN}.pdf`,
+    );
+  });
+
+  it('mengunduh PDF dengan user_id pada mode Kelola', async () => {
+    (unduhTerlindungi as Mock).mockResolvedValue(undefined);
+    tampil('/kelola/payroll/slip/kru2?bulan=2026-10', SLIP);
+    const tombol = await screen.findAllByRole('button', { name: /Unduh PDF/i });
+    expect(tombol[0]).toBeDefined();
+    fireEvent.click(tombol[0]!);
+    expect(unduhTerlindungi).toHaveBeenCalledWith(
+      `/hris/slip/pdf?bulan=${BULAN}&user_id=kru2`,
+      `slip-gaji-${BULAN}.pdf`,
+    );
+  });
+
+  it('menangani keadaan sibuk dan mencegah klik ganda saat mengunduh', async () => {
+    let selesai!: (v?: void) => void;
+    (unduhTerlindungi as Mock).mockImplementation(() => new Promise<void>((resolve) => { selesai = resolve; }));
+    tampil('/slip', SLIP);
+    const tombol = await screen.findAllByRole('button', { name: /Unduh PDF/i });
+    expect(tombol[0]).toBeDefined();
+    fireEvent.click(tombol[0]!);
+
+    // Sedang sibuk mengunduh
+    expect(screen.getAllByRole('button', { name: /Mengunduh/i })[0]).toBeDisabled();
+    // Klik ganda dicegah
+    fireEvent.click(tombol[0]!);
+    expect(unduhTerlindungi).toHaveBeenCalledTimes(1);
+
+    selesai();
+    await waitFor(() => {
+      expect(screen.queryByText(/Mengunduh/i)).toBeNull();
+    });
+  });
+
+  it('menampilkan pesan gagal dengan role alert bila unduhan gagal', async () => {
+    (unduhTerlindungi as Mock).mockRejectedValue(new Error('Koneksi terputus.'));
+    tampil('/slip', SLIP);
+    const tombol = await screen.findAllByRole('button', { name: /Unduh PDF/i });
+    expect(tombol[0]).toBeDefined();
+    fireEvent.click(tombol[0]!);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Koneksi terputus.');
   });
 });

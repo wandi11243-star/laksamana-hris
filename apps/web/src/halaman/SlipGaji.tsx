@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useParams } from 'react-router';
-import { Lock, Printer, Wallet } from '@phosphor-icons/react';
+import { Download, Lock, Wallet } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -11,9 +11,10 @@ import { useAuth } from '../lib/auth';
 import { muatSlip } from '../lib/payroll-api';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
+import { unduhTerlindungi } from '../lib/unduh';
 
 // Crew ESS slip (Task 7): read-only own slip from the locked snapshot:
-// breakdown cards, separate THR/rapel, month + locked badges, print button,
+// breakdown cards, separate THR/rapel, month + locked badges, PDF download,
 // no edit button anywhere. Opening someone else's slip answers 403; the
 // server audits every view.
 
@@ -44,7 +45,8 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
   const today = useToday();
   const bulanAwalKelola = new URLSearchParams(lokasi.search).get('bulan');
   const [bulan, setBulan] = useState(bulanAwal ?? (kelola ? bulanAwalKelola ?? bulanLalu() : bulanLalu()));
-  const cetakRef = useRef<HTMLDivElement | null>(null);
+  const [unduhSibuk, setUnduhSibuk] = useState(false);
+  const [pesanGagal, setPesanGagal] = useState<string | null>(null);
   const daring = useDaring();
 
   // HR/Finance open one person's slip from the run screen. The crew route
@@ -82,6 +84,20 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
   const potonganLain = baris?.potonganLain ?? [];
   const potongan = slip === null ? 0 : slip.pphTer + slip.bpjsKaryawan.total + slip.dendaTelat + slip.dendaAlpa + potonganLain.reduce((n, p) => n + p.nominal, 0);
 
+  const aksiUnduh = async () => {
+    if (unduhSibuk) return;
+    setUnduhSibuk(true);
+    setPesanGagal(null);
+    try {
+      const q = `/hris/slip/pdf?bulan=${encodeURIComponent(bulan)}${kelola && orangLain ? `&user_id=${encodeURIComponent(orangLain)}` : ''}`;
+      await unduhTerlindungi(q, `slip-gaji-${bulan}.pdf`);
+    } catch (e) {
+      setPesanGagal(e instanceof Error ? e.message : 'Gagal mengunduh slip gaji.');
+    } finally {
+      setUnduhSibuk(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -94,17 +110,26 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
         )}
       </div>
 
+      {pesanGagal !== null && (
+        <div role="alert" className={cardVariants({ variant: 'coral' })}>
+          <CardTitle>Gagal mengunduh</CardTitle>
+          <p className="mt-1 text-sm text-steel">{pesanGagal}</p>
+        </div>
+      )}
+
       <section aria-label="Periode" className={cardVariants()}>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Label>
             Periode
             <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
           </Label>
-          <div className="flex items-end">
-            <Button variant="outline" onClick={() => window.print()}>
-              <Printer size={18} aria-hidden /> Unduh / cetak
-            </Button>
-          </div>
+          {baris !== null && slip !== null && (
+            <div className="flex items-end">
+              <Button variant="outline" disabled={unduhSibuk} onClick={() => void aksiUnduh()}>
+                <Download size={18} aria-hidden /> {unduhSibuk ? 'Mengunduh…' : 'Unduh PDF'}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </section>
 
@@ -124,7 +149,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
               </p>
             </div>
           ) : (
-            <div ref={cetakRef} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4">
               <section aria-label="Total diterima" className={cardVariants({ variant: 'teal' })}>
                 <p className="flex items-center gap-2 text-sm font-medium text-steel">
                   <Wallet size={18} aria-hidden /> Total diterima (THP) · {baris.nama}
@@ -137,8 +162,8 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
                 )}
                 <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'}</p>
                 <div className="mt-3">
-                  <Button variant="putih" onClick={() => window.print()}>
-                    <Printer size={18} aria-hidden /> Unduh / cetak
+                  <Button variant="putih" disabled={unduhSibuk} onClick={() => void aksiUnduh()}>
+                    <Download size={18} aria-hidden /> {unduhSibuk ? 'Mengunduh…' : 'Unduh PDF'}
                   </Button>
                 </div>
               </section>

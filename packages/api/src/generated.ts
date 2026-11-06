@@ -1795,6 +1795,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/slip/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Frozen payslip PDF download (own row, or anyone's for HR/Finance; bulan, user_id?) */
+        get: operations["getApiV1HrisSlipPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/payroll/laporan": {
         parameters: {
             query?: never;
@@ -4863,6 +4880,10 @@ export interface components {
             potongan_lain: Record<string, never>[];
             total_tambahan: number;
             total_potongan_lain: number;
+            /** @description Job position from employee record at lock time, null on legacy slips. */
+            jabatan: string | null;
+            /** @description Division name from employee record at lock time, null on legacy slips. */
+            divisi: string | null;
         };
         /** @description One signed payroll correction (docs/api/hris.md). */
         HrisPayrollRapel: {
@@ -12171,6 +12192,65 @@ export interface operations {
             };
             /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisSlipPdf: {
+        parameters: {
+            query: {
+                bulan: string;
+                user_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF bytes; Content-Disposition: attachment; filename=slip-gaji-{bulan}.pdf */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found (missing frozen slip) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
