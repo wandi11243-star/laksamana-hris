@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { Lock, Printer, Wallet } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -19,8 +19,11 @@ import { useToday } from '../lib/today';
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
-function bulanBerjalan(): string {
+// Payday is the 5th of the next month, so the slip to read is last month's.
+function bulanLalu(): string {
   const k = new Date();
+  k.setDate(1);
+  k.setMonth(k.getMonth() - 1);
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
 }
 
@@ -34,13 +37,19 @@ function Kartu({ tint, label, nilai, sub }: { tint: string; label: string; nilai
   );
 }
 
-export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
-  const { kruId } = useParams();
+export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; kelola?: boolean }) {
+  const { kruId, userId } = useParams();
+  const lokasi = useLocation();
   const { sesi } = useAuth();
   const today = useToday();
-  const [bulan, setBulan] = useState(bulanAwal ?? bulanBerjalan());
+  const bulanAwalKelola = new URLSearchParams(lokasi.search).get('bulan');
+  const [bulan, setBulan] = useState(bulanAwal ?? (kelola ? bulanAwalKelola ?? bulanLalu() : bulanLalu()));
   const cetakRef = useRef<HTMLDivElement | null>(null);
   const daring = useDaring();
+
+  // HR/Finance open one person's slip from the run screen. The crew route
+  // keeps its own :kruId gate below.
+  const orangLain = kelola ? (userId ?? '') : '';
 
   // The :kruId gate is deliberately EXACT: a differently-cased id is someone
   // else's address, not ours. The server refuses other users on its side too.
@@ -48,18 +57,19 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   const kandidat = [today.data?.siapa?.id, today.data?.siapa?.nama, sesi?.id, sesi?.nama].filter(
     (v): v is string => typeof v === 'string' && v !== '',
   );
-  const milikOrang = typeof kruId === 'string' && kruId !== '' && !kandidat.includes(kruId);
+  const milikOrang = !kelola && typeof kruId === 'string' && kruId !== '' && !kandidat.includes(kruId);
 
-  const slipQ = useQueryAman(['slip-gaji', bulan], () => muatSlip(bulan), { enabled: !milikOrang });
+  const slipQ = useQueryAman(['slip-gaji', bulan, kelola ? orangLain : 'saya'], () => muatSlip(bulan, kelola ? orangLain : undefined), { enabled: !milikOrang });
   const baris = slipQ.data ?? null;
   const statusSlip = slipQ.isPending ? 'memuat' as const : slipQ.isError ? 'gagal' as const : 'siap' as const;
   // A present frozen row implies the month is locked (slips only exist frozen).
   const terkunci = baris !== null;
+  const judul = kelola ? `Slip gaji · ${baris?.nama ?? orangLain}` : 'Slip gaji';
 
   if (milikOrang) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Slip gaji</h1>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">{judul}</h1>
         <div role="alert" className={cardVariants({ variant: 'coral' })}>
           <CardTitle>Akses ditolak (403)</CardTitle>
           <p className="mt-1 text-sm text-steel">Slip gaji hanya bisa dibuka oleh pemiliknya. Anda masuk sebagai {saya === '' ? 'tanpa nama' : saya}.</p>
@@ -75,7 +85,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Slip gaji</h1>
+        <h1 className="text-[22px] font-medium tracking-tight text-ink">{judul}</h1>
         <Badge variant="netral">{bulan}</Badge>
         {terkunci ? (
           <Badge variant="sukses"><Lock size={14} aria-hidden /> Terkunci</Badge>
@@ -125,7 +135,7 @@ export function SlipGaji({ bulanAwal }: { bulanAwal?: string }) {
                     Kotor {rp(slip.thp + potongan)} - potongan {rp(potongan)}
                   </p>
                 )}
-                <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'} · dibulatkan ke rupiah</p>
+                <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'}</p>
                 <div className="mt-3">
                   <Button variant="putih" onClick={() => window.print()}>
                     <Printer size={18} aria-hidden /> Unduh / cetak

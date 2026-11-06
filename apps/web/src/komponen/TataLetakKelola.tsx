@@ -100,21 +100,25 @@ function Grup({
 
 function DaftarMenu({
   bolehPeran,
+  financeSaja,
   pathname,
   onNavigasi,
 }: {
   bolehPeran: boolean;
+  financeSaja: boolean;
   pathname: string;
   onNavigasi?: () => void;
 }) {
-  const jumlahKeputusan = useJumlahKeputusan();
+  // Finance-only users never see the decision inbox, so its HR-only count
+  // requests must not fire for them either.
+  const jumlahKeputusan = useJumlahKeputusan(!financeSaja);
   return (
     <>
       {GRUP_KELOLA.map((g) => (
         <Grup
           key={g.id}
           grup={g}
-          item={g.item.filter((i) => !i.perluPeran || bolehPeran)}
+          item={g.item.filter((i) => (!i.perluPeran || bolehPeran) && (!financeSaja || i.finance === true))}
           pathname={pathname}
           jumlahKeputusan={jumlahKeputusan}
           onNavigasi={onNavigasi}
@@ -128,13 +132,20 @@ export function TataLetakKelola() {
   const { pathname } = useLocation();
   const [menuBuka, setMenuBuka] = useState(false);
   // /kelola is reserved for HRIS module admins and superadmins. HR settings
-  // membership and division-head scope grant their own functions only.
+  // membership, Finance, and division-head scope grant their own functions
+  // only: Finance sees Run and Laporan, never the HR screens.
   const today = useToday();
-  const bolehPeran = today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri';
+  const financeSaja = today.data?.bolehFinance === true && today.data.bolehKelola !== true;
+  const bolehPeran = financeSaja || (today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri');
   const tutupMenu = () => setMenuBuka(false);
-  if (today.isSuccess && today.data.bolehKelola !== true) return <Navigate to="/" replace />;
+  if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true) return <Navigate to="/" replace />;
   if (today.isError) return <Navigate to="/" replace />;
   if (!today.isSuccess) return <p role="status" className="p-6 text-sm text-steel">Memeriksa akses…</p>;
+  if (financeSaja) {
+    const ruteFinance = ['/kelola/payroll/run', '/kelola/payroll/laporan', '/kelola/payroll/slip'];
+    const boleh = ruteFinance.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+    if (!boleh) return <Navigate to="/kelola/payroll/run" replace />;
+  }
   return (
     <div className="flex min-h-dvh w-full flex-col bg-canvas md:flex-row">
       {/* Phones: one Menu button opens the grouped nav as a right slideover
@@ -151,7 +162,7 @@ export function TataLetakKelola() {
           <NavLink to="/" className="baris-tekan flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium text-steel">
             Kembali ke layar kru
           </NavLink>
-          <DaftarMenu bolehPeran={bolehPeran} pathname={pathname} />
+          <DaftarMenu bolehPeran={bolehPeran} financeSaja={financeSaja} pathname={pathname} />
         </div>
       </nav>
       {/* Desktop-first area: content crossfades 150ms, never slides. */}
@@ -160,7 +171,7 @@ export function TataLetakKelola() {
       </main>
       <LembarBawah sisi="kanan" terbuka={menuBuka} tutup={tutupMenu} judul="Menu Kelola" tutupLuar>
         <nav aria-label="Menu Kelola" className="flex flex-col gap-2 pb-4">
-          <DaftarMenu bolehPeran={bolehPeran} pathname={pathname} onNavigasi={tutupMenu} />
+          <DaftarMenu bolehPeran={bolehPeran} financeSaja={financeSaja} pathname={pathname} onNavigasi={tutupMenu} />
         </nav>
       </LembarBawah>
     </div>

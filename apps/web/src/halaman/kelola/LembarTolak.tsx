@@ -11,12 +11,18 @@ export function LembarTolak({
   sibuk,
   tutup,
   kirim,
+  label = 'Alasan untuk kru',
+  placeholder = 'Contoh: jadwal event batal',
+  teksKirim = 'Tolak',
 }: {
   terbuka: boolean;
   judul: string;
   sibuk: boolean;
   tutup: () => void;
   kirim: (nota: string) => void;
+  label?: string;
+  placeholder?: string;
+  teksKirim?: string;
 }) {
   const [nota, setNota] = useState('');
 
@@ -27,11 +33,11 @@ export function LembarTolak({
   return (
     <LembarBawah terbuka={terbuka} tutup={tutup} judul={judul} sibuk={sibuk}>
       <Label>
-        Alasan untuk kru
-        <Textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Contoh: jadwal event batal" rows={2} />
+        {label}
+        <Textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder={placeholder} rows={2} />
       </Label>
       <div className="mt-3 flex gap-2">
-        <Button onClick={() => kirim(nota.trim())} disabled={sibuk || nota.trim() === ''}>Tolak</Button>
+        <Button onClick={() => kirim(nota.trim())} disabled={sibuk || nota.trim() === ''}>{teksKirim}</Button>
         <Button variant="outline" onClick={tutup} disabled={sibuk}>Batal</Button>
       </div>
     </LembarBawah>

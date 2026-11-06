@@ -57,7 +57,7 @@ function tanggalUrut(baris: BarisRiwayat) {
 }
 
 function durasi(baris: BarisRiwayat) {
-  return baris.macam === 'izin' ? baris.p.hari : 1;
+  return baris.macam === 'izin' ? baris.p.hari_saldo ?? baris.p.hari : 1;
 }
 
 function pemutus(baris: BarisRiwayat) {

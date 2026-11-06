@@ -11,11 +11,11 @@ function json(data: unknown): Response {
   return new Response(JSON.stringify({ data }), { status: 200 });
 }
 
-function tampil(lingkup: string) {
-  global.fetch = vi.fn(async () => json({ lingkup, bolehKelola: true, perhatian: [] })) as never;
+function tampil(lingkup: string, opsi: { bolehFinance?: boolean; rute?: string } = {}) {
+  global.fetch = vi.fn(async () => json({ lingkup, bolehKelola: true, bolehFinance: opsi.bolehFinance ?? false, perhatian: [] })) as never;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <MemoryRouter initialEntries={['/kelola/payroll/pengaturan']}>
+    <MemoryRouter initialEntries={[opsi.rute ?? '/kelola/payroll/pengaturan']}>
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
           <Routes>
@@ -25,6 +25,14 @@ function tampil(lingkup: string) {
               element={
                 <PenjagaPayroll>
                   <p>Pengaturan payroll.</p>
+                </PenjagaPayroll>
+              }
+            />
+            <Route
+              path="kelola/payroll/run"
+              element={
+                <PenjagaPayroll financeBoleh>
+                  <p>Run payroll Finance.</p>
                 </PenjagaPayroll>
               }
             />
@@ -57,6 +65,17 @@ describe('PenjagaPayroll', () => {
 
   it('Kepala Divisi dialihkan ke Beranda kru', async () => {
     tampil('divisi');
+    expect(await screen.findByText('Beranda kru.')).toBeTruthy();
+    expect(screen.queryByText('Pengaturan payroll.')).toBeNull();
+  });
+
+  it('Finance hanya membuka rute Run saat diminta', async () => {
+    tampil('sendiri', { bolehFinance: true, rute: '/kelola/payroll/run' });
+    expect(await screen.findByText('Run payroll Finance.')).toBeTruthy();
+  });
+
+  it('Finance tetap ditolak di layar HR yang tidak membuka financeBoleh', async () => {
+    tampil('sendiri', { bolehFinance: true });
     expect(await screen.findByText('Beranda kru.')).toBeTruthy();
     expect(screen.queryByText('Pengaturan payroll.')).toBeNull();
   });

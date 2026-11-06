@@ -19,13 +19,16 @@ import { useQueryAman } from '../../lib/query-aman';
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
-function bulanBerjalan(): string {
+// Gajian tanggal 5 mengerjakan bulan lalu, so the report opens there too.
+function bulanLalu(): string {
   const k = new Date();
+  k.setDate(1);
+  k.setMonth(k.getMonth() - 1);
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
 }
 
 export function PayrollLaporan() {
-  const [bulan, setBulan] = useState(bulanBerjalan());
+  const [bulan, setBulan] = useState(bulanLalu());
   const [divisi, setDivisi] = useState('');
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [salah, setSalah] = useState('');

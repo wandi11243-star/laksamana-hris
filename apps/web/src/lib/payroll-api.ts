@@ -492,6 +492,8 @@ export interface RunKepala {
   sidik_draf: string;
   disetujui_finance: boolean;
   disetujui_finance_oleh: string;
+  /** Finance's note when the draft was returned to HR; empty otherwise. */
+  catatan_finance: string;
   kunci_oleh: string;
 }
 
@@ -503,6 +505,7 @@ export function petakanRun(s: Omit<Skema['HrisPayrollRun'], 'status'> & { status
     sidik_draf: teks(s.sidik_draf),
     disetujui_finance: s.disetujui_finance === true,
     disetujui_finance_oleh: teks(s.disetujui_finance_oleh),
+    catatan_finance: teks(s.catatan_finance),
     kunci_oleh: teks(s.kunci_oleh),
   };
 }
@@ -620,6 +623,11 @@ export async function setujuRun(b: string): Promise<RunKepala> {
   return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/setuju`, {})));
 }
 
+/** Finance sends the draft back to HR; the server refuses an empty note. */
+export async function kembalikanRun(b: string, catatan: string): Promise<RunKepala> {
+  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/kembalikan`, { catatan })));
+}
+
 /** 422 when unapproved or the queue is not empty, 403 for anyone but the owner. */
 export async function kunciRun(b: string): Promise<RunKepala> {
   return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/kunci`, {})));
@@ -643,10 +651,11 @@ export function unduhExportRun(b: string): Promise<void> {
 
 // ---------------------------------------------------------------- slip + laporan
 
-/** Own frozen slip, or null when the month has no locked row. */
-export async function muatSlip(b: string): Promise<BarisSlip | null> {
+/** Own frozen slip (or another user's for HR/Finance), or null when the month has no locked row. */
+export async function muatSlip(b: string, userId?: string): Promise<BarisSlip | null> {
   return panggil(async () => {
-    const j = await klien.get<Skema['HrisPayrollSlip'] | null>(`/hris/slip?bulan=${bulan(b)}`);
+    const q = `/hris/slip?bulan=${bulan(b)}${userId ? `&user_id=${encodeURIComponent(userId)}` : ''}`;
+    const j = await klien.get<Skema['HrisPayrollSlip'] | null>(q);
     return j && typeof j === 'object' ? petakanSlip(j) : null;
   });
 }

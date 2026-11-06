@@ -96,22 +96,23 @@ export function dariProfil(p: PengajuanProfilAktif): ItemKeputusan {
  * Items waiting at either pending decision stage, per kind. Each query fails
  * on its own: one broken source never hides the other four.
  */
-export function useKotakKeputusan() {
-  const absen = useQueryAman(['keputusan', 'absen'], () => klien.get<QueueItem[]>('/hris/queue'));
+export function useKotakKeputusan(aktif = true) {
+  const opsi = { enabled: aktif };
+  const absen = useQueryAman(['keputusan', 'absen'], () => klien.get<QueueItem[]>('/hris/queue'), opsi);
   const pengajuan = useQueryAman(['keputusan', 'pengajuan'], async () => {
     const [menunggu, menungguHrd] = await Promise.all([
       ambilSemuaPengajuan({ status: 'MENUNGGU' }),
       ambilSemuaPengajuan({ status: 'MENUNGGU_HRD' }),
     ]);
     return [...new Map([...menunggu, ...menungguHrd].map((item) => [item.id, item])).values()];
-  });
+  }, opsi);
   const koreksi = useQueryAman(['keputusan', 'koreksi'], () =>
     klien.halaman<RiwayatKoreksiResponse['data'], MetaHalaman & { menunggu_hr: KoreksiAbsenRingkas[] }>(
-      '/hris/kelola/koreksi-absen?status=MENUNGGU&per_page=1'));
+      '/hris/kelola/koreksi-absen?status=MENUNGGU&per_page=1'), opsi);
   const ubah = useQueryAman(['keputusan', 'ubah'], () =>
-    klien.halaman<RiwayatRosterResponse['data'], MetaHalaman>('/hris/kelola/roster/riwayat?per_page=1'));
+    klien.halaman<RiwayatRosterResponse['data'], MetaHalaman>('/hris/kelola/roster/riwayat?per_page=1'), opsi);
   const profil = useQueryAman(['keputusan', 'profil'], () =>
-    klien.halaman<PengajuanProfilAktif[], MetaHalaman>('/hris/kelola/perubahan-profil?status=MENUNGGU&per_page=100'));
+    klien.halaman<PengajuanProfilAktif[], MetaHalaman>('/hris/kelola/perubahan-profil?status=MENUNGGU&per_page=100'), opsi);
 
   const sumber = { absen, koreksi, pengajuan, ubah, profil } as const;
   const per: Record<JenisKeputusan, ItemKeputusan[]> = {
@@ -134,7 +135,7 @@ export function useKotakKeputusan() {
 }
 
 /** Waiting count for the Kelola menu badge; undefined until every source answered. */
-export function useJumlahKeputusan(): number | undefined {
-  const k = useKotakKeputusan();
+export function useJumlahKeputusan(aktif = true): number | undefined {
+  const k = useKotakKeputusan(aktif);
   return k.memuat ? undefined : k.semua.length;
 }

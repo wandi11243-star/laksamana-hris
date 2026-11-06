@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Bank, Download, FileText, Lock } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -13,6 +13,7 @@ import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import {
   bacaRun,
+  kembalikanRun,
   kunciRun,
   muatPengaturan,
   rapelRun,
@@ -26,10 +27,13 @@ import {
   type RunBaca,
 } from '../../lib/payroll-api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
+import { LembarTolak } from './LembarTolak';
 
 // Payroll run: HR drafts, Finance approves, the owner locks. Every figure comes
 // from the server. Opening the screen only reads; a draft is written when HR
 // presses Susun draf, so looking at a month can never void its approval.
+// Finance-only users get the same figures read-only plus approve/return.
 
 export interface KehadiranBaris {
   hariKerja: number;
@@ -42,12 +46,18 @@ export interface KehadiranBaris {
   thrManual: string;
 }
 
-function bulanBerjalan(): string {
+// Gajian tanggal 5 mengerjakan bulan lalu, so the screen opens there.
+function bulanLalu(): string {
   const k = new Date();
+  k.setDate(1);
+  k.setMonth(k.getMonth() - 1);
   return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
 }
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+
+/** A deduction cell never shows minus zero: zero is plain Rp0. */
+const rpKurang = (n: number): string => (Math.round(n) > 0 ? `−${rp(n)}` : rp(0));
 
 /** One person's bonus and deduction lines while HR is editing them. */
 export interface ItemKru {
@@ -64,7 +74,8 @@ function itemServer(run: RunBaca, kru: string): ItemKru {
 function nilaiServer(run: RunBaca, b: BarisRun): KehadiranBaris {
   const m = run.masukan.baris.find((x) => x.user_id === b.kru);
   return {
-    hariKerja: b.hariKerja,
+    // A partial month stretches the roster, so scheduled days can be fractional.
+    hariKerja: Math.round(b.hariKerja * 100) / 100,
     hadir: b.hadir,
     hariDibayar: b.hariDibayar,
     alpa: b.alpa,
@@ -151,7 +162,11 @@ const LABEL_SUMBER: Record<BarisRun['sumberHadir'], { teks: string; varian: 'net
 };
 
 export function PayrollRun() {
-  const [bulan, setBulan] = useState(bulanBerjalan());
+  const [cari] = useSearchParams();
+  const [bulan, setBulan] = useState(() => {
+    const q = cari.get('bulan') ?? '';
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(q) ? q : bulanLalu();
+  });
   const [hariRaya, setHariRaya] = useState<string | null>(null);
   const [ubahan, setUbahan] = useState<Record<string, Partial<KehadiranBaris>>>({});
   const [kembali, setKembali] = useState<ReadonlySet<string>>(new Set());
@@ -165,9 +180,14 @@ export function PayrollRun() {
   const [sibuk, setSibuk] = useState(false);
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [tanyaKunci, setTanyaKunci] = useState(false);
+  const [tanyaKembali, setTanyaKembali] = useState(false);
   const [rapelKru, setRapelKru] = useState('');
   const [rapelNominal, setRapelNominal] = useState('');
   const daring = useDaring();
+  const today = useToday();
+  // HR and the owner keep the drafting controls; Finance-only users only get
+  // the figures, approve and return.
+  const financeSaja = today.data?.bolehFinance === true && today.data.lingkup !== 'semua';
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], muatPengaturan);
   const runQ = useQueryAman(['payroll-run', bulan], () => bacaRun(bulan));
@@ -256,6 +276,13 @@ export function PayrollRun() {
       return `Persetujuan tercatat oleh ${hasil.disetujui_finance_oleh}.`;
     }, 'Gagal menyimpan persetujuan.');
 
+  const kembalikanDraf = (catatan: string) =>
+    jalankan(async () => {
+      const hasil = await kembalikanRun(bulan, catatan);
+      setTanyaKembali(false);
+      return `Draf dikembalikan ke HR. Catatan: ${hasil.catatan_finance}.`;
+    }, 'Gagal mengembalikan draf.');
+
   const kunci = () =>
     jalankan(async () => {
       const hasil = await kunciRun(bulan);
@@ -328,10 +355,20 @@ export function PayrollRun() {
         : { varian: 'netral' as const, teks: 'Belum disusun' };
 
   const baris = run?.baris ?? [];
+  // A slip table only earns its width: a column that is zero for every row
+  // stays hidden, except Pokok and THP which always anchor the row.
+  const adaTunjanganJabatan = baris.some((b) => b.slip.tunjanganJabatan > 0);
+  const adaTransportMakan = baris.some((b) => b.slip.transportMakan > 0);
+  const adaTunjanganKehadiran = baris.some((b) => b.slip.tunjanganKehadiran > 0);
+  const adaLembur = baris.some((b) => b.slip.lembur > 0);
+  const adaThr = baris.some((b) => b.slip.thr > 0);
+  const adaKlaim = baris.some((b) => b.slip.klaim > 0);
+  const adaRapel = baris.some((b) => b.slip.rapel > 0);
   const adaPajak = baris.some((b) => b.slip.tunjanganPajak > 0 || b.slip.pphTer > 0);
   const adaBpjs = baris.some((b) => b.slip.bpjsKaryawan.total > 0);
   const adaBonus = baris.some((b) => b.tambahan.length > 0);
   const adaPotonganLain = baris.some((b) => b.potonganLain.length > 0);
+  const adaDenda = baris.some((b) => b.slip.dendaTelat + b.slip.dendaAlpa > 0);
   const keluar = run?.keluarBulanIni ?? [];
   const tanpaJadwal = baris.filter((b) => b.sumberHadir === 'bawaan').length;
   const belumLewat = baris.some((b) => (b.rincianHadir.akan_datang ?? 0) > 0);
@@ -346,15 +383,17 @@ export function PayrollRun() {
     <div className="flex flex-col gap-4">
       <section aria-label="Run payroll" className={cardVariants({ variant: 'kuning' })}>
         <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
-          <Lock size={18} aria-hidden /> HR susun - Finance setuju - pemilik kunci
+          <Lock size={18} aria-hidden /> {financeSaja ? 'Finance memeriksa - pemilik kunci' : 'HR susun - Finance setuju - pemilik kunci'}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="text-[26px] font-semibold tracking-tight text-ink">Run payroll</h1>
           <Badge variant={lencana.varian}>{lencana.teks}</Badge>
         </div>
-        <p className="mt-1 max-w-prose text-sm text-steel">
-          THR proporsional ikut bila bulan run dalam H-{pengaturanQ.data.thrHMinus} Hari Raya, atau isi nominal per kru.
-        </p>
+        {!financeSaja && (
+          <p className="mt-1 max-w-prose text-sm text-steel">
+            THR proporsional ikut bila bulan run dalam H-{pengaturanQ.data.thrHMinus} Hari Raya, atau isi nominal per kru.
+          </p>
+        )}
         <p className="mt-3 text-sm text-steel">
           Total THP {baris.length > 0 ? <span className="text-[24px] font-semibold tracking-tight text-ink">{rp(run?.total_thp ?? 0)}</span> : <span className="font-medium text-ink">belum ada baris</span>}
           {baris.length > 0 && <span> · {baris.length} kru</span>}
@@ -369,11 +408,13 @@ export function PayrollRun() {
             Periode
             <Input type="month" value={bulan} onChange={(e) => gantiBulan(e.target.value)} />
           </Label>
-          <Label>
-            Hari Raya (untuk THR otomatis)
-            <Input type="date" value={hariRayaAktif} onChange={(e) => setHariRaya(e.target.value)} disabled={terkunci} />
-            <span className="text-xs font-normal text-steel">Dibayar H-{pengaturanQ.data.thrHMinus}; kosong berarti tanpa THR otomatis.</span>
-          </Label>
+          {!financeSaja && (
+            <Label>
+              Hari Raya (untuk THR otomatis)
+              <Input type="date" value={hariRayaAktif} onChange={(e) => setHariRaya(e.target.value)} disabled={terkunci} />
+              <span className="text-xs font-normal text-steel">Dibayar H-{pengaturanQ.data.thrHMinus}; kosong berarti tanpa THR otomatis.</span>
+            </Label>
+          )}
         </CardContent>
         {(run?.peringatan.tanpaStruktur.length ?? 0) > 0 && !terkunci && (
           <div role="alert" className="mt-2 text-sm font-medium text-coral-dark">
@@ -411,7 +452,7 @@ export function PayrollRun() {
       >
         {() => (
           <>
-            {!terkunci && baris.length > 0 && (
+            {!terkunci && !financeSaja && baris.length > 0 && (
               <section aria-label="Kehadiran dan THR per kru" className={cardVariants()}>
                 <CardTitle>Kehadiran &amp; THR per kru</CardTitle>
                 <p className="mt-1 text-sm text-steel">Angka diambil dari absensi, cuti, dan izin. Ubah hanya bila perlu, lalu Susun draf.</p>
@@ -468,7 +509,7 @@ export function PayrollRun() {
               </section>
             )}
 
-            {!terkunci && keluar.length > 0 && (
+            {!terkunci && !financeSaja && keluar.length > 0 && (
               <section aria-label="Karyawan keluar bulan ini" className={cardVariants()}>
                 <CardTitle>Karyawan keluar bulan ini</CardTitle>
                 <p className="mt-1 text-sm text-steel">Gaji akhir mengikuti hari kerjanya sampai tanggal keluar. Kompensasi sisa cuti hanya dibayar kalau ditambahkan di sini; saldonya terpotong saat run dikunci.</p>
@@ -502,7 +543,7 @@ export function PayrollRun() {
               </section>
             )}
 
-            {!terkunci && baris.length > 0 && (
+            {!terkunci && !financeSaja && baris.length > 0 && (
               <section aria-label="Bonus dan potongan" className={cardVariants()}>
                 <CardTitle>Bonus dan potongan</CardTitle>
                 <p className="mt-1 text-sm text-steel">Hanya untuk bulan ini. Masuk ke slip setelah Susun draf.</p>
@@ -550,7 +591,7 @@ export function PayrollRun() {
             <section aria-label="Slip gaji" className={cardVariants()}>
               <CardTitle>Slip gaji · {terkunci ? 'terkunci' : 'draf'}</CardTitle>
               {baris.length === 0 ? (
-                <p className="mt-2 text-sm text-steel">Belum ada data. Mulai dari mengisi struktur gaji di layar Struktur gaji.</p>
+                <p className="mt-2 text-sm text-steel">{financeSaja ? 'Belum ada draf untuk bulan ini.' : 'Belum ada data. Mulai dari mengisi struktur gaji di layar Struktur gaji.'}</p>
               ) : (
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full min-w-[880px] border-collapse text-sm">
@@ -558,40 +599,53 @@ export function PayrollRun() {
                       <tr className="text-left text-steel">
                         <th scope="col" className="py-1 pr-2 font-medium">Kru</th>
                         <th scope="col" className="py-1 pr-2 text-right font-medium">Pokok</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. jabatan</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Transport + makan</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. kehadiran</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Lembur</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Klaim</th>
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Rapel</th>
+                        {adaTunjanganJabatan && <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. jabatan</th>}
+                        {adaTransportMakan && <th scope="col" className="py-1 pr-2 text-right font-medium">Transport + makan</th>}
+                        {adaTunjanganKehadiran && <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. kehadiran</th>}
+                        {adaLembur && <th scope="col" className="py-1 pr-2 text-right font-medium">Lembur</th>}
+                        {adaThr && <th scope="col" className="py-1 pr-2 text-right font-medium">THR</th>}
+                        {adaKlaim && <th scope="col" className="py-1 pr-2 text-right font-medium">Klaim</th>}
+                        {adaRapel && <th scope="col" className="py-1 pr-2 text-right font-medium">Rapel</th>}
                         {adaBonus && <th scope="col" className="py-1 pr-2 text-right font-medium">Bonus</th>}
                         {adaPajak && <th scope="col" className="py-1 pr-2 text-right font-medium">Tunj. pajak</th>}
                         {adaPajak && <th scope="col" className="py-1 pr-2 text-right font-medium">PPh TER</th>}
                         {adaBpjs && <th scope="col" className="py-1 pr-2 text-right font-medium">BPJS kry.</th>}
                         {adaPotonganLain && <th scope="col" className="py-1 pr-2 text-right font-medium">Potongan</th>}
-                        <th scope="col" className="py-1 pr-2 text-right font-medium">Denda</th>
+                        {adaDenda && <th scope="col" className="py-1 pr-2 text-right font-medium">Denda</th>}
                         <th scope="col" className="py-1 pr-2 text-right font-medium">THP</th>
                       </tr>
                     </thead>
                     <tbody>
                       {baris.map(({ kru, nama, slip, tambahan, potonganLain }) => (
                         <tr key={kru} className="border-t border-hairline-soft text-ink">
-                          <td className="py-1 pr-2">{nama}</td>
+                          <td className="py-1 pr-2">
+                            <span className="flex flex-wrap items-center gap-2">
+                              {nama}
+                              {terkunci && (
+                                <Link
+                                  className="text-xs underline"
+                                  to={`/kelola/payroll/slip/${encodeURIComponent(kru)}?bulan=${encodeURIComponent(run?.bulan ?? bulan)}`}
+                                  aria-label={`Lihat slip ${nama}`}
+                                >
+                                  Lihat slip
+                                </Link>
+                              )}
+                            </span>
+                          </td>
                           <td className="py-1 pr-2 text-right">{rp(slip.pokok)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.tunjanganJabatan)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.transportMakan)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.tunjanganKehadiran)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.lembur)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.thr)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.klaim)}</td>
-                          <td className="py-1 pr-2 text-right">{rp(slip.rapel)}</td>
+                          {adaTunjanganJabatan && <td className="py-1 pr-2 text-right">{rp(slip.tunjanganJabatan)}</td>}
+                          {adaTransportMakan && <td className="py-1 pr-2 text-right">{rp(slip.transportMakan)}</td>}
+                          {adaTunjanganKehadiran && <td className="py-1 pr-2 text-right">{rp(slip.tunjanganKehadiran)}</td>}
+                          {adaLembur && <td className="py-1 pr-2 text-right">{rp(slip.lembur)}</td>}
+                          {adaThr && <td className="py-1 pr-2 text-right">{rp(slip.thr)}</td>}
+                          {adaKlaim && <td className="py-1 pr-2 text-right">{rp(slip.klaim)}</td>}
+                          {adaRapel && <td className="py-1 pr-2 text-right">{rp(slip.rapel)}</td>}
                           {adaBonus && <td className="py-1 pr-2 text-right">{rp(tambahan.reduce((n, t) => n + t.nominal, 0))}</td>}
                           {adaPajak && <td className="py-1 pr-2 text-right">{rp(slip.tunjanganPajak)}</td>}
                           {adaPajak && <td className="py-1 pr-2 text-right">{rp(slip.pphTer)}</td>}
-                          {adaBpjs && <td className="py-1 pr-2 text-right">−{rp(slip.bpjsKaryawan.total)}</td>}
-                          {adaPotonganLain && <td className="py-1 pr-2 text-right">−{rp(potonganLain.reduce((n, p) => n + p.nominal, 0))}</td>}
-                          <td className="py-1 pr-2 text-right">−{rp(slip.dendaTelat + slip.dendaAlpa)}</td>
+                          {adaBpjs && <td className="py-1 pr-2 text-right">{rpKurang(slip.bpjsKaryawan.total)}</td>}
+                          {adaPotonganLain && <td className="py-1 pr-2 text-right">{rpKurang(potonganLain.reduce((n, p) => n + p.nominal, 0))}</td>}
+                          {adaDenda && <td className="py-1 pr-2 text-right">{rpKurang(slip.dendaTelat + slip.dendaAlpa)}</td>}
                           <td className="py-1 pr-2 text-right font-semibold">{rp(slip.thp)}</td>
                         </tr>
                       ))}
@@ -600,7 +654,7 @@ export function PayrollRun() {
                 </div>
               )}
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                {!terkunci && (
+                {!terkunci && !financeSaja && (
                   <Button onClick={() => void susun()} disabled={sibuk || baris.length === 0} variant={perluSusun ? 'default' : 'outline'}>
                     <FileText size={18} aria-hidden /> Susun draf
                   </Button>
@@ -620,18 +674,45 @@ export function PayrollRun() {
               <section aria-label="Persetujuan" className={cardVariants()}>
                 <CardTitle>Persetujuan</CardTitle>
                 <p className="mt-1 text-sm text-steel">
-                  {run?.disetujui_finance ? `Disetujui Finance oleh ${run.disetujui_finance_oleh}.` : 'Finance memeriksa draf yang sudah disusun, lalu pemilik mengunci.'}
+                  {run?.disetujui_finance
+                    ? `Disetujui Finance oleh ${run.disetujui_finance_oleh}.`
+                    : financeSaja
+                      ? 'Periksa angka draf, lalu setujui atau kembalikan ke HR dengan catatan.'
+                      : run?.status === 'DRAF' && !run.draf_berubah
+                        ? 'Menunggu Finance memeriksa draf.'
+                        : 'Finance memeriksa draf yang sudah disusun, lalu pemilik mengunci.'}
                 </p>
+                {(run?.catatan_finance ?? '') !== '' && (
+                  <p role="alert" className="mt-2 rounded-lg border border-hairline-soft bg-rose-light px-3 py-2 text-sm font-medium text-coral-dark">
+                    Catatan Finance: {run?.catatan_finance}
+                  </p>
+                )}
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <Button variant="outline" onClick={() => void setujui()} disabled={sibuk || perluSusun || run?.disetujui_finance === true}>
-                    Setujui draf
-                  </Button>
-                  <Button onClick={() => setTanyaKunci(true)} disabled={sibuk || alasanKunci !== '' || prasyarat.length > 0}>
-                    <Lock size={18} aria-hidden /> Kunci run
-                  </Button>
+                  {financeSaja ? (
+                    <>
+                      <Button
+                        variant="outline"
+                        onClick={() => void setujui()}
+                        disabled={sibuk || perluSusun || run?.disetujui_finance === true}
+                      >
+                        Setujui draf
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => setTanyaKembali(true)}
+                        disabled={sibuk || !run || run.status === 'BELUM'}
+                      >
+                        Kembalikan ke HR
+                      </Button>
+                    </>
+                  ) : (
+                    <Button onClick={() => setTanyaKunci(true)} disabled={sibuk || alasanKunci !== '' || prasyarat.length > 0}>
+                      <Lock size={18} aria-hidden /> Kunci run
+                    </Button>
+                  )}
                 </div>
-                {alasanKunci !== '' && <p className="mt-2 text-sm text-steel">{alasanKunci}</p>}
-                {prasyarat.length > 0 && (
+                {!financeSaja && alasanKunci !== '' && <p className="mt-2 text-sm text-steel">{alasanKunci}</p>}
+                {!financeSaja && prasyarat.length > 0 && (
                   <div className="mt-3">
                     <p className="text-sm font-medium text-ink">Sebelum bisa dikunci:</p>
                     <ul className="mt-1 flex flex-col gap-1 text-sm text-coral-dark">
@@ -646,7 +727,7 @@ export function PayrollRun() {
               </section>
             )}
 
-            {terkunci && baris.length > 0 && (
+            {terkunci && !financeSaja && baris.length > 0 && (
               <section aria-label="Rapel koreksi" className={cardVariants()}>
                 <CardTitle>Rapel koreksi</CardTitle>
                 <p className="mt-1 text-sm text-steel">Run terkunci tidak berubah. Selisih (positif kurang bayar, negatif lebih bayar) dibayar di run berikutnya.</p>
@@ -675,6 +756,17 @@ export function PayrollRun() {
           </>
         )}
       </StatusAsync>
+
+      <LembarTolak
+        terbuka={tanyaKembali}
+        judul={`Kembalikan draf ${bulan} ke HR?`}
+        sibuk={sibuk}
+        tutup={() => { if (!sibuk) setTanyaKembali(false); }}
+        kirim={(catatan) => { if (catatan !== '') void kembalikanDraf(catatan); }}
+        label="Catatan untuk HR"
+        placeholder="Contoh: tunjangan transport belum masuk"
+        teksKirim="Kembalikan"
+      />
 
       {/* Lock sheet: the backdrop never closes it and sibuk blocks Escape + X,
           so a double tap cannot lock twice. */}

@@ -122,6 +122,8 @@ export interface TodayResponse {
   lingkup: string;
   /** True only for module admins and superadmins, the only /kelola entry role. */
   bolehKelola?: boolean;
+  /** True when the user id sits in the HRIS `finance` settings list. */
+  bolehFinance?: boolean;
   /** True for HR, heads, and users with an announcement-only grant. */
   bolehPengumuman?: boolean;
   // A10-A26 fields: absent on old servers, always read with fallbacks.
@@ -337,6 +339,9 @@ export interface Pengajuan {
   tgl_mulai: string;
   tgl_selesai: string;
   hari: number;
+  // Days that actually charge the balance (days off excluded); older rows omit
+  // it and fall back to `hari`.
+  hari_saldo?: number;
   alasan: string;
   ada_lampiran: boolean;
   lampiran_nama: string | null;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FloppyDisk, GearSix, Plus, Trash } from '@phosphor-icons/react';
+import type { HrisSettings, PenggunaResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -7,6 +8,7 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import { klien } from '../../lib/api';
 import { muatPengaturan, simpanPengaturan } from '../../lib/payroll-api';
 import {
   validasiPengaturan,
@@ -26,6 +28,117 @@ const LABEL_KATEGORI: Record<KategoriKlaim, string> = {
   dinas: 'Dinas',
 };
 const KATEGORI: KategoriKlaim[] = ['bbm', 'parkir', 'atk', 'medis', 'dinas'];
+
+// The Finance roster lives in the HRIS settings (not the payroll numbers), so
+// it saves through /hris/settings. A draft is approved by Finance only, and
+// the last person who drafted it cannot approve it.
+function BagianFinance() {
+  const settingsQ = useQueryAman(['hris-settings-finance'], () => klien.get<HrisSettings>('/hris/settings'));
+  const orangQ = useQueryAman(['hris-pengguna'], () => klien.get<PenggunaResponse>('/hris/pengguna'));
+  const [daftar, setDaftar] = useState<string[] | null>(null);
+  const [pilih, setPilih] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [salah, setSalah] = useState('');
+  const [ok, setOk] = useState('');
+  const daring = useDaring();
+
+  if (settingsQ.isPending || settingsQ.isError) {
+    return (
+      <section aria-label="Finance" className={cardVariants()}>
+        <CardTitle>Finance</CardTitle>
+        <StatusAsync
+          status={settingsQ.isPending ? 'memuat' : 'gagal'}
+          kosong={false}
+          salah="Gagal memuat daftar Finance."
+          cobaLagi={() => settingsQ.refetch()}
+          offline={!daring}
+        >{() => null}</StatusAsync>
+      </section>
+    );
+  }
+
+  const mentah = settingsQ.data.finance;
+  const tersimpan = Array.isArray(mentah) ? mentah.map((x) => String(x)) : [];
+  const aktif = daftar ?? tersimpan;
+  const orang = orangQ.data?.pengguna ?? [];
+  const nama = (id: string): string => orang.find((o) => o.id === id)?.nama ?? id;
+  const sisa = orang.filter((o) => !aktif.includes(o.id));
+
+  const tambah = () => {
+    if (pilih === '') return;
+    setDaftar([...aktif, pilih]);
+    setPilih('');
+    setOk('');
+  };
+  const hapus = (id: string) => {
+    setDaftar(aktif.filter((x) => x !== id));
+    setOk('');
+  };
+  const simpan = async () => {
+    setSibuk(true);
+    setSalah('');
+    try {
+      const hasil = await klien.put<HrisSettings>('/hris/settings', { data: { finance: aktif } });
+      const balik = hasil && Array.isArray(hasil.finance) ? hasil.finance.map((x) => String(x)) : aktif;
+      setDaftar(balik);
+      setOk('Daftar Finance tersimpan.');
+      void settingsQ.refetch();
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan daftar Finance.');
+      setOk('');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <section aria-label="Finance" className={cardVariants()}>
+      <CardTitle>Finance</CardTitle>
+      <p className="mt-1 text-sm text-steel">
+        Finance memeriksa draf gaji: menyetujui atau mengembalikannya ke HR dengan catatan. Daftar kosong membuat persetujuan ditolak.
+      </p>
+      <p className="mt-1 text-xs text-steel">Penyusun draf terakhir tidak bisa menyetujui drafnya sendiri.</p>
+      <CardContent className="mt-3">
+        {aktif.length === 0 ? (
+          <p className="text-sm text-steel">Belum ada orang Finance yang ditunjuk.</p>
+        ) : (
+          <ul className="flex flex-col gap-1 text-sm text-ink">
+            {aktif.map((id) => (
+              <li key={id} className="flex items-center justify-between gap-2 border-t border-hairline-soft py-1">
+                <span>{nama(id)} <span className="text-steel">({id})</span></span>
+                <Button size="sm" variant="link" onClick={() => hapus(id)} aria-label={`Hapus Finance ${nama(id)}`}>
+                  Hapus
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <Label className="min-w-[220px] flex-1">
+            Tambah orang
+            <NativeSelect value={pilih} onChange={(e) => setPilih(e.target.value)} aria-label="Pilih orang Finance">
+              <option value="">Pilih orang</option>
+              {sisa.map((o) => (
+                <option key={o.id} value={o.id}>{o.nama}{o.divisi ? ` · ${o.divisi}` : ''}</option>
+              ))}
+            </NativeSelect>
+          </Label>
+          <Button variant="outline" onClick={tambah} disabled={pilih === ''}>
+            <Plus size={16} aria-hidden /> Tambah
+          </Button>
+        </div>
+        {orangQ.isError && <p className="mt-2 text-xs text-steel">Daftar orang tidak termuat, tapi orang yang sudah tersimpan tetap bisa dihapus.</p>}
+        {salah !== '' && <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">{salah}</p>}
+        {ok !== '' && <p role="status" className="mt-2 text-sm font-medium text-moss-dark">{ok}</p>}
+        <div className="mt-3">
+          <Button onClick={() => void simpan()} disabled={sibuk}>
+            <FloppyDisk size={18} aria-hidden /> Simpan Finance
+          </Button>
+        </div>
+      </CardContent>
+    </section>
+  );
+}
 
 // Payroll settings form: every business number the engine uses is edited
 // here and saved as a new server version (audited there).
@@ -123,7 +236,7 @@ export function PayrollPengaturan() {
           <Label>
             Hari kerja sebulan
             <Input type="number" min={1} max={31} value={p.hariKerjaSebulan} onChange={(e) => ubah({ hariKerjaSebulan: angka(e.target.value) })} />
-            <span className="text-xs font-normal text-steel">Dasar gaji kru yang masuk atau keluar di tengah bulan: 13 hari dibayar dari 26 berarti setengah gaji.</span>
+            <span className="text-xs font-normal text-steel">Dipakai untuk kru tanpa jadwal dan upah harian kompensasi cuti.</span>
           </Label>
           <Label>
             Tarif lembur per jam (Rp)
@@ -190,6 +303,8 @@ export function PayrollPengaturan() {
           </Label>
         </CardContent>
       </section>
+
+      <BagianFinance />
 
       <section aria-label="Plafon klaim" className={cardVariants()}>
         <CardTitle>Plafon klaim per bulan</CardTitle>

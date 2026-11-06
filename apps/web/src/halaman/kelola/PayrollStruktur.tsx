@@ -538,20 +538,22 @@ export function PayrollStruktur() {
         </CardContent>
       </section>
 
-      <section aria-label="Simulasi denda" className={cardVariants()}>
-        <CardTitle>Simulasi denda probation</CardTitle>
-        <p className="mt-1 text-sm text-steel">Untuk melihat pengaruh denda di preview; bukan potongan yang tersimpan.</p>
-        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Label>
-            Simulasi telat (kali)
-            <Input type="number" min={0} value={telat} onChange={(e) => setTelat(e.target.value)} />
-          </Label>
-          <Label>
-            Simulasi alpa (hari)
-            <Input type="number" min={0} value={alpa} onChange={(e) => setAlpa(e.target.value)} />
-          </Label>
-        </CardContent>
-      </section>
+      {statusEfektif === 'probation' && (
+        <section aria-label="Simulasi denda" className={cardVariants()}>
+          <CardTitle>Simulasi denda probation</CardTitle>
+          <p className="mt-1 text-sm text-steel">Untuk melihat pengaruh denda di preview; bukan potongan yang tersimpan.</p>
+          <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <Label>
+              Simulasi telat (kali)
+              <Input type="number" min={0} value={telat} onChange={(e) => setTelat(e.target.value)} />
+            </Label>
+            <Label>
+              Simulasi alpa (hari)
+              <Input type="number" min={0} value={alpa} onChange={(e) => setAlpa(e.target.value)} />
+            </Label>
+          </CardContent>
+        </section>
+      )}
 
       <section aria-label="Preview gaji" className={cardVariants({ variant: 'kuning' })}>
         <CardTitle>Preview gaji</CardTitle>
