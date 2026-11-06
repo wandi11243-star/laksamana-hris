@@ -365,4 +365,27 @@ describe('PengaturanKomponen', () => {
       expect(screen.queryByRole('button', { name: /simpan komponen gaji/i })).toBeNull();
     });
   });
+
+  describe('form utama PayrollPengaturan', () => {
+    it('simpan form utama tidak mengirim komponenGaji dalam muatan', async () => {
+      const f = setupFetch({ lingkup: 'semua' });
+      renderLayar();
+
+      const tombolSimpan = await screen.findAllByRole('button', { name: /simpan pengaturan/i });
+      expect(tombolSimpan.length).toBeGreaterThan(0);
+      fireEvent.click(tombolSimpan[0]!);
+
+      await waitFor(() => {
+        const putCall = f.mock.calls.find(
+          ([url, init]) => String(url).includes('/hris/payroll/pengaturan') && init?.method === 'PUT',
+        );
+        expect(putCall).toBeTruthy();
+        const payload = JSON.parse(String(putCall![1]?.body)) as Record<string, unknown>;
+        expect(payload).not.toHaveProperty('komponenGaji');
+      });
+
+      expect(await screen.findByText(/pengaturan payroll tersimpan/i)).toBeTruthy();
+    });
+  });
 });
+
