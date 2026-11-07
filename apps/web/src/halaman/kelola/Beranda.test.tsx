@@ -52,15 +52,33 @@ describe('BerandaKelola ringkasan roster', () => {
   it('menyembunyikan kartu setelah jendela berakhir', async () => {
     pasangMock('2026-11-08', 'semua');
     tampil();
-    await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
+    await screen.findByRole('heading', { name: 'Apa yang perlu saya kerjakan?' });
     expect(screen.queryByRole('heading', { name: 'Roster November' })).toBeNull();
   });
 
   it('tidak menampilkan kartu HR kepada Kepala Divisi', async () => {
     pasangMock('2026-10-20', 'divisi');
     tampil();
-    await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
+    await screen.findByRole('heading', { name: 'Apa yang perlu saya kerjakan?' });
     expect(screen.queryByRole('heading', { name: 'Roster November' })).toBeNull();
+  });
+
+  it('ringkasan roster divisi 0/0 menampilkan "Belum ada posisi"', async () => {
+    global.fetch = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', tgl: '2026-10-20', perhatian: [] });
+      if (u.endsWith('/hris/settings')) return json({ rosterHariMulai: 20 });
+      if (u.includes('/hris/kelola/roster/ringkasan')) return json({
+        bulan: '2026-11', mulai: '2026-10-20', tenggat: '2026-11-30', terkunci: false, divisi: [
+          { divisi_id: '3', divisi: 'Security', kode: 'SEC', kepala: [], kru: 0, sel_wajib: 0, sel_terisi: 0, persen: 0, sel_kosong: 0, simpan_terakhir: null, selesai: null, peringatan: 0 },
+        ],
+      });
+      return json([]);
+    }) as never;
+    tampil();
+    expect(await screen.findByRole('heading', { name: 'Roster November' })).toBeTruthy();
+    expect(screen.getByText('Security')).toBeTruthy();
+    expect(screen.getByText('Belum ada posisi')).toBeTruthy();
   });
 });
 
@@ -94,14 +112,14 @@ describe('BerandaKelola kartu saldo', () => {
       CUTI: { saldo: 8, jatah_tahunan: 12 },
     });
     tampil();
-    await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
+    await screen.findByRole('heading', { name: 'Apa yang perlu saya kerjakan?' });
     expect(screen.queryByRole('region', { name: 'Saldo perlu perhatian' })).toBeNull();
   });
 
   it('tetap tampil tanpa kartu saat balances/me 403', async () => {
     pasangMock('2026-10-20', 'semua', new Response(JSON.stringify({ error: { code: 'forbidden', message: 'Khusus HR.' } }), { status: 403 }));
     tampil();
-    await screen.findByRole('heading', { name: 'Perlu keputusan hari ini' });
+    await screen.findByRole('heading', { name: 'Apa yang perlu saya kerjakan?' });
     expect(screen.queryByRole('region', { name: 'Saldo perlu perhatian' })).toBeNull();
   });
 });

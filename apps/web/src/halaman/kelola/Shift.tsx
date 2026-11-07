@@ -15,8 +15,7 @@ import { useToday } from '../../lib/today';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { TabHub } from '../../komponen/TabHub';
-import { TAB_JADWAL } from '../../komponen/hubKelola';
+import { TabNavRoster } from '../../komponen/TabNavRoster';
 import { validasiBlok, validasiWarna, type BlokForm } from './shift-blok';
 
 // Shift master data (ADR-0012 J1-J4): list with color sample and per-block
@@ -235,7 +234,7 @@ export function Shift() {
           <Button onClick={() => buka('tambah', null)}>Tambah shift</Button>
         )}
       </div>
-      <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
+      <TabNavRoster aktifId="shift" />
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && lembar === null && tawarNonaktif === '' && (
         <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>

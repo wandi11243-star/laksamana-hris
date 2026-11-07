@@ -841,6 +841,17 @@ export interface KeluarBulanIni {
   usulanKompensasi: number;
 }
 
+export interface UsulanPencairanCuti {
+  userId: string;
+  nama: string;
+  sisaAkhirTahun: number;
+  batas: number;
+  hariUsulan: number;
+  upahHarian: number;
+  usulan: number;
+  ditambahkan: boolean;
+}
+
 export interface OrangRun {
   user_id: string;
   nama: string;
@@ -862,6 +873,7 @@ export interface RunBaca extends RunKepala {
   draf_berubah: boolean;
   masukan: { baris: MasukanBaris[]; hari_raya: string };
   keluarBulanIni: KeluarBulanIni[];
+  pencairanCuti: UsulanPencairanCuti[];
 }
 
 function petakanTertahan(o: Record<string, unknown>): { tanggal: string; alasan: string; pesan: string } {
@@ -911,6 +923,16 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
       sisaCuti: angka(k.sisa_cuti),
       upahHarian: angka(k.upah_harian),
       usulanKompensasi: angka(k.usulan_kompensasi),
+    })),
+    pencairanCuti: (Array.isArray(s.pencairan_cuti) ? (s.pencairan_cuti as Record<string, unknown>[]) : []).map((p) => ({
+      userId: teks(p.user_id),
+      nama: teks(p.nama),
+      sisaAkhirTahun: angka(p.sisa_akhir_tahun),
+      batas: angka(p.batas),
+      hariUsulan: angka(p.hari_usulan),
+      upahHarian: angka(p.upah_harian),
+      usulan: angka(p.usulan),
+      ditambahkan: p.ditambahkan === true,
     })),
   };
 }

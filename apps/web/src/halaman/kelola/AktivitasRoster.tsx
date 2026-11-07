@@ -18,8 +18,7 @@ import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { TabHub } from '../../komponen/TabHub';
-import { TAB_JADWAL } from '../../komponen/hubKelola';
+import { TabNavRoster } from '../../komponen/TabNavRoster';
 
 // Aktivitas roster (mockup 04): Kepala Divisi publish their roster
 // directly, so HR follows every save here instead of approving it. One card
@@ -142,7 +141,7 @@ export function AktivitasRoster() {
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Aktivitas roster</h1>
         <p className="mt-1 text-sm text-steel">Roster terbit langsung. HR memantau di sini, tanpa persetujuan.</p>
       </div>
-      <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
+      <TabNavRoster aktifId="aktivitas" />
       <div className="grid gap-3 sm:grid-cols-3">
         <Label>
           Bulan

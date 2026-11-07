@@ -262,6 +262,10 @@ describe('PayrollStruktur', () => {
     expect(screen.getByText('TJ Nonaktif Lama')).toBeInTheDocument();
     expect(screen.getByText('Nonaktif')).toBeInTheDocument();
 
+    // Click "Tambah komponen" to open catalog selector, then choose "+ TJ Kerajinan"
+    fireEvent.click(screen.getByRole('button', { name: /tambah komponen/i }));
+    fireEvent.click(screen.getByRole('button', { name: /\+ TJ Kerajinan/i }));
+
     // Active component "TJ Kerajinan" is shown with default 0
     expect(screen.getByText('TJ Kerajinan')).toBeInTheDocument();
     const kerajinanInput = screen.getByLabelText('TJ Kerajinan (Rp)');

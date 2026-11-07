@@ -371,9 +371,12 @@ describe('PengaturanKomponen', () => {
       const f = setupFetch({ lingkup: 'semua' });
       renderLayar();
 
-      const tombolSimpan = await screen.findAllByRole('button', { name: /simpan pengaturan/i });
-      expect(tombolSimpan.length).toBeGreaterThan(0);
-      fireEvent.click(tombolSimpan[0]!);
+      const tombolUbah = await screen.findAllByRole('button', { name: /ubah/i });
+      expect(tombolUbah.length).toBeGreaterThan(0);
+      fireEvent.click(tombolUbah[0]!);
+
+      const tombolSimpan = await screen.findByRole('button', { name: /simpan setelan/i });
+      fireEvent.click(tombolSimpan);
 
       await waitFor(() => {
         const putCall = f.mock.calls.find(
@@ -384,7 +387,7 @@ describe('PengaturanKomponen', () => {
         expect(payload).not.toHaveProperty('komponenGaji');
       });
 
-      expect(await screen.findByText(/pengaturan payroll tersimpan/i)).toBeTruthy();
+      expect(await screen.findByText(/tersimpan/i)).toBeTruthy();
     });
   });
 });

@@ -52,7 +52,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
             </p>
           </div>
           <span className="rounded-full bg-brand-yellow px-4 py-2 text-sm font-semibold text-ink">
-            {data.divisi.filter((d) => !d.selesai).length} divisi belum selesai
+            {data.divisi.filter((d) => !d.selesai && d.sel_wajib > 0).length} divisi belum selesai
           </span>
         </div>
       )}
@@ -69,7 +69,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
       ) : data.divisi.length === 0 ? (
         <Card asChild><p role="status" className="text-sm text-steel">Belum ada Divisi roster.</p></Card>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-hairline bg-canvas">
+        <div className="w-full max-w-full overflow-x-auto rounded-xl border border-hairline bg-canvas">
           <Table className="min-w-[58rem]">
             <TableHeader>
               <TableRow>
@@ -77,81 +77,98 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
                 <TableHead>Peringatan</TableHead><TableHead>Simpan terakhir</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>{data.divisi.map((d) => <TableRow key={d.divisi_id}>
-              <TableCell className="font-medium">
-                <span className={cn('mr-2 inline-grid size-10 place-items-center rounded-full text-xs', tintDivisi(d.kode))}>
-                  {inisial(d.divisi)}
-                </span>
-                {d.divisi}
-                <span className="block pl-12 text-xs font-normal text-steel">
-                  {d.kepala.map((k) => k.nama).join(', ') || 'Belum ada kepala'}
-                </span>
-              </TableCell>
-              <TableCell>
-                <div className="min-w-36">
-                  <div
-                    className="h-2 overflow-hidden rounded-full bg-surface"
-                    role="progressbar"
-                    aria-label={`Kelengkapan ${d.divisi}`}
-                    aria-valuenow={d.persen}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                  >
-                    <span className="block h-full bg-brand-yellow" style={{ width: `${d.persen}%` }} />
-                  </div>
-                  <p className="mt-1 text-xs text-steel">{d.persen}% · {d.sel_terisi}/{d.sel_wajib} shift</p>
-                </div>
-              </TableCell>
-              <TableCell>{d.sel_kosong}</TableCell>
-              <TableCell>
-                {d.sel_kosong > 0
-                  ? `Masih ada ${d.sel_kosong} sel kosong.`
-                  : d.peringatan > 0
-                    ? `${d.peringatan} peringatan.`
-                    : 'Semua posisi terisi.'}
-              </TableCell>
-              <TableCell>
-                {d.simpan_terakhir ? <>
-                  <time dateTime={new Date(d.simpan_terakhir.at).toISOString()}>
-                    {new Intl.RelativeTimeFormat('id-ID', { numeric: 'auto' }).format(-Math.floor((Date.now() - d.simpan_terakhir.at) / 86400000), 'day')}
-                  </time>
-                  <span className="block text-xs text-steel">oleh {d.simpan_terakhir.oleh}</span>
-                </> : 'Belum ada'}
-              </TableCell>
-              <TableCell>
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${!data.terkunci && !d.selesai && tglHariIni != null && tglHariIni > data.tenggat ? 'bg-coral-light text-coral-dark' : d.selesai ? 'bg-teal-light text-moss-dark' : 'bg-surface-yellow text-yellow-dark'}`}>
-                  {d.selesai ? (
-                    <CheckCircle size={16} aria-hidden />
-                  ) : !data.terkunci && tglHariIni != null && tglHariIni > data.tenggat ? (
-                    <WarningCircle size={16} aria-hidden />
+            <TableBody>{data.divisi.map((d) => {
+              const tanpaPosisi = d.sel_wajib === 0;
+              return (
+              <TableRow key={d.divisi_id}>
+                <TableCell className="font-medium">
+                  <span className={cn('mr-2 inline-grid size-10 place-items-center rounded-full text-xs', tintDivisi(d.kode))}>
+                    {inisial(d.divisi)}
+                  </span>
+                  {d.divisi}
+                  <span className="block pl-12 text-xs font-normal text-steel">
+                    {d.kepala.map((k) => k.nama).join(', ') || 'Belum ada kepala'}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  {tanpaPosisi ? (
+                    <span className="text-xs text-steel">Belum ada posisi</span>
                   ) : (
-                    <Clock size={16} aria-hidden />
+                    <div className="min-w-36">
+                      <div
+                        className="h-2 overflow-hidden rounded-full bg-surface"
+                        role="progressbar"
+                        aria-label={`Kelengkapan ${d.divisi}`}
+                        aria-valuenow={d.persen}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <span className="block h-full bg-brand-yellow" style={{ width: `${d.persen}%` }} />
+                      </div>
+                      <p className="mt-1 text-xs text-steel">{d.persen}% · {d.sel_terisi}/{d.sel_wajib} shift</p>
+                    </div>
                   )}
-                  {d.selesai
-                    ? 'Selesai dicek'
-                    : !data.terkunci && tglHariIni != null && tglHariIni > data.tenggat
-                      ? 'Lewat tenggat'
-                      : 'Belum'}
-                </span>
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="rounded-full bg-primary text-on-primary"
-                    onClick={() => bukaDivisi(d.kode)}
-                  >
-                    Buka roster <ArrowRight size={16} aria-hidden />
-                  </Button>
-                  {!data.terkunci && <Button variant="ghost" size="sm" onClick={() => {
-                    if (d.selesai) void ubahSelesai(false, d);
-                    else if (d.sel_kosong > 0) { mintaKonfirmasi(d); }
-                    else void ubahSelesai(true, d);
-                  }}>{d.selesai ? 'Batalkan selesai' : 'Tandai selesai'}</Button>}
-                </div>
-              </TableCell>
-            </TableRow>)}</TableBody>
+                </TableCell>
+                <TableCell>{tanpaPosisi ? '—' : d.sel_kosong}</TableCell>
+                <TableCell>
+                  {tanpaPosisi
+                    ? 'Belum ada posisi.'
+                    : d.sel_kosong > 0
+                      ? `Masih ada ${d.sel_kosong} sel kosong.`
+                      : d.peringatan > 0
+                        ? `${d.peringatan} peringatan.`
+                        : 'Semua posisi terisi.'}
+                </TableCell>
+                <TableCell>
+                  {d.simpan_terakhir ? <>
+                    <time dateTime={new Date(d.simpan_terakhir.at).toISOString()}>
+                      {new Intl.RelativeTimeFormat('id-ID', { numeric: 'auto' }).format(-Math.floor((Date.now() - d.simpan_terakhir.at) / 86400000), 'day')}
+                    </time>
+                    <span className="block text-xs text-steel">oleh {d.simpan_terakhir.oleh}</span>
+                  </> : 'Belum ada'}
+                </TableCell>
+                <TableCell>
+                  {tanpaPosisi ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-steel">
+                      Belum ada posisi
+                    </span>
+                  ) : (
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${!data.terkunci && !d.selesai && tglHariIni != null && tglHariIni > data.tenggat ? 'bg-coral-light text-coral-dark' : d.selesai ? 'bg-teal-light text-moss-dark' : 'bg-surface-yellow text-yellow-dark'}`}>
+                      {d.selesai ? (
+                        <CheckCircle size={16} aria-hidden />
+                      ) : !data.terkunci && tglHariIni != null && tglHariIni > data.tenggat ? (
+                        <WarningCircle size={16} aria-hidden />
+                      ) : (
+                        <Clock size={16} aria-hidden />
+                      )}
+                      {d.selesai
+                        ? 'Selesai dicek'
+                        : !data.terkunci && tglHariIni != null && tglHariIni > data.tenggat
+                          ? 'Lewat tenggat'
+                          : 'Belum'}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-full"
+                      onClick={() => bukaDivisi(d.kode)}
+                    >
+                      Buka roster <ArrowRight size={16} aria-hidden />
+                    </Button>
+                    {!data.terkunci && !tanpaPosisi && <Button variant="ghost" size="sm" onClick={() => {
+                      if (d.selesai) void ubahSelesai(false, d);
+                      else if (d.sel_kosong > 0) { mintaKonfirmasi(d); }
+                      else void ubahSelesai(true, d);
+                    }}>{d.selesai ? 'Batalkan selesai' : 'Tandai selesai'}</Button>}
+                  </div>
+                </TableCell>
+              </TableRow>
+              );
+            })}</TableBody>
           </Table>
         </div>
       )}

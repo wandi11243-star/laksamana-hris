@@ -927,7 +927,7 @@ export interface paths {
         };
         /** Attendance settings */
         get: operations["getApiV1HrisSettings"];
-        /** Save attendance settings (HR; hr and finance lists require HRIS module admin) */
+        /** Save attendance settings (HR; hr, finance, cutiPencairanAktif, cutiBatasTerbawa require HRIS module admin) */
         put: operations["putApiV1HrisSettings"];
         post?: never;
         delete?: never;
@@ -4781,6 +4781,29 @@ export interface components {
             diajukan_at: number | null;
             berubah: number;
         };
+        /** @description Merged HRIS settings map as returned by HrisSettingsService::all (docs/api/hris.md). */
+        HrisSettings: {
+            awalMenit?: number;
+            toleransiTelat?: number;
+            akurasiMaks?: number;
+            pulangLewatMenit?: number;
+            durasiKerja?: Record<string, never>;
+            tanpaShiftBoleh?: boolean;
+            wajahAmbang?: Record<string, never>;
+            hr?: string[];
+            finance?: string[];
+            jatahCuti?: number;
+            kpiInputAktif?: boolean;
+            perhatianTelatMenit?: number;
+            perhatianPulangMenit?: number;
+            koreksiMaksHari?: number;
+            rosterHariMulai?: number;
+            cutiBulananAktif?: boolean;
+            cutiBulananMulai?: string;
+            cutiHariPerBulan?: number;
+            cutiPencairanAktif?: boolean;
+            cutiBatasTerbawa?: number | null;
+        };
         /** @description Versioned payroll settings as returned by HrisPayrollStrukturService::pengaturan (docs/api/hris.md). */
         HrisPayrollPengaturan: {
             versi: number;
@@ -4838,6 +4861,17 @@ export interface components {
         /** @description Drafted payroll run with computed lines (docs/api/hris.md). */
         HrisPayrollDraf: {
             keluar_bulan_ini?: Record<string, never>[];
+            /** @description Proposed leave cash-out for January runs: employees with remaining leave exceeding cutiBatasTerbawa. */
+            pencairan_cuti?: {
+                user_id?: string;
+                nama?: string;
+                sisa_akhir_tahun?: number;
+                batas?: number;
+                hari_usulan?: number;
+                upah_harian?: number;
+                usulan?: number;
+                ditambahkan?: boolean;
+            }[];
             /** @description What still blocks the lock, as {kode, jumlah, pesan}; empty when the owner may lock. */
             prasyarat?: Record<string, never>[];
             /** @description tanpa_struktur[] as {user_id, nama}: employed people left out of the run. pergantian_gaji[] as {user_id, nama, tanggal, alasan, pesan}: people whose package changes this month but could not be split by date (alasan: prorata_hari, hari_kerja, hadir, tanpa_rincian, rincian_tidak_cocok); they are paid the whole month on the old package. A line that was split carries baris[].pergantian_gaji {tanggal}; a held line carries baris[].pergantian_gaji_tertahan {tanggal, alasan, pesan}. */
@@ -9002,7 +9036,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    data: components["schemas"]["HrisSettings"];
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {

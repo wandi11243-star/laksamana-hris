@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PayrollKlaim } from './PayrollKlaim';
@@ -102,11 +103,13 @@ describe('PayrollKlaim', () => {
     global.fetch = f as never;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={qc}>
-        <PenyediaAuth>
-          <PayrollKlaim />
-        </PenyediaAuth>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <PenyediaAuth>
+            <PayrollKlaim />
+          </PenyediaAuth>
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
     return f;
   }
@@ -229,11 +232,13 @@ describe('PayrollKlaim', () => {
     global.fetch = f as never;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={qc}>
-        <PenyediaAuth>
-          <PayrollKlaim />
-        </PenyediaAuth>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <PenyediaAuth>
+            <PayrollKlaim />
+          </PenyediaAuth>
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'Periksa struk' }));
@@ -354,11 +359,13 @@ describe('PayrollKlaim', () => {
     global.fetch = f as never;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={qc}>
-        <PenyediaAuth>
-          <PayrollKlaim />
-        </PenyediaAuth>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <PenyediaAuth>
+            <PayrollKlaim />
+          </PenyediaAuth>
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
 
     const pemicu = await screen.findByRole('button', { name: 'Periksa struk' });

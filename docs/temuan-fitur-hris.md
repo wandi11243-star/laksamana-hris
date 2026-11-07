@@ -105,7 +105,7 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 - Di HRIS lain: Talenta.
 - Di aplikasi kita: jatah rata 12 hari. Coret yang tidak perlu di Catatan.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: Sudah dibuat sebagian: jatah bulanan, sisa terbawa, pencairan sisa cuti; setengah hari dan cuti wajib berturut-turut belum.
 
 ### F12. Delegasi persetujuan saat atasan cuti
 - Di HRIS lain: Talenta.

@@ -108,7 +108,7 @@ export function PayrollLaporan() {
           {() => (
             !laporan || laporan.baris.length === 0 ? (
               <p className="mt-2 text-sm text-steel">
-                {laporan ? 'Tidak ada baris untuk filter ini.' : `Laporan ${bulan} muncul setelah run bulan ini dikunci di layar Run payroll.`}
+                {laporan ? 'Tidak ada baris untuk filter ini.' : `Laporan ${bulan} muncul setelah gaji bulan ini dikunci di layar Gaji Bulanan.`}
               </p>
             ) : (
               <div className="mt-2 overflow-x-auto">
