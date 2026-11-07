@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup Rekrutmen Fase 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Warna disalin dari apps/web/src/gaya/token.css. Semua nama dan angka fiktif. */
+:root{--primary:#1c1c1e;--canvas:#fff;--surface:#f7f8fa;--hairline:#e0e2e8;--soft:#eef0f3;--strong:#c7cad5;--ink:#1c1c1e;--slate:#555a6a;--steel:#6b6f7e;--stone:#8e91a0;--yellow:#fff4c4;--yellowd:#746019;--teal:#c3faf5;--moss:#187574;--coral:#ffc6c6;--corald:#600000;--sky:#d8ebff;--orange:#ffe6cd;--lilac:#e4dcff;--blue:#4262ff}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe2e8;font:14px/1.5 'Noto Sans',system-ui,sans-serif;color:var(--ink)}
+.halaman{padding:32px 16px;display:flex;flex-direction:column;gap:40px;align-items:flex-start}
+.judul-layar{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--slate)}
+.baris-layar{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.hp{width:390px;min-height:760px;background:var(--surface);border:1px solid var(--strong);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.desktop{width:1366px;min-height:768px;background:var(--surface);border:1px solid var(--strong);border-radius:12px;overflow:hidden;display:flex}
+.atas{background:var(--canvas);border-bottom:1px solid var(--hairline);padding:12px 16px;display:flex;align-items:center;gap:10px;min-height:56px}
+.atas b{font-size:16px;font-weight:600}
+.balik{font-size:20px;color:var(--slate);line-height:1}
+.isi{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
+.kartu{background:var(--canvas);border:1px solid var(--hairline);border-radius:12px;padding:14px}
+h1{font-size:22px;font-weight:500;letter-spacing:-.01em;margin:0}
+h2{font-size:15px;font-weight:600;margin:0}
+p{margin:0}
+.redup{color:var(--steel);font-size:13px}
+.kecil{font-size:12px}
+.tombol{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:6px;border-radius:999px;border:1px solid var(--primary);background:var(--primary);color:#fff;font:500 14px 'Noto Sans',sans-serif;padding:0 18px;white-space:nowrap}
+.tombol.garis{background:var(--canvas);color:var(--ink);border-color:var(--strong)}
+.tombol.bahaya{background:var(--canvas);color:var(--corald);border-color:var(--corald)}
+.tombol.kecil{min-height:36px;font-size:13px;padding:0 14px}
+.penuh{width:100%}
+.medan{display:flex;flex-direction:column;gap:5px;font-weight:500;font-size:13px}
+.medan small{font-weight:400;color:var(--steel);font-size:12px}
+.isian{min-height:44px;border:1px solid var(--stone);border-radius:10px;background:var(--canvas);padding:10px 12px;font-size:14px;font-weight:400;display:flex;align-items:center;justify-content:space-between}
+.isian.teks{min-height:84px;align-items:flex-start}
+.isian.kosong{color:var(--stone)}
+.pilihan{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pil{min-height:44px;border:1px solid var(--strong);border-radius:999px;background:var(--canvas);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;text-align:center;padding:0 8px}
+.pil.aktif{background:var(--primary);border-color:var(--primary);color:#fff}
+.langkah{display:flex;align-items:center;border:1px solid var(--strong);border-radius:10px;background:var(--canvas);overflow:hidden;width:150px}
+.langkah span{flex:1;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.langkah b{flex:1;text-align:center;font-weight:600;font-size:15px}
+.info{background:var(--sky);border-radius:10px;padding:10px 12px;font-size:12.5px;font-weight:400;color:var(--ink)}
+.awas{background:var(--yellow);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.lencana{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500;white-space:nowrap}
+.l-tunggu{background:var(--yellow);color:var(--yellowd)}.l-ok{background:var(--teal);color:var(--moss)}.l-ubah{background:var(--orange);color:#6b3a00}.l-tolak{background:var(--coral);color:var(--corald)}.l-setuju{background:var(--lilac);color:#3a2a86}.l-draf{background:var(--soft);color:var(--slate)}
+.sebar{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tumpuk{display:flex;flex-direction:column;gap:8px}
+.angka{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.angka div{background:var(--surface);border-radius:10px;padding:8px 10px}
+.angka b{display:block;font-size:17px;font-weight:600}
+.bawah-tetap{background:var(--canvas);border-top:1px solid var(--hairline);padding:12px 16px}
+.nav-kru{display:flex;background:var(--canvas);border-top:1px solid var(--hairline)}
+.nav-kru span{flex:1;text-align:center;font-size:11px;color:var(--steel);padding:12px 0}
+.samping{width:232px;flex:none;background:var(--canvas);border-right:1px solid var(--hairline);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.samping .kelompok{font-size:11px;font-weight:600;color:var(--stone);padding:12px 12px 4px;text-transform:uppercase;letter-spacing:.04em}
+.samping a{display:block;padding:9px 12px;border-radius:9px;color:var(--slate);font-size:13.5px}
+.samping a.aktif{background:var(--surface);color:var(--ink);font-weight:600}
+.utama{flex:1;min-width:0;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
+.tab{display:flex;gap:4px}
+.tab span{min-height:40px;display:flex;align-items:center;padding:0 16px;border:1px solid var(--hairline);background:var(--canvas);border-radius:999px;color:var(--steel);font-size:13.5px;font-weight:500}
+.tab span.aktif{background:var(--primary);color:#fff;border-color:var(--primary)}
+.perlu{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.perlu .kartu{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px}
+.perlu b{display:block;font-size:20px;font-weight:600;line-height:1.2}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--steel);font-size:12px;padding:10px 12px;border-bottom:1px solid var(--hairline);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--soft);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.pilih td{background:var(--surface)}
+.kanan{text-align:right;font-variant-numeric:tabular-nums}
+.panel{width:372px;flex:none;background:var(--canvas);border-left:1px solid var(--hairline);padding:18px;display:flex;flex-direction:column;gap:12px}
+.lapis{position:relative}
+.dialog{width:520px;background:var(--canvas);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(5,0,56,.18)}
+.tengah{flex:1;display:flex;align-items:center;justify-content:center;background:rgba(28,28,30,.35);padding:24px}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sakelar-baris{display:flex;flex-direction:column;gap:8px}
+.opsi{display:flex;gap:10px;border:1px solid var(--strong);border-radius:12px;padding:12px;align-items:flex-start}
+.opsi.aktif{border:2px solid var(--primary)}
+.bulat{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--stone);flex:none;margin-top:2px}
+.opsi.aktif .bulat{border:5px solid var(--primary)}
+.tag{display:inline-flex;gap:6px;align-items:center;background:var(--surface);border:1px solid var(--hairline);border-radius:999px;padding:4px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<main class="halaman">
+
+<div class="baris-layar">
+<section id="a">
+<p class="judul-layar">A. Kepala Divisi, form permintaan (390px)</p>
+<div class="hp">
+  <div class="atas"><span class="balik">←</span><b>Minta tambahan orang</b></div>
+  <div class="isi">
+    <label class="medan">Posisi<div class="isian">Barista</div></label>
+    <div class="medan">Berapa orang?<div class="langkah"><span>−</span><b>3</b><span>+</span></div></div>
+    <div class="medan">Status kerja
+      <div class="pilihan"><span class="pil aktif">Karyawan</span><span class="pil">Pekerja Harian</span></div>
+    </div>
+    <div class="medan">Kenapa dibutuhkan?
+      <div class="pilihan"><span class="pil aktif">Tambahan orang</span><span class="pil">Pengganti</span></div>
+    </div>
+    <label class="medan">Kapan dibutuhkan?<div class="isian">1 Desember 2026</div></label>
+    <label class="medan">Ceritakan alasannya<div class="isian teks">Shift malam akhir pekan kurang dua orang sejak ada acara rutin.</div></label>
+    <label class="medan">Kemampuan yang dicari <small>Boleh dikosongkan</small><div class="isian teks kosong">Misalnya: bisa manual brew, siap shift malam</div></label>
+  </div>
+  <div class="bawah-tetap"><span class="tombol penuh">Kirim ke HR</span></div>
+</div>
+</section>
+
+<section id="b">
+<p class="judul-layar">B. Kepala Divisi, permintaan saya (390px)</p>
+<div class="hp">
+  <div class="atas"><span class="balik">←</span><b>Permintaan saya</b></div>
+  <div class="isi">
+    <span class="tombol penuh">Minta tambahan orang</span>
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Barista</h2><p class="redup">Diminta 3 orang · Karyawan</p></div><span class="lencana l-tunggu">Menunggu HR</span></div>
+      <p class="redup kecil">Dikirim 5 November</p>
+    </div>
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Kasir</h2><p class="redup">Diminta 2 orang, disetujui 1</p></div><span class="lencana l-ok">Lowongan dibuka</span></div>
+      <div class="info"><b>Catatan HR:</b> satu orang dulu sesuai jadwal Januari, sisanya dilihat bulan depan.</div>
+    </div>
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Waiter</h2><p class="redup">Diminta 2 orang · Pengganti</p></div><span class="lencana l-ubah">Perlu dilengkapi</span></div>
+      <div class="info"><b>Catatan HR:</b> tolong tulis siapa yang digantikan dan kapan terakhir bekerja.</div>
+      <span class="tombol garis penuh">Lengkapi dan kirim ulang</span>
+    </div>
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Bartender</h2><p class="redup">Diminta 1 orang · Pekerja Harian</p></div><span class="lencana l-tolak">Tidak disetujui</span></div>
+      <p class="redup kecil">Alasan: kebutuhan bisa dipenuhi dari pekerja harian yang sudah ada.</p>
+    </div>
+  </div>
+  <div class="nav-kru"><span>Beranda</span><span>Absen</span><span>Pengajuan</span><span>Riwayat</span><span>Akun</span></div>
+</div>
+</section>
+
+<section id="e">
+<p class="judul-layar">E. Penyetuju, keputusan (390px)</p>
+<div class="hp">
+  <div class="atas"><span class="balik">←</span><b>Perlu persetujuan Anda</b></div>
+  <div class="isi">
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Kitchen Helper</h2><p class="redup">Kitchen · Karyawan · Tambahan</p></div><span class="lencana l-setuju">Menunggu Anda</span></div>
+      <div class="angka">
+        <div><span class="redup kecil">Jumlah</span><b>2 orang</b><span class="redup kecil">Diminta 3</span></div>
+        <div><span class="redup kecil">Perkiraan biaya</span><b>Rp 7,0 jt</b><span class="redup kecil">Rp 3,5 jt per orang per bulan</span></div>
+      </div>
+      <div><p class="redup kecil">Alasan kepala divisi</p><p>Persiapan acara rutin mulai Januari, dapur sering kekurangan orang.</p></div>
+      <div><p class="redup kecil">Catatan HR</p><p>Dua orang dulu sesuai jadwal Januari, sisanya dilihat bulan depan.</p></div>
+      <p class="redup kecil">Diperiksa Sari (HR), 6 November</p>
+    </div>
+    <label class="medan">Catatan Anda <small>Wajib kalau dikembalikan atau ditolak</small><div class="isian teks kosong">Tulis catatan</div></label>
+  </div>
+  <div class="bawah-tetap tumpuk">
+    <span class="tombol penuh">Setujui 2 orang</span>
+    <div class="pilihan"><span class="tombol garis">Kembalikan</span><span class="tombol bahaya">Tolak</span></div>
+  </div>
+</div>
+</section>
+
+<section id="f">
+<p class="judul-layar">F. HR di HP, daftar kebutuhan (390px)</p>
+<div class="hp">
+  <div class="atas"><b style="flex:1">Rekrutmen</b><span class="tombol garis kecil">Menu</span></div>
+  <div class="isi">
+    <div class="tab" style="overflow:hidden"><span class="aktif">Kebutuhan</span><span>Lowongan</span><span>Pelamar</span></div>
+    <span class="tombol penuh">Buka lowongan</span>
+    <div class="awas"><b>Perlu ditindak:</b> 2 permintaan baru, 1 draf belum terbit</div>
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Barista</h2><p class="redup">Bar · Karyawan · 3 orang</p></div><span class="lencana l-tunggu">Perlu diperiksa</span></div>
+      <p class="redup kecil">Dari Budi, 5 November</p>
+      <span class="tombol penuh kecil">Periksa</span>
+    </div>
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Steward</h2><p class="redup">Kitchen · Pekerja Harian · 4 orang</p></div><span class="lencana l-tunggu">Perlu diperiksa</span></div>
+      <p class="redup kecil">Dari Rina, 6 November</p>
+      <span class="tombol penuh kecil">Periksa</span>
+    </div>
+    <div class="kartu tumpuk">
+      <div class="sebar"><div><h2>Staf Marketing</h2><p class="redup">Marketing · Karyawan · 1 orang</p></div><span class="lencana l-draf">Draf siap diterbitkan</span></div>
+      <span class="tombol garis penuh kecil">Lengkapi lowongan</span>
+    </div>
+  </div>
+</div>
+</section>
+</div>
+
+<section id="c">
+<p class="judul-layar">C. HR, kebutuhan tenaga dengan panel periksa (1366px)</p>
+<div class="desktop">
+  <nav class="samping">
+    <a>Kembali ke layar kru</a>
+    <span class="kelompok">Orang</span>
+    <a>Karyawan</a><a>Roster</a><a class="aktif">Rekrutmen</a><a>Onboarding</a>
+    <span class="kelompok">Gaji</span>
+    <a>Gaji Bulanan</a><a>Saldo</a>
+    <span class="kelompok">Lainnya</span>
+    <a>Pengaturan</a>
+  </nav>
+  <div class="utama">
+    <div class="sebar" style="align-items:center"><h1>Rekrutmen</h1><span class="tombol">Buka lowongan</span></div>
+    <div class="tab"><span class="aktif">Kebutuhan</span><span>Lowongan</span><span>Pelamar</span></div>
+    <div class="perlu">
+      <div class="kartu"><p><b>2</b>permintaan baru</p><span class="tombol garis kecil">Periksa</span></div>
+      <div class="kartu"><p><b>1</b>menunggu Pak Andi</p></div>
+      <div class="kartu"><p><b>1</b>draf belum terbit</p><span class="tombol garis kecil">Lengkapi</span></div>
+    </div>
+    <div class="kartu" style="padding:0">
+      <table>
+        <thead><tr><th>Posisi</th><th class="kanan">Diminta</th><th class="kanan">Final</th><th class="kanan">Biaya / orang</th><th>Keadaan</th><th></th></tr></thead>
+        <tbody>
+          <tr class="pilih"><td><b>Barista</b><br><span class="redup kecil">Bar · Karyawan · dari Budi, 5 Nov</span></td><td class="kanan">3</td><td class="kanan">–</td><td class="kanan">–</td><td><span class="lencana l-tunggu">Perlu diperiksa</span></td><td class="kanan"><span class="tombol  kecil">Periksa</span></td></tr>
+          <tr><td><b>Steward</b><br><span class="redup kecil">Kitchen · Pekerja Harian · dari Rina, 6 Nov</span></td><td class="kanan">4</td><td class="kanan">–</td><td class="kanan">–</td><td><span class="lencana l-tunggu">Perlu diperiksa</span></td><td class="kanan"><span class="tombol  kecil">Periksa</span></td></tr>
+          <tr><td><b>Kitchen Helper</b><br><span class="redup kecil">Kitchen · Karyawan · dari Rina, 2 Nov</span></td><td class="kanan">3</td><td class="kanan">2</td><td class="kanan">3.500.000</td><td><span class="lencana l-setuju">Menunggu Pak Andi</span></td><td class="kanan"><span class="tombol garis kecil">Lihat</span></td></tr>
+          <tr><td><b>Staf Marketing</b><br><span class="redup kecil">Marketing · Karyawan · dibuka HR, 1 Nov</span></td><td class="kanan">1</td><td class="kanan">1</td><td class="kanan">4.500.000</td><td><span class="lencana l-draf">Draf siap diterbitkan</span></td><td class="kanan"><span class="tombol garis kecil">Lengkapi</span></td></tr>
+          <tr><td><b>Waiter</b><br><span class="redup kecil">Floor · Karyawan · dari Dimas, 28 Okt</span></td><td class="kanan">2</td><td class="kanan">–</td><td class="kanan">–</td><td><span class="lencana l-ubah">Dikembalikan ke Dimas</span></td><td class="kanan"><span class="tombol garis kecil">Lihat</span></td></tr>
+          <tr><td><b>Kasir</b><br><span class="redup kecil">Cashier · Karyawan · dari Fitri, 20 Okt</span></td><td class="kanan">2</td><td class="kanan">1</td><td class="kanan">3.500.000</td><td><span class="lencana l-ok">Lowongan dibuka</span></td><td class="kanan"><span class="tombol garis kecil">Lihat</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <aside class="panel">
+    <div class="sebar"><div><h2 style="font-size:17px">Barista</h2><p class="redup">Bar · Karyawan · Tambahan orang</p></div><span class="redup" style="font-size:20px">×</span></div>
+    <div><p class="redup kecil">Alasan dari Budi</p><p>Shift malam akhir pekan kurang dua orang sejak ada acara rutin.</p></div>
+    <div><p class="redup kecil">Dibutuhkan</p><p>1 Desember 2026</p></div>
+    <div class="dua">
+      <div class="medan">Diminta<div class="isian" style="background:var(--surface);border-color:var(--hairline)">3 orang</div></div>
+      <div class="medan">Jumlah final<div class="langkah" style="width:auto"><span>−</span><b>2</b><span>+</span></div></div>
+    </div>
+    <label class="medan">Kenapa jumlahnya diubah? <small>Akan dilihat Budi</small><div class="isian teks">Dua orang dulu sesuai jadwal Januari, sisanya dilihat bulan depan.</div></label>
+    <label class="medan">Perkiraan biaya per orang per bulan <small>Hanya HR dan penyetuju yang melihat</small><div class="isian">Rp 3.500.000</div></label>
+    <div class="info">Total perkiraan <b>Rp 7.000.000</b> per bulan. Setelah ini diteruskan ke <b>Pak Andi</b> untuk disetujui.</div>
+    <div class="tumpuk" style="margin-top:auto">
+      <span class="tombol penuh">Teruskan ke Pak Andi</span>
+      <div class="pilihan"><span class="tombol garis">Kembalikan ke Budi</span><span class="tombol bahaya">Tolak</span></div>
+    </div>
+  </aside>
+</div>
+</section>
+
+<section id="d">
+<p class="judul-layar">D. HR, membuka lowongan sendiri (1366px)</p>
+<div class="desktop lapis">
+  <nav class="samping">
+    <a>Kembali ke layar kru</a>
+    <span class="kelompok">Orang</span>
+    <a>Karyawan</a><a>Roster</a><a class="aktif">Rekrutmen</a><a>Onboarding</a>
+    <span class="kelompok">Gaji</span>
+    <a>Gaji Bulanan</a><a>Saldo</a>
+    <span class="kelompok">Lainnya</span>
+    <a>Pengaturan</a>
+  </nav>
+  <div class="tengah">
+    <div class="dialog">
+      <div class="sebar"><div><h2 style="font-size:18px">Buka lowongan</h2><p class="redup">Tanpa menunggu permintaan kepala divisi.</p></div><span class="redup" style="font-size:20px">×</span></div>
+      <div class="dua">
+        <label class="medan">Posisi<div class="isian">Staf Marketing</div></label>
+        <label class="medan">Divisi<div class="isian">Marketing <span>⌄</span></div></label>
+      </div>
+      <div class="medan">Status kerja<div class="pilihan"><span class="pil aktif">Karyawan</span><span class="pil">Pekerja Harian</span></div></div>
+      <div class="dua">
+        <div class="medan">Jumlah orang<div class="langkah" style="width:auto"><span>−</span><b>1</b><span>+</span></div></div>
+        <label class="medan">Perkiraan biaya per orang<div class="isian">Rp 4.500.000</div></label>
+      </div>
+      <label class="medan">Alasan<div class="isian teks">Tim marketing butuh tambahan untuk konten acara.</div></label>
+      <div class="info">Setelah disimpan, lowongan menjadi <b>draf</b>. Pelamar belum bisa melihatnya sampai Anda menerbitkan.</div>
+      <div class="sebar" style="justify-content:flex-end"><span class="tombol garis">Batal</span><span class="tombol">Simpan sebagai draf</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section id="g">
+<p class="judul-layar">G. Pengaturan, siapa yang menyetujui (1366px)</p>
+<div class="desktop">
+  <nav class="samping">
+    <a>Kembali ke layar kru</a>
+    <span class="kelompok">Topik pengaturan</span>
+    <a>Absensi</a><a>Cuti</a><a>Gaji</a><a>Lembur dan klaim</a><a>Finance</a><a class="aktif">Rekrutmen</a>
+  </nav>
+  <div class="utama" style="max-width:820px">
+    <h1>Pengaturan rekrutmen</h1>
+    <div class="kartu tumpuk" style="gap:12px">
+      <div><h2>Siapa yang harus menyetujui lowongan baru?</h2><p class="redup">Berlaku juga untuk lowongan yang dibuka HR sendiri.</p></div>
+      <div class="sakelar-baris">
+        <div class="opsi"><span class="bulat"></span><div><b>Cukup HR</b><p class="redup">Setelah HR memeriksa, draf lowongan langsung dibuat.</p></div></div>
+        <div class="opsi aktif"><span class="bulat"></span><div style="flex:1" class="tumpuk"><div><b>HR, lalu orang yang ditunjuk</b><p class="redup">Cukup salah satu orang di bawah yang menyetujui.</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="tag">Pak Andi ×</span><span class="tombol garis kecil">Tambah orang</span></div>
+        </div></div>
+      </div>
+      <p class="redup kecil">Berlaku untuk permintaan berikutnya. Permintaan yang sedang berjalan tidak berubah.</p>
+      <div class="sebar" style="justify-content:flex-end"><span class="tombol">Simpan</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+</main>
+</body>
+</html>

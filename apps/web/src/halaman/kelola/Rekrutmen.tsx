@@ -1,221 +1,28 @@
-import { useState } from 'react';
-import { pesanError, type Lowongan, type Pelamar, type PermintaanTenaga, type TahapPelamar } from '@laksamana/api';
+import { Link, Navigate, useLocation } from 'react-router';
 import { Button } from '@/komponen/ui/button';
-import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
-import { Input } from '@/komponen/ui/input';
-import { Label } from '@/komponen/ui/label';
-import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
-import { ApiError, klien } from '../../lib/api';
-import { useQueryAman } from '../../lib/query-aman';
+import { Plus } from '@phosphor-icons/react';
+import { TabHub } from '../../komponen/TabHub';
+import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
+import { LowonganRekrutmen } from './LowonganRekrutmen';
+import { PelamarRekrutmen } from './PelamarRekrutmen';
 
-const BERIKUTNYA: Partial<Record<TahapPelamar, TahapPelamar>> = {
-  BARU: 'DISARING',
-  DISARING: 'INTERVIEW',
-  INTERVIEW: 'DITAWARI',
-  DITAWARI: 'DITERIMA',
-};
+const TAB_REKRUTMEN = [
+  { ke: '/kelola/rekrutmen/kebutuhan', label: 'Kebutuhan' },
+  { ke: '/kelola/rekrutmen/lowongan', label: 'Lowongan' },
+  { ke: '/kelola/rekrutmen/pelamar', label: 'Pelamar' },
+];
 
-// Recruitment: manpower requests (head/HR propose, HR then Owner decide),
-// vacancies, applicants with CV upload, forward-only stages, AI screening
-// advice (503 while AI is unconfigured). CVs are documents (PDF/DOCX/TXT),
-// not photos: the file picker accepts documents only.
 export function Rekrutmen() {
-  const permintaan = useQueryAman(['kelola-permintaan'], () => klien.get<PermintaanTenaga[]>('/hris/permintaan'));
-  const lowongan = useQueryAman(['kelola-lowongan'], () => klien.get<Lowongan[]>('/hris/lowongan'));
-  const [lowonganAktif, setLowonganAktif] = useState('');
-  const pelamar = useQueryAman(['kelola-pelamar', lowonganAktif], () =>
-    klien.get<Pelamar[]>(`/hris/pelamar?lowongan=${encodeURIComponent(lowonganAktif)}`),
-    { enabled: lowonganAktif !== '' });
+  const { pathname } = useLocation();
+  if (pathname === '/kelola/rekrutmen' || pathname === '/kelola/rekrutmen/') return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
 
-  const [divisi, setDivisi] = useState('');
-  const [posisi, setPosisi] = useState('');
-  const [alasan, setAlasan] = useState('');
-  const [namaBaru, setNamaBaru] = useState('');
-  const [salah, setSalah] = useState('');
-  const [ok, setOk] = useState('');
-  const [sibuk, setSibuk] = useState(false);
-
-  const kirim = async (jalan: () => Promise<unknown>, pesanOk: string) => {
-    setSibuk(true);
-    setSalah('');
-    setOk('');
-    try {
-      await jalan();
-      setOk(pesanOk);
-    } catch (e) {
-      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan.');
-    } finally {
-      setSibuk(false);
-    }
-  };
-
-  const ajukan = () => {
-    if (divisi.trim() === '' || posisi.trim() === '') {
-      setSalah('Isi divisi dan posisi.');
-      return;
-    }
-    void kirim(async () => {
-      await klien.post('/hris/permintaan', { divisi: divisi.trim(), posisi: posisi.trim(), alasan: alasan.trim() });
-      setDivisi('');
-      setPosisi('');
-      setAlasan('');
-      void permintaan.refetch();
-      void lowongan.refetch();
-    }, 'Kebutuhan diajukan.');
-  };
-
-  const putus = (id: string, status: string) =>
-    kirim(async () => {
-      await klien.post(`/hris/permintaan/${id}/decision`, { status });
-      void permintaan.refetch();
-      void lowongan.refetch();
-    }, 'Keputusan tersimpan.');
-
-  const unggah = async (berkas: File | undefined) => {
-    if (!berkas || lowonganAktif === '' || namaBaru.trim() === '') {
-      setSalah('Pilih lowongan, isi nama, dan pilih berkas PDF/DOCX/TXT.');
-      return;
-    }
-    const base64: string = await new Promise((selesai, gagal) => {
-      const baca = new FileReader();
-      baca.onload = () => selesai(String(baca.result ?? '').split(',').pop() ?? '');
-      baca.onerror = () => gagal(new Error('Berkas gagal dibaca.'));
-      baca.readAsDataURL(berkas);
-    });
-    void kirim(async () => {
-      await klien.post('/hris/pelamar', {
-        lowongan_id: lowonganAktif, nama: namaBaru.trim(), cv: base64, cv_nama: berkas.name,
-      });
-      setNamaBaru('');
-      void pelamar.refetch();
-    }, 'Pelamar diunggah.');
-  };
-
-  const tahap = (p: Pelamar, ke: TahapPelamar) =>
-    kirim(async () => {
-      await klien.post(`/hris/pelamar/${p.id}/tahap`, { tahap: ke });
-      void pelamar.refetch();
-    }, `Pelamar ke tahap ${ke}.`);
-
-  const tapis = (p: Pelamar) =>
-    kirim(async () => {
-      await klien.post(`/hris/pelamar/${p.id}/screen`, {});
-      void pelamar.refetch();
-    }, 'Saran AI tersimpan.');
-
-  const hapus = (p: Pelamar) =>
-    kirim(async () => {
-      await klien.del(`/hris/pelamar/${p.id}`);
-      void pelamar.refetch();
-    }, 'Pelamar dihapus permanen.');
-
-  return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Rekrutmen</h1>
-      {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
-
-      <section aria-label="Ajukan kebutuhan" className={cardVariants()}>
-        <CardTitle>Ajukan kebutuhan</CardTitle>
-        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <Label>
-            Divisi
-            <Input value={divisi} onChange={(e) => setDivisi(e.target.value)} />
-          </Label>
-          <Label>
-            Posisi
-            <Input value={posisi} onChange={(e) => setPosisi(e.target.value)} />
-          </Label>
-          <Label>
-            Alasan
-            <Input value={alasan} onChange={(e) => setAlasan(e.target.value)} />
-          </Label>
-        </CardContent>
-        <Button onClick={ajukan} disabled={sibuk} className="mt-3">
-          Ajukan
-        </Button>
-        {(permintaan.data ?? []).length > 0 && (
-          <ul className="mt-3 flex flex-col gap-2">
-            {(permintaan.data ?? []).map((m) => (
-              <li key={m.id} className="rounded-xl bg-surface p-3 text-sm text-ink">
-                <p className="font-semibold">{m.posisi} · {m.divisi} · {m.status}</p>
-                <div className="mt-2 flex gap-2">
-                  <Button onClick={() => void putus(m.id, 'DISETUJUI')} className="flex-1">
-                    Setujui
-                  </Button>
-                  <Button variant="outline" onClick={() => void putus(m.id, 'DITOLAK')} className="flex-1">
-                    Tolak
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-label="Lowongan dan pelamar" className={cardVariants()}>
-        <CardTitle>Lowongan dan pelamar</CardTitle>
-        {(lowongan.data ?? []).length === 0 ? (
-          <p className="mt-2 text-sm text-steel">Belum ada lowongan terbuka.</p>
-        ) : (
-          <ToggleGroup
-            aria-label="Lowongan"
-            selectionMode="single"
-            disallowEmptySelection
-            selectedKeys={lowonganAktif === '' ? [] : [lowonganAktif]}
-            onSelectionChange={(k) => {
-              const v = [...k][0];
-              if (v !== undefined) setLowonganAktif(String(v));
-            }}
-            className="mt-2 overflow-x-auto"
-          >
-            {(lowongan.data ?? []).map((l) => (
-              <ToggleGroupItem key={l.id} id={l.id} className="shrink-0">
-                {l.posisi} ({l.pelamar})
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        )}
-        {lowonganAktif !== '' && (
-          <div className="mt-3 flex flex-col gap-3">
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-              <Label>
-                Nama pelamar
-                <Input value={namaBaru} onChange={(e) => setNamaBaru(e.target.value)} />
-              </Label>
-              <Label>
-                Berkas CV (PDF/DOCX/TXT)
-                <Input type="file" accept=".pdf,.docx,.txt" onChange={(e) => void unggah(e.target.files?.[0])} className="text-sm" />
-              </Label>
-            </div>
-            {pelamar.isPending || pelamar.isError ? (
-              <p className="text-sm text-steel">{pelamar.isPending ? 'Memuat…' : 'Gagal memuat pelamar.'}</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {(pelamar.data ?? []).map((p) => (
-                  <li key={p.id} className="rounded-xl bg-surface p-3 text-sm text-ink">
-                    <p className="font-semibold">{p.nama} · {p.tahap}</p>
-                    {p.skrining && <p className="text-xs text-steel">AI {p.skrining.skor}: {p.skrining.ringkasan}</p>}
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {BERIKUTNYA[p.tahap] && (
-                        <Button onClick={() => void tahap(p, BERIKUTNYA[p.tahap] as TahapPelamar)}>
-                          Ke {BERIKUTNYA[p.tahap]}
-                        </Button>
-                      )}
-                      <Button variant="outline" onClick={() => void tapis(p)}>
-                        Tapis AI
-                      </Button>
-                      <Button variant="bahaya" onClick={() => void hapus(p)}>
-                        Hapus
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
+  return <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div><h1 className="text-2xl font-semibold tracking-tight text-ink">Rekrutmen</h1><p className="mt-1 text-sm text-steel">Periksa kebutuhan, siapkan draf, lalu terbitkan lowongan.</p></div><Button asChild><Link to="/kelola/rekrutmen/lowongan?buka=1"><Plus aria-hidden size={18} />Buka lowongan</Link></Button>
     </div>
-  );
+    <TabHub label="Bagian rekrutmen" tab={TAB_REKRUTMEN} />
+    {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
+    {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
+    {pathname.endsWith('/pelamar') && <PelamarRekrutmen />}
+  </div>;
 }

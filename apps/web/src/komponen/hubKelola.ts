@@ -65,6 +65,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     item: [
       { ke: '/kelola/karyawan', label: 'Karyawan', Ikon: IdentificationCard, perluPeran: true },
       { ke: '/kelola/organisasi', label: 'Organisasi', Ikon: Buildings, perluPeran: true },
+      { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
     ],
   },
   {
@@ -113,7 +114,6 @@ export const GRUP_KELOLA: GrupMenu[] = [
     item: [
       { ke: '/kelola/tiket', label: 'Tiket', Ikon: Ticket },
       { ke: '/kelola/disiplin', label: 'Disiplin', Ikon: Warning },
-      { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
       { ke: '/kelola/onboarding', label: 'Onboarding', Ikon: Compass },
       { ke: '/kelola/kpi', label: 'KPI', Ikon: Target },
       { ke: '/kelola/penilaian', label: 'Penilaian', Ikon: Star },

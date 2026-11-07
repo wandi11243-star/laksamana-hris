@@ -6,6 +6,7 @@ import {
   MapPin,
   Receipt,
   ShieldCheck,
+  UsersThree,
   Wallet,
   type Icon,
 } from '@phosphor-icons/react';
@@ -18,6 +19,7 @@ import { PengaturanCuti } from './pengaturan/PengaturanCuti';
 import { PengaturanGaji } from './pengaturan/PengaturanGaji';
 import { PengaturanLemburKlaim } from './pengaturan/PengaturanLemburKlaim';
 import { PengaturanFinance } from './pengaturan/PengaturanFinance';
+import { PengaturanRekrutmen } from './pengaturan/PengaturanRekrutmen';
 
 export type KunciTopik =
   | 'absensi'
@@ -26,7 +28,8 @@ export type KunciTopik =
   | 'lembur-klaim'
   | 'finance'
   | 'lokasi'
-  | 'libur';
+  | 'libur'
+  | 'rekrutmen';
 
 interface TopikItem {
   kunci: KunciTopik;
@@ -81,6 +84,12 @@ export const DAFTAR_TOPIK: TopikItem[] = [
     label: 'Kalender libur',
     Ikon: CalendarBlank,
     deskripsi: 'Hari libur nasional dan hari libur operasional kedai',
+  },
+  {
+    kunci: 'rekrutmen',
+    label: 'Rekrutmen',
+    Ikon: UsersThree,
+    deskripsi: 'Siapa yang menyetujui permintaan tenaga dan draf lowongan',
   },
 ];
 
@@ -182,6 +191,7 @@ export function Pengaturan() {
           )}
           {topikAktif === 'lokasi' && <Lokasi />}
           {topikAktif === 'libur' && <KalenderKelola />}
+          {topikAktif === 'rekrutmen' && <PengaturanRekrutmen />}
         </div>
       </div>
     </div>
