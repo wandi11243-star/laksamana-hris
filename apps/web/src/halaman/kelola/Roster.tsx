@@ -16,16 +16,15 @@ import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/komponen/ui/tabs';
+import { Tabs, TabsContent } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { TabHub } from '../../komponen/TabHub';
+import { TabNavRoster } from '../../komponen/TabNavRoster';
 import { RiwayatRoster } from './RiwayatRoster';
-import { TAB_JADWAL } from '../../komponen/hubKelola';
 import { bulanSasaran } from './roster-kelengkapan';
 import { hariIniWib } from '../../lib/tanggal-wib';
 import {
@@ -73,9 +72,23 @@ function labelMinggu(minggu: string[]): string {
 }
 
 export function Roster() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const today = useToday();
-  const [tab, setTab] = useState<Tab>(searchParams.get('tampilan') === 'ringkasan' ? 'ringkasan' : 'grid');
+  const tampilanAwal = searchParams.get('tampilan');
+  const [tab, setTabState] = useState<Tab>(
+    tampilanAwal === 'ringkasan' || tampilanAwal === 'grid' || tampilanAwal === 'rekap' || tampilanAwal === 'riwayat'
+      ? tampilanAwal
+      : (today.data?.lingkup === 'semua' ? 'ringkasan' : 'grid')
+  );
+
+  const setTab = useCallback((nextTab: Tab) => {
+    setTabState(nextTab);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('tampilan', nextTab);
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
   const [bulan, setBulan] = useState(searchParams.get('bulan') ?? '');
   const [konfirmasiSelesai, setKonfirmasiSelesai] = useState(false);
   const [divisiKonfirmasi, setDivisiKonfirmasi] = useState<RosterRingkasan['divisi'][number] | null>(null);
@@ -124,8 +137,12 @@ export function Roster() {
   const [timpaTerisi, setTimpaTerisi] = useState(false);
 
   useEffect(() => {
-    if (searchParams.has('tampilan') || today.data == null) return;
-    setTab(today.data.lingkup === 'semua' ? 'ringkasan' : 'grid');
+    const t = searchParams.get('tampilan');
+    if (t === 'ringkasan' || t === 'grid' || t === 'rekap' || t === 'riwayat') {
+      setTabState(t);
+    } else if (!t && today.data != null) {
+      setTabState(today.data.lingkup === 'semua' ? 'ringkasan' : 'grid');
+    }
   }, [searchParams, today.data?.lingkup]);
 
   const divisiSemua = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
@@ -597,19 +614,13 @@ export function Roster() {
     : '';
 
   return (
-    <>
-    <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k as Tab)}>
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
+    <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k as Tab)} className="flex w-full min-w-0 max-w-full flex-col gap-4">
+      <div>
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
-        <TabsList aria-label="Tampilan roster" className="gap-1">
-          <TabsTrigger id="ringkasan">Ringkasan</TabsTrigger>
-          <TabsTrigger id="grid">Jadwal</TabsTrigger>
-          <TabsTrigger id="rekap">Rekap</TabsTrigger>
-          <TabsTrigger id="riwayat">Riwayat</TabsTrigger>
-        </TabsList>
+        <p className="mt-1 text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p>
       </div>
-      <TabHub label="Sub-bagian jadwal" tab={TAB_JADWAL} />
-      <p className="text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p>
+      <TabNavRoster aktifId={tab} onGantiTabRoster={setTab} />
 
       {tab !== 'ringkasan' && <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
         <Label>
@@ -1056,6 +1067,6 @@ export function Roster() {
       <Button onClick={() => salinMinggu()}>Duplikat minggu ini</Button>
       <Button variant="outline" onClick={() => void salinBulanLalu()}>Duplikat dari bulan lalu</Button>
     </Dialog>
-    </>
+    </div>
   );
 }

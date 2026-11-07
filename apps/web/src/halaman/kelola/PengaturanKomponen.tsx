@@ -426,10 +426,7 @@ export function PengaturanKomponen({
               <TableRow key={baris.kode} className="bg-surface/60">
                 <TableCell>
                   <div className="flex flex-col">
-                    <div className="flex items-center gap-1.5 font-medium text-ink">
-                      <span>{baris.nama}</span>
-                      <span className="font-mono text-xs text-steel">({baris.kode})</span>
-                    </div>
+                    <span className="font-medium text-ink">{baris.nama}</span>
                     <span className="text-xs text-steel">{baris.keterangan}</span>
                   </div>
                 </TableCell>
@@ -462,9 +459,9 @@ export function PengaturanKomponen({
               <TableRow key={item.kode}>
                 <TableCell>
                   <div className="flex flex-col">
-                    <div className="flex items-center gap-1.5 font-medium text-ink">
-                      <span>{item.nama}</span>
-                      <span className="font-mono text-xs text-steel">({item.kode})</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium text-ink">{item.nama}</span>
+                      <span className="text-xs text-steel">({item.kode})</span>
                     </div>
                     <span className="text-xs text-steel">
                       {susunKalimatAturan(item.dibayarSaat)}
@@ -544,10 +541,7 @@ export function PengaturanKomponen({
             className="flex flex-col gap-2 rounded-2xl border border-hairline-soft bg-surface/60 p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-baseline gap-1.5 font-medium text-ink">
-                <span>{baris.nama}</span>
-                <span className="font-mono text-xs text-steel">({baris.kode})</span>
-              </div>
+              <span className="font-medium text-ink">{baris.nama}</span>
               <Badge variant="sukses">Aktif</Badge>
             </div>
             <p className="text-xs text-steel">{baris.keterangan}</p>
@@ -575,9 +569,9 @@ export function PengaturanKomponen({
             className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-canvas p-3.5 shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-baseline gap-1.5 font-medium text-ink">
-                <span>{item.nama}</span>
-                <span className="font-mono text-xs text-steel">({item.kode})</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-ink">{item.nama}</span>
+                <span className="text-xs text-steel">({item.kode})</span>
               </div>
               <Badge variant={item.aktif ? 'sukses' : 'netral'}>
                 {item.aktif ? 'Aktif' : 'Nonaktif'}

@@ -84,6 +84,8 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   ]);
   const liburNasional = (kalender.data ?? []).filter((hari) => hari.jenis === 'NASIONAL');
   const hariKerja = hitungHariKerja(dari, sampai || dari, bukanHariKerja);
+  const statusKerja = profil.data?.status_kerja?.toUpperCase();
+  const cutiKosongProbation = jenis === 'CUTI' && saldo.data?.CUTI.saldo === 0 && statusKerja === 'PROBATION';
   // Approval path for the applicant's own division; local default only when
   // the network fails.
   const divisiId = profil.data?.divisi?.id ?? '';
@@ -225,6 +227,11 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
       {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
       <CardContent className="flex flex-col gap-3">
         {langkah === 1 && <>
+        {cutiKosongProbation && (
+          <div role="note" className="rounded-xl border border-hairline bg-surface p-3 text-[13px] text-steel">
+            Jatah cuti mulai bertambah setelah lulus probation.
+          </div>
+        )}
         {(jenis === 'IZIN' || jenis === 'CUTI' || jenis === 'PH') && (
           <section aria-label="Kalender tanggal pengajuan" className="rounded-2xl border border-hairline p-3">
             <div className="mb-3 flex items-center justify-between">
@@ -401,7 +408,9 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
             : []),
           ...(jenis === 'CUTI' ? [{
             label: 'Saldo setelah diajukan',
-            nilai: saldo.data ? `${sisaSaldo(saldo.data.CUTI.saldo, hariKerja)} hari` : 'Memuat saldo…',
+            nilai: saldo.data
+              ? `${sisaSaldo(saldo.data.CUTI.saldo, hariKerja)} hari${cutiKosongProbation ? ' (jatah mulai bertambah setelah lulus probation)' : ''}`
+              : 'Memuat saldo…',
           }] : []),
           ...(jenis === 'PH' ? [{
             label: 'Saldo setelah diajukan',

@@ -9,22 +9,27 @@ import type {
   RiwayatRosterResponse,
   UbahShiftRingkas,
 } from '@laksamana/api';
-import { klien } from './api';
+import { ApiError, klien } from './api';
 import { useQueryAman } from './query-aman';
 import { ambilSemuaPengajuan } from './pengajuan';
+import { daftarLembur, daftarKlaim } from './payroll-api';
+import type { PengajuanLembur } from './lembur/aturan';
+import { LABEL_KATEGORI, type PengajuanKlaim } from './klaim/aturan';
 
-// Kotak keputusan: one HR inbox over the five queues that used to live on
-// five screens. Each source keeps its own endpoint and decision flow; this
-// file only reads what waits for HR and flattens it into one sorted list.
+// Kotak keputusan: one HR inbox over the queues that used to live on
+// separate screens. Each source keeps its own endpoint and decision flow; this
+// file only reads what waits for decisions and flattens it into one sorted list.
 
-export type JenisKeputusan = 'absen' | 'koreksi' | 'pengajuan' | 'ubah' | 'profil';
+export type JenisKeputusan = 'absen' | 'koreksi' | 'pengajuan' | 'ubah' | 'profil' | 'lembur' | 'klaim';
 
 export type ItemKeputusan =
   | { jenis: 'absen'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: QueueItem }
   | { jenis: 'koreksi'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: KoreksiAbsenRingkas }
   | { jenis: 'pengajuan'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: Pengajuan }
   | { jenis: 'ubah'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: UbahShiftRingkas }
-  | { jenis: 'profil'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanProfilAktif };
+  | { jenis: 'profil'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanProfilAktif }
+  | { jenis: 'lembur'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanLembur }
+  | { jenis: 'klaim'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanKlaim };
 
 /** Order and labels of the tabs; the tint marks the kind everywhere (list chip, Beranda tile). */
 export const JENIS_KEPUTUSAN: { jenis: JenisKeputusan; label: string; tint: string }[] = [
@@ -33,6 +38,8 @@ export const JENIS_KEPUTUSAN: { jenis: JenisKeputusan; label: string; tint: stri
   { jenis: 'pengajuan', label: 'Cuti / izin / PH', tint: 'bg-rose-light' },
   { jenis: 'ubah', label: 'Ubah shift', tint: 'bg-yellow-light' },
   { jenis: 'profil', label: 'Perubahan profil', tint: 'bg-hairline-soft' },
+  { jenis: 'lembur', label: 'Lembur', tint: 'bg-brand-orange-light' },
+  { jenis: 'klaim', label: 'Klaim', tint: 'bg-lilac-light' },
 ];
 
 export const labelJenis = (j: JenisKeputusan) => JENIS_KEPUTUSAN.find((x) => x.jenis === j)!.label;
@@ -54,6 +61,15 @@ const JENIS_PENGAJUAN: Record<string, string> = { CUTI: 'Cuti', IZIN: 'Izin', PH
 function msTanggal(tgl: string): number {
   const t = Date.parse(`${tgl}T00:00:00+07:00`);
   return Number.isFinite(t) ? t : 0;
+}
+
+function duaBulanRun(): [string, string] {
+  const k = new Date();
+  const b1 = `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
+  k.setDate(1);
+  k.setMonth(k.getMonth() - 1);
+  const b0 = `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}`;
+  return [b0, b1];
 }
 
 export function dariAbsen(q: QueueItem): ItemKeputusan {
@@ -92,9 +108,36 @@ export function dariProfil(p: PengajuanProfilAktif): ItemKeputusan {
   };
 }
 
+export function dariLembur(l: PengajuanLembur): ItemKeputusan {
+  return {
+    jenis: 'lembur',
+    id: l.id,
+    nama: l.oleh,
+    divisi: '',
+    tanggal: l.tanggal,
+    waktu: msTanggal(l.tanggal),
+    ringkas: `${l.jam} jam (Rp${Math.round(l.nominal).toLocaleString('id-ID')}) · ${l.alasan}`,
+    asli: l,
+  };
+}
+
+export function dariKlaim(k: PengajuanKlaim): ItemKeputusan {
+  const kat = LABEL_KATEGORI[k.kategori] ?? k.kategori;
+  return {
+    jenis: 'klaim',
+    id: k.id,
+    nama: k.oleh,
+    divisi: '',
+    tanggal: k.tanggal,
+    waktu: msTanggal(k.tanggal),
+    ringkas: `${kat} Rp${Math.round(k.nominal).toLocaleString('id-ID')}`,
+    asli: k,
+  };
+}
+
 /**
  * Items waiting at either pending decision stage, per kind. Each query fails
- * on its own: one broken source never hides the other four.
+ * on its own: one broken source never hides the other.
  */
 export function useKotakKeputusan(aktif = true) {
   const opsi = { enabled: aktif };
@@ -114,13 +157,45 @@ export function useKotakKeputusan(aktif = true) {
   const profil = useQueryAman(['keputusan', 'profil'], () =>
     klien.halaman<PengajuanProfilAktif[], MetaHalaman>('/hris/kelola/perubahan-profil?status=MENUNGGU&per_page=100'), opsi);
 
-  const sumber = { absen, koreksi, pengajuan, ubah, profil } as const;
+  const lembur = useQueryAman(['keputusan', 'lembur'], async () => {
+    const [b0, b1] = duaBulanRun();
+    try {
+      const [d0, d1] = await Promise.all([
+        daftarLembur(b0).catch((e) => (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden') ? [] : Promise.reject(e))),
+        daftarLembur(b1).catch((e) => (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden') ? [] : Promise.reject(e))),
+      ]);
+      const unik = [...new Map([...d0, ...d1].map((item) => [item.id, item])).values()];
+      return unik.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden')) return [];
+      throw e;
+    }
+  }, opsi);
+
+  const klaim = useQueryAman(['keputusan', 'klaim'], async () => {
+    const [b0, b1] = duaBulanRun();
+    try {
+      const [d0, d1] = await Promise.all([
+        daftarKlaim(b0).catch((e) => (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden') ? [] : Promise.reject(e))),
+        daftarKlaim(b1).catch((e) => (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden') ? [] : Promise.reject(e))),
+      ]);
+      const unik = [...new Map([...d0, ...d1].map((item) => [item.id, item])).values()];
+      return unik.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden')) return [];
+      throw e;
+    }
+  }, opsi);
+
+  const sumber = { absen, koreksi, pengajuan, ubah, profil, lembur, klaim } as const;
   const per: Record<JenisKeputusan, ItemKeputusan[]> = {
     absen: (absen.data ?? []).map(dariAbsen),
     koreksi: (koreksi.data?.meta?.menunggu_hr ?? []).map(dariKoreksi),
     pengajuan: (pengajuan.data ?? []).map(dariPengajuan),
     ubah: (ubah.data?.data?.menunggu_hr ?? []).map(dariUbah),
     profil: (profil.data?.data ?? []).map(dariProfil),
+    lembur: (lembur.data ?? []).map(dariLembur),
+    klaim: (klaim.data ?? []).map(dariKlaim),
   };
   // Oldest by each queue's own submit time first. Leave rows with a null
   // diajukan_at (stale data) fall back to the leave start date. Never sort

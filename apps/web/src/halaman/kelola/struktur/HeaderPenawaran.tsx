@@ -1,8 +1,7 @@
 // Top bar of detail panel displaying offer total, breakdown tags, and action buttons.
 
-import { Link } from 'react-router';
 import { ArrowLeft, Check, FloppyDisk } from '@phosphor-icons/react';
-import { Button, buttonVariants } from '@/komponen/ui/button';
+import { Button } from '@/komponen/ui/button';
 import { rp } from './helpers';
 
 interface HeaderPenawaranProps {
@@ -78,18 +77,6 @@ export function HeaderPenawaran({
             type="button"
             variant="default"
             disabled={sedangSimpan}
-            onClick={onSimpanDanLanjut}
-            className="flex-1 sm:flex-initial"
-            aria-label="Simpan & Lanjut ke karyawan berikutnya yang belum diisi"
-          >
-            <Check size={18} aria-hidden />
-            {sedangSimpan ? 'Menyimpan…' : 'Simpan & Lanjut'}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            disabled={sedangSimpan}
             onClick={onSimpan}
             className="flex-1 sm:flex-initial"
             aria-label="Simpan struktur"
@@ -98,12 +85,17 @@ export function HeaderPenawaran({
             {sedangSimpan ? 'Menyimpan…' : 'Simpan struktur'}
           </Button>
 
-          <Link
-            to="/kelola/payroll/struktur/massal"
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={sedangSimpan}
+            onClick={onSimpanDanLanjut}
+            className="flex-1 sm:flex-initial"
+            aria-label="Simpan & Lanjut ke karyawan berikutnya yang belum diisi"
           >
-            Isi massal
-          </Link>
+            <Check size={18} aria-hidden />
+            {sedangSimpan ? 'Menyimpan…' : 'Simpan & lanjut'}
+          </Button>
         </div>
       </div>
     </div>

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { Check, Receipt, X } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
-import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
+import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
@@ -10,11 +11,10 @@ import { FotoStruk } from '../../komponen/FotoStruk';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { MS_KELUAR_LEMBAR } from '../../lib/gerak';
-import { daftarKlaim, muatPengaturanKru, putuskanKlaim, simpanPengaturan, type TahapPutus } from '../../lib/payroll-api';
-import type { KategoriKlaim } from '../../lib/payroll/pengaturan';
+import { daftarKlaim, muatPengaturanKru, putuskanKlaim, type TahapPutus } from '../../lib/payroll-api';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
-import { akumulasiKlaim, KATEGORI_KLAIM, LABEL_KATEGORI, type PengajuanKlaim } from '../../lib/klaim/aturan';
+import { akumulasiKlaim, LABEL_KATEGORI, type PengajuanKlaim } from '../../lib/klaim/aturan';
 import { LembarTolak } from './LembarTolak';
 import { bolehPayroll } from './PenjagaPayroll';
 
@@ -43,7 +43,6 @@ export function PayrollKlaim() {
   const [periksa, setPeriksa] = useState<PengajuanKlaim | null>(null);
   const [tolakPanel, setTolakPanel] = useState(false);
   const [notaPanel, setNotaPanel] = useState('');
-  const [plafon, setPlafon] = useState<Record<KategoriKlaim, number> | null>(null);
   const okRef = useRef<HTMLParagraphElement | null>(null);
   const [fokusOk, setFokusOk] = useState(false);
   const daring = useDaring();
@@ -101,20 +100,6 @@ export function PayrollKlaim() {
     }
   };
 
-  const simpanPlafon = async () => {
-    if (!plafon) return;
-    setSalah('');
-    setFokusOk(false);
-    try {
-      await simpanPengaturan({ plafonKlaim: plafon });
-      setPlafon(null);
-      setOk('Plafon klaim tersimpan.');
-      void pengaturanQ.refetch();
-    } catch (e) {
-      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan plafon.');
-    }
-  };
-
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
@@ -129,11 +114,9 @@ export function PayrollKlaim() {
       </div>
     );
   }
-  const pengaturan = pengaturanQ.data;
   const daftar = daftarQ.data ?? [];
   const antre = daftar.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
   const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
-  const plafonAktif = plafon ?? pengaturan.plafonKlaim;
 
   const periksaBisaPutus = periksa !== null && (periksa.status === 'menunggu-kepala' || periksa.status === 'menunggu-hr');
   const tahapPeriksa: TahapPutus = periksa?.status === 'menunggu-kepala' ? 'kepala' : 'hr';
@@ -236,27 +219,13 @@ export function PayrollKlaim() {
       )}
 
       {hr && (
-        <section aria-label="Plafon klaim" className={cardVariants()}>
-          <CardTitle>Plafon per bulan</CardTitle>
-          <CardContent className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {KATEGORI_KLAIM.map((k) => (
-              <Label key={k}>
-                {LABEL_KATEGORI[k]} (Rp/bulan)
-                <Input
-                  inputMode="numeric"
-                  value={String(plafonAktif[k])}
-                  onChange={(e) => setPlafon({ ...plafonAktif, [k]: Number(e.target.value.replace(/[^0-9]/g, '') || 0) })}
-                />
-              </Label>
-            ))}
-          </CardContent>
-          <div className="mt-2">
-            <Button size="sm" onClick={() => void simpanPlafon()} disabled={plafon === null}>
-              Simpan plafon
-            </Button>
-            <p className="mt-2 text-sm text-steel">Plafon 0 berarti belum ditetapkan: klaim kategori itu ditolak sampai HR mengisinya.</p>
-          </div>
-        </section>
+        <p className="text-[13px] text-steel">
+          Plafon klaim per bulan diatur di{' '}
+          <Link to="/kelola/pengaturan/lembur-klaim" className="text-brand-blue underline">
+            Pengaturan Lembur &amp; Klaim
+          </Link>
+          .
+        </p>
       )}
 
       <LembarTolak

@@ -13,7 +13,7 @@ function json(data: unknown): Response {
 const BARIS = { user_id: 'u1', nama: 'Kru Satu', hadir: 20, hari_kerja: 24, hari_dibayar: 22, telat_kali: 1, alpa_hari: 2, sumber_hadir: 'absensi', rincian_hadir: { cuti: 2 }, uang_makan: 400000, hari_makan: 20, masa_kerja_bulan: 12, pokok: 3000000, bpjs_karyawan: { total: 0 }, bpjs_perusahaan: { total: 0 }, thp: 3000000 };
 
 function run(over: Record<string, unknown> = {}) {
-  return { bulan: '2026-11', status: 'DRAF', sidik_draf: 's', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', baris: [BARIS], total_thp: 3000000, jumlah_baris: 1, draf_berubah: false, masukan: { baris: [], hari_raya: '' }, ...over };
+  return { bulan: '2026-11', status: 'BELUM', sidik_draf: 's', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', baris: [BARIS], total_thp: 3000000, jumlah_baris: 1, draf_berubah: false, masukan: { baris: [], hari_raya: '' }, ...over };
 }
 
 const HR = { lingkup: 'semua', bolehKelola: true, bolehFinance: false, perhatian: [] };
@@ -60,15 +60,19 @@ describe('PayrollRun', () => {
 
   it('menampilkan angka absensi dan rinciannya', async () => {
     tampil(run());
-    expect(await screen.findByLabelText('Hadir Kru Satu')).toHaveValue(20);
+    expect(await screen.findByText(/cuti 2 · uang makan Rp400\.000 \(20 hari\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /sesuaikan kru satu|sesuaikan/i }));
+    expect(screen.getByLabelText('Hadir Kru Satu')).toHaveValue(20);
     expect(screen.getByLabelText('Dibayar Kru Satu')).toHaveValue(22);
-    expect(screen.getByText(/cuti 2 · uang makan Rp400\.000 \(20 hari\)/)).toBeTruthy();
   });
 
   it('Susun draf hanya mengirim angka yang diubah HR', async () => {
     const f = tampil(run());
-    fireEvent.change(await screen.findByLabelText('Alpa Kru Satu'), { target: { value: '3' } });
-    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /sesuaikan kru satu|sesuaikan/i }));
+    fireEvent.change(screen.getByLabelText('Alpa Kru Satu'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
     const [baris] = JSON.parse(String(post[1]?.body)).baris;
@@ -77,12 +81,14 @@ describe('PayrollRun', () => {
 
   it('bonus yang ditambahkan ikut terkirim saat Susun draf', async () => {
     const f = tampil(run());
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
     fireEvent.change(await screen.findByLabelText('Kru bonus atau potongan'), { target: { value: 'u1' } });
     fireEvent.change(screen.getByLabelText('Keterangan'), { target: { value: 'Bonus event' } });
     fireEvent.change(screen.getByLabelText(/nominal/i), { target: { value: '500000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tambah' }));
     expect(screen.getByText(/Kru Satu · Bonus event/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
     expect(JSON.parse(String(post[1]?.body)).baris[0].tambahan).toEqual([{ nama: 'Bonus event', nominal: 500000 }]);
@@ -90,9 +96,11 @@ describe('PayrollRun', () => {
 
   it('kompensasi sisa cuti hanya masuk setelah ditambahkan HR', async () => {
     const f = tampil(run({ keluar_bulan_ini: [{ user_id: 'u1', nama: 'Kru Satu', tanggal_keluar: '2026-11-15', sisa_cuti: 3, upah_harian: 100000, usulan_kompensasi: 300000 }] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Tambahkan kompensasi' }));
     expect(screen.getByText('Kompensasi ditambahkan')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
     expect(JSON.parse(String(post[1]?.body)).baris[0].tambahan[0]).toMatchObject({ nominal: 300000, kompensasi_cuti_hari: 3 });
@@ -117,8 +125,10 @@ describe('PayrollRun', () => {
 
   it('Pakai absensi membuang ubahan yang tersimpan', async () => {
     const f = tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'manual' }], masukan: { baris: [{ user_id: 'u1', hadir: 10 }], hari_raya: '' } }));
-    fireEvent.click(await screen.findByRole('button', { name: /pakai absensi/i }));
-    fireEvent.click(screen.getByRole('button', { name: /susun draf/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /sesuaikan kru satu|sesuaikan/i }));
+    fireEvent.click(screen.getByRole('button', { name: /kembalikan ke absensi|pakai absensi/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
     expect(JSON.parse(String(post[1]?.body)).baris).toEqual([]);
@@ -132,25 +142,26 @@ describe('PayrollRun', () => {
     const tautan = await screen.findByRole('link', { name: /2 cuti\/PH\/izin/ });
     expect(tautan.getAttribute('href')).toBe('/kelola/keputusan?jenis=pengajuan');
     expect(screen.getByText('Bulan ini belum selesai.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /kunci run/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /kunci gaji bulan ini|kunci run/i })).toBeDisabled();
   });
 
   it('draf yang disetujui tanpa prasyarat boleh dikunci', async () => {
     tampil(run({ status: 'REVIEW', disetujui_finance: true, disetujui_finance_oleh: 'Finance' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /kunci run/i })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /kunci gaji bulan ini|kunci run/i })).toBeEnabled());
   });
 
   it('menandai draf yang tidak lagi cocok dengan datanya', async () => {
-    tampil(run({ draf_berubah: true }));
-    expect(await screen.findByText(/berubah sejak draf disusun/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /kunci run/i })).toBeDisabled();
+    tampil(run({ status: 'DRAF', draf_berubah: true }));
+    expect((await screen.findAllByText(/berubah sejak draf/i)).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 5: Pemilik mengunci' }));
+    expect(screen.getByRole('button', { name: /kunci gaji bulan ini|kunci run/i })).toBeDisabled();
   });
 
   it('bulan terkunci tidak bisa diedit dan menawarkan file bank', async () => {
     tampil(run({ status: 'TERKUNCI', kunci_oleh: 'Pemilik' }));
     expect(await screen.findByRole('button', { name: /unduh file bank/i })).toBeTruthy();
     expect(screen.queryByLabelText('Hadir Kru Satu')).toBeNull();
-    expect(screen.queryByRole('button', { name: /susun draf/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^susun (ulang )?draf$/i })).toBeNull();
     const slip = screen.getByRole('link', { name: 'Lihat slip Kru Satu' });
     expect(slip.getAttribute('href')).toBe('/kelola/payroll/slip/u1?bulan=2026-11');
   });
@@ -172,8 +183,8 @@ describe('PayrollRun', () => {
   });
 
   it('kolom slip yang nol di semua baris disembunyikan, Pokok dan THP tetap ada', async () => {
-    tampil(run());
-    await screen.findAllByText('Kru Satu');
+    tampil(run({ status: 'DRAF' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
     expect(screen.getByRole('columnheader', { name: 'Pokok' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'THP' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Tunj. jabatan' })).toBeNull();
@@ -182,18 +193,18 @@ describe('PayrollRun', () => {
   });
 
   it('kolom denda muncul begitu ada nilainya, dan baris nol tetap Rp0', async () => {
-    tampil(run({ baris: [
+    tampil(run({ status: 'DRAF', baris: [
       { ...BARIS, denda_telat: 1000, denda_alpa: 0 },
       { ...BARIS, user_id: 'u2', nama: 'Kru Dua', denda_telat: 0, denda_alpa: 0 },
     ] }));
-    await screen.findAllByText('Kru Dua');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
     expect(screen.getByRole('columnheader', { name: 'Denda' })).toBeTruthy();
     expect(screen.queryByText('−Rp0')).toBeNull();
   });
 
   it('HR tidak menyetujui sendiri: hanya melihat status menunggu Finance', async () => {
-    tampil(run());
-    await screen.findAllByText('Kru Satu');
+    tampil(run({ status: 'DRAF' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 4: Finance memeriksa' }));
     expect(screen.queryByRole('button', { name: /setujui draf/i })).toBeNull();
     expect(screen.getByText('Menunggu Finance memeriksa draf.')).toBeTruthy();
   });
@@ -204,17 +215,16 @@ describe('PayrollRun', () => {
   });
 
   it('Finance tidak mendapat isian draf, hanya menyetujui atau mengembalikan', async () => {
-    tampil(run(), FINANCE);
-    await screen.findAllByText('Kru Satu');
-    expect(screen.queryByRole('button', { name: /susun draf/i })).toBeNull();
+    tampil(run({ status: 'DRAF' }), FINANCE);
+    expect(await screen.findByRole('button', { name: 'Setujui draf' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^susun (ulang )?draf$/i })).toBeNull();
     expect(screen.queryByLabelText('Hadir Kru Satu')).toBeNull();
     expect(screen.queryByText('Bonus dan potongan')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Setujui draf' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /kembalikan ke hr/i })).toBeTruthy();
   });
 
   it('Kembalikan ke HR mengirim catatan wajib', async () => {
-    const f = tampil(run(), FINANCE);
+    const f = tampil(run({ status: 'DRAF' }), FINANCE);
     fireEvent.click(await screen.findByRole('button', { name: /kembalikan ke hr/i }));
     const kirim = screen.getByRole('button', { name: 'Kembalikan' });
     expect(kirim).toBeDisabled();
@@ -228,6 +238,7 @@ describe('PayrollRun', () => {
 
   it('tabel rincian memakai komponen server satu kolom per kode tidak nol, uang makan tersendiri', async () => {
     tampil(run({
+      status: 'DRAF',
       baris: [
         {
           ...BARIS,
@@ -239,7 +250,7 @@ describe('PayrollRun', () => {
         },
       ],
     }));
-    await screen.findAllByText('Kru Satu');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
     // TJ Kesehatan muncul karena bernilai > 0
     expect(screen.getByRole('columnheader', { name: 'TJ Kesehatan' })).toBeTruthy();
     expect(screen.getByText('Rp250.000')).toBeTruthy();
@@ -254,6 +265,7 @@ describe('PayrollRun', () => {
 
   it('baris lama tanpa komponen tetap memakai kolom lama', async () => {
     tampil(run({
+      status: 'DRAF',
       baris: [
         {
           ...BARIS,
@@ -264,7 +276,7 @@ describe('PayrollRun', () => {
         },
       ],
     }));
-    await screen.findAllByText('Kru Satu');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
     expect(screen.getByRole('columnheader', { name: 'Tunj. jabatan' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Transport + makan' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Tunj. kehadiran' })).toBeTruthy();
@@ -273,10 +285,58 @@ describe('PayrollRun', () => {
 
   it('menampilkan petunjuk service charge dan unpaid training', async () => {
     tampil(run());
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
     expect(await screen.findByText(/Service charge diisi di sini per bulan/)).toBeTruthy();
-    expect(screen.getByText(/isi 0 untuk unpaid training saat mundur di minggu pertama/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 1: Periksa Hadir' }));
+    fireEvent.click(await screen.findByRole('button', { name: /sesuaikan kru satu|sesuaikan/i }));
+    expect(screen.getByText(/isi 0 untuk unpaid training saat mundur di minggu pertama/i)).toBeTruthy();
     const inputDibayar = screen.getByLabelText('Dibayar Kru Satu');
     expect(inputDibayar.getAttribute('title')).toBe('Isi 0 untuk unpaid training saat mundur di minggu pertama');
+  });
+
+  it('hitungTahapAktif membuka tahap 3 saat draf sudah disetujui lalu berubah, lewat tampilan', async () => {
+    tampil(run({ status: 'REVIEW', disetujui_finance: true, draf_berubah: true }));
+    expect((await screen.findAllByText(/Draf perlu disusun ulang/i)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('Tahap 3 tidak menampilkan THP sebelum draf pertama', async () => {
+    tampil(run({ status: 'BELUM' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    expect(await screen.findByText('Draf Gaji Belum Disusun')).toBeTruthy();
+    expect(screen.queryByText(/Total Gaji Bersih/i)).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'THP' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Susun draf' })).toBeTruthy();
+  });
+
+  it('panel usulan pencairan cuti mengirim tambahan saat Susun draf dan tersembunyi saat kosong', async () => {
+    const f = tampil(run({
+      pencairan_cuti: [{
+        user_id: 'u1',
+        nama: 'Kru Satu',
+        sisa_akhir_tahun: 5,
+        batas: 2,
+        hari_usulan: 3,
+        upah_harian: 100000,
+        usulan: 300000,
+        ditambahkan: false,
+      }],
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
+    expect(await screen.findByRole('region', { name: /Usulan pencairan sisa cuti/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Slip/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(String(post[1]?.body)).baris[0].tambahan).toEqual([
+      { nama: 'Pencairan sisa cuti', nominal: 300000, kompensasi_cuti_hari: 3 },
+    ]);
+
+    cleanup();
+    tampil(run({ pencairan_cuti: [] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
+    expect(screen.queryByRole('region', { name: /Usulan pencairan sisa cuti/i })).toBeNull();
   });
 });
 
@@ -316,7 +376,7 @@ describe('barisSusun', () => {
   });
 
   const slip = {} as RunBaca['baris'][number]['slip'];
-  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], pergantianGaji: [] }, prasyarat: [], keluarBulanIni: [] };
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], pergantianGaji: [] }, prasyarat: [], keluarBulanIni: [], pencairanCuti: [] };
   const b = { tambahan: [], potonganLain: [], kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
   it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {

@@ -25,13 +25,10 @@ import { AktivitasRoster } from './halaman/kelola/AktivitasRoster';
 import { BerandaKelola } from './halaman/kelola/Beranda';
 import { Disiplin } from './halaman/kelola/Disiplin';
 import { KotakKeputusan } from './halaman/kelola/KotakKeputusan';
-import { AturanIzin } from './halaman/kelola/AturanIzin';
 import { KoreksiAbsenKelola } from './halaman/kelola/KoreksiAbsenKelola';
 import { PengajuanKelola } from './halaman/kelola/PengajuanKelola';
 import { PerubahanProfilKelola } from './halaman/kelola/PerubahanProfilKelola';
-import { KalenderKelola } from './halaman/kelola/KalenderKelola';
 import { Kpi } from './halaman/kelola/Kpi';
-import { Lokasi } from './halaman/kelola/Lokasi';
 import { OnboardingKelola } from './halaman/kelola/OnboardingKelola';
 import { Penilaian } from './halaman/kelola/Penilaian';
 import { Rekap } from './halaman/kelola/Rekap';
@@ -46,7 +43,6 @@ import { PayrollLembur } from './halaman/kelola/PayrollLembur';
 import { PayrollKlaim } from './halaman/kelola/PayrollKlaim';
 import { PayrollLaporan } from './halaman/kelola/PayrollLaporan';
 import { PayrollRun } from './halaman/kelola/PayrollRun';
-import { PayrollPengaturan } from './halaman/kelola/PayrollPengaturan';
 import { PayrollStruktur } from './halaman/kelola/PayrollStruktur';
 import { PayrollStrukturMassal } from './halaman/kelola/PayrollStrukturMassal';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
@@ -110,11 +106,13 @@ export function App() {
                 <Route path="riwayat/koreksi-absen" element={<KoreksiAbsenKelola />} />
                 <Route path="riwayat/perubahan-profil" element={<PerubahanProfilKelola />} />
                 <Route path="tiket" element={<TiketKelola />} />
-                <Route path="pengaturan" element={<Pengaturan />} />
-                <Route path="aturan-izin" element={<AturanIzin />} />
-                <Route path="lokasi" element={<Lokasi />} />
+                <Route path="pengaturan" element={<Navigate to="/kelola/pengaturan/absensi" replace />} />
+                <Route path="pengaturan/:topik" element={<Pengaturan />} />
+                {/* Legacy route redirects to unified Pengaturan topics */}
+                <Route path="aturan-izin" element={<Navigate to="/kelola/pengaturan/cuti" replace />} />
+                <Route path="lokasi" element={<Navigate to="/kelola/pengaturan/lokasi" replace />} />
                 <Route path="disiplin" element={<Disiplin />} />
-                <Route path="kalender" element={<KalenderKelola />} />
+                <Route path="kalender" element={<Navigate to="/kelola/pengaturan/libur" replace />} />
                 <Route path="kpi" element={<Kpi />} />
                 <Route path="onboarding" element={<OnboardingKelola />} />
                 <Route path="penilaian" element={<Penilaian />} />
@@ -123,7 +121,7 @@ export function App() {
                 <Route path="saldo" element={<Saldo />} />
                 <Route path="skor" element={<SkorKelola />} />
                 <Route path="uang-makan" element={<UangMakan />} />
-                <Route path="payroll/pengaturan" element={<PenjagaPayroll><PayrollPengaturan /></PenjagaPayroll>} />
+                <Route path="payroll/pengaturan" element={<Navigate to="/kelola/pengaturan/gaji" replace />} />
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />
                 <Route path="payroll/struktur/massal" element={<PenjagaPayroll><PayrollStrukturMassal /></PenjagaPayroll>} />
                 <Route path="payroll/lembur" element={<PenjagaPayroll kepalaBoleh><PayrollLembur /></PenjagaPayroll>} />

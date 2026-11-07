@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HrisSettings } from '@laksamana/api';
@@ -21,6 +21,28 @@ const settingsAwal = {
   perhatianPulangMenit: 60,
 };
 
+const PENGATURAN_PAYROLL_MOCK = {
+  versi: 3,
+  tarifLemburJam: 10000,
+  maksLemburJamHari: 4,
+  pembagiJam: 173,
+  overtimeLeaveJam: 10,
+  overtimeLeaveBerlakuBulan: 3,
+  hariKerjaSebulan: 26,
+  pembulatan: 'ratusan',
+  thrHMinus: 7,
+  bankUtama: 'BCA',
+  daftarBank: ['BCA'],
+  plafonKlaim: { bbm: 0, parkir: 200000, atk: 0, medis: 0, dinas: 0 },
+  dendaProbation: { aktif: true, telatPerKejadian: 0, alpaPerHari: 0 },
+  pajakAktif: false,
+  bpjsAktif: false,
+  jabatanEligible: [],
+  terPerTahun: [],
+  bpjsPerTahun: [],
+  komponenGaji: [],
+};
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
@@ -33,16 +55,28 @@ type PutMode =
   | { jenis: 'sukses' }
   | { jenis: 'gagal'; code: string; message: string; status: number };
 
-function pasangMock(putSettings: PutMode = { jenis: 'sukses' }, settings: HrisSettings = settingsAwal) {
+function pasangMock(
+  putSettings: PutMode = { jenis: 'sukses' },
+  settings: HrisSettings = settingsAwal,
+  opsi: { bolehAturKomponen?: boolean } = {},
+) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
     const method = (init?.method ?? 'GET').toUpperCase();
-    if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', perhatian: [] });
+    if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', bolehAturKomponen: opsi.bolehAturKomponen ?? true, perhatian: [] });
     if (u.endsWith('/hris/faces')) return json([{ user_id: 'u9', nama: 'Siti' }]);
     if (u.includes('/hris/roster/aturan')) {
       if (method === 'PUT') return json({ maksBeruntun: 5, jedaMin: 10 });
       return json({ maksBeruntun: 6, jedaMin: 10 });
     }
+    if (u.includes('/hris/payroll/pengaturan')) {
+      if (method === 'PUT') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        return json({ ...PENGATURAN_PAYROLL_MOCK, ...body, versi: 4 });
+      }
+      return json(PENGATURAN_PAYROLL_MOCK);
+    }
+    if (u.includes('/hris/kelola/jabatan')) return json({ jabatan: [] });
     if (u.endsWith('/hris/settings')) {
       if (method === 'PUT') {
         if (putSettings.jenis === 'gagal') {
@@ -56,13 +90,16 @@ function pasangMock(putSettings: PutMode = { jenis: 'sukses' }, settings: HrisSe
   }) as never;
 }
 
-function tampil() {
+function tampil(rute = '/kelola/pengaturan') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[rute]}>
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
-          <Pengaturan />
+          <Routes>
+            <Route path="/kelola/pengaturan/:topik?" element={<Pengaturan />} />
+            <Route path="/kelola/pengaturan" element={<Pengaturan />} />
+          </Routes>
         </PenyediaAuth>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -328,4 +365,36 @@ describe('Regresi Pengaturan per kategori', () => {
     expect(screen.getByLabelText(/Batas akurasi GPS/)).toHaveValue(80);
     expect(panggilPut('/hris/settings')).toHaveLength(1);
   });
+
+  it('kartu pengaturan lembur hanya mengirim kuncinya sendiri tanpa komponenGaji', async () => {
+    pasangMock();
+    tampil('/kelola/pengaturan/lembur-klaim');
+    const judul = await screen.findByRole('heading', { name: 'Bagaimana aturan tarif dan batas jam lembur?' });
+    const section = judul.closest('section') as HTMLElement;
+    fireEvent.click(within(section).getByRole('button', { name: 'Ubah' }));
+
+    const modal = await screen.findByRole('dialog', { name: 'Ubah Aturan Lembur' });
+    fireEvent.click(within(modal).getByRole('button', { name: /simpan aturan lembur/i }));
+
+    await waitFor(() => {
+      const putCalls = panggilPut('/hris/payroll/pengaturan');
+      expect(putCalls.length).toBeGreaterThan(0);
+      const badan = JSON.parse(String(putCalls[0]?.[1]?.body ?? '{}'));
+      expect(badan).not.toHaveProperty('komponenGaji');
+      expect(Object.keys(badan).sort()).toEqual(
+        ['maksLemburJamHari', 'overtimeLeaveBerlakuBulan', 'overtimeLeaveJam', 'tarifLemburJam'].sort(),
+      );
+    });
+  });
+
+  it('kartu pencairan cuti bersifat read-only saat bolehAturKomponen false', async () => {
+    pasangMock({ jenis: 'sukses' }, settingsAwal, { bolehAturKomponen: false });
+    tampil('/kelola/pengaturan/cuti');
+    const judul = await screen.findByRole('heading', { name: 'Apakah sisa cuti bisa dicairkan menjadi uang?' });
+    const section = judul.closest('section') as HTMLElement;
+    const tombolUbah = within(section).getByRole('button', { name: 'Ubah' });
+    expect(tombolUbah).toBeDisabled();
+    expect(within(section).getByText('Hanya Admin Modul HRIS')).toBeTruthy();
+  });
 });
+

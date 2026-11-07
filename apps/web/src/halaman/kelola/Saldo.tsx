@@ -15,6 +15,7 @@ import { useQueryAman } from '../../lib/query-aman';
 import { Pilih } from '../../komponen/Pilih';
 import { PilihPengguna } from '../../komponen/PilihPengguna';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { cn } from '@/lib/utils';
 import {
   barisRiwayatSaldo,
   barisRingkasanSaldo,
@@ -36,6 +37,11 @@ const JENIS_OPSI = [
   { kunci: 'CUTI', label: 'Cuti' },
   { kunci: 'PH', label: 'PH' },
 ];
+
+function labelSumberMutasi(sumber: string): string {
+  if (sumber === 'CUTI_BULANAN') return 'Jatah bulanan';
+  return sumber;
+}
 
 // HR balances overview + per-person ledger, mirroring Talenta's
 // Overview/Log split: the list is the overview, the expanded panel is the log.
@@ -393,8 +399,8 @@ export function Saldo() {
           semuaLabel="Semua orang"
         />
         <Label>
-          Cari nama atau id
-          <Input value={cari} onChange={(e) => { setCari(e.target.value); setHalaman(1); }} placeholder="Nama atau id user" aria-label="Cari nama atau id" className="max-w-md" />
+          Cari nama
+          <Input value={cari} onChange={(e) => { setCari(e.target.value); setHalaman(1); }} placeholder="Cari nama" aria-label="Cari nama" className="max-w-md" />
         </Label>
         <Pilih label="Jenis" nilai={jenis} ubah={(v) => { setJenis(v); setHalaman(1); }} opsi={JENIS_OPSI} />
       </div>
@@ -447,53 +453,64 @@ export function Saldo() {
         <>
           {!desktop && (
           <ul className="flex flex-col gap-2">
-            {tampil.map((r) => (
-              <li key={r.user_id} className={cardVariants()}>
-                <p className="text-sm font-semibold text-ink">{r.nama}</p>
-                <p className="mt-0.5 text-xs text-steel">PH {r.PH.saldo} · Cuti {r.CUTI.saldo} · Jatah {r.CUTI.jatah_tahunan}</p>
-                <div className="mt-1">{lencanaHangus(r)}</div>
-                <Button
-                  variant="outline"
-                  onClick={() => setRiwayatUser(riwayatUser === r.user_id ? null : r.user_id)}
-                  aria-expanded={riwayatUser === r.user_id}
-                  className="mt-2"
-                >
-                  {riwayatUser === r.user_id ? 'Tutup riwayat' : 'Lihat riwayat'}
-                </Button>
-                {riwayatUser === r.user_id && (
-                  <div className="mt-2">
-                    {riwayatQ.isPending || riwayatQ.isError ? (
-                      <StatusAsync
-                        status={riwayatQ.isPending ? 'memuat' : 'gagal'}
-                        kosong={false}
-                        salah={riwayatQ.error ? pesanError((riwayatQ.error as { code?: string }).code ?? '', 'Gagal memuat riwayat.') : ''}
-                        cobaLagi={() => void riwayatQ.refetch()}
-                        offline={!navigator.onLine}
-                      >{() => null}</StatusAsync>
-                    ) : mutasiTampil.length === 0 ? (
-                      <p role="status" className="text-sm text-steel">Belum ada mutasi.</p>
-                    ) : (
-                      <>
-                      {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
-                      <ul className="flex flex-col gap-1">
-                        {mutasiTampil.map((m) => (
-                          <li key={m.id} className="text-xs text-steel">
-                            {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {m.sumber}
-                            {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
-                            {isEarnPH(m) && (
-                              <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
-                                Ubah kedaluwarsa
-                              </Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                      </>
-                    )}
+            {tampil.map((r) => {
+              const aktif = riwayatUser === r.user_id;
+              return (
+                <li key={r.user_id} className={cn(cardVariants(), 'flex flex-col gap-2')}>
+                  <div className="flex flex-col gap-1 rounded-lg">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="text-sm font-semibold text-ink">{r.nama}</p>
+                      <span className="text-base font-bold text-ink">
+                        {r.CUTI.saldo} <span className="text-xs font-normal text-steel">cuti</span>
+                      </span>
+                    </div>
+                    <div>{lencanaHangus(r)}</div>
+                    <div className="pt-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setRiwayatUser(aktif ? null : r.user_id)}
+                        aria-expanded={aktif}
+                      >
+                        {aktif ? 'Tutup riwayat' : 'Lihat riwayat'}
+                      </Button>
+                    </div>
                   </div>
-                )}
-              </li>
-            ))}
+                  {aktif && (
+                    <div className="border-t border-hairline pt-2">
+                      {riwayatQ.isPending || riwayatQ.isError ? (
+                        <StatusAsync
+                          status={riwayatQ.isPending ? 'memuat' : 'gagal'}
+                          kosong={false}
+                          salah={riwayatQ.error ? pesanError((riwayatQ.error as { code?: string }).code ?? '', 'Gagal memuat riwayat.') : ''}
+                          cobaLagi={() => void riwayatQ.refetch()}
+                          offline={!navigator.onLine}
+                        >{() => null}</StatusAsync>
+                      ) : mutasiTampil.length === 0 ? (
+                        <p role="status" className="text-sm text-steel">Belum ada mutasi.</p>
+                      ) : (
+                        <>
+                        {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
+                        <ul className="flex flex-col gap-1">
+                          {mutasiTampil.map((m) => (
+                            <li key={m.id} className="text-xs text-steel">
+                              {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {labelSumberMutasi(m.sumber)}
+                              {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
+                              {isEarnPH(m) && (
+                                <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
+                                  Ubah kedaluwarsa
+                                </Button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           )}
           {desktop && (
@@ -501,38 +518,55 @@ export function Saldo() {
             <TableHeader>
               <TableRow>
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('nama')}>Nama ↕</Button></TableHead>
+                <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('cuti')}>Saldo cuti ↕</Button></TableHead>
+                <TableHead>Jatah per tahun</TableHead>
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('ph')}>PH ↕</Button></TableHead>
-                <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('cuti')}>Cuti ↕</Button></TableHead>
-                <TableHead>Jatah</TableHead>
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('hangus')}>Hangus dekat ↕</Button></TableHead>
-                <TableHead>Aksi</TableHead>
+                <TableHead className="text-right"><span className="sr-only">Aksi</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {tampil.map((r) => (
-                <TableRow key={r.user_id}>
-                  <TableCell>
-                    <p className="font-semibold">{r.nama}</p>
-                    <p className="text-xs text-steel">{r.user_id}</p>
-                  </TableCell>
-                  <TableCell>{r.PH.saldo}</TableCell>
-                  <TableCell>{r.CUTI.saldo}</TableCell>
-                  <TableCell>{r.CUTI.jatah_tahunan}</TableCell>
-                  <TableCell>{lencanaHangus(r) ?? <span className="text-xs text-steel">—</span>}</TableCell>
-                  <TableCell>
-                    <Button size="sm" variant="outline" onClick={() => setRiwayatUser(riwayatUser === r.user_id ? null : r.user_id)} aria-expanded={riwayatUser === r.user_id}>
-                      {riwayatUser === r.user_id ? 'Tutup riwayat' : 'Lihat riwayat'}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {tampil.map((r) => {
+                const aktif = riwayatUser === r.user_id;
+                return (
+                  <TableRow
+                    key={r.user_id}
+                    className={cn(
+                      'transition-colors hover:bg-canvas-subtle',
+                      aktif && 'bg-canvas-subtle font-medium',
+                    )}
+                  >
+                    <TableCell>
+                      <p className="font-semibold text-ink">{r.nama}</p>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-base font-bold text-ink">{r.CUTI.saldo}</span>
+                    </TableCell>
+                    <TableCell className="text-steel">{r.CUTI.jatah_tahunan}</TableCell>
+                    <TableCell className="text-steel">{r.PH.saldo}</TableCell>
+                    <TableCell>{lencanaHangus(r) ?? <span className="text-xs text-steel">—</span>}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setRiwayatUser(aktif ? null : r.user_id)}
+                        aria-expanded={aktif}
+                      >
+                        {aktif ? 'Tutup riwayat' : 'Lihat riwayat'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
           )}
 
           {riwayatUser !== null && (
             <section aria-label="Riwayat mutasi" className={cardVariants()}>
-              <h2 className="text-base font-medium text-ink">Riwayat {riwayatQ.data?.nama ?? riwayatUser}</h2>
+              <h2 className="text-base font-medium text-ink">
+                Riwayat {riwayatQ.data?.nama || tampil.find((x) => x.user_id === riwayatUser)?.nama || daftarQ.data?.baris.find((x) => x.user_id === riwayatUser)?.nama || 'karyawan'}
+              </h2>
               {riwayatQ.isPending || riwayatQ.isError ? (
                 <StatusAsync
                   status={riwayatQ.isPending ? 'memuat' : 'gagal'}
@@ -549,7 +583,7 @@ export function Saldo() {
                 <ul className="mt-2 flex flex-col gap-1">
                   {mutasiTampil.map((m) => (
                     <li key={m.id} className="text-sm text-steel">
-                      {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {m.sumber}
+                      {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {labelSumberMutasi(m.sumber)}
                       {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
                       {isEarnPH(m) && (
                         <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
@@ -629,7 +663,7 @@ export function Saldo() {
         </DialogHeader>
         {koreksiMutasi !== null && (
           <p className="text-sm text-steel">
-            {koreksiMutasi.tanggal} · {koreksiMutasi.jenis} +{koreksiMutasi.delta} · {koreksiMutasi.sumber}
+            {koreksiMutasi.tanggal} · {koreksiMutasi.jenis} +{koreksiMutasi.delta} · {labelSumberMutasi(koreksiMutasi.sumber)}
           </p>
         )}
         <Label>

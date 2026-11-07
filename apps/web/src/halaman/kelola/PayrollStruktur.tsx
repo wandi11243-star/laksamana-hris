@@ -3,6 +3,9 @@
 // Direction B (offer-letter form order, leave rules, personal meal rate, live simulation).
 
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { CaretDown, Stack } from '@phosphor-icons/react';
+import { buttonVariants } from '@/komponen/ui/button';
 import { Card, CardContent } from '@/komponen/ui/card';
 import { klien } from '@/lib/api';
 import { useQueryAman } from '@/lib/query-aman';
@@ -359,6 +362,23 @@ export function PayrollStruktur() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Page Header */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-[22px] font-medium tracking-tight text-ink">Struktur gaji</h1>
+          <p className="mt-0.5 text-sm text-steel">
+            Atur gaji pokok, komponen tunjangan aktif, uang makan per hadir, dan nomor rekening per karyawan.
+          </p>
+        </div>
+        <Link
+          to="/kelola/payroll/struktur/massal"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
+          <Stack size={16} aria-hidden />
+          Isi massal
+        </Link>
+      </div>
+
       {/* Dirty confirmation dialog */}
       <DialogKonfirmasiDirty
         terbuka={Boolean(calonPindahId || calonKembaliDaftar)}
@@ -385,7 +405,7 @@ export function PayrollStruktur() {
         </div>
       )}
 
-      {/* Main split grid: List on Left (Desktop), Detail on Right */}
+      {/* Main split grid: 2 columns on desktop (List 330px, Detail rest) */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
         {/* Left Column: Employee list (shown always on desktop, conditionally on mobile) */}
         <div className={layarMobile === 'detail' ? 'hidden lg:block' : 'block'}>
@@ -403,7 +423,7 @@ export function PayrollStruktur() {
           />
         </div>
 
-        {/* Right Column: Salary Structure Detail */}
+        {/* Right Column: Salary Structure Detail (takes remaining space, no cramped 3rd column) */}
         <div className={layarMobile === 'daftar' ? 'hidden lg:flex flex-col gap-4' : 'flex flex-col gap-4'}>
           {karyawanAktif && form ? (
             <>
@@ -421,55 +441,79 @@ export function PayrollStruktur() {
                 onKembaliMobile={handleKembaliMobile}
               />
 
-              {/* Form & Simulation Layout: side-by-side on desktop, stacked on mobile */}
-              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+              {/* Form & Folded Sections Layout */}
+              <div className="flex flex-col gap-4">
                 {/* Offer Letter Form */}
-                <div className="flex flex-col gap-4">
-                  <FormSuratStruktur
-                    karyawan={karyawanAktif}
-                    form={form}
-                    onUbahPokok={handleUbahPokok}
-                    onUbahBarisTunjangan={handleUbahBarisTunjangan}
-                    onUbahTarifMakan={handleUbahTarifMakan}
-                    pajakAktif={pajakAktif}
-                    bpjsAktif={bpjsAktif}
-                    hariKerjaSebulan={hariKerjaSebulan}
-                  />
+                <FormSuratStruktur
+                  karyawan={karyawanAktif}
+                  form={form}
+                  onUbahPokok={handleUbahPokok}
+                  onUbahBarisTunjangan={handleUbahBarisTunjangan}
+                  onUbahTarifMakan={handleUbahTarifMakan}
+                  pajakAktif={pajakAktif}
+                  bpjsAktif={bpjsAktif}
+                  hariKerjaSebulan={hariKerjaSebulan}
+                />
 
-                  {/* Bank, Tax & Status */}
-                  <RekeningStatusPanel
-                    form={form}
-                    onUbahForm={handleUbahMeta}
-                    daftarBank={pengaturanQ.data?.daftarBank ?? ['BCA', 'BRI', 'Mandiri', 'BNI']}
-                    pajakAktif={pajakAktif}
-                    statusKerjaKaryawan={karyawanAktif.status_kerja}
-                  />
+                {/* Bank, Tax & Status */}
+                <RekeningStatusPanel
+                  form={form}
+                  onUbahForm={handleUbahMeta}
+                  daftarBank={pengaturanQ.data?.daftarBank ?? ['BCA', 'BRI', 'Mandiri', 'BNI']}
+                  pajakAktif={pajakAktif}
+                  statusKerjaKaryawan={karyawanAktif.status_kerja}
+                />
 
-                  {/* Scheduled Salary Revisions */}
-                  <PerubahanGajiPanel
-                    userId={dimuat}
-                    form={form}
-                    daftarPerubahan={perubahanQ.data ?? []}
-                    onSukses={(msg) => {
-                      setOk(msg);
-                      setSalah('');
-                    }}
-                    onGalat={(msg) => {
-                      setSalah(msg);
-                      setOk('');
-                    }}
-                    onRefresh={() => void perubahanQ.refetch()}
-                  />
-                </div>
+                {/* Scheduled Salary Revisions in folding section */}
+                <details className="group rounded-2xl border border-hairline-soft bg-card p-4 sm:p-5 transition-colors">
+                  <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-ink text-sm sm:text-base">
+                    <span className="flex items-center gap-2">
+                      <CaretDown size={16} weight="bold" aria-hidden className="transition-transform group-open:rotate-180" />
+                      Perubahan Gaji Terjadwal
+                    </span>
+                    {(perubahanQ.data ?? []).length > 0 ? (
+                      <span className="rounded-full bg-yellow-light px-2.5 py-0.5 text-xs font-semibold text-yellow-dark">
+                        {(perubahanQ.data ?? []).length} terjadwal
+                      </span>
+                    ) : (
+                      <span className="text-xs font-normal text-steel">Buka untuk menjadwalkan</span>
+                    )}
+                  </summary>
+                  <div className="mt-4 border-t border-hairline-soft pt-4">
+                    <PerubahanGajiPanel
+                      userId={dimuat}
+                      form={form}
+                      daftarPerubahan={perubahanQ.data ?? []}
+                      onSukses={(msg) => {
+                        setOk(msg);
+                        setSalah('');
+                      }}
+                      onGalat={(msg) => {
+                        setSalah(msg);
+                        setOk('');
+                      }}
+                      onRefresh={() => void perubahanQ.refetch()}
+                    />
+                  </div>
+                </details>
 
-                {/* Simulator Panel (right side on desktop, bottom on mobile) */}
-                <div className="sticky top-28">
-                  <PanelSimulasi
-                    userId={dimuat}
-                    form={form}
-                    hariKerjaSebulanBawaan={hariKerjaSebulan}
-                  />
-                </div>
+                {/* Simulator Panel in folding section */}
+                <details className="group rounded-2xl border border-hairline-soft bg-card p-4 sm:p-5 transition-colors">
+                  <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-ink text-sm sm:text-base">
+                    <span className="flex items-center gap-2">
+                      <CaretDown size={16} weight="bold" aria-hidden className="transition-transform group-open:rotate-180" />
+                      Simulasi Slip Gaji
+                    </span>
+                    <span className="text-xs font-normal text-steel">Cek estimasi THP sebulan</span>
+                  </summary>
+                  <div className="mt-4 border-t border-hairline-soft pt-4">
+                    <PanelSimulasi
+                      userId={dimuat}
+                      form={form}
+                      hariKerjaSebulanBawaan={hariKerjaSebulan}
+                    />
+                  </div>
+                </details>
               </div>
             </>
           ) : (

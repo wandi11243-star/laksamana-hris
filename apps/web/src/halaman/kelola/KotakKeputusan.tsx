@@ -10,6 +10,7 @@ import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { PetaAntrean, TandaKetukan, teksWajah } from '../../komponen/BuktiAbsen';
 import { DialogFoto } from '../../komponen/DialogFoto';
+import { FotoStruk } from '../../komponen/FotoStruk';
 import { LembarPutusanKoreksi } from '../../komponen/PutuskanKoreksi';
 import { LembarPutusanUbah } from '../../komponen/PutuskanUbahShift';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -28,18 +29,20 @@ import { useToday } from '../../lib/today';
 import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
 import { jalankanMassal, kunciItem, type HasilMassal } from './putusan-massal';
 import { LembarPutusanProfil } from './PerubahanProfilKelola';
+import { putuskanLembur, putuskanKlaim, type TahapPutus } from '../../lib/payroll-api';
+import type { PengajuanLembur } from '../../lib/lembur/aturan';
+import { LABEL_KATEGORI, type PengajuanKlaim } from '../../lib/klaim/aturan';
 
-// Kotak keputusan (mockups 02 and 05): the five HR queues in one place. The
+// Kotak keputusan (mockups 02 and 05): the inbox queues in one place. The
 // list on the left is oldest by each queue's own key first (leave by filing
 // time, the rest by submit or punch time); the panel on the right shows the
-// evidence of the selected item and its decision. Punches and leave
-// requests are decided right in the panel; corrections, shift changes and
-// profile changes open their existing sheets, which carry their own checks
-// (roster state, contact conflicts). On phones the list and the panel are
-// two steps of one screen.
+// evidence of the selected item and its decision. Punches, leave, overtime
+// and claims are decided right in the panel; corrections, shift changes and
+// profile changes open their existing sheets.
 
 const JENIS_URL: Record<string, JenisKeputusan> = {
   absen: 'absen', koreksi: 'koreksi', pengajuan: 'pengajuan', ubah: 'ubah', profil: 'profil',
+  lembur: 'lembur', klaim: 'klaim',
 };
 
 function inisial(nama: string): string {
@@ -74,7 +77,11 @@ function BarisDaftar({ item, aktif, pilih, centang }: {
   centang?: { dicentang: boolean; ubah: () => void };
 }) {
   const tunggu = lamaMenunggu(item.waktu);
-  const tahap = item.jenis === 'pengajuan' ? tahapPengajuan(item.asli.status) : '';
+  const tahap = item.jenis === 'pengajuan'
+    ? tahapPengajuan(item.asli.status)
+    : item.jenis === 'lembur' || item.jenis === 'klaim'
+      ? item.asli.status === 'menunggu-kepala' ? 'Tahap Kepala Divisi' : 'Tahap HR'
+      : '';
   return (
     <li className="flex items-center gap-1">
       {centang && (
@@ -331,6 +338,123 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
   );
 }
 
+function PanelLembur({ item, selesai }: { item: PengajuanLembur; selesai: (pesan: string) => void }) {
+  const [nota, setNota] = useState('');
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const tahap: TahapPutus = item.status === 'menunggu-kepala' ? 'kepala' : 'hr';
+
+  const putuskan = async (setuju: boolean) => {
+    if (!setuju && nota.trim() === '') {
+      setSalah('Penolakan wajib disertai catatan.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      const hasil = await putuskanLembur(item.id, setuju, tahap, nota.trim() === '' ? undefined : nota.trim());
+      selesai(`Lembur ${hasil.oleh} ${setuju ? 'disetujui' : 'ditolak'}.`);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal memutus lembur.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
+        <Fakta label="Tanggal" nilai={item.tanggal} />
+        <Fakta label="Jam lembur" nilai={`${item.mulai}–${item.selesai} (${item.jam} jam)`} />
+        <Fakta label="Estimasi nominal" nilai={`Rp${Math.round(item.nominal).toLocaleString('id-ID')}`} />
+      </dl>
+      {item.alasan !== '' && (
+        <div>
+          <p className="text-xs font-medium text-steel">Alasan lembur</p>
+          <p className="mt-1 rounded-xl bg-surface p-3 text-sm text-ink">{item.alasan}</p>
+        </div>
+      )}
+      <p className="text-sm font-medium text-ink">
+        {tahap === 'kepala' ? 'Tahap Kepala Divisi · persetujuan meneruskan lembur ke HR.' : 'Tahap HR · persetujuan akhir lembur masuk ke draf gaji.'}
+      </p>
+      <div className="flex items-center justify-between text-xs text-steel">
+        <span>Bulan run: {item.bulan}</span>
+        <Link to="/kelola/payroll/lembur" className="text-brand-blue underline">
+          Riwayat lembur
+        </Link>
+      </div>
+      <FormPutusan
+        labelSetuju={`Setujui lembur (${tahap === 'kepala' ? 'Kepala' : 'HR'})`}
+        sibuk={sibuk}
+        salah={salah}
+        nota={nota}
+        ubahNota={setNota}
+        putuskan={(s) => void putuskan(s)}
+      />
+    </div>
+  );
+}
+
+function PanelKlaim({ item, selesai }: { item: PengajuanKlaim; selesai: (pesan: string) => void }) {
+  const [nota, setNota] = useState('');
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const tahap: TahapPutus = item.status === 'menunggu-kepala' ? 'kepala' : 'hr';
+  const kat = LABEL_KATEGORI[item.kategori] ?? item.kategori;
+
+  const putuskan = async (setuju: boolean) => {
+    if (!setuju && nota.trim() === '') {
+      setSalah('Penolakan wajib disertai catatan.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      const hasil = await putuskanKlaim(item.id, setuju, tahap, nota.trim() === '' ? undefined : nota.trim());
+      selesai(`Klaim ${hasil.oleh} ${setuju ? 'disetujui' : 'ditolak'}.`);
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Gagal memutus klaim.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
+        <Fakta label="Kategori" nilai={kat} />
+        <Fakta label="Tanggal struk" nilai={item.tanggal} />
+        <Fakta label="Nominal" nilai={`Rp${Math.round(item.nominal).toLocaleString('id-ID')}`} />
+      </dl>
+      {item.adaStruk ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-hairline-soft bg-surface p-3">
+          <p className="text-xs font-semibold text-steel">Foto struk</p>
+          <FotoStruk klaim={item} />
+        </div>
+      ) : (
+        <p className="text-sm text-steel">Tanpa foto struk (klaim lama)</p>
+      )}
+      <p className="text-sm font-medium text-ink">
+        {tahap === 'kepala' ? 'Tahap Kepala Divisi · persetujuan meneruskan klaim ke HR.' : 'Tahap HR · persetujuan akhir klaim masuk ke draf gaji.'}
+      </p>
+      <div className="flex items-center justify-between text-xs text-steel">
+        <span>Bulan run: {item.bulan}</span>
+        <Link to="/kelola/payroll/klaim" className="text-brand-blue underline">
+          Riwayat klaim
+        </Link>
+      </div>
+      <FormPutusan
+        labelSetuju={`Setujui klaim (${tahap === 'kepala' ? 'Kepala' : 'HR'})`}
+        sibuk={sibuk}
+        salah={salah}
+        nota={nota}
+        ubahNota={setNota}
+        putuskan={(s) => void putuskan(s)}
+      />
+    </div>
+  );
+}
+
 /** Corrections, shift changes and profile changes keep their own sheet. */
 function PanelLembar({ item, buka }: { item: ItemKeputusan; buka: () => void }) {
   const penjelasan: Record<string, string> = {
@@ -423,6 +547,16 @@ export function KotakKeputusan() {
         ...(catatan === '' ? {} : { nota: catatan }),
         berubah: item.asli.berubah,
       });
+      return;
+    }
+    if (item.jenis === 'lembur') {
+      const tahap: TahapPutus = item.asli.status === 'menunggu-kepala' ? 'kepala' : 'hr';
+      await putuskanLembur(item.id, setuju, tahap, catatan === '' ? undefined : catatan);
+      return;
+    }
+    if (item.jenis === 'klaim') {
+      const tahap: TahapPutus = item.asli.status === 'menunggu-kepala' ? 'kepala' : 'hr';
+      await putuskanKlaim(item.id, setuju, tahap, catatan === '' ? undefined : catatan);
       return;
     }
     const url = item.jenis === 'koreksi'
@@ -561,20 +695,22 @@ export function KotakKeputusan() {
 
       {pesan !== '' && <p role="status" className="rounded-xl bg-teal-light p-3 text-sm font-medium text-ink">{pesan}</p>}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant={pilihBanyak ? 'default' : 'outline'} onClick={() => ubahPilihBanyak(!pilihBanyak)} aria-pressed={pilihBanyak}>
-          <ListChecks size={16} aria-hidden />
-          {pilihBanyak ? 'Batal pilih banyak' : 'Pilih banyak'}
-        </Button>
-        {pilihBanyak && daftar.length > 0 && (
-          <Button
-            variant="outline"
-            onClick={() => setTerpilih(semuaDipilih ? new Set() : new Set(daftar.map(kunciItem)))}
-          >
-            {semuaDipilih ? 'Batal semua' : `Pilih semua (${daftar.length})`}
+      {daftar.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant={pilihBanyak ? 'default' : 'outline'} onClick={() => ubahPilihBanyak(!pilihBanyak)} aria-pressed={pilihBanyak}>
+            <ListChecks size={16} aria-hidden />
+            {pilihBanyak ? 'Batal pilih banyak' : 'Pilih banyak'}
           </Button>
-        )}
-      </div>
+          {pilihBanyak && (
+            <Button
+              variant="outline"
+              onClick={() => setTerpilih(semuaDipilih ? new Set() : new Set(daftar.map(kunciItem)))}
+            >
+              {semuaDipilih ? 'Batal semua' : `Pilih semua (${daftar.length})`}
+            </Button>
+          )}
+        </div>
+      )}
 
       {terpilih.size > 0 && (
         <section aria-label="Putuskan yang dipilih" className={`${cardVariants()} flex flex-col gap-3`}>
@@ -701,6 +837,8 @@ export function KotakKeputusan() {
               </div>
               {panel.jenis === 'absen' && <PanelAbsen key={panel.id} item={panel.asli} selesai={selesai} />}
               {panel.jenis === 'pengajuan' && <PanelPengajuan key={panel.id} item={panel.asli} selesai={selesai} />}
+              {panel.jenis === 'lembur' && <PanelLembur key={panel.id} item={panel.asli} selesai={selesai} />}
+              {panel.jenis === 'klaim' && <PanelKlaim key={panel.id} item={panel.asli} selesai={selesai} />}
               {(panel.jenis === 'koreksi' || panel.jenis === 'ubah' || panel.jenis === 'profil') && (
                 <PanelLembar item={panel} buka={() => setLembar(panel)} />
               )}

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { KotakKeputusan } from './KotakKeputusan';
 import { BerandaKelola } from './Beranda';
-import { klien } from '../../lib/api';
+import { ApiError, klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
 import { galat } from '../../lib/test-galat';
 
@@ -49,6 +49,8 @@ function pasang({ absenGagal = false, saya = 'hr1', kosong = false } = {}) {
       if (absenGagal) throw new Error('down');
       return kosong ? [] : [absen];
     }
+    if (url.startsWith('/hris/lembur')) return [];
+    if (url.startsWith('/hris/klaim')) return [];
     if (url === '/hris/locations') return [];
     if (url === '/hris/me/today') return { siapa: { id: saya, nama: 'HR' } };
     throw new Error(`unexpected ${url}`);
@@ -105,6 +107,8 @@ describe('Kotak keputusan', () => {
     const mulaiAkhir = { ...cuti, id: 'r-akhir', nama: 'Kru Akhir', tgl_mulai: '2026-10-28', tgl_selesai: '2026-10-28', diajukan_at: 2_000 };
     (klien.get as Mock).mockImplementation(async (url: string) => {
       if (url === '/hris/queue') return [];
+      if (url.startsWith('/hris/lembur')) return [];
+      if (url.startsWith('/hris/klaim')) return [];
       if (url === '/hris/locations') return [];
       if (url === '/hris/me/today') return { siapa: { id: 'hr1', nama: 'HR' } };
       throw new Error(`unexpected ${url}`);
@@ -281,6 +285,63 @@ describe('Kotak keputusan', () => {
     tampil(<KotakKeputusan />);
     expect(await screen.findByText(/3 item menunggu\. 1 pengajuan di tahap HR\. Diurutkan per waktu pengajuan masing-masing antrean\./)).toBeTruthy();
   });
+
+  it('memutuskan lembur lewat /hr dan menolak jika catatan kosong', async () => {
+    const lemburServer = {
+      id: 'l1',
+      tanggal: '2026-10-20',
+      mulai: '18:00',
+      selesai: '21:00',
+      jam: 3,
+      nominal: 30000,
+      alasan: 'lembur event',
+      user_id: 'u4',
+      nama: 'Kru Lembur',
+      status: 'MENUNGGU_HR',
+      bulan_run: '2026-10',
+    };
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url === '/hris/queue') return [];
+      if (url.startsWith('/hris/lembur')) return [lemburServer];
+      if (url.startsWith('/hris/klaim')) return [];
+      if (url === '/hris/locations') return [];
+      if (url === '/hris/me/today') return { siapa: { id: 'hr1', nama: 'HR' } };
+      throw new Error(`unexpected ${url}`);
+    });
+    (klien.halaman as Mock).mockImplementation(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } }));
+
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=lembur');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    expect(await within(panel).findByText(/Tahap HR/)).toBeTruthy();
+
+    // Rejection without note is blocked
+    fireEvent.click(within(panel).getByRole('button', { name: 'Tolak' }));
+    expect(await within(panel).findByText(/Penolakan wajib disertai catatan/i)).toBeTruthy();
+    expect(klien.post).not.toHaveBeenCalled();
+
+    // Approval posts to /hris/lembur/l1/hr
+    fireEvent.click(within(panel).getByRole('button', { name: /Setujui lembur/i }));
+    await waitFor(() => {
+      expect(klien.post).toHaveBeenCalledWith('/hris/lembur/l1/hr', { status: 'DISETUJUI' });
+    });
+  });
+
+  it('galat 403 lembur atau klaim tidak merusak antrean lainnya', async () => {
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url === '/hris/queue') return [absen];
+      if (url.startsWith('/hris/lembur')) throw new ApiError(403, { code: 'forbidden', message: 'Akses lembur dilarang' });
+      if (url.startsWith('/hris/klaim')) throw new ApiError(403, { code: 'forbidden', message: 'Akses klaim dilarang' });
+      if (url === '/hris/locations') return [];
+      if (url === '/hris/me/today') return { siapa: { id: 'hr1', nama: 'HR' } };
+      throw new Error(`unexpected ${url}`);
+    });
+    (klien.halaman as Mock).mockImplementation(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } }));
+
+    tampil(<KotakKeputusan />);
+    const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
+    await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(1));
+    expect(within(daftar).getByText('Kru A')).toBeTruthy();
+  });
 });
 
 describe('Beranda Kelola', () => {
@@ -291,7 +352,7 @@ describe('Beranda Kelola', () => {
     pasang();
     tampil(<BerandaKelola />, '/kelola');
     expect(await screen.findByText(/3 item menunggu\./)).toBeTruthy();
-    const tile = within(screen.getByRole('list', { name: 'Menunggu per jenis' })).getByRole('link', { name: /Koreksi absen/ });
+    const tile = within(screen.getByRole('list', { name: 'Antrean keputusan per jenis' })).getByRole('link', { name: /Koreksi absen/ });
     expect(tile.getAttribute('href')).toBe('/kelola/keputusan?jenis=koreksi');
     const baris = screen.getByRole('link', { name: /Kru A/ });
     expect(baris.getAttribute('href')).toBe('/kelola/keputusan?jenis=absen&id=p1');

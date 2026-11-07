@@ -1,21 +1,15 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
   Buildings,
-  CalendarBlank,
   CalendarCheck,
   ChartBar,
-  Clock,
   Coins,
   Compass,
   FileText,
   Gear,
   House,
   IdentificationCard,
-  ListChecks,
-  MapPin,
   Play,
-  Receipt,
-  SlidersHorizontal,
   Star,
   Table,
   Target,
@@ -83,28 +77,33 @@ export const GRUP_KELOLA: GrupMenu[] = [
       },
       { ke: '/kelola/rekap', label: 'Rekap absensi', Ikon: Table },
       { ke: '/kelola/uang-makan', label: 'Uang makan', Ikon: Coins },
+      { ke: '/kelola/saldo', label: 'Saldo cuti', Ikon: Wallet },
     ],
   },
   {
     id: 'payroll',
     judul: 'Payroll',
     item: [
-      { ke: '/kelola/payroll/run', label: 'Run', Ikon: Play, perluPeran: true, finance: true },
+      { ke: '/kelola/payroll/run', label: 'Gaji Bulanan', Ikon: Play, perluPeran: true, finance: true },
       { ke: '/kelola/payroll/struktur', label: 'Struktur gaji', Ikon: Wallet, perluPeran: true },
-      { ke: '/kelola/payroll/lembur', label: 'Lembur', Ikon: Clock, perluPeran: true },
-      { ke: '/kelola/payroll/klaim', label: 'Klaim', Ikon: Receipt, perluPeran: true },
       { ke: '/kelola/payroll/laporan', label: 'Laporan', Ikon: FileText, perluPeran: true, finance: true },
-      { ke: '/kelola/payroll/pengaturan', label: 'Pengaturan payroll', Ikon: SlidersHorizontal, perluPeran: true },
     ],
   },
   {
     id: 'aturan',
-    judul: 'Aturan',
+    judul: 'Pengaturan',
     item: [
-      { ke: '/kelola/pengaturan', label: 'Pengaturan absensi', Ikon: Gear },
-      { ke: '/kelola/aturan-izin', label: 'Aturan izin', Ikon: ListChecks },
-      { ke: '/kelola/lokasi', label: 'Lokasi', Ikon: MapPin },
-      { ke: '/kelola/kalender', label: 'Kalender libur', Ikon: CalendarBlank },
+      {
+        ke: '/kelola/pengaturan',
+        label: 'Pengaturan',
+        Ikon: Gear,
+        juga: [
+          '/kelola/payroll/pengaturan',
+          '/kelola/aturan-izin',
+          '/kelola/lokasi',
+          '/kelola/kalender',
+        ],
+      },
     ],
   },
   {
@@ -114,7 +113,6 @@ export const GRUP_KELOLA: GrupMenu[] = [
     item: [
       { ke: '/kelola/tiket', label: 'Tiket', Ikon: Ticket },
       { ke: '/kelola/disiplin', label: 'Disiplin', Ikon: Warning },
-      { ke: '/kelola/saldo', label: 'Saldo', Ikon: Wallet },
       { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
       { ke: '/kelola/onboarding', label: 'Onboarding', Ikon: Compass },
       { ke: '/kelola/kpi', label: 'KPI', Ikon: Target },
@@ -130,10 +128,14 @@ export function itemAktif(m: MenuItem, pathname: string): boolean {
   return [m.ke, ...(m.juga ?? [])].some((r) => pathname === r || pathname.startsWith(`${r}/`));
 }
 
-// Tab pil antar-halaman satu layar: satu klik pindah sub-bagian tanpa lewat
-// sidebar dulu. NavLink (bukan Tabs) karena ini navigasi rute, bukan panel.
-export const TAB_JADWAL = [
-  { ke: '/kelola/roster', label: 'Roster', akhir: true },
-  { ke: '/kelola/roster/aktivitas', label: 'Aktivitas' },
-  { ke: '/kelola/shift', label: 'Shift' },
+// Unified single-row roster tabs across Roster, Aktivitas, and Shift.
+export const TAB_ROSTER = [
+  { id: 'ringkasan', label: 'Ringkasan', ke: '/kelola/roster?tampilan=ringkasan' },
+  { id: 'grid', label: 'Jadwal', ke: '/kelola/roster?tampilan=grid' },
+  { id: 'rekap', label: 'Rekap', ke: '/kelola/roster?tampilan=rekap' },
+  { id: 'riwayat', label: 'Riwayat', ke: '/kelola/roster?tampilan=riwayat' },
+  { id: 'aktivitas', label: 'Aktivitas', ke: '/kelola/roster/aktivitas' },
+  { id: 'shift', label: 'Shift', ke: '/kelola/shift' },
 ];
+
+export const TAB_JADWAL = TAB_ROSTER;

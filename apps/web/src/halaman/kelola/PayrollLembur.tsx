@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { Check, Clock, X } from '@phosphor-icons/react';
-import type { JabatanResponse, KalenderHari } from '@laksamana/api';
+import type { KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
-import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
-import { Checkbox } from '@/komponen/ui/checkbox';
+import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
-import { daftarLembur, muatPengaturan, muatPengaturanKru, putuskanLembur, simpanPengaturan, type TahapPutus } from '../../lib/payroll-api';
+import { daftarLembur, muatPengaturanKru, putuskanLembur, type TahapPutus } from '../../lib/payroll-api';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
@@ -38,15 +38,12 @@ export function PayrollLembur() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [tolak, setTolak] = useState<{ id: string; tahap: TahapPutus } | null>(null);
-  const [eligible, setEligible] = useState<string[] | null>(null);
   const daring = useDaring();
   const today = useToday();
   const hr = bolehPayroll(today.data);
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
   const daftarQ = useQueryAman(['payroll-lembur', bulan], () => daftarLembur(bulan));
-  const aturanHrQ = useQueryAman(['payroll-pengaturan'], muatPengaturan, { enabled: hr });
-  const jabatanQ = useQueryAman(['kelola-jabatan'], () => klien.get<JabatanResponse>('/hris/kelola/jabatan'), { enabled: hr });
   const kalenderQ = useQueryAman(['lembur-kalender', bulan], async (): Promise<KalenderHari[]> => {
     try {
       const jawab = await klien.get<KalenderHari[]>(`/hris/calendar?dari=${bulan}-01&sampai=${bulan}-31`);
@@ -76,19 +73,6 @@ export function PayrollLembur() {
     }
   };
 
-  const simpanEligible = async () => {
-    if (!eligible) return;
-    setSalah('');
-    try {
-      await simpanPengaturan({ jabatanEligible: eligible });
-      setEligible(null);
-      setOk('Daftar jabatan boleh lembur tersimpan.');
-      void aturanHrQ.refetch();
-    } catch (e) {
-      setSalah(e instanceof Error ? e.message : 'Gagal menyimpan daftar jabatan.');
-    }
-  };
-
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
@@ -107,8 +91,6 @@ export function PayrollLembur() {
   const daftar = daftarQ.data ?? [];
   const antre = daftar.filter((i) => i.status === 'menunggu-kepala' || i.status === 'menunggu-hr');
   const selesai = daftar.filter((i) => i.status === 'disetujui' || i.status === 'ditolak');
-  const aktif = eligible ?? aturanHrQ.data?.jabatanEligible ?? [];
-  const kandidat = [...new Set([...(jabatanQ.data?.jabatan ?? []).map((j) => j.nama), ...aktif])];
 
   return (
     <div className="flex flex-col gap-4">
@@ -189,26 +171,13 @@ export function PayrollLembur() {
       )}
 
       {hr && (
-        <section aria-label="Jabatan boleh lembur" className={cardVariants()}>
-          <CardTitle>Jabatan boleh lembur</CardTitle>
-          <p className="mt-1 text-sm text-steel">Tidak ada yang dicentang berarti semua jabatan boleh lembur.</p>
-          <CardContent className="mt-2 flex flex-col gap-2">
-            {kandidat.map((j) => (
-              <Checkbox
-                key={j}
-                isSelected={aktif.includes(j)}
-                onChange={() => setEligible(aktif.includes(j) ? aktif.filter((x) => x !== j) : [...aktif, j])}
-              >
-                {j}
-              </Checkbox>
-            ))}
-            <div>
-              <Button size="sm" onClick={() => void simpanEligible()} disabled={eligible === null}>
-                Simpan jabatan
-              </Button>
-            </div>
-          </CardContent>
-        </section>
+        <p className="text-[13px] text-steel">
+          Daftar jabatan boleh lembur diatur di{' '}
+          <Link to="/kelola/pengaturan/lembur-klaim" className="text-brand-blue underline">
+            Pengaturan Lembur &amp; Klaim
+          </Link>
+          .
+        </p>
       )}
 
       <LembarTolak

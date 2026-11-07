@@ -8,8 +8,7 @@ import { PenyediaAuth } from '../lib/auth';
 
 // Menu Kelola (desain ulang Okt 2026): grup Mulai, Tim, Kehadiran, Aturan
 // selalu terbuka; "Lainnya" terlipat sampai dibuka atau berisi rute aktif.
-// Di HP menu dibaca lewat tombol Menu (slideover kanan).
-const GRUP = ['Mulai', 'Tim', 'Kehadiran', 'Aturan'] as const;
+const GRUP = ['Mulai', 'Tim', 'Kehadiran', 'Payroll', 'Pengaturan'] as const;
 
 const tautanMaster = [
   ['Karyawan', 'Karyawan'],
@@ -71,7 +70,7 @@ describe('TataLetakKelola menu', () => {
     tampil();
     const menu = await bukaMenu();
     for (const g of GRUP) {
-      expect(within(menu).getByText(g)).toBeTruthy();
+      expect(within(menu).getAllByText(g).length).toBeGreaterThan(0);
     }
     for (const [label] of tautanMaster) {
       expect(within(menu).getByRole('link', { name: new RegExp(`^${label}$`) })).toBeTruthy();

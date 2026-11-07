@@ -36,7 +36,7 @@ describe('PayrollLaporan', () => {
 
   it('bulan belum terkunci menjelaskan langkahnya, bukan galat', async () => {
     tampil(new Response(JSON.stringify({ error: { code: 'run_belum_terkunci', message: 'x' } }), { status: 409 }));
-    expect(await screen.findByText(/muncul setelah run bulan ini dikunci/)).toBeTruthy();
+    expect(await screen.findByText(/muncul setelah gaji bulan ini dikunci/)).toBeTruthy();
     expect(screen.queryByText(/Gagal memuat laporan/)).toBeNull();
   });
 });
