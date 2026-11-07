@@ -2025,11 +2025,51 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Manpower requests (head: own divisions; HR/owner: all) */
+        /**
+         * Requests scoped to division heads, HR and recruitment approvers
+         * @description Items include divisi_nama and lowongan_status (null, DRAF, BUKA, or TUTUP). biaya_per_orang is omitted for division heads and included for HR and recruitment approvers.
+         */
         get: operations["getApiV1HrisPermintaan"];
         put?: never;
-        /** File a request (head/HR) */
+        /** File a manpower request with work type */
         post: operations["postApiV1HrisPermintaan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/permintaan/divisi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active division choices return id as the permanent division code and nama
+         * @description HR and recruitment approvers may read all active divisions. Division heads receive only divisions they head. Each item is {id: kode, nama}.
+         */
+        get: operations["getApiV1HrisPermintaanDivisi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/permintaan/{id}/kirim-ulang": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resubmit a returned manpower request */
+        post: operations["postApiV1HrisPermintaanIdKirimUlang"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2045,7 +2085,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Decide: HR step then Owner step */
+        /** HR approval followed by the configured recruitment approver */
         post: operations["postApiV1HrisPermintaanIdDecision"];
         delete?: never;
         options?: never;
@@ -2063,11 +2103,12 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Cancel (requester/HR, before final) */
+        /** Cancel before final; requires the current berubah version */
         delete: operations["deleteApiV1HrisPermintaanId"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update a returned request or an unfinished request as HR */
+        patch: operations["patchApiV1HrisPermintaanId"];
         trace?: never;
     };
     "/api/v1/hris/lowongan": {
@@ -2077,10 +2118,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vacancies (tutup? to include closed) */
+        /**
+         * HR-only vacancies; use tutup=1 to include drafts and closed vacancies
+         * @description Vacancy items include divisi_nama. Costs remain available only to authorized HR readers and are not part of public vacancy data.
+         */
         get: operations["getApiV1HrisLowongan"];
         put?: never;
+        /** Open a vacancy through a manpower request */
+        post: operations["postApiV1HrisLowongan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/lowongan/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a draft vacancy */
+        patch: operations["patchApiV1HrisLowonganId"];
+        trace?: never;
+    };
+    "/api/v1/hris/lowongan/{id}/terbit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a draft vacancy */
+        post: operations["postApiV1HrisLowonganIdTerbit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2096,7 +2175,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close a vacancy (HR) */
+        /** Close a vacancy with optimistic version check */
         post: operations["postApiV1HrisLowonganIdTutup"];
         delete?: never;
         options?: never;
@@ -4976,6 +5055,33 @@ export interface components {
             jabatan: string | null;
             /** @description Active division name, or null when unmapped. */
             divisi: string | null;
+        };
+        DivisiRekrutmen: {
+            /** @description Permanent division code. */
+            id: string;
+            nama: string;
+        };
+        PermintaanTenagaRekrutmen: {
+            id: string;
+            /** @description Permanent division code. */
+            divisi: string;
+            divisi_nama: string | null;
+            /** @enum {string|null} */
+            lowongan_status: "DRAF" | "BUKA" | "TUTUP" | null;
+            /** @description Included only for HR and recruitment approvers. */
+            biaya_per_orang?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        LowonganRekrutmen: {
+            id: string;
+            /** @description Permanent division code. */
+            divisi: string;
+            divisi_nama: string | null;
+            /** @description Internal HR data; not included in public vacancy data. */
+            biaya_per_orang?: number | null;
+        } & {
+            [key: string]: unknown;
         };
     };
     responses: never;
@@ -13053,7 +13159,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Success"];
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: components["schemas"]["PermintaanTenagaRekrutmen"][];
+                    };
                 };
             };
             /** @description Unauthorized (missing/invalid Bearer token) */
@@ -13085,12 +13193,119 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    divisi?: string;
+                    posisi: string;
+                    jumlah?: number;
+                    /** @enum {string} */
+                    jenis?: "TAMBAHAN" | "PENGGANTI";
+                    /** @enum {string} */
+                    jenis_kerja?: "KARYAWAN" | "PEKERJA_HARIAN";
+                    alasan?: string;
+                    /** Format: date */
+                    dibutuhkan_tgl?: string;
+                    kualifikasi?: string;
+                };
             };
         };
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisPermintaanDivisi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: components["schemas"]["DivisiRekrutmen"][];
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisPermintaanIdKirimUlang: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13138,7 +13353,15 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    /** @enum {string} */
+                    status: "DISETUJUI" | "DITOLAK" | "DIKEMBALIKAN";
+                    nota?: string;
+                    jumlah_final?: number;
+                    alasan_ubah?: string;
+                    biaya_per_orang?: number;
+                    berubah: number;
+                };
             };
         };
         responses: {
@@ -13207,7 +13430,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13256,14 +13485,33 @@ export interface operations {
             };
         };
     };
-    getApiV1HrisLowongan: {
+    patchApiV1HrisPermintaanId: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                    posisi?: string;
+                    jumlah?: number;
+                    /** @enum {string} */
+                    jenis?: "TAMBAHAN" | "PENGGANTI";
+                    /** @enum {string} */
+                    jenis_kerja?: "KARYAWAN" | "PEKERJA_HARIAN";
+                    alasan?: string;
+                    /** Format: date */
+                    dibutuhkan_tgl?: string;
+                    kualifikasi?: string;
+                    biaya_per_orang?: number;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -13292,6 +13540,239 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisLowongan: {
+        parameters: {
+            query?: {
+                tutup?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: components["schemas"]["LowonganRekrutmen"][];
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisLowongan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    divisi: string;
+                    posisi: string;
+                    jumlah: number;
+                    /**
+                     * @description Work relationship: KARYAWAN or PEKERJA_HARIAN.
+                     * @enum {string}
+                     */
+                    jenis_kerja: "KARYAWAN" | "PEKERJA_HARIAN";
+                    alasan?: string;
+                    kualifikasi?: string;
+                    biaya_per_orang?: number;
+                    /** @enum {string} */
+                    jenis?: "TAMBAHAN" | "PENGGANTI";
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchApiV1HrisLowonganId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                    posisi?: string;
+                    jumlah?: number;
+                    deskripsi?: string;
+                    kriteria?: string;
+                    biaya_per_orang?: number;
+                    /** Format: date */
+                    tutup_tgl?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisLowonganIdTerbit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     postApiV1HrisLowonganIdTutup: {
@@ -13303,7 +13784,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {

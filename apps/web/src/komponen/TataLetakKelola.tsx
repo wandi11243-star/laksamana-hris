@@ -101,24 +101,28 @@ function Grup({
 function DaftarMenu({
   bolehPeran,
   financeSaja,
+  hrRekrutmenSaja,
   pathname,
   onNavigasi,
 }: {
   bolehPeran: boolean;
   financeSaja: boolean;
+  hrRekrutmenSaja: boolean;
   pathname: string;
   onNavigasi?: () => void;
 }) {
   // Finance-only users never see the decision inbox, so its HR-only count
   // requests must not fire for them either.
-  const jumlahKeputusan = useJumlahKeputusan(!financeSaja);
+  const jumlahKeputusan = useJumlahKeputusan(!financeSaja && !hrRekrutmenSaja);
   return (
     <>
       {GRUP_KELOLA.map((g) => (
         <Grup
           key={g.id}
           grup={g}
-          item={g.item.filter((i) => (!i.perluPeran || bolehPeran) && (!financeSaja || i.finance === true))}
+          item={g.item.filter((i) => hrRekrutmenSaja
+            ? g.id === 'tim' && i.ke === '/kelola/rekrutmen'
+            : (!i.perluPeran || bolehPeran) && (!financeSaja || i.finance === true))}
           pathname={pathname}
           jumlahKeputusan={jumlahKeputusan}
           onNavigasi={onNavigasi}
@@ -131,14 +135,15 @@ function DaftarMenu({
 export function TataLetakKelola() {
   const { pathname } = useLocation();
   const [menuBuka, setMenuBuka] = useState(false);
-  // /kelola is reserved for HRIS module admins and superadmins. HR settings
-  // membership, Finance, and division-head scope grant their own functions
-  // only: Finance sees Run and Laporan, never the HR screens.
+  // HR settings membership grants access to Rekrutmen only. Finance sees Run
+  // and Laporan, while HRIS module admins and superadmins manage all Kelola screens.
   const today = useToday();
   const financeSaja = today.data?.bolehFinance === true && today.data.bolehKelola !== true;
+  const hrRekrutmenSaja = today.data?.lingkup === 'semua' && today.data.bolehKelola !== true && !financeSaja;
   const bolehPeran = financeSaja || (today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri');
   const tutupMenu = () => setMenuBuka(false);
-  if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true) return <Navigate to="/" replace />;
+  const ruteRekrutmen = pathname.startsWith('/kelola/rekrutmen');
+  if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true && !(hrRekrutmenSaja && ruteRekrutmen)) return <Navigate to={hrRekrutmenSaja ? '/kelola/rekrutmen/kebutuhan' : '/'} replace />;
   if (today.isError) return <Navigate to="/" replace />;
   if (!today.isSuccess) return <p role="status" className="p-6 text-sm text-steel">Memeriksa akses…</p>;
   if (financeSaja) {
@@ -146,6 +151,7 @@ export function TataLetakKelola() {
     const boleh = ruteFinance.some((r) => pathname === r || pathname.startsWith(`${r}/`));
     if (!boleh) return <Navigate to="/kelola/payroll/run" replace />;
   }
+  if (hrRekrutmenSaja && !ruteRekrutmen) return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
   return (
     <div className="flex min-h-dvh w-full flex-col bg-canvas md:flex-row">
       {/* Phones: one Menu button opens the grouped nav as a right slideover
@@ -162,7 +168,7 @@ export function TataLetakKelola() {
           <NavLink to="/" className="baris-tekan flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium text-steel">
             Kembali ke layar kru
           </NavLink>
-          <DaftarMenu bolehPeran={bolehPeran} financeSaja={financeSaja} pathname={pathname} />
+          <DaftarMenu bolehPeran={bolehPeran} financeSaja={financeSaja} hrRekrutmenSaja={hrRekrutmenSaja} pathname={pathname} />
         </div>
       </nav>
       {/* Desktop-first area: content crossfades 150ms, never slides. */}
@@ -171,7 +177,7 @@ export function TataLetakKelola() {
       </main>
       <LembarBawah sisi="kanan" terbuka={menuBuka} tutup={tutupMenu} judul="Menu Kelola" tutupLuar>
         <nav aria-label="Menu Kelola" className="flex flex-col gap-2 pb-4">
-          <DaftarMenu bolehPeran={bolehPeran} financeSaja={financeSaja} pathname={pathname} onNavigasi={tutupMenu} />
+          <DaftarMenu bolehPeran={bolehPeran} financeSaja={financeSaja} hrRekrutmenSaja={hrRekrutmenSaja} pathname={pathname} onNavigasi={tutupMenu} />
         </nav>
       </LembarBawah>
     </div>

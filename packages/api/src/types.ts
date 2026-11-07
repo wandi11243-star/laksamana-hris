@@ -126,6 +126,7 @@ export interface TodayResponse {
   bolehFinance?: boolean;
   /** True for HR, heads, and users with an announcement-only grant. */
   bolehPengumuman?: boolean;
+  bolehSetujuRekrutmen?: boolean;
   /** True when the user is allowed to manage salary components. */
   bolehAturKomponen?: boolean;
   // A10-A26 fields: absent on old servers, always read with fallbacks.
@@ -534,13 +535,6 @@ export type TahapPelamar =
   | 'DITERIMA'
   | 'DITOLAK';
 
-export interface Lowongan {
-  id: string;
-  posisi: string;
-  divisi: string;
-  status: string;
-}
-
 export interface Tiket {
   id: string;
   judul: string;
@@ -622,14 +616,24 @@ export interface RekapMeal {
 export interface PermintaanTenaga {
   id: string;
   divisi: string;
+  divisi_nama: string | null;
+  lowongan_status: 'DRAF' | 'BUKA' | 'TUTUP' | null;
   posisi: string;
   jumlah: number;
   jenis: string;
+  jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
   alasan: string;
   dibutuhkan_tgl: string | null;
   kualifikasi: string;
   status: string;
   pemohon_id: string;
+  jumlah_final: number | null;
+  alasan_ubah: string;
+  biaya_per_orang?: number | null;
+  hr_oleh?: string;
+  hr_nota?: string;
+  penyetuju_oleh?: string;
+  penyetuju_nota?: string;
   berubah: number;
 }
 
@@ -637,6 +641,15 @@ export interface Lowongan {
   id: string;
   permintaan_id: string;
   posisi: string;
+  divisi?: string;
+  divisi_nama?: string | null;
+  jenis_kerja?: 'KARYAWAN' | 'PEKERJA_HARIAN';
+  jumlah?: number;
+  biaya_per_orang?: number | null;
+  deskripsi?: string | null;
+  tutup_tgl?: string | null;
+  terbit_at?: string | null;
+  terbit_oleh?: string;
   kriteria: string;
   status: string;
   berubah: number;

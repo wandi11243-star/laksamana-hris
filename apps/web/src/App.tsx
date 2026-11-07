@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
 import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda } from './halaman/Beranda';
+import { PermintaanTenaga } from './halaman/PermintaanTenaga';
 import { TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
 import { DaftarWajah } from './halaman/DaftarWajah';
@@ -84,6 +85,7 @@ export function App() {
                 <Route path="roster" element={<RosterTim />} />
                 <Route path="direktori" element={<Direktori />} />
                 <Route path="persetujuan" element={<Persetujuan />} />
+                <Route path="permintaan-tenaga" element={<PermintaanTenaga />} />
                 <Route path="skor" element={<Skor />} />
                 <Route path="tiket" element={<TiketLayar />} />
                 <Route path="profil" element={<Profil />} />
@@ -117,7 +119,7 @@ export function App() {
                 <Route path="onboarding" element={<OnboardingKelola />} />
                 <Route path="penilaian" element={<Penilaian />} />
                 <Route path="rekap" element={<Rekap />} />
-                <Route path="rekrutmen" element={<Rekrutmen />} />
+                <Route path="rekrutmen/*" element={<Rekrutmen />} />
                 <Route path="saldo" element={<Saldo />} />
                 <Route path="skor" element={<SkorKelola />} />
                 <Route path="uang-makan" element={<UangMakan />} />

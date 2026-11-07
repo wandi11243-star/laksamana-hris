@@ -126,6 +126,7 @@ export function Beranda() {
       ? { ke: '/profil', label: 'Akun Saya', Ikon: User }
       : { ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint },
     ...(t.lingkup === 'divisi' ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
+    ...(t.lingkup === 'divisi' || t.bolehSetujuRekrutmen ? [{ ke: '/permintaan-tenaga', label: t.bolehSetujuRekrutmen ? 'Persetujuan rekrutmen' : 'Permintaan tenaga', Ikon: Users }] : []),
   ];
 
   return (
@@ -332,6 +333,11 @@ export function Beranda() {
       {t.bolehKelola === true && (
         <Button asChild className="w-full">
           <TautanLayar ke="/kelola">Kelola</TautanLayar>
+        </Button>
+      )}
+      {t.lingkup === 'semua' && t.bolehKelola !== true && t.bolehFinance !== true && (
+        <Button asChild className="w-full">
+          <TautanLayar ke="/kelola/rekrutmen">Rekrutmen</TautanLayar>
         </Button>
       )}
       {t.bolehPengumuman === true && (
