@@ -98,5 +98,6 @@ describe('LamaranRekrutmen', () => {
     ).toBe(true);
     expect(screen.getAllByText(/WhatsApp/).length).toBeGreaterThan(0);
     expect(screen.getByText('Barista', { selector: 'td' })).toBeTruthy();
+    expect(screen.queryByLabelText('Wawancara hari ini')).toBeNull();
   });
 });

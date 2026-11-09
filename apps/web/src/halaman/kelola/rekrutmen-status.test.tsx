@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { labelSumberLamaran, labelStatusRekrutmen, tindakanBerikutnya } from './rekrutmen-status';
+import { LABEL_AKSI_REKRUTMEN, labelSumberLamaran, labelStatusRekrutmen, tindakanBerikutnya } from './rekrutmen-status';
 
 describe('status rekrutmen', () => {
+  it('memberi label semua aksi dari API', () => {
+    expect(Object.values(LABEL_AKSI_REKRUTMEN)).toEqual([
+      'Saring',
+      'Panggil',
+      'Lihat jadwal',
+      'Catat hasil',
+      'Tawarkan',
+      'Catat jawaban',
+      'Jadikan karyawan',
+      'Masukkan ke pool',
+    ]);
+  });
   it('menyediakan tindakan berikutnya untuk empat tahap aktif', () => {
     expect(tindakanBerikutnya('BARU')).toEqual({ ke: 'DISARING', label: 'Saring' });
     expect(tindakanBerikutnya('DISARING')).toEqual({ ke: 'INTERVIEW', label: 'Ajak wawancara' });

@@ -24,6 +24,9 @@ interface PengaturanRekrutmenData {
   rekrutmenRetensiBulan: number;
   rekrutmenAlasanTolak: string[];
   rekrutmenTag: string[];
+  rekrutmenTemplatePesan?: Record<string, string>;
+  rekrutmenKriteriaNilai?: Record<string, string[]>;
+  rekrutmenLokasiWawancara?: string;
 }
 
 export function PengaturanRekrutmen() {
@@ -206,6 +209,45 @@ export function PengaturanRekrutmen() {
       )}
       {query.data && (
         <>
+          <KartuPertanyaan
+            tint="bg-mint-light"
+            ikon={<TagIcon size={20} weight="bold" />}
+            judul="Pesan WhatsApp"
+            jawab="Empat pesan untuk kandidat"
+            efek="Placeholder yang tidak dikenal ditolak saat disimpan."
+            bisaUbah
+            isi={<EditorTemplatePesan
+              templates={query.data.rekrutmenTemplatePesan ?? {}}
+              simpan={simpanNilai}
+              sibuk={sibuk}
+            />}
+          />
+          <KartuPertanyaan
+            tint="bg-lilac-light"
+            ikon={<Check size={20} weight="bold" />}
+            judul="Kriteria nilai wawancara"
+            jawab="Karyawan dan Pekerja Harian"
+            efek="Satu kriteria per baris."
+            bisaUbah
+            isi={<EditorKriteria
+              nilai={query.data.rekrutmenKriteriaNilai ?? {}}
+              simpan={simpanNilai}
+              sibuk={sibuk}
+            />}
+          />
+          <KartuPertanyaan
+            tint="bg-yellow-light"
+            ikon={<Clock size={20} weight="bold" />}
+            judul="Lokasi wawancara bawaan"
+            jawab={query.data.rekrutmenLokasiWawancara || 'Belum diatur'}
+            efek="HR dapat mengganti lokasi saat membuat jadwal."
+            bisaUbah
+            isi={<EditorLokasi
+              nilai={query.data.rekrutmenLokasiWawancara ?? ''}
+              simpan={simpanNilai}
+              sibuk={sibuk}
+            />}
+          />
           <KartuPertanyaan
             tint="bg-yellow-light"
             ikon={<Clock size={20} weight="bold" />}
@@ -437,4 +479,60 @@ export function PengaturanRekrutmen() {
       )}
     </div>
   );
+}
+
+const PLACEHOLDER_PESAN = [
+  '{nama}', '{posisi}', '{hari}', '{tanggal}', '{jam}', '{lokasi}',
+  '{yang_dibawa}', '{jenis}', '{gaji}', '{tanggal_mulai}', '{catatan}',
+];
+
+function EditorTemplatePesan({
+  templates,
+  simpan,
+  sibuk,
+}: {
+  templates: Record<string, string>;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+}) {
+  const [nilai, setNilai] = useState(templates);
+  const [aktif, setAktif] = useState('panggil_wawancara');
+  const fields = [
+    ['panggil_wawancara', 'Panggil wawancara'],
+    ['panggil_coba_kerja', 'Panggil coba kerja'],
+    ['ubah_jadwal', 'Ubah jadwal'],
+    ['penawaran', 'Penawaran'],
+  ] as const;
+  return <div className="flex flex-col gap-3">{fields.map(([key, label]) => (
+    <label key={key} className="grid gap-1 text-sm">{label}<textarea rows={4} value={nilai[key] ?? ''} onFocus={() => setAktif(key)} onChange={(event) => setNilai((old) => ({ ...old, [key]: event.target.value }))} className="rounded-xl border border-hairline bg-canvas p-3" /></label>
+  ))}<div aria-label="Placeholder tersedia" className="flex flex-wrap gap-2">{PLACEHOLDER_PESAN.map((item) => <button key={item} type="button" className="min-h-9 rounded-full bg-surface px-3 text-xs" onClick={() => setNilai((old) => ({ ...old, [aktif]: `${old[aktif] ?? ''}${item}` }))}>{item}</button>)}</div><Button disabled={sibuk} onClick={() => void simpan({ rekrutmenTemplatePesan: nilai })}>Simpan pesan</Button></div>;
+}
+
+function EditorKriteria({
+  nilai,
+  simpan,
+  sibuk,
+}: {
+  nilai: Record<string, string[]>;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+}) {
+  const [draft, setDraft] = useState({
+    KARYAWAN: (nilai.KARYAWAN ?? []).join('\n'),
+    PEKERJA_HARIAN: (nilai.PEKERJA_HARIAN ?? []).join('\n'),
+  });
+  return <div className="flex flex-col gap-3">{(['KARYAWAN', 'PEKERJA_HARIAN'] as const).map((key) => <label key={key} className="grid gap-1 text-sm">{key === 'KARYAWAN' ? 'Karyawan' : 'Pekerja Harian'}<textarea rows={4} value={draft[key]} onChange={(event) => setDraft((old) => ({ ...old, [key]: event.target.value }))} className="rounded-xl border border-hairline bg-canvas p-3" /></label>)}<Button disabled={sibuk} onClick={() => void simpan({ rekrutmenKriteriaNilai: { KARYAWAN: draft.KARYAWAN.split('\n').map((v) => v.trim()).filter(Boolean), PEKERJA_HARIAN: draft.PEKERJA_HARIAN.split('\n').map((v) => v.trim()).filter(Boolean) } })}>Simpan kriteria</Button></div>;
+}
+
+function EditorLokasi({
+  nilai,
+  simpan,
+  sibuk,
+}: {
+  nilai: string;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+}) {
+  const [lokasi, setLokasi] = useState(nilai);
+  return <div className="flex gap-2"><input aria-label="Lokasi wawancara bawaan" value={lokasi} onChange={(event) => setLokasi(event.target.value)} className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3" /><Button disabled={sibuk} onClick={() => void simpan({ rekrutmenLokasiWawancara: lokasi })}>Simpan</Button></div>;
 }

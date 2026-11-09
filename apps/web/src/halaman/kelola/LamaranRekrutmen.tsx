@@ -5,6 +5,7 @@ import type {
   Lowongan,
   RingkasanLamaran,
   TahapLamaran,
+  JadwalBaris,
 } from '@laksamana/api';
 import {
   ArrowRight,
@@ -24,12 +25,13 @@ import {
   labelSumberLamaran,
   labelStatusRekrutmen,
   TINT_STATUS_REKRUTMEN,
-  tindakanBerikutnya,
+  LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
 import { DetailLamaran } from './DetailLamaran';
 import { TambahLamaran } from './TambahLamaran';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { LembarBawah } from '../../komponen/LembarBawah';
+import { PanggilLamaran } from './PanggilLamaran';
 
 interface MetaLamaran {
   total: number;
@@ -105,6 +107,11 @@ export function LamaranRekrutmen() {
     terisi: number;
     jumlah: number;
   } | null>(null);
+  const [panggil, setPanggil] = useState<LamaranBaris | null>(null);
+  const [mingguTerbuka, setMingguTerbuka] = useState(false);
+  const jadwalHariIni = useQueryAman(['rekrutmen-jadwal', 'hari_ini'], () =>
+    klien.get<JadwalBaris[]>('/hris/rekrutmen/jadwal?rentang=hari_ini'),
+  );
 
   useEffect(() => {
     setBaris([]);
@@ -146,12 +153,26 @@ export function LamaranRekrutmen() {
     setParams(next);
   };
   const ubahTahap = async (lamaran: LamaranBaris) => {
-    const aksi = tindakanBerikutnya(lamaran.tahap);
+    const aksi = lamaran.aksi;
     if (!aksi) return;
+    if (aksi === 'PANGGIL') {
+      setPanggil(lamaran);
+      return;
+    }
+    if (aksi !== 'SARING') {
+      if (window.matchMedia('(min-width: 1024px)').matches) {
+        const next = new URLSearchParams(params);
+        next.set('buka', lamaran.id);
+        setParams(next);
+      } else {
+        window.location.assign(`/kelola/rekrutmen/lamaran/${lamaran.id}`);
+      }
+      return;
+    }
     setSibuk(lamaran.id);
     setPesan('');
     try {
-      await pindahTahapLamaran(lamaran.id, aksi.ke, lamaran.berubah);
+      await pindahTahapLamaran(lamaran.id, 'DISARING', lamaran.berubah);
       const refreshed = await query.refetch();
       const rows = refreshed.data?.data ?? [];
       setBaris((old) =>
@@ -240,6 +261,22 @@ export function LamaranRekrutmen() {
           Diterima {ringkasan?.diterima ?? lowonganTerpilih.diterima ?? 0} dari{' '}
           {ringkasan?.jumlah ?? lowonganTerpilih.jumlah ?? 0}
         </p>
+      )}
+      {(jadwalHariIni.data?.length ?? 0) > 0 && (
+        <section className={cardVariants()} aria-label="Wawancara hari ini">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Wawancara hari ini · {jadwalHariIni.data?.length ?? 0}</h2>
+            <Button size="sm" variant="outline" onClick={() => setMingguTerbuka(true)}>Lihat minggu ini</Button>
+          </div>
+          <ul className="mt-3 flex flex-col divide-y divide-hairline-soft">
+            {jadwalHariIni.data?.slice(0, 3).map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-2 py-2">
+                <span className="text-sm">{new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(item.mulai_at)} {item.nama} · {item.posisi} · {item.jenis === 'WAWANCARA' ? 'Wawancara' : 'Coba kerja'}</span>
+                {item.lewat && <Button size="sm" variant="outline" onClick={() => { const next = new URLSearchParams(params); next.set('buka', item.lamaran_id); setParams(next); }}>Catat hasil</Button>}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <div className="grid gap-3 md:grid-cols-3">
         {kartu
@@ -366,13 +403,13 @@ export function LamaranRekrutmen() {
                     </td>
                     <td className={`px-4 py-3 ${bukaId ? 'lg:hidden' : ''}`}>{tanggal(l.dibuat)}</td>
                     <td className="px-4 py-3 text-right">
-                      {tindakanBerikutnya(l.tahap) && (
+                      {l.aksi && (
                         <Button
                           variant="outline"
                           disabled={sibuk === l.id}
                           onClick={() => void ubahTahap(l)}
                         >
-                          {tindakanBerikutnya(l.tahap)?.label}
+                          {LABEL_AKSI_REKRUTMEN[l.aksi]}
                         </Button>
                       )}
                     </td>
@@ -439,14 +476,14 @@ export function LamaranRekrutmen() {
                     · Masuk {tanggal(l.dibuat)}
                   </p>
                 </div>
-                {tindakanBerikutnya(l.tahap) && (
+                {l.aksi && (
                   <Button
                     variant="outline"
                     disabled={sibuk === l.id}
                     onClick={() => void ubahTahap(l)}
                     className="w-full"
                   >
-                    {tindakanBerikutnya(l.tahap)?.label}
+                    {LABEL_AKSI_REKRUTMEN[l.aksi]}
                     <ArrowRight aria-hidden size={16} />
                   </Button>
                 )}
@@ -527,6 +564,57 @@ export function LamaranRekrutmen() {
           }
         }}
       />
+      {panggil && (
+        <PanggilLamaran
+          id={panggil.id}
+          nama={panggil.nama}
+          posisi={panggil.posisi}
+          jenisKerja={panggil.jenis_kerja}
+          berubah={panggil.berubah}
+          terbuka
+          tutup={() => setPanggil(null)}
+          tersimpan={() => {
+            void query.refetch();
+            void jadwalHariIni.refetch();
+          }}
+        />
+      )}
+      <LembarBawah
+        terbuka={mingguTerbuka}
+        tutup={() => setMingguTerbuka(false)}
+        judul="Jadwal minggu ini"
+        pusat
+        ukuran="lebar"
+      >
+        <JadwalMinggu
+          pilihLamaran={(id) => {
+            setMingguTerbuka(false);
+            const next = new URLSearchParams(params);
+            next.set('buka', id);
+            setParams(next);
+          }}
+        />
+      </LembarBawah>
     </div>
   );
+}
+
+function JadwalMinggu({ pilihLamaran }: { pilihLamaran: (id: string) => void }) {
+  const minggu = useQueryAman(['rekrutmen-jadwal', 'minggu_ini'], () =>
+    klien.get<JadwalBaris[]>('/hris/rekrutmen/jadwal?rentang=minggu_ini'),
+  );
+  if (minggu.isPending) return <p role="status" className="p-4">Memuat jadwal…</p>;
+  if (minggu.isError) return <p role="alert" className="p-4">Jadwal minggu ini belum bisa dimuat.</p>;
+  if (!minggu.data?.length) return <p className="p-4 text-sm text-steel">Belum ada jadwal minggu ini.</p>;
+  const perHari = new Map<string, JadwalBaris[]>();
+  for (const item of minggu.data) {
+    const hari = new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'Asia/Jakarta',
+    }).format(item.mulai_at);
+    perHari.set(hari, [...(perHari.get(hari) ?? []), item]);
+  }
+  return <div className="flex flex-col gap-4 p-4">{[...perHari].map(([hari, items]) => <section key={hari}><h3 className="font-semibold">{hari}</h3><ul className="divide-y divide-hairline-soft">{items.map((item) => <li key={item.id} className="flex items-center justify-between gap-2 py-2"><span className="text-sm">{new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(item.mulai_at)} · {item.nama} · {item.posisi}</span><Button size="sm" variant="outline" onClick={() => pilihLamaran(item.lamaran_id)}>Lihat</Button></li>)}</ul></section>)}</div>;
 }

@@ -578,6 +578,50 @@ export interface LamaranBaris {
   ada_cv: boolean;
   dibuat: number;
   berubah: number;
+  aksi?: AksiLamaran;
+  jadwal_berikut?: Pick<Wawancara, 'id' | 'mulai_at' | 'jenis' | 'status'> | null;
+  konversi?: string;
+}
+
+export type AksiLamaran =
+  | 'SARING'
+  | 'PANGGIL'
+  | 'LIHAT_JADWAL'
+  | 'CATAT_HASIL'
+  | 'TAWARKAN'
+  | 'CATAT_JAWABAN'
+  | 'JADIKAN_KARYAWAN'
+  | 'MASUKKAN_POOL'
+  | null;
+
+export interface Wawancara {
+  id: string;
+  lamaran_id: string;
+  jenis: 'WAWANCARA' | 'COBA_KERJA';
+  mulai_at: number;
+  lokasi: string;
+  yang_dibawa: string | null;
+  status: 'TERJADWAL' | 'HADIR' | 'TIDAK_DATANG' | 'DIBATALKAN';
+  wa_dibuka_at: number | null;
+  kriteria: Array<{ label: string; skor: number | null }> | null;
+  catatan: string | null;
+  kesimpulan: 'LANJUT' | 'PERTIMBANGKAN' | 'TIDAK' | null;
+  dinilai_oleh: string | null;
+  dinilai_at: number | null;
+  batal_catatan: string | null;
+  berubah: number;
+}
+
+export interface JadwalBaris {
+  id: string;
+  lamaran_id: string;
+  jenis: 'WAWANCARA' | 'COBA_KERJA';
+  mulai_at: number;
+  lokasi: string;
+  status: 'TERJADWAL' | 'HADIR' | 'TIDAK_DATANG' | 'DIBATALKAN';
+  nama: string;
+  posisi: string;
+  lewat: boolean;
 }
 
 export interface KandidatDetail {
@@ -622,6 +666,14 @@ export interface LamaranDetail {
   dibuat: number;
   diputus_at: number | null;
   berubah: number;
+  aksi?: AksiLamaran;
+  wawancara?: Wawancara[];
+  konversi?: {
+    status: string;
+    user_id: string | null;
+    onboarding_id: string | null;
+    dw_pekerja_id: string | null;
+  };
   kandidat: KandidatDetail;
   lamaran_lain: Array<{
     id: string;
