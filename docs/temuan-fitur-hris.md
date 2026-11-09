@@ -2,6 +2,12 @@
 
 Dibuat 5 November 2026. Pembanding: Talenta, Gadjian, CATAPA, LinovHR, GreatDay HR.
 
+## Rekrutmen Fase 1–2 (9 Nov 2026)
+
+**Live di produksi:** API <code>a0de830</code> dan web <code>d33c67f</code>; migrasi <code>2026_11_09_120000</code> sudah berjalan di produksi dan dev. Permintaan tenaga dan persetujuan yang dapat diatur; lowongan draf dan terbit; pencatatan Lamaran, tahap seleksi, Arsip Kandidat, pengaturan retensi, alasan penolakan dan tag; onboarding. Kepala Divisi hanya melihat pemenuhan kebutuhan. Tugas harian untuk retensi kandidat kini berjalan pukul 01.10 WIB.
+
+**Belum tersedia:** Fase 3 (jadwal wawancara, template WA, penawaran, dan pembuatan karyawan baru dari Lamaran), Fase 4 (website pelamar), dan Fase 5 (AI baca CV). Fase 2 perlu dicoba HR dengan Lamaran sungguhan.
+
 ## Cara mengisi
 
 Di setiap fitur, tandai satu pilihan dengan mengganti `[ ]` menjadi `[x]`, lalu tulis komentar di baris **Catatan** (boleh kosong).
