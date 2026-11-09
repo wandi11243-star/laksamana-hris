@@ -50,7 +50,7 @@ export function TiketKelola() {
       await klien.patch(`/hris/coordination/${t.id}`, { status: lanjut, berubah: t.berubah });
       void daftar.refetch();
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'conflict' || e.code === 'already_decided')) {
+      if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
         setSalah('Tiket sudah berubah. Daftar dimuat ulang.');
         void daftar.refetch();
         return;

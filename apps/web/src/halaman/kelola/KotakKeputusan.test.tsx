@@ -234,7 +234,7 @@ describe('Kotak keputusan', () => {
 
   it('putusan pengajuan basi menampilkan Sudah diputus dan memuat ulang', async () => {
     pasang();
-    (klien.post as Mock).mockRejectedValueOnce(galat('conflict', 'Basi.', 409));
+    (klien.post as Mock).mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
     tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
     const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
     fireEvent.click(await within(panel).findByRole('button', { name: 'Setujui pengajuan' }));

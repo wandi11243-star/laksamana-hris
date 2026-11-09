@@ -178,7 +178,7 @@ describe('PengajuanKelola', () => {
 
   it('putusan basi menutup dialog, menampilkan Sudah diputus, dan memuat ulang', async () => {
     pasang();
-    (klien.post as Mock).mockRejectedValueOnce(galat('conflict', 'Basi.', 409));
+    (klien.post as Mock).mockRejectedValueOnce(galat('version_conflict', 'Basi.', 409));
     const dialog = await bukaDialog();
     fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Setujui' }));
     expect(await screen.findByText(/sudah diputus/i)).toBeTruthy();

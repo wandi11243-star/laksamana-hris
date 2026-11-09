@@ -192,7 +192,7 @@ function PanelAbsen({ item, selesai }: { item: QueueItem; selesai: (pesan: strin
       });
       selesai(`Absen ${item.nama} ${item.tanggal_kerja} ${setuju ? 'disetujui' : 'ditolak'}.`);
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'conflict' || e.code === 'already_decided')) {
+      if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
         selesai('Absen ini sudah diputus orang lain. Daftar dimuat ulang.');
         return;
       }
@@ -279,7 +279,7 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
       const hasil = setuju && item.status === 'MENUNGGU' ? 'diteruskan ke HR' : setuju ? 'disetujui' : 'ditolak';
       selesai(`Pengajuan ${item.nama} ${hasil}.`);
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'conflict' || e.code === 'already_decided')) {
+      if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
         selesai('Pengajuan ini sudah diputus. Daftar dimuat ulang.');
         return;
       }
