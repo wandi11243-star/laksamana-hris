@@ -67,9 +67,12 @@ export function StatusPemenuhan({
         : nilai.label === 'TERPENUHI'
           ? 'Terpenuhi'
           : 'Ditutup';
+  const mulai = nilai.mulai_kerja
+    ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(`${nilai.mulai_kerja}T00:00:00+07:00`))
+    : '';
   return (
     <Badge variant="netral" className="bg-sky-light text-ink">
-      {label}
+      {label}{mulai ? ` · Mulai kerja ${mulai}` : ''}
     </Badge>
   );
 }

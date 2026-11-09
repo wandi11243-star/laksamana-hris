@@ -24,6 +24,8 @@ import { CatatHasil } from './CatatHasil';
 import { TawarkanLamaran, labelSatuan } from './TawarkanLamaran';
 import { CatatJawaban } from './CatatJawaban';
 import { KelolaJadwal } from './KelolaJadwal';
+import { JadikanKaryawan } from './JadikanKaryawan';
+import { MasukkanPool } from './MasukkanPool';
 
 const TAHAP: TahapLamaran[] = [
   'BARU',
@@ -65,6 +67,7 @@ export function DetailLamaran({
   const [tawarkanTerbuka, setTawarkanTerbuka] = useState(false);
   const [jawabanTerbuka, setJawabanTerbuka] = useState(false);
   const [versiTerbuka, setVersiTerbuka] = useState(false);
+  const [konversiTerbuka, setKonversiTerbuka] = useState(false);
   const data = detail.data;
   useEffect(() => {
     if (!data) return;
@@ -215,6 +218,7 @@ export function DetailLamaran({
           }
           if (aksi === 'TAWARKAN') setTawarkanTerbuka(true);
           if (aksi === 'CATAT_JAWABAN') setJawabanTerbuka(true);
+          if (aksi === 'JADIKAN_KARYAWAN' || aksi === 'MASUKKAN_POOL' || aksi === 'LANJUTKAN_KONVERSI') setKonversiTerbuka(true);
         }}
       />
       {salah && (
@@ -222,6 +226,14 @@ export function DetailLamaran({
           {salah}
         </p>
       )}
+      {data.konversi && data.konversi.status !== 'BELUM' && <Bagian judul="BERGABUNG">
+        <p className="text-sm">Status: {data.konversi.status}</p>
+        {Object.entries(data.konversi.langkah ?? {}).map(([k,v]) => <p key={k} className="text-sm">{v.status === 'ok' ? '✓' : '×'} {v.pesan}</p>)}
+        {data.konversi.user_id && <Link className="text-sm underline" to={`/kelola/karyawan/${data.konversi.user_id}`}>Lihat profil karyawan</Link>}
+        {data.konversi.onboarding_id && <Link className="text-sm underline" to="/kelola/onboarding">Lihat onboarding</Link>}
+        {data.konversi.dw_pekerja_id && <p className="text-sm">Terdaftar di pool DW</p>}
+      </Bagian>}
+      {konversiTerbuka && <section className="rounded-2xl border border-hairline p-4">{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => void selesaiAksi()} /> : <MasukkanPool id={id} selesai={() => void selesaiAksi()} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
       <BagianLamaran data={data} id={id} simpanPatch={simpanPatch} />
       {data.wawancara && data.wawancara.length > 0 && (
         <section aria-label="Jadwal wawancara" className="flex flex-col gap-3">
@@ -289,7 +301,7 @@ export function DetailLamaran({
         tersimpan={() => void selesaiAksi()}
       />
       <TawarkanLamaran id={id} nama={data.kandidat.nama} posisi={data.posisi} jenisKerja={data.jenis_kerja} berubah={data.berubah} penawaran={data.penawaran ?? []} terbuka={tawarkanTerbuka} tutup={() => setTawarkanTerbuka(false)} tersimpan={() => void selesaiAksi()} />
-      {(penawaranMenunggu || (jawabanTerbuka && penawaranTerbaru)) && <CatatJawaban nama={data.kandidat.nama} jenisKerja={data.jenis_kerja} penawaran={penawaranMenunggu ?? penawaranTerbaru!} terbuka={jawabanTerbuka} tutup={() => setJawabanTerbuka(false)} tersimpan={() => void selesaiAksi()} onJadikan={() => setJawabanTerbuka(false)} onMintaUbah={() => setTawarkanTerbuka(true)} />}
+      {(penawaranMenunggu || (jawabanTerbuka && penawaranTerbaru)) && <CatatJawaban nama={data.kandidat.nama} jenisKerja={data.jenis_kerja} penawaran={penawaranMenunggu ?? penawaranTerbaru!} terbuka={jawabanTerbuka} tutup={() => setJawabanTerbuka(false)} tersimpan={() => void selesaiAksi()} onJadikan={() => { setJawabanTerbuka(false); setKonversiTerbuka(true); }} onMintaUbah={() => setTawarkanTerbuka(true)} />}
       {jadwalHasil && (
         <CatatHasil
           jadwal={jadwalHasil}

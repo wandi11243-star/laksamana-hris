@@ -595,6 +595,41 @@ export type AksiLamaran =
   | 'MASUKKAN_POOL'
   | null;
 
+export interface LangkahKonversi {
+  status: 'ok' | 'gagal' | string;
+  pesan: string;
+  waktu?: string;
+}
+
+export interface KonversiPratinjau {
+  jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
+  nama: string;
+  hp: string;
+  email: string | null;
+  domisili: string | null;
+  divisi: string;
+  divisi_id: string | null;
+  divisi_nama: string | null;
+  posisi: string;
+  tanggal_mulai: string | null;
+  nominal: number | null;
+  satuan: 'BULAN' | 'HARI' | 'SHIFT' | null;
+  konversi: string;
+  langkah: Record<string, LangkahKonversi>;
+  akun_mirip: Array<{ id: string; name: string; sudah_karyawan: boolean }>;
+  jabatan: Array<{ id: string; nama: string }>;
+  status_kerja: string[];
+  dw_mirip: { id: string; nama: string; status: string } | null;
+}
+
+export interface KonversiHasil {
+  konversi: 'SELESAI' | 'PERLU_DILANJUTKAN' | string;
+  langkah: Record<string, LangkahKonversi>;
+  user_id: string | null;
+  onboarding_id: string | null;
+  dw_pekerja_id: string | null;
+}
+
 export interface Wawancara {
   id: string;
   lamaran_id: string;
@@ -675,6 +710,7 @@ export interface LamaranDetail {
     user_id: string | null;
     onboarding_id: string | null;
     dw_pekerja_id: string | null;
+    langkah?: Record<string, LangkahKonversi>;
   };
   kandidat: KandidatDetail;
   lamaran_lain: Array<{
@@ -713,6 +749,7 @@ export interface Pemenuhan {
   label: 'SEDANG_DICARI' | 'TERISI' | 'TERPENUHI' | 'DITUTUP';
   terisi: number;
   jumlah: number;
+  mulai_kerja: string | null;
 }
 
 export interface Tiket {
