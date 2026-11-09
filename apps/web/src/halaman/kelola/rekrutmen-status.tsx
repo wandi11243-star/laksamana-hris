@@ -1,20 +1,21 @@
-import { ArrowUUpLeft, CheckCircle, Clock, FileText, XCircle } from '@phosphor-icons/react';
+import { ArrowUUpLeft, CheckCircle, Clock, FileText, XCircle, Gift, UsersThree } from '@phosphor-icons/react';
 
 export const LABEL_STATUS_REKRUTMEN: Record<string, string> = {
   MENUNGGU_HR: 'Menunggu HR',
   MENUNGGU_SETUJU: 'Menunggu persetujuan',
   DIKEMBALIKAN: 'Perlu dilengkapi',
   DISETUJUI: 'Draf lowongan dibuat',
-  DITOLAK: 'Tidak disetujui',
+  DITOLAK: 'Ditolak',
   DIBATALKAN: 'Dibatalkan',
   DRAF: 'Draf siap diterbitkan',
   BUKA: 'Lowongan diterbitkan',
   TUTUP: 'Lowongan ditutup',
-  BARU: 'Baru masuk',
-  DISARING: 'Sudah ditinjau',
-  INTERVIEW: 'Tahap wawancara',
-  DITAWARI: 'Menunggu jawaban',
+  BARU: 'Baru',
+  DISARING: 'Disaring',
+  INTERVIEW: 'Wawancara',
+  DITAWARI: 'Ditawari',
   DITERIMA: 'Diterima',
+  MUNDUR: 'Mundur',
 };
 
 export const TINT_STATUS_REKRUTMEN: Record<string, string> = {
@@ -22,12 +23,37 @@ export const TINT_STATUS_REKRUTMEN: Record<string, string> = {
   MENUNGGU_SETUJU: 'bg-lilac-light text-ink',
   DIKEMBALIKAN: 'bg-brand-orange-light text-ink',
   DISETUJUI: 'bg-mint-light text-ink',
-  DITOLAK: 'bg-brand-red text-coral-dark',
+  DITOLAK: 'bg-coral-light text-coral-dark',
   DIBATALKAN: 'bg-steel-light text-ink',
   DRAF: 'bg-sky-light text-ink',
   BUKA: 'bg-mint-light text-ink',
   TUTUP: 'bg-steel-light text-ink',
+  BARU: 'bg-sky-light text-ink',
+  DISARING: 'bg-lilac-light text-ink',
+  INTERVIEW: 'bg-surface-yellow text-yellow-dark',
+  DITAWARI: 'bg-brand-orange-light text-ink',
+  DITERIMA: 'bg-mint-light text-ink',
+  MUNDUR: 'bg-steel-light text-ink',
 };
+
+const LABEL_SUMBER: Record<string, string> = {
+  WA: 'WhatsApp', DATANG: 'Datang langsung', RUJUKAN: 'Rujukan', MEDSOS: 'Media sosial',
+  ARSIP: 'Arsip', LAINNYA: 'Lainnya', WEBSITE: 'Website',
+};
+
+export function labelSumberLamaran(sumber: string): string {
+  return LABEL_SUMBER[sumber] ?? 'Lainnya';
+}
+
+export function tindakanBerikutnya(tahap: string): { ke: 'DISARING' | 'INTERVIEW' | 'DITAWARI' | 'DITERIMA'; label: string } | null {
+  const berikut: Record<string, { ke: 'DISARING' | 'INTERVIEW' | 'DITAWARI' | 'DITERIMA'; label: string }> = {
+    BARU: { ke: 'DISARING', label: 'Saring' },
+    DISARING: { ke: 'INTERVIEW', label: 'Ajak wawancara' },
+    INTERVIEW: { ke: 'DITAWARI', label: 'Tawarkan' },
+    DITAWARI: { ke: 'DITERIMA', label: 'Tandai diterima' },
+  };
+  return berikut[tahap] ?? null;
+}
 
 /** An approved request reads as its vacancy's state once one exists. */
 export function statusPermintaan(m: { status: string; lowongan_status?: string | null }): string {
@@ -47,5 +73,22 @@ export function IkonStatusRekrutmen({ status }: { status: string }) {
         : status === 'DRAF'
           ? FileText
           : CheckCircle;
+  return <Ikon aria-hidden size={14} weight="bold" />;
+}
+
+export function IkonTahapLamaran({ tahap }: { tahap: string }) {
+  const Ikon = tahap === 'BARU'
+    ? UsersThree
+    : tahap === 'DISARING'
+      ? CheckCircle
+      : tahap === 'INTERVIEW'
+        ? Clock
+        : tahap === 'DITAWARI'
+          ? Gift
+          : tahap === 'DITERIMA'
+            ? CheckCircle
+            : tahap === 'MUNDUR'
+              ? ArrowUUpLeft
+              : XCircle;
   return <Ikon aria-hidden size={14} weight="bold" />;
 }

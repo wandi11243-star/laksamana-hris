@@ -1,0 +1,748 @@
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, DotsThree, DownloadSimple } from '@phosphor-icons/react';
+import type { LamaranDetail, TahapLamaran } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
+import { cardVariants } from '@/komponen/ui/card';
+import { LembarBawah } from '../../komponen/LembarBawah';
+import { ApiError, klien, pesanError } from '../../lib/api';
+import { useQueryAman } from '../../lib/query-aman';
+import { unduhTerlindungi } from '../../lib/unduh';
+import {
+  labelSumberLamaran,
+  labelStatusRekrutmen,
+  TINT_STATUS_REKRUTMEN,
+  tindakanBerikutnya,
+} from './rekrutmen-status';
+import { pindahTahapLamaran } from './rekrutmen-aksi';
+import { formatHpIndonesia } from './format-hp';
+
+const TAHAP: TahapLamaran[] = [
+  'BARU',
+  'DISARING',
+  'INTERVIEW',
+  'DITAWARI',
+  'DITERIMA',
+];
+type Dialog = '' | 'tolak' | 'mundur' | 'pindah' | 'batalkan';
+
+export function DetailLamaran({
+  id,
+  kembali,
+  setelahAksi,
+}: {
+  id: string;
+  kembali?: () => void;
+  setelahAksi?: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const detail = useQueryAman(['lamaran', id], () =>
+    klien.get<LamaranDetail>(`/hris/lamaran/${id}`),
+  );
+  const settings = useQueryAman(['hris-settings'], () =>
+    klien.get<{ rekrutmenAlasanTolak?: string[] }>('/hris/settings'),
+  );
+  const [dialog, setDialog] = useState<Dialog>('');
+  const [alasan, setAlasan] = useState('');
+  const [catatan, setCatatan] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [salah, setSalah] = useState('');
+  const [kuota, setKuota] = useState<{ terisi: number; jumlah: number } | null>(
+    null,
+  );
+  const data = detail.data;
+  const muat = () =>
+    queryClient.invalidateQueries({ queryKey: ['lamaran', id] });
+  const selesaiAksi = async () => {
+    await muat();
+    await queryClient.invalidateQueries({ queryKey: ['kelola-lamaran'] });
+    setelahAksi?.();
+  };
+  const kirimTahap = async (
+    tahap: TahapLamaran,
+    extra: Record<string, unknown> = {},
+  ) => {
+    if (!data) return;
+    setSibuk(true);
+    setSalah('');
+    try {
+      await pindahTahapLamaran(id, tahap, data.berubah, extra);
+      setDialog('');
+      setKuota(null);
+      await selesaiAksi();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'kuota_penuh') {
+        const d = error.details as
+          | { terisi?: number; jumlah?: number }
+          | undefined;
+        setKuota({ terisi: d?.terisi ?? 0, jumlah: d?.jumlah ?? 0 });
+      } else {
+        setSalah(
+          error instanceof ApiError
+            ? pesanError(error.code, error.message)
+            : 'Tahap lamaran belum bisa diperbarui.',
+        );
+        if (error instanceof ApiError && error.code === 'conflict')
+          await muat();
+      }
+    } finally {
+      setSibuk(false);
+    }
+  };
+  const simpanPatch = async (body: Record<string, unknown>) => {
+    if (!data) return;
+    setSibuk(true);
+    try {
+      await klien.patch(`/hris/lamaran/${id}`, {
+        ...body,
+        berubah: data.berubah,
+      });
+      await selesaiAksi();
+    } catch (error) {
+      setSalah(
+        error instanceof ApiError
+          ? pesanError(error.code, error.message)
+          : 'Perubahan belum tersimpan.',
+      );
+      if (error instanceof ApiError && error.code === 'conflict') await muat();
+    } finally {
+      setSibuk(false);
+    }
+  };
+  const batalkanKeputusan = async (alasanBatal: string) => {
+    setSibuk(true);
+    try {
+      await klien.post(`/hris/lamaran/${id}/batalkan`, {
+        alasan: alasanBatal,
+        berubah: data?.berubah,
+      });
+      setDialog('');
+      await selesaiAksi();
+    } catch (error) {
+      setSalah(
+        error instanceof ApiError
+          ? pesanError(error.code, error.message)
+          : 'Keputusan belum bisa dibatalkan.',
+      );
+      if (error instanceof ApiError && error.code === 'conflict') await muat();
+    } finally {
+      setSibuk(false);
+    }
+  };
+  if (detail.isPending)
+    return (
+      <p role="status" className="p-4">
+        Memuat lamaran…
+      </p>
+    );
+  if (!data)
+    return (
+      <p role="alert" className="p-4">
+        {detail.isError ? 'Detail lamaran belum bisa dimuat.' : salah}
+      </p>
+    );
+  const kandidat = data.kandidat;
+  const aksi = tindakanBerikutnya(data.tahap);
+  const selesai = ['DITERIMA', 'DITOLAK', 'MUNDUR'].includes(data.tahap);
+  const tahapLebihTinggi = TAHAP.filter(
+    (t) => TAHAP.indexOf(t) > TAHAP.indexOf(data.tahap),
+  );
+  const tanggal = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(data.dibuat));
+  const wa = `https://wa.me/${kandidat.hp.replace(/\D/g, '')}`;
+  return (
+    <article className="flex h-full flex-col gap-5 overflow-y-auto p-4 sm:p-5">
+      {kembali && (
+        <button
+          className="self-start text-sm text-steel lg:hidden"
+          onClick={kembali}
+        >
+          <ArrowLeft size={16} className="mr-1 inline" />
+          Rekrutmen
+        </button>
+      )}
+      <KepalaDetail
+        data={data}
+        tanggal={tanggal}
+        wa={wa}
+        aksi={aksi?.ke}
+        aksiLabel={aksi?.label}
+        selesai={selesai}
+        sibuk={sibuk}
+        menu={menu}
+        setMenu={setMenu}
+        tahapLebihTinggi={tahapLebihTinggi}
+        setDialog={setDialog}
+        kirimTahap={kirimTahap}
+      />
+      {salah && (
+        <p role="alert" className="text-sm text-coral-dark">
+          {salah}
+        </p>
+      )}
+      <BagianLamaran data={data} id={id} simpanPatch={simpanPatch} />
+      <BagianKandidat kandidat={kandidat} />
+      <BagianLamaranLain data={data} />
+      <BagianRiwayat data={data} />
+      <DialogLamaran
+        data={data}
+        dialog={dialog}
+        setDialog={setDialog}
+        alasan={alasan}
+        setAlasan={setAlasan}
+        catatan={catatan}
+        setCatatan={setCatatan}
+        alasanTolak={settings.data?.rekrutmenAlasanTolak ?? []}
+        sibuk={sibuk}
+        kuota={kuota}
+        setKuota={setKuota}
+        kirimTahap={kirimTahap}
+        batalkanKeputusan={batalkanKeputusan}
+      />
+    </article>
+  );
+}
+
+function KepalaDetail({
+  data,
+  tanggal,
+  wa,
+  aksi,
+  aksiLabel,
+  selesai,
+  sibuk,
+  menu,
+  setMenu,
+  tahapLebihTinggi,
+  setDialog,
+  kirimTahap,
+}: {
+  data: LamaranDetail;
+  tanggal: string;
+  wa: string;
+  aksi?: TahapLamaran;
+  aksiLabel?: string;
+  selesai: boolean;
+  sibuk: boolean;
+  menu: boolean;
+  setMenu: (v: boolean) => void;
+  tahapLebihTinggi: TahapLamaran[];
+  setDialog: (v: Dialog) => void;
+  kirimTahap: (t: TahapLamaran) => void;
+}) {
+  return (
+    <header>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-2xl font-semibold text-ink">
+            {data.kandidat.nama}
+          </h2>
+          <p className="mt-1 text-sm text-steel">
+            {data.posisi} · melamar {tanggal} lewat{' '}
+            {labelSumberLamaran(data.sumber)}
+          </p>
+        </div>
+        <Badge variant="netral" className={TINT_STATUS_REKRUTMEN[data.tahap]}>
+          {labelStatusRekrutmen(data.tahap)}
+        </Badge>
+      </div>
+      {selesai ? (
+        <div className="mt-4 rounded-xl bg-surface p-3 text-sm">
+          Hasil: <strong>{labelStatusRekrutmen(data.tahap)}</strong>
+          {data.tahap === 'DITOLAK' && data.alasan_tolak && (
+            <p>
+              {data.alasan_tolak}
+              {data.alasan_catatan ? ` · ${data.alasan_catatan}` : ''}
+            </p>
+          )}
+          <Button
+            variant="outline"
+            className="mt-3 w-full"
+            onClick={() => setDialog('batalkan')}
+          >
+            Batalkan keputusan
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-4 flex flex-col gap-2">
+          <Button asChild className="bg-mint-light text-ink hover:bg-mint">
+            <a href={wa} target="_blank" rel="noopener">
+              Hubungi via WA
+            </a>
+          </Button>
+          {aksi && (
+            <Button disabled={sibuk} onClick={() => void kirimTahap(aksi)}>
+              {aksiLabel}
+            </Button>
+          )}
+          <Button variant="bahaya" onClick={() => setDialog('tolak')}>
+            Tolak lamaran
+          </Button>
+          <div className="relative">
+            <Button variant="ghost" onClick={() => setMenu(!menu)}>
+              <DotsThree size={20} />
+              Lainnya
+            </Button>
+            {menu && (
+              <div className="absolute z-10 rounded-xl border bg-canvas p-2 shadow-lg">
+                {tahapLebihTinggi.map((t) => (
+                  <button
+                    key={t}
+                    className="block min-h-10 w-full px-3 text-left text-sm"
+                    onClick={() => {
+                      setMenu(false);
+                      void kirimTahap(t);
+                    }}
+                  >
+                    {labelStatusRekrutmen(t)}
+                  </button>
+                ))}
+                <button
+                  className="block min-h-10 w-full px-3 text-left text-sm"
+                  onClick={() => {
+                    setMenu(false);
+                    setDialog('mundur');
+                  }}
+                >
+                  Kandidat mundur
+                </button>
+                <button
+                  className="block min-h-10 w-full px-3 text-left text-sm"
+                  onClick={() => setDialog('pindah')}
+                >
+                  Pindah tahap
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function BagianLamaran({
+  data,
+  id,
+  simpanPatch,
+}: {
+  data: LamaranDetail;
+  id: string;
+  simpanPatch: (body: Record<string, unknown>) => void;
+}) {
+  const [catatan, setCatatan] = useState(data.catatan ?? '');
+  const unggah = (file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () =>
+      void simpanPatch({ cv: reader.result, cv_nama: file.name });
+    reader.readAsDataURL(file);
+  };
+  return (
+    <Bagian judul="LAMARAN INI">
+      <p className="text-sm">CV</p>
+      {data.cv_nama ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() =>
+              void unduhTerlindungi(`/hris/lamaran/${id}/cv`, data.cv_nama!)
+            }
+          >
+            <DownloadSimple size={16} />
+            {data.cv_nama}
+          </Button>
+          <label htmlFor="ganti-cv-lamaran" className="cursor-pointer rounded-full border px-4 py-2 text-sm">
+            Ganti CV
+            <input
+              id="ganti-cv-lamaran"
+              aria-label="Ganti CV"
+              type="file"
+              className="sr-only"
+              onChange={(e) => unggah(e.target.files?.[0])}
+            />
+          </label>
+          <Button
+            variant="bahaya"
+            size="sm"
+            className="min-h-9 px-3 py-1"
+            onClick={() => void simpanPatch({ hapus_cv: true })}
+          >
+            Hapus CV
+          </Button>
+        </div>
+      ) : (
+        <label htmlFor="tambah-cv-lamaran" className="cursor-pointer text-sm underline">
+          Tambah CV
+          <input
+            id="tambah-cv-lamaran"
+            type="file"
+            className="sr-only"
+            onChange={(e) => unggah(e.target.files?.[0])}
+          />
+        </label>
+      )}
+      <label className="mt-3 block text-sm">
+        Catatan
+        <textarea
+          className="mt-1 min-h-20 w-full rounded-xl border bg-canvas p-3"
+          value={catatan}
+          onChange={(e) => setCatatan(e.target.value)}
+          onBlur={() => {
+            if (catatan !== (data.catatan ?? '')) void simpanPatch({ catatan });
+          }}
+        />
+      </label>
+    </Bagian>
+  );
+}
+
+function BagianKandidat({ kandidat }: { kandidat: LamaranDetail['kandidat'] }) {
+  return (
+    <Bagian judul="KANDIDAT">
+      <dl className="grid gap-2 text-sm">
+        <BarisKandidat label="HP" nilai={formatHpIndonesia(kandidat.hp)} />
+        <BarisKandidat label="Email" nilai={kandidat.email} />
+        <BarisKandidat label="Domisili" nilai={kandidat.domisili} />
+        {kandidat.tag.length > 0 && (
+          <div className="grid grid-cols-[6rem_1fr] gap-3">
+            <dt className="text-steel">Tag</dt>
+            <dd className="flex flex-wrap gap-2">
+              {kandidat.tag.map((tag) => (
+                <span className="rounded-full bg-surface px-3 py-1" key={tag}>
+                  {tag}
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </Bagian>
+  );
+}
+
+function BarisKandidat({ label, nilai }: { label: string; nilai?: string | null }) {
+  if (!nilai?.trim()) return null;
+  return (
+    <div className="grid grid-cols-[6rem_1fr] gap-3">
+      <dt className="text-steel">{label}</dt>
+      <dd className="break-words text-ink">{nilai}</dd>
+    </div>
+  );
+}
+
+function BagianLamaranLain({ data }: { data: LamaranDetail }) {
+  return (
+    <Bagian judul="LAMARAN LAIN">
+      {data.lamaran_lain.map((lamaran) => (
+        <Link
+          key={lamaran.id}
+          to={`/kelola/rekrutmen/lamaran/${lamaran.id}`}
+          className="flex justify-between py-2 text-sm"
+        >
+          <span>{lamaran.posisi}</span>
+          <Badge
+            variant="netral"
+            className={TINT_STATUS_REKRUTMEN[lamaran.tahap]}
+          >
+            {labelStatusRekrutmen(lamaran.tahap)}
+          </Badge>
+        </Link>
+      ))}
+    </Bagian>
+  );
+}
+
+function BagianRiwayat({ data }: { data: LamaranDetail }) {
+  return (
+    <Bagian judul="RIWAYAT">
+      {data.riwayat.map((item, index) => {
+        const waktu = new Intl.DateTimeFormat('id-ID', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(new Date(item.waktu));
+        const awal = item.dari === '' && item.ke === 'BARU';
+        return (
+          <div
+            key={`${item.waktu}-${index}`}
+            className="border-l-2 border-hairline py-2 pl-3 text-sm"
+          >
+            <strong>
+              {awal
+                ? 'Lamaran dicatat'
+                : `Tahap ke ${labelStatusRekrutmen(item.ke)}`}
+            </strong>
+            <p className="text-steel">
+              oleh {item.oleh} · {waktu}
+            </p>
+            {item.alasan && <p>{item.alasan}</p>}
+            {item.catatan && <p>{item.catatan}</p>}
+          </div>
+        );
+      })}
+    </Bagian>
+  );
+}
+
+function DialogLamaran({
+  data,
+  dialog,
+  setDialog,
+  alasan,
+  setAlasan,
+  catatan,
+  setCatatan,
+  alasanTolak,
+  sibuk,
+  kuota,
+  setKuota,
+  kirimTahap,
+  batalkanKeputusan,
+}: {
+  data: LamaranDetail;
+  dialog: Dialog;
+  setDialog: (v: Dialog) => void;
+  alasan: string;
+  setAlasan: (v: string) => void;
+  catatan: string;
+  setCatatan: (v: string) => void;
+  alasanTolak: string[];
+  sibuk: boolean;
+  kuota: { terisi: number; jumlah: number } | null;
+  setKuota: (v: { terisi: number; jumlah: number } | null) => void;
+  kirimTahap: (t: TahapLamaran, extra?: Record<string, unknown>) => void;
+  batalkanKeputusan: (alasan: string) => void;
+}) {
+  const judul = kuota
+    ? 'Kuota lowongan penuh'
+    : dialog === 'tolak'
+      ? `Tolak lamaran ${data.kandidat.nama} untuk ${data.posisi}?`
+      : dialog === 'mundur'
+        ? `Catat ${data.kandidat.nama} mundur?`
+        : 'Pindah tahap';
+  return (
+    <LembarBawah
+      pusat
+      ukuran="ringkas"
+      terbuka={!!dialog || !!kuota}
+      tutup={() => {
+        setDialog('');
+        setKuota(null);
+      }}
+      judul={judul}
+      sibuk={sibuk}
+    >
+      {kuota ? (
+        <DialogKuota
+          data={data}
+          kuota={kuota}
+          sibuk={sibuk}
+          batal={() => setKuota(null)}
+          terima={() => void kirimTahap('DITERIMA', { lewat_kuota: true })}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {dialog === 'tolak' && (
+            <DialogTolak
+              nama={data.kandidat.nama}
+              alasan={alasan}
+              setAlasan={setAlasan}
+              catatan={catatan}
+              setCatatan={setCatatan}
+              opsi={alasanTolak}
+            />
+          )}
+          {dialog === 'mundur' && (
+            <DialogMundur catatan={catatan} setCatatan={setCatatan} />
+          )}
+          {dialog === 'pindah' && (
+            <DialogPindah alasan={alasan} setAlasan={setAlasan} />
+          )}
+          {dialog === 'batalkan' && (
+            <DialogBatalkan alasan={alasan} setAlasan={setAlasan} />
+          )}
+          <Button
+            variant="bahaya"
+            disabled={
+              sibuk ||
+              (dialog === 'tolak' &&
+                (!alasan || (alasan === 'Lainnya' && !catatan.trim()))) ||
+              (dialog === 'batalkan' && !alasan.trim())
+            }
+            onClick={() => {
+              if (dialog === 'batalkan') {
+                void batalkanKeputusan(alasan);
+                return;
+              }
+              void kirimTahap(
+                dialog === 'tolak'
+                  ? 'DITOLAK'
+                  : dialog === 'mundur'
+                    ? 'MUNDUR'
+                    : (alasan as TahapLamaran),
+                dialog === 'tolak' ? { alasan, catatan } : { catatan },
+              );
+            }}
+          >
+            {dialog === 'tolak'
+              ? 'Tolak lamaran'
+              : dialog === 'mundur'
+                ? 'Catat mundur'
+                : dialog === 'batalkan'
+                  ? 'Batalkan keputusan'
+                  : 'Pindah tahap'}
+          </Button>
+          <Button variant="outline" onClick={() => setDialog('')}>
+            Batal
+          </Button>
+        </div>
+      )}
+    </LembarBawah>
+  );
+}
+
+function DialogTolak({
+  nama,
+  alasan,
+  setAlasan,
+  catatan,
+  setCatatan,
+  opsi,
+}: {
+  nama: string;
+  alasan: string;
+  setAlasan: (v: string) => void;
+  catatan: string;
+  setCatatan: (v: string) => void;
+  opsi: string[];
+}) {
+  return (
+    <>
+      <p>{nama} tetap ada di Arsip.</p>
+      <select
+        className="min-h-11 rounded-xl border bg-canvas px-3"
+        value={alasan}
+        onChange={(e) => setAlasan(e.target.value)}
+      >
+        <option value="">Pilih alasan</option>
+        {opsi.map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </select>
+      <textarea
+        className="min-h-20 rounded-xl border bg-canvas p-3"
+        placeholder="Catatan (wajib untuk Lainnya)"
+        value={catatan}
+        onChange={(e) => setCatatan(e.target.value)}
+      />
+      {alasan === 'Lainnya' && !catatan.trim() && (
+        <p className="text-sm text-coral-dark">
+          Catatan wajib untuk alasan Lainnya.
+        </p>
+      )}
+    </>
+  );
+}
+
+function DialogMundur({
+  catatan,
+  setCatatan,
+}: {
+  catatan: string;
+  setCatatan: (v: string) => void;
+}) {
+  return (
+    <textarea
+      className="min-h-20 rounded-xl border bg-canvas p-3"
+      placeholder="Catatan singkat (opsional)"
+      value={catatan}
+      onChange={(e) => setCatatan(e.target.value)}
+    />
+  );
+}
+
+function DialogBatalkan({
+  alasan,
+  setAlasan,
+}: {
+  alasan: string;
+  setAlasan: (v: string) => void;
+}) {
+  return (
+    <input
+      className="min-h-11 rounded-xl border bg-canvas px-3"
+      placeholder="Alasan wajib"
+      value={alasan}
+      onChange={(e) => setAlasan(e.target.value)}
+    />
+  );
+}
+
+function DialogPindah({
+  alasan,
+  setAlasan,
+}: {
+  alasan: string;
+  setAlasan: (v: string) => void;
+}) {
+  const tahap = TAHAP.filter((item) => item !== 'BARU');
+  return (
+    <select
+      className="min-h-11 rounded-xl border bg-canvas px-3"
+      value={alasan}
+      onChange={(e) => setAlasan(e.target.value)}
+    >
+      {tahap.map((item) => (
+        <option key={item} value={item}>
+          {labelStatusRekrutmen(item)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function DialogKuota({
+  data,
+  kuota,
+  sibuk,
+  batal,
+  terima,
+}: {
+  data: LamaranDetail;
+  kuota: { terisi: number; jumlah: number };
+  sibuk: boolean;
+  batal: () => void;
+  terima: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p>
+        {data.posisi} sudah terisi {kuota.terisi} dari {kuota.jumlah}. Tetap
+        terima {data.kandidat.nama}?
+      </p>
+      <Button disabled={sibuk} onClick={terima}>
+        Tetap terima
+      </Button>
+      <Button variant="outline" onClick={batal}>
+        Batal
+      </Button>
+    </div>
+  );
+}
+
+function Bagian({ judul, children }: { judul: string; children: ReactNode }) {
+  return (
+    <section className={`${cardVariants()} flex flex-col gap-2`}>
+      <h3 className="text-xs font-semibold tracking-wider text-steel">
+        {judul}
+      </h3>
+      {children}
+    </section>
+  );
+}

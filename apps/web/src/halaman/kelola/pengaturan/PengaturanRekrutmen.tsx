@@ -1,5 +1,15 @@
-import { useState } from 'react';
-import { Check, UserPlus, UsersThree, X } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+import {
+  Check,
+  UserPlus,
+  UsersThree,
+  X,
+  Clock,
+  Tag as TagIcon,
+  Plus,
+  ArrowUp,
+  ArrowDown,
+} from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
 import { PilihPengguna } from '../../../komponen/PilihPengguna';
@@ -9,27 +19,59 @@ import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { KartuPertanyaan } from './KartuPertanyaan';
 
-interface PengaturanRekrutmenData { rekrutmenPenyetuju: string[] }
+interface PengaturanRekrutmenData {
+  rekrutmenPenyetuju: string[];
+  rekrutmenRetensiBulan: number;
+  rekrutmenAlasanTolak: string[];
+  rekrutmenTag: string[];
+}
 
 export function PengaturanRekrutmen() {
   const today = useToday();
-  const query = useQueryAman(['hris-settings'], () => klien.get<PengaturanRekrutmenData>('/hris/settings'));
-  const daftarPengguna = useQueryAman(['pengguna'], () => klien.get<PenggunaResponse>('/hris/pengguna'));
+  const query = useQueryAman(['hris-settings'], () =>
+    klien.get<PengaturanRekrutmenData>('/hris/settings'),
+  );
+  const daftarPengguna = useQueryAman(['pengguna'], () =>
+    klien.get<PenggunaResponse>('/hris/pengguna'),
+  );
   const [pilihan, setPilihan] = useState('');
   const [salah, setSalah] = useState('');
   const [pesan, setPesan] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [nilaiBaru, setNilaiBaru] = useState('');
+  const [retensiInput, setRetensiInput] = useState('12');
   const penyetuju = query.data?.rekrutmenPenyetuju ?? [];
+  const retensi = query.data?.rekrutmenRetensiBulan ?? 12;
+  const alasanTolak = query.data?.rekrutmenAlasanTolak ?? [
+    'Tidak sesuai kebutuhan',
+    'Kuota sudah penuh',
+    'Lainnya',
+  ];
+  const tags = query.data?.rekrutmenTag ?? [];
+  useEffect(() => setRetensiInput(String(retensi)), [retensi]);
   const bolehUbah = today.data?.bolehKelola === true;
 
   const simpan = async (daftar: string[]) => {
-    setSibuk(true); setSalah(''); setPesan('');
+    setSibuk(true);
+    setSalah('');
+    setPesan('');
     try {
-      await klien.put('/hris/settings', { data: { rekrutmenPenyetuju: daftar } });
-      setPesan('Aturan penyetuju disimpan. Permintaan yang sedang berjalan tidak berubah.');
+      await klien.put('/hris/settings', {
+        data: { rekrutmenPenyetuju: daftar },
+      });
+      setPesan(
+        'Aturan penyetuju disimpan. Permintaan yang sedang berjalan tidak berubah.',
+      );
       void query.refetch();
-    } catch (e) { setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Pengaturan belum tersimpan.'); }
-    finally { setSibuk(false); }
+    } catch (e) {
+      setSalah(
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : 'Pengaturan belum tersimpan.',
+      );
+    } finally {
+      setSibuk(false);
+    }
   };
 
   const tambah = () => {
@@ -37,24 +79,362 @@ export function PengaturanRekrutmen() {
     void simpan([...penyetuju, pilihan]);
     setPilihan('');
   };
-  const hapus = (id: string) => void simpan(penyetuju.filter((uid) => uid !== id));
+  const hapus = (id: string) =>
+    void simpan(penyetuju.filter((uid) => uid !== id));
+  const simpanNilai = async (data: Record<string, unknown>) => {
+    setSibuk(true);
+    setSalah('');
+    setPesan('');
+    try {
+      await klien.put('/hris/settings', { data });
+      setPesan('Pengaturan rekrutmen disimpan.');
+      await query.refetch();
+    } catch (e) {
+      setSalah(
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : 'Pengaturan belum tersimpan.',
+      );
+    } finally {
+      setSibuk(false);
+    }
+  };
+  const simpanList = (
+    kunci: 'rekrutmenAlasanTolak' | 'rekrutmenTag',
+    daftar: string[],
+  ) => void simpanNilai({ [kunci]: daftar });
 
-  return <div className="flex flex-col gap-4">
-    {query.isPending ? <p role="status" className="text-sm text-steel">Memuat pengaturan…</p> : query.isError ? <p role="alert" className="text-sm text-coral-dark">Pengaturan rekrutmen belum bisa dimuat.</p> : <KartuPertanyaan
-      tint="bg-lilac-light"
-      ikon={<UsersThree size={20} weight="bold" />}
-      judul="Siapa yang menyetujui lowongan baru?"
-      jawab={penyetuju.length === 0 ? 'Cukup HR. Setelah HR memeriksa, draf lowongan langsung dibuat.' : 'HR memeriksa lebih dulu, lalu salah satu orang yang dipilih dapat menyetujui.'}
-      isi={<div className="flex flex-col gap-3">
-        <p className="text-sm text-steel">Berlaku juga untuk lowongan yang dibuka HR sendiri.</p>
-        <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><PilihPengguna label="Tambah penyetuju" nilai={pilihan} ubah={setPilihan} /></div><Button variant="outline" onClick={tambah} disabled={!bolehUbah || !pilihan || sibuk}><UserPlus aria-hidden size={17} />Tambah orang</Button></div>
-        {penyetuju.length > 0 ? <ul className="flex flex-wrap gap-2">{penyetuju.map((uid) => { const nama = daftarPengguna.data?.pengguna.find((p) => p.id === uid)?.nama ?? 'Pengguna tidak tersedia'; return <li key={uid} className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-3 text-sm text-ink"><span>{nama}</span><button type="button" aria-label={`Hapus penyetuju ${nama}`} onClick={() => hapus(uid)} disabled={!bolehUbah || sibuk} className="grid size-8 place-items-center rounded-full hover:bg-hairline-soft disabled:opacity-50"><X aria-hidden size={16} /></button></li>; })}</ul> : <p className="rounded-xl bg-surface p-3 text-sm text-steel">Belum ada orang yang ditunjuk. Keputusan HR menjadi keputusan akhir.</p>}
-      </div>}
-      efek="Perubahan berlaku untuk permintaan baru. Permintaan yang sedang berjalan mengikuti tahapnya saat ini."
-      bisaUbah={bolehUbah}
-      alasanTerkunci="Hanya Admin Modul HRIS yang dapat mengubah penyetuju."
-      ekstra={salah ? <p role="alert" className="mt-2 text-sm text-coral-dark">{salah}</p> : pesan ? <p role="status" className="mt-2 flex items-center gap-2 text-sm text-moss-dark"><Check aria-hidden size={16} />{pesan}</p> : null}
-    />}
-    {!bolehUbah && today.isSuccess && <p className={`${cardVariants()} text-sm text-steel`}>Daftar penyetuju hanya dapat diubah Admin Modul HRIS.</p>}
-  </div>;
+  return (
+    <div className="flex flex-col gap-4">
+      {query.isPending ? (
+        <p role="status" className="text-sm text-steel">
+          Memuat pengaturan…
+        </p>
+      ) : query.isError ? (
+        <p role="alert" className="text-sm text-coral-dark">
+          Pengaturan rekrutmen belum bisa dimuat.
+        </p>
+      ) : (
+        <KartuPertanyaan
+          tint="bg-lilac-light"
+          ikon={<UsersThree size={20} weight="bold" />}
+          judul="Siapa yang menyetujui lowongan baru?"
+          jawab={
+            penyetuju.length === 0
+              ? 'Cukup HR. Setelah HR memeriksa, draf lowongan langsung dibuat.'
+              : 'HR memeriksa lebih dulu, lalu salah satu orang yang dipilih dapat menyetujui.'
+          }
+          isi={
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-steel">
+                Berlaku juga untuk lowongan yang dibuka HR sendiri.
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-56 flex-1">
+                  <PilihPengguna
+                    label="Tambah penyetuju"
+                    nilai={pilihan}
+                    ubah={setPilihan}
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={tambah}
+                  disabled={!bolehUbah || !pilihan || sibuk}
+                >
+                  <UserPlus aria-hidden size={17} />
+                  Tambah orang
+                </Button>
+              </div>
+              {penyetuju.length > 0 ? (
+                <ul className="flex flex-wrap gap-2">
+                  {penyetuju.map((uid) => {
+                    const nama =
+                      daftarPengguna.data?.pengguna.find((p) => p.id === uid)
+                        ?.nama ?? 'Pengguna tidak tersedia';
+                    return (
+                      <li
+                        key={uid}
+                        className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-3 text-sm text-ink"
+                      >
+                        <span>{nama}</span>
+                        <button
+                          type="button"
+                          aria-label={`Hapus penyetuju ${nama}`}
+                          onClick={() => hapus(uid)}
+                          disabled={!bolehUbah || sibuk}
+                          className="grid size-8 place-items-center rounded-full hover:bg-hairline-soft disabled:opacity-50"
+                        >
+                          <X aria-hidden size={16} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="rounded-xl bg-surface p-3 text-sm text-steel">
+                  Belum ada orang yang ditunjuk. Keputusan HR menjadi keputusan
+                  akhir.
+                </p>
+              )}
+            </div>
+          }
+          efek="Perubahan berlaku untuk permintaan baru. Permintaan yang sedang berjalan mengikuti tahapnya saat ini."
+          bisaUbah={bolehUbah}
+          alasanTerkunci="Hanya Admin Modul HRIS yang dapat mengubah penyetuju."
+          ekstra={
+            salah ? (
+              <p role="alert" className="mt-2 text-sm text-coral-dark">
+                {salah}
+              </p>
+            ) : pesan ? (
+              <p
+                role="status"
+                className="mt-2 flex items-center gap-2 text-sm text-moss-dark"
+              >
+                <Check aria-hidden size={16} />
+                {pesan}
+              </p>
+            ) : null
+          }
+        />
+      )}
+      {!bolehUbah && today.isSuccess && (
+        <p className={`${cardVariants()} text-sm text-steel`}>
+          Daftar penyetuju hanya dapat diubah Admin Modul HRIS.
+        </p>
+      )}
+      {query.data && (
+        <>
+          <KartuPertanyaan
+            tint="bg-yellow-light"
+            ikon={<Clock size={20} weight="bold" />}
+            judul="Simpan data kandidat selama"
+            jawab={`${retensi} bulan`}
+            isi={
+              <div className="flex items-end gap-2">
+                <label className="grid gap-1 text-sm">
+                  Jumlah bulan
+                  <input
+                    aria-label="Simpan data kandidat selama (bulan)"
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={retensiInput}
+                    disabled={!bolehUbah}
+                    onChange={(event) => setRetensiInput(event.target.value)}
+                    className="min-h-11 w-28 rounded-lg border border-hairline bg-canvas px-3"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    !bolehUbah ||
+                    sibuk ||
+                    Number(retensiInput) < 1 ||
+                    Number(retensiInput) > 60 ||
+                    Number(retensiInput) === retensi
+                  }
+                  onClick={() =>
+                    void simpanNilai({
+                      rekrutmenRetensiBulan: Number(retensiInput),
+                    })
+                  }
+                >
+                  Simpan
+                </Button>
+              </div>
+            }
+            bisaUbah={bolehUbah}
+            alasanTerkunci="Hanya Admin Modul HRIS yang dapat mengubah retensi."
+            efek="Dihitung dari tanggal lamaran terakhir kandidat selesai."
+          />
+          <KartuPertanyaan
+            tint="bg-coral-light"
+            ikon={<X size={20} weight="bold" />}
+            judul="Alasan tolak"
+            jawab={`${alasanTolak.length} alasan`}
+            isi={
+              <div className="flex flex-col gap-2">
+                <ul className="flex flex-col gap-2">
+                  {alasanTolak.map((item, index) => (
+                    <li
+                      key={`${item}-${index}`}
+                      className="flex items-center gap-2"
+                    >
+                      <span className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 text-sm">
+                        {item}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Pindahkan ${item} ke atas`}
+                        disabled={!bolehUbah || sibuk || index === 0}
+                        onClick={() => {
+                          const next = [...alasanTolak];
+                          [next[index - 1], next[index]] = [
+                            next[index]!,
+                            next[index - 1]!,
+                          ];
+                          simpanList('rekrutmenAlasanTolak', next);
+                        }}
+                      >
+                        <ArrowUp aria-hidden size={15} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Pindahkan ${item} ke bawah`}
+                        disabled={
+                          !bolehUbah ||
+                          sibuk ||
+                          index === alasanTolak.length - 1 ||
+                          item === 'Lainnya'
+                        }
+                        onClick={() => {
+                          const next = [...alasanTolak];
+                          [next[index], next[index + 1]] = [
+                            next[index + 1]!,
+                            next[index]!,
+                          ];
+                          simpanList('rekrutmenAlasanTolak', next);
+                        }}
+                      >
+                        <ArrowDown aria-hidden size={15} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Hapus alasan ${item}`}
+                        disabled={!bolehUbah || sibuk || item === 'Lainnya'}
+                        onClick={() =>
+                          simpanList(
+                            'rekrutmenAlasanTolak',
+                            alasanTolak.filter((_, i) => i !== index),
+                          )
+                        }
+                      >
+                        <X aria-hidden size={15} />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex gap-2">
+                  <input
+                    aria-label="Alasan tolak baru"
+                    value={nilaiBaru}
+                    onChange={(event) => setNilaiBaru(event.target.value)}
+                    maxLength={64}
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      !bolehUbah ||
+                      sibuk ||
+                      !nilaiBaru.trim() ||
+                      alasanTolak.length >= 50
+                    }
+                    onClick={() => {
+                      const next = [
+                        ...alasanTolak.filter((x) => x !== 'Lainnya'),
+                        nilaiBaru.trim(),
+                        'Lainnya',
+                      ];
+                      simpanList('rekrutmenAlasanTolak', next);
+                      setNilaiBaru('');
+                    }}
+                  >
+                    <Plus aria-hidden size={16} />
+                    Tambah
+                  </Button>
+                </div>
+              </div>
+            }
+            bisaUbah={bolehUbah}
+            alasanTerkunci="Hanya Admin Modul HRIS yang dapat mengubah alasan."
+            efek="Lainnya tetap tersedia sebagai pilihan terakhir."
+          />
+          <KartuPertanyaan
+            tint="bg-mint-light"
+            ikon={<TagIcon size={20} weight="bold" />}
+            judul="Tag kandidat"
+            jawab={`${tags.length} tag`}
+            isi={
+              <div className="flex flex-col gap-2">
+                <ul className="flex flex-wrap gap-2">
+                  {tags.map((item) => (
+                    <li
+                      key={item}
+                      className="flex min-h-10 items-center gap-2 rounded-full bg-surface px-3 text-sm"
+                    >
+                      {item}
+                      <button
+                        type="button"
+                        aria-label={`Hapus tag ${item}`}
+                        disabled={!bolehUbah || sibuk}
+                        onClick={() =>
+                          simpanList(
+                            'rekrutmenTag',
+                            tags.filter((tag) => tag !== item),
+                          )
+                        }
+                        className="grid size-7 place-items-center rounded-full hover:bg-hairline-soft disabled:opacity-50"
+                      >
+                        <X aria-hidden size={14} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex gap-2">
+                  <input
+                    aria-label="Tag kandidat baru"
+                    value={nilaiBaru}
+                    onChange={(event) => setNilaiBaru(event.target.value)}
+                    maxLength={64}
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      !bolehUbah ||
+                      sibuk ||
+                      !nilaiBaru.trim() ||
+                      tags.includes(nilaiBaru.trim())
+                    }
+                    onClick={() => {
+                      simpanList('rekrutmenTag', [...tags, nilaiBaru.trim()]);
+                      setNilaiBaru('');
+                    }}
+                  >
+                    <Plus aria-hidden size={16} />
+                    Tambah
+                  </Button>
+                </div>
+              </div>
+            }
+            bisaUbah={bolehUbah}
+            alasanTerkunci="Hanya Admin Modul HRIS yang dapat mengubah tag."
+            efek="Tag tersedia untuk semua kandidat di arsip."
+          />
+          {salah && (
+            <p role="alert" className="text-sm text-coral-dark">
+              {salah}
+            </p>
+          )}
+          {pesan && (
+            <p role="status" className="text-sm text-moss-dark">
+              {pesan}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
 }

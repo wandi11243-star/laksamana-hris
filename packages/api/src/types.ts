@@ -165,7 +165,9 @@ export interface PengumumanRingkas {
   berubah: number;
 }
 
-export interface PengumumanDetail extends PengumumanRingkas { isi: string }
+export interface PengumumanDetail extends PengumumanRingkas {
+  isi: string;
+}
 
 export interface PunchRequest {
   arah: ArahKetukan;
@@ -232,8 +234,17 @@ export interface PunchesResponse {
 }
 
 export type StatusRekapAbsensi =
-  | 'HADIR' | 'TELAT' | 'TIDAK_LENGKAP' | 'ALFA' | 'CUTI' | 'PH' | 'IZIN'
-  | 'LIBUR' | 'BELUM_DIJADWALKAN' | 'AKAN_DATANG' | 'LUAR_MASA';
+  | 'HADIR'
+  | 'TELAT'
+  | 'TIDAK_LENGKAP'
+  | 'ALFA'
+  | 'CUTI'
+  | 'PH'
+  | 'IZIN'
+  | 'LIBUR'
+  | 'BELUM_DIJADWALKAN'
+  | 'AKAN_DATANG'
+  | 'LUAR_MASA';
 
 export interface HariRekapAbsensi {
   status: StatusRekapAbsensi;
@@ -313,7 +324,15 @@ export type StatusPengajuan =
   | 'DIBATALKAN';
 
 export interface SaldoMe {
-  PH: { saldo: number; hangus_dekat: Array<{ id: string; sisa: number; kedaluwarsa: string | null; tanggal: string }> };
+  PH: {
+    saldo: number;
+    hangus_dekat: Array<{
+      id: string;
+      sisa: number;
+      kedaluwarsa: string | null;
+      tanggal: string;
+    }>;
+  };
   CUTI: { saldo: number; jatah_tahunan: number };
 }
 
@@ -527,13 +546,105 @@ export interface KpiDivisi {
 }
 
 // Recruitment + tickets + onboarding (B5/B6 surface)
-export type TahapPelamar =
+export type TahapLamaran =
   | 'BARU'
   | 'DISARING'
   | 'INTERVIEW'
   | 'DITAWARI'
   | 'DITERIMA'
-  | 'DITOLAK';
+  | 'DITOLAK'
+  | 'MUNDUR';
+
+export type SumberLamaran =
+  | 'WA'
+  | 'DATANG'
+  | 'RUJUKAN'
+  | 'MEDSOS'
+  | 'ARSIP'
+  | 'LAINNYA'
+  | 'WEBSITE';
+
+export interface LamaranBaris {
+  id: string;
+  kandidat_id: string;
+  nama: string;
+  lowongan_id: string;
+  posisi: string;
+  divisi: string;
+  divisi_nama: string | null;
+  jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
+  tahap: TahapLamaran;
+  sumber: SumberLamaran;
+  ada_cv: boolean;
+  dibuat: number;
+  berubah: number;
+}
+
+export interface KandidatDetail {
+  id: string;
+  nama: string;
+  hp_samar: string;
+  domisili: string | null;
+  catatan: string | null;
+  tag: string[];
+  sumber_awal: string;
+  terakhir_aktif_at: number | null;
+  hapus_setelah: number | null;
+  berubah: number;
+  hp: string;
+  email: string | null;
+}
+
+export interface RiwayatLamaran {
+  dari: string;
+  ke: TahapLamaran;
+  alasan: string | null;
+  catatan: string | null;
+  oleh: string;
+  waktu: number;
+}
+
+export interface LamaranDetail {
+  id: string;
+  kandidat_id: string;
+  lowongan_id: string;
+  posisi: string;
+  divisi: string;
+  jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
+  lowongan_status: string;
+  tahap: TahapLamaran;
+  sumber: SumberLamaran;
+  catatan: string | null;
+  alasan_tolak: string | null;
+  alasan_catatan: string | null;
+  ada_cv: boolean;
+  cv_nama: string | null;
+  dibuat: number;
+  diputus_at: number | null;
+  berubah: number;
+  kandidat: KandidatDetail;
+  lamaran_lain: Array<{
+    id: string;
+    lowongan_id: string;
+    posisi: string;
+    tahap: TahapLamaran;
+  }>;
+  riwayat: RiwayatLamaran[];
+}
+
+export interface RingkasanLamaran {
+  per_tahap: Record<TahapLamaran, number>;
+  aktif: number;
+  selesai: number;
+  diterima?: number;
+  jumlah?: number;
+}
+
+export interface Pemenuhan {
+  label: 'SEDANG_DICARI' | 'TERISI' | 'TERPENUHI' | 'DITUTUP';
+  terisi: number;
+  jumlah: number;
+}
 
 export interface Tiket {
   id: string;
@@ -635,6 +746,7 @@ export interface PermintaanTenaga {
   penyetuju_oleh?: string;
   penyetuju_nota?: string;
   berubah: number;
+  pemenuhan?: Pemenuhan;
 }
 
 export interface Lowongan {
@@ -653,22 +765,8 @@ export interface Lowongan {
   kriteria: string;
   status: string;
   berubah: number;
-  pelamar: number;
-}
-
-export interface Pelamar {
-  id: string;
-  lowongan_id: string;
-  nama: string;
-  kontak: Record<string, string> | null;
-  ada_cv: boolean;
-  cv_nama: string | null;
-  tahap: TahapPelamar;
-  catatan: string;
-  draft_user_id: string | null;
-  hapus_setelah: string | null;
-  skrining: { skor: number | null; ringkasan: string | null; provider: string; model: string; waktu: number } | null;
-  berubah: number;
+  hitung?: Record<TahapLamaran, number>;
+  diterima?: number;
 }
 
 export interface SkorFormula {
@@ -955,9 +1053,19 @@ export interface JadwalSayaItem {
 // Profile change requests with HR approval (issue #344). Five requestable
 // contact fields; email/no_hp live on the Office User, the rest on the
 // Karyawan row. The official contact never changes at submit.
-export type StatusPerubahanProfil = 'MENUNGGU' | 'DIPROSES' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+export type StatusPerubahanProfil =
+  | 'MENUNGGU'
+  | 'DIPROSES'
+  | 'DISETUJUI'
+  | 'DITOLAK'
+  | 'DIBATALKAN';
 
-export type FieldProfil = 'email' | 'no_hp' | 'alamat' | 'kontak_darurat_nama' | 'kontak_darurat_hp';
+export type FieldProfil =
+  | 'email'
+  | 'no_hp'
+  | 'alamat'
+  | 'kontak_darurat_nama'
+  | 'kontak_darurat_hp';
 
 export interface KontakProfil {
   email: string;
@@ -1109,7 +1217,12 @@ export interface DivisiTim {
   jenis: string;
 }
 
-export type StatusUbahShift = 'MENUNGGU' | 'APPLYING' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+export type StatusUbahShift =
+  | 'MENUNGGU'
+  | 'APPLYING'
+  | 'DISETUJUI'
+  | 'DITOLAK'
+  | 'DIBATALKAN';
 
 export interface SelPotret {
   kode: string;
@@ -1139,7 +1252,11 @@ export interface UbahShiftRingkas {
   berubah: number;
 }
 
-export interface UbahShiftDetail extends Omit<UbahShiftRingkas, 'divisi' | 'shift_lama_kode' | 'shift_baru_kode'> {
+export interface UbahShiftDetail
+  extends Omit<
+    UbahShiftRingkas,
+    'divisi' | 'shift_lama_kode' | 'shift_baru_kode'
+  > {
   shift_lama: SelPotret | null;
   shift_baru: SelPotret | null;
   terkini: SelPotret | null;
@@ -1163,7 +1280,11 @@ export interface PersetujuanResponse {
   pengajuan: Pengajuan[];
 }
 
-export type SumberRoster = 'UBAH_SHIFT' | 'PENGAJUAN' | 'EDIT_MANUAL' | 'SISTEM';
+export type SumberRoster =
+  | 'UBAH_SHIFT'
+  | 'PENGAJUAN'
+  | 'EDIT_MANUAL'
+  | 'SISTEM';
 
 export interface RosterEventItem {
   id: string;

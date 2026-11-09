@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alur Rekrutmen Fase 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Warna disalin dari apps/web/src/gaya/token.css (sama dengan mockup Fase 1). Semua nama dan nomor fiktif. */
+:root{--primary:#1c1c1e;--canvas:#fff;--surface:#f7f8fa;--hairline:#e0e2e8;--soft:#eef0f3;--strong:#c7cad5;--ink:#1c1c1e;--slate:#555a6a;--steel:#6b6f7e;--stone:#8e91a0;--yellow:#fff4c4;--yellowd:#746019;--teal:#c3faf5;--moss:#187574;--coral:#ffc6c6;--corald:#600000;--sky:#d8ebff;--skyd:#0b4a8a;--orange:#ffe6cd;--oranged:#6b3a00;--lilac:#e4dcff;--lilacd:#3a2a86;--green:#4cae4f}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe2e8;font:14px/1.5 'Noto Sans',system-ui,sans-serif;color:var(--ink)}
+.halaman{padding:32px 16px 64px;display:flex;flex-direction:column;gap:44px;max-width:1440px;margin:0 auto}
+.bab>h2{font-size:20px;font-weight:600;margin:0 0 4px}
+.bab>p.redup{margin:0 0 16px;max-width:70ch}
+h1{font-size:22px;font-weight:500;letter-spacing:-.01em;margin:0}
+h3{font-size:15px;font-weight:600;margin:0}
+p{margin:0}
+.redup{color:var(--steel);font-size:13px}
+.kecil{font-size:12px}
+.judul-layar{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--slate)}
+.baris-layar{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.gulir{overflow-x:auto;padding-bottom:8px}
+
+/* ---------- diagram ---------- */
+.diagram{background:var(--canvas);border:1px solid var(--strong);border-radius:12px;padding:20px}
+.alur{display:flex;flex-direction:column;align-items:center;gap:0;min-width:760px}
+.simpul{border:1px solid var(--strong);background:var(--canvas);border-radius:10px;padding:9px 14px;font-size:13px;text-align:center;max-width:300px}
+.simpul.hr{background:var(--sky);border-color:#a9cdf5}
+.simpul.kd{background:var(--orange);border-color:#f3c59a}
+.simpul.sis{background:var(--soft)}
+.simpul.ok{background:var(--teal);border-color:#8fe3db}
+.simpul.no{background:var(--coral);border-color:#f1a3a3}
+.simpul b{display:block;font-weight:600}
+.tanya{background:var(--yellow);border:1px solid #e9d68a;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;text-align:center;position:relative}
+.tanya::before{content:"?";display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--yellowd);color:#fff;font-size:11px;align-items:center;justify-content:center;margin-right:6px;vertical-align:1px}
+.panah{width:2px;height:22px;background:var(--stone);position:relative;margin:0 auto}
+.panah::after{content:"";position:absolute;bottom:-1px;left:-4px;border:5px solid transparent;border-top-color:var(--stone)}
+.panah.label{height:30px}
+.panah span{position:absolute;left:10px;top:4px;font-size:11px;color:var(--steel);white-space:nowrap}
+.cabang{display:flex;gap:28px;align-items:flex-start;justify-content:center}
+.cabang>div{display:flex;flex-direction:column;align-items:center}
+.legenda{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px;font-size:12px;color:var(--slate)}
+.legenda i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px;border:1px solid var(--strong)}
+
+/* status machine */
+.mesin{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr));gap:12px 18px;min-width:820px;align-items:center}
+.st{border-radius:999px;padding:10px 12px;text-align:center;font-weight:600;font-size:13px;border:1px solid transparent}
+.st small{display:block;font-weight:400;font-size:11px;opacity:.8}
+.st.baru{background:var(--soft);color:var(--slate)}
+.st.saring{background:var(--sky);color:var(--skyd)}
+.st.wawan{background:var(--lilac);color:var(--lilacd)}
+.st.tawar{background:var(--orange);color:var(--oranged)}
+.st.terima{background:var(--teal);color:var(--moss)}
+.st.tolak{background:var(--coral);color:var(--corald)}
+.st.mundur{background:var(--yellow);color:var(--yellowd)}
+.maju{grid-column:1/-1;height:26px;position:relative;border-top:2px solid var(--stone);margin:0 6%}
+.maju::after{content:"";position:absolute;right:-6px;top:-7px;border:6px solid transparent;border-left-color:var(--stone)}
+.maju span{position:absolute;left:50%;transform:translateX(-50%);top:4px;font-size:11.5px;color:var(--steel);background:var(--canvas);padding:0 8px;white-space:nowrap}
+.aturan{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:18px}
+.aturan div{background:var(--surface);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.aturan b{display:block;font-size:13px;margin-bottom:2px}
+
+/* ---------- layar ---------- */
+.hp{width:390px;height:780px;background:var(--surface);border:1px solid var(--strong);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;position:relative;flex:none}
+.desktop{width:1366px;height:720px;background:var(--surface);border:1px solid var(--strong);border-radius:12px;overflow:hidden;display:flex;flex:none}
+.atas{background:var(--canvas);border-bottom:1px solid var(--hairline);padding:12px 16px;display:flex;align-items:center;gap:10px;min-height:56px}
+.atas b{font-size:16px;font-weight:600}
+.balik{font-size:20px;color:var(--slate);line-height:1}
+.isi{padding:14px 16px;display:flex;flex-direction:column;gap:10px;flex:1;overflow:hidden}
+.kartu{background:var(--canvas);border:1px solid var(--hairline);border-radius:12px;padding:12px 14px}
+.tombol{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:6px;border-radius:999px;border:1px solid var(--primary);background:var(--primary);color:#fff;font:500 14px 'Noto Sans',sans-serif;padding:0 18px;white-space:nowrap}
+.tombol.garis{background:var(--canvas);color:var(--ink);border-color:var(--strong)}
+.tombol.bahaya{background:var(--canvas);color:var(--corald);border-color:#d99}
+.tombol.wa{background:#e7f6e8;color:#1f6b22;border-color:#a8d9aa}
+.tombol.kecil{min-height:36px;font-size:13px;padding:0 14px}
+.penuh{width:100%}
+.medan{display:flex;flex-direction:column;gap:5px;font-weight:500;font-size:13px}
+.medan small{font-weight:400;color:var(--steel);font-size:12px}
+.isian{min-height:44px;border:1px solid var(--stone);border-radius:10px;background:var(--canvas);padding:10px 12px;font-size:14px;font-weight:400;display:flex;align-items:center;justify-content:space-between}
+.isian.kosong{color:var(--stone)}
+.isian.fokus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(66,98,255,.15)}
+.chipbaris{display:flex;gap:6px;overflow:hidden;flex-wrap:nowrap}
+.chip{flex:none;min-height:36px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:999px;border:1px solid var(--strong);background:var(--canvas);font-size:13px;font-weight:500;color:var(--slate)}
+.chip.aktif{background:var(--primary);border-color:var(--primary);color:#fff}
+.chip em{font-style:normal;font-size:11.5px;background:var(--soft);color:var(--slate);border-radius:999px;padding:0 7px;line-height:18px}
+.chip.aktif em{background:rgba(255,255,255,.22);color:#fff}
+.lencana{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500;white-space:nowrap}
+.l-baru{background:var(--soft);color:var(--slate)}.l-saring{background:var(--sky);color:var(--skyd)}.l-wawan{background:var(--lilac);color:var(--lilacd)}.l-tawar{background:var(--orange);color:var(--oranged)}.l-terima{background:var(--teal);color:var(--moss)}.l-tolak{background:var(--coral);color:var(--corald)}.l-mundur{background:var(--yellow);color:var(--yellowd)}.l-draf{background:var(--soft);color:var(--slate)}
+.sebar{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.tumpuk{display:flex;flex-direction:column;gap:8px}
+.kotakcv{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--steel)}
+.pita{background:var(--teal);color:var(--moss);border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.info{background:var(--sky);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.awas{background:var(--yellow);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.meter{height:6px;background:var(--soft);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--moss)}
+.fab{position:absolute;right:16px;bottom:72px;box-shadow:0 6px 18px rgba(5,0,56,.18)}
+.nav-kru{display:flex;background:var(--canvas);border-top:1px solid var(--hairline);margin-top:auto}
+.nav-kru span{flex:1;text-align:center;font-size:11px;color:var(--steel);padding:12px 0}
+.nav-kru span.aktif{color:var(--ink);font-weight:600}
+.tab{display:flex;gap:4px}
+.tab span{min-height:38px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--hairline);background:var(--canvas);border-radius:999px;color:var(--steel);font-size:13px;font-weight:500;white-space:nowrap}
+.tab span.aktif{background:var(--primary);color:#fff;border-color:var(--primary)}
+.tirai{position:absolute;inset:0;background:rgba(28,28,30,.38);display:flex;align-items:flex-end}
+.lembar{background:var(--canvas);border-radius:18px 18px 0 0;width:100%;max-height:92%;padding:8px 16px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.pegangan{width:40px;height:4px;border-radius:99px;background:var(--strong);margin:4px auto 6px}
+.bagian{border-top:1px solid var(--soft);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.bagian h3{font-size:12px;font-weight:600;color:var(--stone);text-transform:uppercase;letter-spacing:.04em}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:4px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--steel)}
+.riw{display:flex;gap:8px;font-size:12.5px;align-items:baseline}
+.riw i{width:8px;height:8px;border-radius:50%;background:var(--stone);flex:none;transform:translateY(-1px)}
+.langkah3{display:flex;gap:6px;font-size:11.5px;color:var(--steel)}
+.langkah3 span{flex:1;border-top:3px solid var(--soft);padding-top:4px}
+.langkah3 span.aktif{border-color:var(--primary);color:var(--ink);font-weight:600}
+.langkah3 span.sudah{border-color:var(--moss)}
+.cocok{border:1.5px solid var(--moss);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#f2fcfb}
+.pil2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pil{min-height:40px;border:1px solid var(--strong);border-radius:999px;background:var(--canvas);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:500;text-align:center;padding:0 6px}
+.pil.aktif{background:var(--primary);border-color:var(--primary);color:#fff}
+.unggah{border:1.5px dashed var(--strong);border-radius:10px;padding:12px;text-align:center;font-size:12.5px;color:var(--steel)}
+/* desktop */
+.samping{width:220px;flex:none;background:var(--canvas);border-right:1px solid var(--hairline);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.samping .kelompok{font-size:11px;font-weight:600;color:var(--stone);padding:12px 12px 4px;text-transform:uppercase;letter-spacing:.04em}
+.samping a{display:block;padding:9px 12px;border-radius:9px;color:var(--slate);font-size:13.5px}
+.samping a.aktif{background:var(--surface);color:var(--ink);font-weight:600}
+.utama{flex:1;min-width:0;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.kolom-papan{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;flex:1;min-height:0}
+.kolom{background:var(--soft);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.kolom>header{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;padding:2px 4px;color:var(--slate)}
+.kc{background:var(--canvas);border:1px solid var(--hairline);border-radius:10px;padding:9px 10px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.kc.pilih{border-color:var(--primary);box-shadow:0 0 0 2px rgba(28,28,30,.12)}
+.panel{width:380px;flex:none;background:var(--canvas);border-left:1px solid var(--hairline);padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.cari{display:flex;gap:8px}
+.cari .isian{flex:1}
+.kartu-kand{display:flex;flex-direction:column;gap:6px}
+.tag{font-size:11.5px;border-radius:6px;padding:1px 7px;background:var(--soft);color:var(--slate)}
+.kd-kartu{display:flex;flex-direction:column;gap:8px}
+.catatan-owner{background:var(--canvas);border:1px solid var(--strong);border-radius:12px;padding:14px 16px;font-size:13px;max-width:880px}
+.catatan-owner ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+</style>
+</head>
+<body>
+<main class="halaman">
+
+<header class="tumpuk" style="max-width:880px">
+  <h1>Rekrutmen Fase 2: Kandidat, Lamaran, dan Arsip</h1>
+  <p class="redup">Gambar alur dan contoh layar untuk disetujui sebelum kode ditulis. Rencana lengkap: <code>docs/superpowers/plans/2026-11-09-rekrutmen-fase-2.md</code>. Semua nama, nomor HP, dan angka di sini fiktif.</p>
+</header>
+
+<!-- ============ 1. ALUR BESAR ============ -->
+<section class="bab">
+  <h2>1. Alur besar, dari permintaan sampai terisi</h2>
+  <p class="redup">Kotak oranye adalah Fase 1 yang sudah jalan. Kotak biru adalah pekerjaan HR di Fase 2. Kepala Divisi hanya melihat label di ujung.</p>
+  <div class="diagram gulir">
+    <div class="alur">
+      <div class="simpul kd"><b>Kepala Divisi / HR</b>Permintaan Tenaga → disetujui → Lowongan Draf/Buka</div>
+      <div class="panah"></div>
+      <div class="cabang">
+        <div><div class="simpul hr"><b>Pelamar datang lewat WA</b>HR catat</div></div>
+        <div><div class="simpul hr"><b>Datang langsung / rujukan</b>HR catat</div></div>
+        <div><div class="simpul hr"><b>Dari Arsip Kandidat</b>HR tambahkan ke lowongan</div></div>
+        <div><div class="simpul sis" style="opacity:.6"><b>Website pelamar</b>Fase 4</div></div>
+      </div>
+      <div class="panah"></div>
+      <div class="simpul sis"><b>Lamaran masuk kolom Baru</b>di papan lowongan itu</div>
+      <div class="panah"></div>
+      <div class="simpul hr"><b>HR menyaring, menelepon, mewawancarai</b>geser tahap: Disaring → Wawancara → Ditawari</div>
+      <div class="panah"></div>
+      <div class="tanya">Hasilnya?</div>
+      <div class="cabang">
+        <div><div class="panah label"><span>cocok</span></div><div class="simpul ok"><b>Tandai Diterima</b>peringatan bila kuota sudah penuh</div></div>
+        <div><div class="panah label"><span>tidak cocok</span></div><div class="simpul no"><b>Tolak + alasan</b>orangnya tetap di Arsip</div></div>
+        <div><div class="panah label"><span>orangnya batal</span></div><div class="simpul" style="background:var(--yellow)"><b>Mundur</b>tetap di Arsip</div></div>
+      </div>
+      <div class="panah"></div>
+      <div class="tanya">Diterima sudah sama dengan jumlah?</div>
+      <div class="panah label"><span>ya</span></div>
+      <div class="simpul hr"><b>HR tutup lowongan</b>boleh sekalian tolak sisa lamaran: "Kuota sudah penuh"</div>
+      <div class="panah"></div>
+      <div class="simpul kd"><b>Kepala Divisi melihat "Terpenuhi"</b>tanpa nama kandidat</div>
+      <div class="panah"></div>
+      <div class="simpul sis" style="opacity:.6"><b>Fase 3</b>yang Diterima dijadikan karyawan atau masuk pool DW</div>
+    </div>
+    <div class="legenda"><span><i style="background:var(--orange)"></i>Fase 1 / Kepala Divisi</span><span><i style="background:var(--sky)"></i>tindakan HR</span><span><i style="background:var(--yellow)"></i>keputusan</span><span><i style="background:var(--soft)"></i>sistem / fase lain</span></div>
+  </div>
+</section>
+
+<!-- ============ 2. ALUR TAMBAH LAMARAN ============ -->
+<section class="bab">
+  <h2>2. HR mencatat lamaran: cari nama dulu</h2>
+  <p class="redup">HR cukup mengetik nama. Nomor HP tetap diminta untuk orang baru, dan dipakai sistem di belakang layar untuk menangkap data kembar.</p>
+  <div class="diagram gulir">
+    <div class="alur">
+      <div class="simpul hr"><b>Tambah lamaran</b>ketik nama, misal "agus"</div>
+      <div class="panah"></div>
+      <div class="simpul sis">Sistem menampilkan nama yang mirip dari Arsip, dengan nomor tersamar dan lamaran terakhir</div>
+      <div class="panah"></div>
+      <div class="tanya">Orangnya ada di daftar?</div>
+      <div class="cabang" style="gap:56px">
+        <div>
+          <div class="panah label"><span>ada</span></div>
+          <div class="simpul hr"><b>Pilih</b>CV terakhir ikut otomatis; isi sumber, catatan</div>
+          <div class="panah"></div>
+          <div class="tanya">Sudah melamar lowongan ini?</div>
+          <div class="cabang">
+            <div><div class="panah label"><span>belum</span></div><div class="simpul ok"><b>Lamaran baru</b>riwayat lama tersambung</div></div>
+            <div><div class="panah label"><span>sudah</span></div><div class="simpul sis"><b>Buka lamarannya</b>tidak dibuat ganda</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="panah label"><span>tidak ada</span></div>
+          <div class="simpul hr"><b>+ Orang baru</b>nama terisi; isi nomor HP, sumber, CV</div>
+          <div class="panah"></div>
+          <div class="tanya">Nomor HP sudah milik kandidat lain?</div>
+          <div class="cabang">
+            <div><div class="panah label"><span>tidak</span></div><div class="simpul ok"><b>Kandidat baru + lamaran Baru</b></div></div>
+            <div><div class="panah label"><span>ya</span></div><div class="simpul" style="background:var(--yellow)"><b>"Nomor ini juga dipakai Agus Setiawan. Orang yang sama?"</b>Ya → pakai data itu (CV lama ikut) · Bukan → tetap buat baru</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. MESIN TAHAP ============ -->
+<section class="bab">
+  <h2>3. Tahap lamaran</h2>
+  <p class="redup">Lamaran bergerak maju. HR boleh melompati tahap (misal Pekerja Harian walk-in langsung Diterima). Tiga tahap terakhir adalah hasil akhir.</p>
+  <div class="diagram gulir">
+    <div class="mesin">
+      <div class="st baru">Baru<small>baru dicatat</small></div>
+      <div class="st saring">Disaring<small>lolos cek awal</small></div>
+      <div class="st wawan">Wawancara<small>atau coba kerja</small></div>
+      <div class="st tawar">Ditawari<small>tawaran dikirim</small></div>
+      <div class="st terima">Diterima<small>peringatan kuota</small></div>
+      <div class="maju"><span>maju ke tahap mana saja di kanannya</span></div>
+      <div></div>
+      <div class="st tolak">Ditolak<small>alasan wajib</small></div>
+      <div class="st mundur">Mundur<small>kandidat batal</small></div>
+      <div></div><div></div>
+    </div>
+    <div class="aturan">
+      <div><b>Ditolak dan Mundur</b>Bisa dari tahap Baru sampai Ditawari. Berlaku untuk lamaran itu saja.</div>
+      <div><b>Batalkan keputusan</b>Kalau salah klik pada Diterima, Ditolak, atau Mundur. Kembali ke tahap sebelumnya, alasan wajib, tercatat.</div>
+      <div><b>Kuota</b>Kalau jumlah lowongan sudah terisi, sistem memberi peringatan. HR tetap bisa menerima dengan menekan "Tetap terima", dan itu tercatat.</div>
+      <div><b>AI tidak menggeser tahap</b>Di Fase 2 tidak ada tombol AI. Nanti di Fase 5 AI hanya memberi saran.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. LAYAR HP ============ -->
+<section class="bab">
+  <h2>4. Layar HR di HP</h2>
+  <p class="redup">Daftar lamaran, detail, tambah lamaran, tolak, dan Arsip Kandidat.</p>
+  <div class="gulir"><div class="baris-layar" style="flex-wrap:nowrap">
+
+    <!-- A. Daftar -->
+    <div>
+      <p class="judul-layar">A. Daftar lamaran</p>
+      <img src="rekrutmen-fase-2/gambar-arah/03-hp-daftar-lamaran.png" alt="Daftar lamaran di HP" style="width:390px;border-radius:12px;border:1px solid var(--strong)">
+    </div>
+
+    <!-- B. Detail -->
+    <div>
+      <p class="judul-layar">B. Lembar detail lamaran</p>
+      <div class="hp">
+        <div class="atas"><span class="balik">‹</span><b>Rekrutmen</b></div>
+        <div class="tirai">
+          <div class="lembar">
+            <div class="pegangan"></div>
+            <div class="sebar"><div><h3 style="font-size:18px">Rina Pratiwi</h3><p class="redup kecil">Barista · melamar 6 Nov lewat WA</p></div><span class="lencana l-saring">Disaring</span></div>
+            <div class="sebar" style="gap:8px"><span class="tombol wa kecil" style="flex:1">Hubungi via WA</span><span class="tombol garis kecil">Pindah ke…</span></div>
+            <span class="tombol penuh">Lanjut ke Wawancara</span>
+            <span class="tombol bahaya penuh kecil">Tolak lamaran</span>
+            <div class="bagian"><h3>Lamaran ini</h3>
+              <div class="kv"><span>CV</span><span><u>rina-cv.pdf</u> · 220 KB</span><span>Catatan</span><span>Pernah 1 tahun di kafe, bisa latte art.</span></div>
+            </div>
+            <div class="bagian"><h3>Kandidat</h3>
+              <div class="kv"><span>HP</span><span>+62 812 7788 1020</span><span>Domisili</span><span>Tampan, Pekanbaru</span><span>Tag</span><span><span class="tag">Berpengalaman</span> <span class="tag">Bisa shift malam</span></span></div>
+            </div>
+            <div class="bagian"><h3>Lamaran lain</h3><div class="sebar kecil"><span>Waiter · Floor</span><span class="lencana l-wawan">Wawancara</span></div></div>
+            <div class="bagian"><h3>Riwayat</h3>
+              <div class="riw"><i></i><span><b style="font-weight:500">Disaring</b> oleh Sari HR · 7 Nov 10.12</span></div>
+              <div class="riw"><i></i><span><b style="font-weight:500">Baru</b> dicatat Sari HR · 6 Nov 15.40</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- C. Tambah lamaran: cari nama -->
+    <div>
+      <p class="judul-layar">C. Tambah lamaran, cari nama</p>
+      <img src="rekrutmen-fase-2/gambar-arah/04-hp-tambah-cari-nama.png" alt="Cari nama di Arsip" style="width:390px;border-radius:12px;border:1px solid var(--strong)">
+    </div>
+
+    <!-- D. Tambah lamaran isian -->
+    <div>
+      <p class="judul-layar">D. Tambah lamaran, orang baru (setelah "+ Orang baru")</p>
+      <div class="hp">
+        <div class="atas"><span class="balik">‹</span><b>Rekrutmen</b></div>
+        <div class="tirai">
+          <div class="lembar">
+            <div class="pegangan"></div>
+            <h3 style="font-size:17px">Orang baru · Barista</h3>
+            <label class="medan">Nama lengkap<div class="isian">Putri Ayu Lestari</div></label>
+            <label class="medan">Nomor HP <small>untuk WA dan mencegah data kembar</small><div class="isian fokus">0813 2200 4455</div></label>
+            <div class="medan">Datang dari mana?
+              <div class="pil2"><span class="pil aktif">WhatsApp</span><span class="pil">Datang langsung</span><span class="pil">Rujukan</span><span class="pil">Media sosial</span></div>
+            </div>
+            <label class="medan">Domisili <small>boleh kosong</small><div class="isian kosong">Contoh: Marpoyan</div></label>
+            <div class="unggah">▤ Lampirkan CV (PDF/DOCX/foto) · boleh kosong</div>
+            <label class="medan">Catatan <small>boleh kosong</small><div class="isian kosong">Contoh: bisa mulai minggu depan</div></label>
+            <span class="tombol penuh">Simpan lamaran</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- E. Tolak -->
+    <div>
+      <p class="judul-layar">E. Tolak dengan alasan</p>
+      <div class="hp">
+        <div class="atas"><span class="balik">‹</span><b>Rekrutmen</b></div>
+        <div class="tirai">
+          <div class="lembar">
+            <div class="pegangan"></div>
+            <h3 style="font-size:17px">Tolak lamaran Dimas untuk Barista?</h3>
+            <p class="redup kecil">Dimas tetap ada di Arsip dan bisa ditambahkan ke lowongan lain.</p>
+            <div class="medan">Alasan
+              <div class="tumpuk" style="gap:6px">
+                <span class="pil" style="justify-content:flex-start;padding-left:14px">Tidak sesuai kebutuhan</span>
+                <span class="pil" style="justify-content:flex-start;padding-left:14px">Kuota sudah penuh</span>
+                <span class="pil aktif" style="justify-content:flex-start;padding-left:14px">Tidak datang wawancara</span>
+                <span class="pil" style="justify-content:flex-start;padding-left:14px">Tidak bisa dihubungi</span>
+                <span class="pil" style="justify-content:flex-start;padding-left:14px">Gaji/jadwal tidak cocok</span>
+                <span class="pil" style="justify-content:flex-start;padding-left:14px">Lainnya…</span>
+              </div>
+            </div>
+            <label class="medan">Catatan <small>boleh kosong</small><div class="isian kosong">Sudah dihubungi 2 kali</div></label>
+            <span class="tombol penuh" style="background:var(--corald);border-color:var(--corald)">Tolak lamaran</span>
+            <span class="tombol garis penuh">Batal</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- F. Arsip -->
+    <div>
+      <p class="judul-layar">F. Arsip Kandidat</p>
+      <div class="hp">
+        <div class="atas"><span class="balik">‹</span><b>Rekrutmen</b></div>
+        <div class="isi">
+          <div class="tab"><span>Kebutuhan</span><span>Lowongan</span><span>Lamaran</span><span class="aktif">Arsip</span></div>
+          <div class="isian kosong">⌕ Cari nama atau nomor HP</div>
+          <div class="chipbaris"><span class="chip aktif">Pekerja Harian</span><span class="chip">Hasil: Ditolak ▾</span><span class="chip">Tag ▾</span><span class="chip">Tanggal ▾</span></div>
+          <p class="redup kecil">38 kandidat</p>
+          <div class="kartu kartu-kand">
+            <div class="sebar"><b style="font-weight:600">Agus Setiawan</b><span class="tag">Panggil lagi</span></div>
+            <div class="sebar kecil"><span>Kitchen Helper · Agt 2026</span><span class="lencana l-tolak">Ditolak</span></div>
+            <span class="tombol garis kecil">Tambahkan ke lowongan</span>
+          </div>
+          <div class="kartu kartu-kand">
+            <div class="sebar"><b style="font-weight:600">Wulan Sari</b><span class="tag">Bisa shift malam</span></div>
+            <div class="sebar kecil"><span>Steward · Okt 2026</span><span class="lencana l-mundur">Mundur</span></div>
+            <span class="tombol garis kecil">Tambahkan ke lowongan</span>
+          </div>
+          <div class="kartu kartu-kand">
+            <div class="sebar"><b style="font-weight:600">Bayu Nugroho</b></div>
+            <div class="sebar kecil"><span>2 lamaran · terakhir Waiter</span><span class="lencana l-terima">Diterima</span></div>
+          </div>
+          <p class="redup kecil">Data kandidat dihapus otomatis 12 bulan setelah ditolak (diatur di Pengaturan).</p>
+        </div>
+        <div class="nav-kru"><span>Beranda</span><span class="aktif">Kelola</span><span>Profil</span></div>
+      </div>
+    </div>
+
+  </div></div>
+</section>
+
+<!-- ============ 5. DESKTOP ============ -->
+<section class="bab">
+  <h2>5. Daftar lamaran di desktop (pengganti kanban)</h2>
+  <p class="redup">Dua arah. Usulan: A sebagai tampilan utama, dan klik nama membuka panel detail seperti di B.</p>
+  <div class="tumpuk" style="gap:24px">
+    <div><p class="judul-layar">A. Daftar seperti layar Kebutuhan (usulan)</p><img src="rekrutmen-fase-2/gambar-arah/01-desktop-daftar-tugas.png" alt="Daftar lamaran dengan kartu tindakan dan tabel" style="max-width:100%;border-radius:12px;border:1px solid var(--strong)"></div>
+    <div><p class="judul-layar">B. Dua panel seperti kotak masuk</p><img src="rekrutmen-fase-2/gambar-arah/02-desktop-dua-panel.png" alt="Daftar di kiri, detail di kanan" style="max-width:100%;border-radius:12px;border:1px solid var(--strong)"></div>
+  </div>
+</section>
+
+<!-- ============ 6. KEPALA DIVISI ============ -->
+<section class="bab">
+  <h2>6. Yang dilihat Kepala Divisi</h2>
+  <p class="redup">Kartu Permintaan Tenaga miliknya mendapat satu label tambahan. Tidak ada nama, tahap, atau biaya.</p>
+  <div class="baris-layar">
+    <div class="kartu kd-kartu" style="width:360px">
+      <div class="sebar"><b style="font-weight:600">Barista · 3 orang</b><span class="lencana" style="background:var(--sky);color:var(--skyd)">Terisi 1 dari 3</span></div>
+      <p class="redup kecil">Disetujui 5 Nov · lowongan sedang dibuka</p>
+    </div>
+    <div class="kartu kd-kartu" style="width:360px">
+      <div class="sebar"><b style="font-weight:600">Steward · 2 orang</b><span class="lencana l-terima">Terpenuhi</span></div>
+      <p class="redup kecil">Lowongan ditutup 8 Nov</p>
+    </div>
+    <div class="kartu kd-kartu" style="width:360px">
+      <div class="sebar"><b style="font-weight:600">Waiter · 2 orang</b><span class="lencana l-baru">Sedang dicari</span></div>
+      <p class="redup kecil">Disetujui kemarin · belum ada yang diterima</p>
+    </div>
+  </div>
+</section>
+
+<section class="catatan-owner">
+  <b>Keputusan owner, 9 Nov 2026</b> (lengkap di rencana §4):
+  <ol>
+    <li>Arah layar A: daftar seperti layar Kebutuhan, bukan kanban.</li>
+    <li>Boleh melompat maju; ada status Mundur; alasan tolak memakai daftar awal.</li>
+    <li>Data kandidat disimpan 12 bulan sejak lamaran terakhir.</li>
+    <li>Boleh menerima melebihi kuota, dengan peringatan.</li>
+    <li>Lamaran boleh dicatat ke lowongan Draf; saat menutup lowongan HR memilih lewat centang.</li>
+    <li>Kepala Divisi melihat "Terisi 1 dari 3".</li>
+    <li>Nomor HP wajib dan boleh dipakai bersama; CV lama ikut otomatis; HR boleh menghapus kandidat; tombol WA masuk Fase 2.</li>
+  </ol>
+</section>
+
+</main>
+</body>
+</html>
