@@ -177,6 +177,62 @@ describe('DetailLamaran', () => {
     expect(await screen.findByRole('button', { name: 'Jadikan karyawan' })).toBeTruthy();
     expect(screen.getByText(/Hasil:/)).toBeTruthy();
   });
+  it('menyembunyikan pembatalan dan menerjemahkan status setelah konversi selesai', async () => {
+    mock.get.mockImplementation((path: string) => Promise.resolve(
+      path === '/hris/settings' ? {} : {
+        ...detail,
+        tahap: 'DITERIMA',
+        konversi: { status: 'SELESAI', user_id: 'u-1', onboarding_id: 'on-1', dw_pekerja_id: null },
+      },
+    ));
+    tampil();
+    expect(await screen.findByText('Sudah bergabung')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Batalkan keputusan' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Lihat profil karyawan' })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'Lihat onboarding' })).toHaveLength(1);
+  });
+  it('tetap mengizinkan pembatalan saat konversi belum dilakukan', async () => {
+    mock.get.mockImplementation((path: string) => Promise.resolve(
+      path === '/hris/settings' ? {} : {
+        ...detail,
+        tahap: 'DITERIMA',
+        konversi: { status: 'BELUM', user_id: null, onboarding_id: null, dw_pekerja_id: null },
+      },
+    ));
+    tampil();
+    expect(await screen.findByRole('button', { name: 'Batalkan keputusan' })).toBeTruthy();
+  });
+  it('menerjemahkan konversi yang perlu dilanjutkan', async () => {
+    mock.get.mockImplementation((path: string) => Promise.resolve(
+      path === '/hris/settings' ? {} : {
+        ...detail,
+        tahap: 'DITERIMA',
+        konversi: { status: 'PERLU_DILANJUTKAN', user_id: null, onboarding_id: null, dw_pekerja_id: null },
+      },
+    ));
+    tampil();
+    expect(await screen.findByText('Belum selesai, perlu dilanjutkan')).toBeTruthy();
+  });
+  it('memindahkan fokus ke jadwal ketika aksi utama Lihat jadwal ditekan', async () => {
+    const scrollIntoView = vi.fn();
+    const prototype = HTMLElement.prototype as unknown as { scrollIntoView?: typeof scrollIntoView };
+    const scrollSebelumnya = prototype.scrollIntoView;
+    prototype.scrollIntoView = scrollIntoView;
+    mock.get.mockImplementation((path: string) => Promise.resolve(
+      path === '/hris/settings' ? {} : {
+        ...detail,
+        tahap: 'INTERVIEW',
+        aksi: 'LIHAT_JADWAL',
+        wawancara: [{ id: 'ww-1', jenis: 'WAWANCARA', mulai_at: Date.parse('2026-11-10T09:00:00+07:00'), lokasi: 'Kantor', status: 'TERJADWAL' }],
+      },
+    ));
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Lihat jadwal' }));
+    const jadwal = screen.getByRole('region', { name: 'Jadwal wawancara' });
+    await waitFor(() => expect(jadwal).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    prototype.scrollIntoView = scrollSebelumnya;
+  });
   it('menampilkan seksi penawaran Pekerja Harian tanpa unduhan surat', async () => {
     const penawaran = {
       id: 'pn-1',

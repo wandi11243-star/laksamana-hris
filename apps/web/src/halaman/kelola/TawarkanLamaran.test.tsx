@@ -95,6 +95,22 @@ describe('TawarkanLamaran', () => {
     expect(screen.queryByRole('button', { name: 'Simpan & buka WhatsApp' })).toBeNull();
   });
 
+  it('menyembunyikan petunjuk versi baru setelah penawaran berhasil disimpan', async () => {
+    const menunggu = {
+      id: 'pn-lama', lamaran_id: 'lam-1', versi: 1, posisi: 'Barista', nominal: 125000,
+      satuan: 'HARI' as const, tanggal_mulai: '2026-11-10', catatan: null, jawaban: 'MENUNGGU' as const,
+      jawaban_catatan: null, jawaban_at: null, berubah: 1, nomor_surat: null, rincian: null,
+    };
+    mock.post.mockImplementation((path: string) => Promise.resolve(path.endsWith('/pratinjau')
+      ? { pesan: 'Pesan' }
+      : { penawaran: { ...menunggu, id: 'pn-baru', versi: 2 }, wa_url: 'https://wa.me/62812' }));
+    render(<TawarkanLamaran {...props} penawaran={[menunggu]} />);
+    expect(screen.getByText('Menyimpan akan membuat versi baru.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan tanpa WA' }));
+    await screen.findByRole('button', { name: 'Selesai' });
+    expect(screen.queryByText('Menyimpan akan membuat versi baru.')).toBeNull();
+  });
+
   it('mengisi komponen Karyawan dari setelan dan mengirim rincian', async () => {
     mock.get.mockResolvedValue({
       rekrutmenSuratPenawaran: {

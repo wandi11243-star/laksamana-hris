@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, DotsThree, DownloadSimple } from '@phosphor-icons/react';
@@ -68,6 +68,7 @@ export function DetailLamaran({
   const [jawabanTerbuka, setJawabanTerbuka] = useState(false);
   const [versiTerbuka, setVersiTerbuka] = useState(false);
   const [konversiTerbuka, setKonversiTerbuka] = useState(false);
+  const jadwalRef = useRef<HTMLElement>(null);
   const data = detail.data;
   useEffect(() => {
     if (!data) return;
@@ -223,6 +224,10 @@ export function DetailLamaran({
           }
           if (aksi === 'TAWARKAN') setTawarkanTerbuka(true);
           if (aksi === 'CATAT_JAWABAN') setJawabanTerbuka(true);
+          if (aksi === 'LIHAT_JADWAL') {
+            jadwalRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            jadwalRef.current?.focus();
+          }
           if (aksi === 'JADIKAN_KARYAWAN' || aksi === 'MASUKKAN_POOL' || aksi === 'LANJUTKAN_KONVERSI') setKonversiTerbuka(true);
         }}
       />
@@ -232,16 +237,16 @@ export function DetailLamaran({
         </p>
       )}
       {data.konversi && data.konversi.status !== 'BELUM' && <Bagian judul="BERGABUNG">
-        <p className="text-sm">Status: {data.konversi.status}</p>
+        <p className="text-sm">{{ SELESAI: 'Sudah bergabung', PERLU_DILANJUTKAN: 'Belum selesai, perlu dilanjutkan' }[data.konversi.status] ?? data.konversi.status}</p>
         {Object.entries(data.konversi.langkah ?? {}).map(([k,v]) => <p key={k} className="text-sm">{v.status === 'ok' ? '✓' : '×'} {v.pesan}</p>)}
         {data.konversi.user_id && <Link className="text-sm underline" to={`/kelola/karyawan/${data.konversi.user_id}`}>Lihat profil karyawan</Link>}
         {data.konversi.onboarding_id && <Link className="text-sm underline" to="/kelola/onboarding">Lihat onboarding</Link>}
         {data.konversi.dw_pekerja_id && <p className="text-sm">Terdaftar di pool DW</p>}
       </Bagian>}
-      {konversiTerbuka && <section className="rounded-2xl border border-hairline p-4">{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => void selesaiAksi()} /> : <MasukkanPool id={id} selesai={() => void selesaiAksi()} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
+      {konversiTerbuka && <section className="rounded-2xl border border-hairline p-4">{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} /> : <MasukkanPool id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
       <BagianLamaran data={data} id={id} simpanPatch={simpanPatch} />
       {data.wawancara && data.wawancara.length > 0 && (
-        <section aria-label="Jadwal wawancara" className="flex flex-col gap-3">
+        <section ref={jadwalRef} tabIndex={-1} aria-label="Jadwal wawancara" className="flex flex-col gap-3 focus:outline-none">
           <h3 className="text-xs font-semibold tracking-wide text-steel">JADWAL</h3>
           {data.wawancara.map((item) => (
             <article key={item.id} className="rounded-xl border border-hairline p-3 text-sm">
@@ -389,13 +394,15 @@ function KepalaDetail({
               {data.alasan_catatan ? ` · ${data.alasan_catatan}` : ''}
             </p>
           )}
-          <Button
-            variant="outline"
-            className="mt-3 w-full"
-            onClick={() => setDialog('batalkan')}
-          >
-            Batalkan keputusan
-          </Button>
+          {data.konversi?.status !== 'SELESAI' && (
+            <Button
+              variant="outline"
+              className="mt-3 w-full"
+              onClick={() => setDialog('batalkan')}
+            >
+              Batalkan keputusan
+            </Button>
+          )}
         </div>
       ) : (
         <div className="mt-4 flex flex-col gap-2">

@@ -21451,7 +21451,7 @@ export interface operations {
                     datang: boolean;
                     kriteria?: {
                         label: string;
-                        skor: number;
+                        skor: number | null;
                     }[];
                     catatan?: string;
                     /** @enum {string} */

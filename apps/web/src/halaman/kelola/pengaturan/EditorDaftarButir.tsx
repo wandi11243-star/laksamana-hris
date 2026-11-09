@@ -39,7 +39,7 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
               onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
                 ubahButir(index, { teks: event.target.value })
               }
-              className="min-w-0 flex-1 rounded-lg border border-hairline bg-canvas p-3"
+              className="min-h-20 min-w-0 flex-1 resize-y rounded-lg border border-hairline bg-canvas p-3 [field-sizing:content]"
             />
           </div>
           <ol className="ml-8 grid gap-2">

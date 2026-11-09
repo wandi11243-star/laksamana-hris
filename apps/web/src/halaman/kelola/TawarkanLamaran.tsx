@@ -113,7 +113,7 @@ export function TawarkanLamaran(props: Props) {
 
   return <LembarBawah terbuka={props.terbuka} tutup={props.tutup} judul={`Tawarkan · ${props.nama}`} pusat ukuran="lebar" sibuk={sibuk}>
     <div className="flex flex-col gap-4 p-4">
-      {menunggu && <p className="text-sm text-steel">Menyimpan akan membuat versi baru.</p>}
+      {menunggu && !suratId && <p className="text-sm text-steel">Menyimpan akan membuat versi baru.</p>}
       <label className="grid gap-1 text-sm">Posisi<input value={posisi} onChange={(event) => setPosisi(event.target.value)} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
       {props.jenisKerja === 'KARYAWAN' ? <>
         <section className="grid gap-3 rounded-xl border border-hairline p-3" aria-label="Periode training">
