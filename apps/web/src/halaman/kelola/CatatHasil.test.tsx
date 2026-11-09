@@ -38,7 +38,7 @@ describe('CatatHasil', () => {
   });
 
   it('mengubah skor bintang dan label tombol sesuai kesimpulan', () => {
-    render(<CatatHasil jadwal={jadwal} nama="Nadia" terbuka tutup={vi.fn()} tersimpan={vi.fn()} jadwalkanUlang={vi.fn()} tolak={vi.fn()} />);
+    render(<CatatHasil jadwal={jadwal} nama="Nadia" terbuka tutup={vi.fn()} tersimpan={vi.fn()} jadwalkanUlang={vi.fn()} tolak={vi.fn()} tawarkan={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Sikap 4 dari 5' }));
     expect(screen.getByRole('button', { name: 'Sikap 4 dari 5' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Simpan & tawarkan' })).toBeTruthy();
@@ -49,7 +49,7 @@ describe('CatatHasil', () => {
   });
 
   it('menampilkan pilihan simpan saat kandidat tidak datang', () => {
-    render(<CatatHasil jadwal={jadwal} nama="Nadia" terbuka tutup={vi.fn()} tersimpan={vi.fn()} jadwalkanUlang={vi.fn()} tolak={vi.fn()} />);
+    render(<CatatHasil jadwal={jadwal} nama="Nadia" terbuka tutup={vi.fn()} tersimpan={vi.fn()} jadwalkanUlang={vi.fn()} tolak={vi.fn()} tawarkan={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Tidak datang' }));
     expect(screen.getByRole('button', { name: 'Simpan & jadwalkan ulang' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Simpan & tolak' })).toBeTruthy();

@@ -14,6 +14,7 @@ export function CatatHasil({
   tersimpan,
   jadwalkanUlang,
   tolak,
+  tawarkan,
 }: {
   jadwal: Wawancara;
   nama: string;
@@ -22,6 +23,7 @@ export function CatatHasil({
   tersimpan: () => void;
   jadwalkanUlang: () => void;
   tolak: (alasan: string) => void;
+  tawarkan: () => void;
 }) {
   const [datang, setDatang] = useState(true);
   const [kriteria, setKriteria] = useState(
@@ -48,6 +50,7 @@ export function CatatHasil({
       });
       tersimpan();
       tutup();
+      if (datang && kesimpulan === 'LANJUT') tawarkan();
       if (!datang && pilihan === 'ULANG') jadwalkanUlang();
       if (!datang && pilihan === 'TOLAK') tolak('Tidak datang wawancara');
       if (datang && kesimpulan === 'TIDAK') tolak('Tidak lanjut wawancara');

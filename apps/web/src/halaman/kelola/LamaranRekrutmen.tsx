@@ -159,6 +159,17 @@ export function LamaranRekrutmen() {
       setPanggil(lamaran);
       return;
     }
+    if (aksi === 'TAWARKAN' || aksi === 'CATAT_JAWABAN') {
+      const next = new URLSearchParams(params);
+      next.set('aksi', aksi);
+      if (window.matchMedia('(min-width: 1024px)').matches) {
+        next.set('buka', lamaran.id);
+        setParams(next);
+      } else {
+        window.location.assign(`/kelola/rekrutmen/lamaran/${lamaran.id}?aksi=${aksi}`);
+      }
+      return;
+    }
     if (aksi !== 'SARING') {
       if (window.matchMedia('(min-width: 1024px)').matches) {
         const next = new URLSearchParams(params);

@@ -10,6 +10,7 @@ describe('status rekrutmen', () => {
       'Catat hasil',
       'Tawarkan',
       'Catat jawaban',
+      'Lanjutkan',
       'Jadikan karyawan',
       'Masukkan ke pool',
     ]);

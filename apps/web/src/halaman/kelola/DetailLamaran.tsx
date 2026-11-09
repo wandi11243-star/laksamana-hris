@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, DotsThree, DownloadSimple } from '@phosphor-icons/react';
 import type { AksiLamaran, LamaranDetail, TahapLamaran } from '@laksamana/api';
@@ -21,6 +21,9 @@ import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { formatHpIndonesia } from './format-hp';
 import { PanggilLamaran } from './PanggilLamaran';
 import { CatatHasil } from './CatatHasil';
+import { TawarkanLamaran, labelSatuan } from './TawarkanLamaran';
+import { CatatJawaban } from './CatatJawaban';
+import { KelolaJadwal } from './KelolaJadwal';
 
 const TAHAP: TahapLamaran[] = [
   'BARU',
@@ -41,6 +44,7 @@ export function DetailLamaran({
   setelahAksi?: () => void;
 }) {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const detail = useQueryAman(['lamaran', id], () =>
     klien.get<LamaranDetail>(`/hris/lamaran/${id}`),
   );
@@ -58,7 +62,21 @@ export function DetailLamaran({
   );
   const [panggilTerbuka, setPanggilTerbuka] = useState(false);
   const [hasilId, setHasilId] = useState('');
+  const [tawarkanTerbuka, setTawarkanTerbuka] = useState(false);
+  const [jawabanTerbuka, setJawabanTerbuka] = useState(false);
+  const [versiTerbuka, setVersiTerbuka] = useState(false);
   const data = detail.data;
+  useEffect(() => {
+    if (!data) return;
+    const requested = searchParams.get('aksi');
+    if (requested === 'TAWARKAN') setTawarkanTerbuka(true);
+    if (requested === 'CATAT_JAWABAN') setJawabanTerbuka(true);
+    if (requested === 'TAWARKAN' || requested === 'CATAT_JAWABAN') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('aksi');
+      setSearchParams(next, { replace: true });
+    }
+  }, [data, searchParams, setSearchParams]);
   const muat = () =>
     queryClient.invalidateQueries({ queryKey: ['lamaran', id] });
   const selesaiAksi = async () => {
@@ -153,6 +171,8 @@ export function DetailLamaran({
   const aksiLama = tindakanBerikutnya(data.tahap);
   const aksi: AksiLamaran | TahapLamaran = data.aksi ?? aksiLama?.ke ?? null;
   const jadwalHasil = data.wawancara?.find((item) => item.id === hasilId);
+  const penawaranMenunggu = data.penawaran?.find((item) => item.jawaban === 'MENUNGGU');
+  const penawaranTerbaru = data.penawaran?.[0];
   const selesai = ['DITERIMA', 'DITOLAK', 'MUNDUR'].includes(data.tahap);
   const tahapLebihTinggi = TAHAP.filter(
     (t) => TAHAP.indexOf(t) > TAHAP.indexOf(data.tahap),
@@ -193,6 +213,8 @@ export function DetailLamaran({
           if (aksi === 'CATAT_HASIL' && data.wawancara?.[0]) {
             setHasilId(data.wawancara[0].id);
           }
+          if (aksi === 'TAWARKAN') setTawarkanTerbuka(true);
+          if (aksi === 'CATAT_JAWABAN') setJawabanTerbuka(true);
         }}
       />
       {salah && (
@@ -220,14 +242,24 @@ export function DetailLamaran({
               </p>
               {item.kesimpulan && <p className="mt-1">Kesimpulan: {item.kesimpulan}</p>}
               {item.status === 'TERJADWAL' && (
-                <Button className="mt-2" variant="outline" onClick={() => setHasilId(item.id)}>
-                  Catat hasil
-                </Button>
+                <>
+                  <Button className="mt-2" variant="outline" onClick={() => setHasilId(item.id)}>Catat hasil</Button>
+                  <KelolaJadwal jadwal={item} muatUlang={() => void selesaiAksi()} />
+                </>
               )}
             </article>
           ))}
         </section>
       )}
+      {penawaranTerbaru && <section aria-label="Penawaran" className="flex flex-col gap-3">
+        <h3 className="text-xs font-semibold tracking-wide text-steel">PENAWARAN</h3>
+        <RincianPenawaran item={penawaranTerbaru} />
+        <Button variant="outline" onClick={() => void unduhTerlindungi(`/hris/penawaran/${penawaranTerbaru.id}/surat`, `surat-penawaran-${penawaranTerbaru.id}.pdf`)}>Unduh surat</Button>
+        {(data.penawaran?.length ?? 0) > 1 && <>
+          <button className="min-h-11 self-start text-sm underline" aria-expanded={versiTerbuka} onClick={() => setVersiTerbuka(!versiTerbuka)}>Versi sebelumnya ({data.penawaran.length - 1})</button>
+          {versiTerbuka && data.penawaran?.slice(1).map((item) => <RincianPenawaran key={item.id} item={item} />)}
+        </>}
+      </section>}
       <BagianKandidat kandidat={kandidat} />
       <BagianLamaranLain data={data} />
       <BagianRiwayat data={data} />
@@ -256,6 +288,8 @@ export function DetailLamaran({
         tutup={() => setPanggilTerbuka(false)}
         tersimpan={() => void selesaiAksi()}
       />
+      <TawarkanLamaran id={id} nama={data.kandidat.nama} posisi={data.posisi} jenisKerja={data.jenis_kerja} berubah={data.berubah} penawaran={data.penawaran ?? []} terbuka={tawarkanTerbuka} tutup={() => setTawarkanTerbuka(false)} tersimpan={() => void selesaiAksi()} />
+      {(penawaranMenunggu || (jawabanTerbuka && penawaranTerbaru)) && <CatatJawaban nama={data.kandidat.nama} jenisKerja={data.jenis_kerja} penawaran={penawaranMenunggu ?? penawaranTerbaru!} terbuka={jawabanTerbuka} tutup={() => setJawabanTerbuka(false)} tersimpan={() => void selesaiAksi()} onJadikan={() => setJawabanTerbuka(false)} onMintaUbah={() => setTawarkanTerbuka(true)} />}
       {jadwalHasil && (
         <CatatHasil
           jadwal={jadwalHasil}
@@ -268,10 +302,17 @@ export function DetailLamaran({
             setAlasan(alasanAwal);
             setDialog('tolak');
           }}
+          tawarkan={() => setTawarkanTerbuka(true)}
         />
       )}
     </article>
   );
+}
+
+function RincianPenawaran({ item }: { item: import('@laksamana/api').Penawaran }) {
+  const jawaban: Record<string, string> = { MENUNGGU: 'Menunggu', DITERIMA: 'Diterima', DITOLAK: 'Ditolak', DIUBAH: 'Diubah' };
+  const mulai = item.tanggal_mulai ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(`${item.tanggal_mulai}T00:00:00+07:00`)) : '—';
+  return <article className="rounded-xl border border-hairline p-3 text-sm"><p className="font-medium">{item.posisi}</p><p className="mt-1">Rp {new Intl.NumberFormat('id-ID').format(item.nominal)} {labelSatuan(item.satuan)}</p><p className="mt-1 text-steel">Mulai {mulai}</p><Badge variant="netral" className="mt-2 bg-surface-yellow text-ink">{jawaban[item.jawaban] ?? item.jawaban}</Badge></article>;
 }
 
 function KepalaDetail({

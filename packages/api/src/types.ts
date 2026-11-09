@@ -590,6 +590,7 @@ export type AksiLamaran =
   | 'CATAT_HASIL'
   | 'TAWARKAN'
   | 'CATAT_JAWABAN'
+  | 'LANJUTKAN_KONVERSI'
   | 'JADIKAN_KARYAWAN'
   | 'MASUKKAN_POOL'
   | null;
@@ -668,6 +669,7 @@ export interface LamaranDetail {
   berubah: number;
   aksi?: AksiLamaran;
   wawancara?: Wawancara[];
+  penawaran: Penawaran[];
   konversi?: {
     status: string;
     user_id: string | null;
@@ -682,6 +684,21 @@ export interface LamaranDetail {
     tahap: TahapLamaran;
   }>;
   riwayat: RiwayatLamaran[];
+}
+
+export interface Penawaran {
+  id: string;
+  lamaran_id: string;
+  versi: number;
+  posisi: string;
+  nominal: number;
+  satuan: 'BULAN' | 'HARI' | 'SHIFT';
+  tanggal_mulai: string | null;
+  catatan: string | null;
+  jawaban: 'MENUNGGU' | 'DITERIMA' | 'DITOLAK' | 'DIUBAH';
+  jawaban_catatan: string | null;
+  jawaban_at: number | null;
+  berubah: number;
 }
 
 export interface RingkasanLamaran {

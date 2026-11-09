@@ -8,6 +8,7 @@ export const LABEL_AKSI_REKRUTMEN: Record<Exclude<AksiLamaran, null>, string> = 
   CATAT_HASIL: 'Catat hasil',
   TAWARKAN: 'Tawarkan',
   CATAT_JAWABAN: 'Catat jawaban',
+  LANJUTKAN_KONVERSI: 'Lanjutkan',
   JADIKAN_KARYAWAN: 'Jadikan karyawan',
   MASUKKAN_POOL: 'Masukkan ke pool',
 };
