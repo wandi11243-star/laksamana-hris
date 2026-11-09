@@ -216,6 +216,7 @@ export function DetailLamaran({
         kirimTahap={kirimTahap}
         jalankanAksi={() => {
           if (!data.aksi && aksiLama) void kirimTahap(aksiLama.ke);
+          if (aksi === 'SARING') void kirimTahap('DISARING');
           if (aksi === 'PANGGIL') setPanggilTerbuka(true);
           if (aksi === 'CATAT_HASIL' && data.wawancara?.[0]) {
             setHasilId(data.wawancara[0].id);

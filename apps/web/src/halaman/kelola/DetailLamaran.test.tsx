@@ -151,6 +151,20 @@ describe('DetailLamaran', () => {
     );
     expect(screen.getByRole('button', { name: 'Tetap terima' })).toBeTruthy();
   });
+  it('menyaring lamaran baru dari tombol utama', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/hris/settings' ? {} : { ...detail, tahap: 'BARU', aksi: 'SARING' }),
+    );
+    mock.post.mockResolvedValue({});
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Saring' }));
+    await waitFor(() =>
+      expect(mock.post).toHaveBeenCalledWith(
+        `/hris/lamaran/${detail.id}/tahap`,
+        expect.objectContaining({ tahap: 'DISARING' }),
+      ),
+    );
+  });
   it('menampilkan tombol konversi utama untuk lamaran yang diterima', async () => {
     mock.get.mockImplementation((path: string) =>
       Promise.resolve(path === '/hris/settings' ? {} : {
