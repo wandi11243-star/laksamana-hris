@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CatatHasil } from './CatatHasil';
 
@@ -53,5 +53,14 @@ describe('CatatHasil', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tidak datang' }));
     expect(screen.getByRole('button', { name: 'Simpan & jadwalkan ulang' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Simpan & tolak' })).toBeTruthy();
+  });
+
+  it('menolak kandidat dengan alasan saat kesimpulan Tidak lanjut disimpan', async () => {
+    const tolak = vi.fn();
+    mock.post.mockResolvedValue({});
+    render(<CatatHasil jadwal={jadwal} nama="Nadia" terbuka tutup={vi.fn()} tersimpan={vi.fn()} jadwalkanUlang={vi.fn()} tolak={tolak} tawarkan={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tidak lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan & tolak' }));
+    await waitFor(() => expect(tolak).toHaveBeenCalledWith('Tidak sesuai kebutuhan'));
   });
 });

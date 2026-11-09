@@ -735,6 +735,23 @@ export interface Penawaran {
   jawaban_catatan: string | null;
   jawaban_at: number | null;
   berubah: number;
+  nomor_surat: string | null;
+  rincian: RincianPenawaran | null;
+}
+
+export interface RincianPenawaran {
+  status_pegawai: string;
+  training_bulan: number;
+  waktu_kerja: string;
+  waktu_libur: string;
+  komponen_training: Array<{ nama: string; nominal: number }>;
+  kontrak_bulan: number;
+  waktu_libur_kontrak: string;
+  komponen_kontrak: Array<{
+    nama: string;
+    nominal: number | null;
+    teks: string | null;
+  }>;
 }
 
 export interface RingkasanLamaran {

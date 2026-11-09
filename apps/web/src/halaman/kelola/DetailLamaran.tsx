@@ -270,7 +270,7 @@ export function DetailLamaran({
       {penawaranTerbaru && <section aria-label="Penawaran" className="flex flex-col gap-3">
         <h3 className="text-xs font-semibold tracking-wide text-steel">PENAWARAN</h3>
         <RincianPenawaran item={penawaranTerbaru} />
-        <Button variant="outline" onClick={() => void unduhTerlindungi(`/hris/penawaran/${penawaranTerbaru.id}/surat`, `surat-penawaran-${penawaranTerbaru.id}.pdf`)}>Unduh surat</Button>
+        {data.jenis_kerja === 'KARYAWAN' && <Button variant="outline" onClick={() => void unduhTerlindungi(`/hris/penawaran/${penawaranTerbaru.id}/surat`, `surat-penawaran-${penawaranTerbaru.id}.pdf`)}>Unduh surat</Button>}
         {(data.penawaran?.length ?? 0) > 1 && <>
           <button className="min-h-11 self-start text-sm underline" aria-expanded={versiTerbuka} onClick={() => setVersiTerbuka(!versiTerbuka)}>Versi sebelumnya ({data.penawaran.length - 1})</button>
           {versiTerbuka && data.penawaran?.slice(1).map((item) => <RincianPenawaran key={item.id} item={item} />)}

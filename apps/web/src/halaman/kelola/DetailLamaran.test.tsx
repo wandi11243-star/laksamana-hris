@@ -163,4 +163,24 @@ describe('DetailLamaran', () => {
     expect(await screen.findByRole('button', { name: 'Jadikan karyawan' })).toBeTruthy();
     expect(screen.getByText(/Hasil:/)).toBeTruthy();
   });
+  it('menampilkan seksi penawaran Pekerja Harian tanpa unduhan surat', async () => {
+    const penawaran = {
+      id: 'pn-1',
+      posisi: 'Barista',
+      nominal: 125000,
+      satuan: 'HARI',
+      tanggal_mulai: '2026-11-10',
+      jawaban: 'MENUNGGU',
+    };
+    mock.get.mockImplementation((path: string) => Promise.resolve(
+      path === '/hris/settings' ? {} : {
+        ...detail,
+        jenis_kerja: 'PEKERJA_HARIAN',
+        penawaran: [penawaran],
+      },
+    ));
+    tampil();
+    expect(await screen.findByRole('region', { name: 'Penawaran' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Unduh surat' })).toBeNull();
+  });
 });

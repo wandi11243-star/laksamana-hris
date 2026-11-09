@@ -53,7 +53,7 @@ export function CatatHasil({
       if (datang && kesimpulan === 'LANJUT') tawarkan();
       if (!datang && pilihan === 'ULANG') jadwalkanUlang();
       if (!datang && pilihan === 'TOLAK') tolak('Tidak datang wawancara');
-      if (datang && kesimpulan === 'TIDAK') tolak('Tidak lanjut wawancara');
+      if (datang && kesimpulan === 'TIDAK') tolak('Tidak sesuai kebutuhan');
     } catch (error) {
       setSalah(
         error instanceof ApiError

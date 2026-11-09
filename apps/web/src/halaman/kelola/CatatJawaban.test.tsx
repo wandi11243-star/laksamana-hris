@@ -6,7 +6,7 @@ const mock = vi.hoisted(() => ({ post: vi.fn(), ApiError: class extends Error { 
 vi.mock('../../lib/api', () => ({ ApiError: mock.ApiError, klien: { post: mock.post }, pesanError: (_code: string, message: string) => message }));
 vi.mock('../../komponen/LembarBawah', () => ({ LembarBawah: ({ children, terbuka, judul }: { children: React.ReactNode; terbuka: boolean; judul: string }) => terbuka ? <div role="dialog" aria-label={judul}><h2>{judul}</h2>{children}</div> : null }));
 
-const penawaran = { id: 'pn-1', lamaran_id: 'lam-1', versi: 1, posisi: 'Barista', nominal: 4500000, satuan: 'BULAN' as const, tanggal_mulai: '2026-11-10', catatan: '', jawaban: 'MENUNGGU' as const, jawaban_catatan: '', jawaban_at: null, berubah: 4 };
+const penawaran = { id: 'pn-1', lamaran_id: 'lam-1', versi: 1, posisi: 'Barista', nominal: 4500000, satuan: 'BULAN' as const, tanggal_mulai: '2026-11-10', catatan: '', jawaban: 'MENUNGGU' as const, jawaban_catatan: '', jawaban_at: null, berubah: 4, nomor_surat: null, rincian: null };
 const props = { nama: 'Nadia', jenisKerja: 'KARYAWAN' as const, penawaran, terbuka: true, tutup: vi.fn(), tersimpan: vi.fn(), onJadikan: vi.fn(), onMintaUbah: vi.fn() };
 
 describe('CatatJawaban', () => {
