@@ -1,0 +1,154 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DetailLamaran } from './DetailLamaran';
+import { PenyediaAuth } from '../../lib/auth';
+
+const mock = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+}));
+vi.mock('../../lib/api', () => ({
+  ApiError: class extends Error {
+    code: string;
+    details: unknown;
+    constructor(
+      _status: number,
+      body: { code: string; message: string; details?: unknown },
+    ) {
+      super(body.message);
+      this.code = body.code;
+      this.details = body.details;
+    }
+  },
+  klien: { get: mock.get, post: mock.post, patch: mock.patch },
+  pesanError: (_code: string, message: string) => message,
+  sesiMati: () => false,
+}));
+vi.mock('../../lib/unduh', () => ({ unduhTerlindungi: vi.fn() }));
+
+const detail = {
+  id: 'lam-1',
+  kandidat_id: 'kan-1',
+  lowongan_id: 'low-1',
+  posisi: 'Barista',
+  divisi: 'FOH',
+  jenis_kerja: 'KARYAWAN',
+  lowongan_status: 'BUKA',
+  tahap: 'DITAWARI',
+  sumber: 'WA',
+  catatan: '',
+  alasan_tolak: null,
+  alasan_catatan: null,
+  ada_cv: false,
+  cv_nama: null,
+  dibuat: Date.parse('2026-11-06T00:00:00+07:00'),
+  diputus_at: null,
+  berubah: 3,
+  kandidat: {
+    id: 'kan-1',
+    nama: 'Nadia Putri',
+    hp_samar: '•••6789',
+    domisili: 'Pekanbaru',
+    catatan: null,
+    tag: ['Berpengalaman'],
+    sumber_awal: 'WA',
+    terakhir_aktif_at: null,
+    hapus_setelah: null,
+    berubah: 1,
+    hp: '+628123456789',
+    email: 'nadia@example.test',
+  },
+  lamaran_lain: [],
+  riwayat: [
+    {
+      dari: 'INTERVIEW',
+      ke: 'DITAWARI',
+      alasan: null,
+      catatan: 'Wawancara selesai',
+      oleh: 'Dina',
+      waktu: Date.parse('2026-11-07T10:30:00+07:00'),
+    },
+    {
+      dari: '',
+      ke: 'BARU',
+      alasan: null,
+      catatan: null,
+      oleh: 'Dina',
+      waktu: Date.parse('2026-11-06T09:00:00+07:00'),
+    },
+  ],
+};
+
+function tampil() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <PenyediaAuth>
+          <DetailLamaran id="lam-1" />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe('DetailLamaran', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+  it('tidak crash dan menampilkan HP kandidat', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/hris/settings' ? {} : detail),
+    );
+    tampil();
+    expect(await screen.findByText('0812 3456 789')).toBeTruthy();
+    expect(screen.getByText('Nadia Putri')).toBeTruthy();
+  });
+  it('menampilkan tindakan berikutnya, tautan WA, dan riwayat', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/hris/settings' ? {} : detail),
+    );
+    tampil();
+    expect(
+      await screen.findByRole('button', { name: 'Tandai diterima' }),
+    ).toBeTruthy();
+    const wa = screen.getByRole('link', { name: 'Hubungi via WA' });
+    expect(wa.getAttribute('href')).toBe('https://wa.me/628123456789');
+    expect(wa.getAttribute('target')).toBe('_blank');
+    expect(screen.getByText('Wawancara selesai')).toBeTruthy();
+    expect(screen.getByText('Lamaran dicatat')).toBeTruthy();
+  });
+  it('membuka dialog kuota setelah server menolak keputusan diterima', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/hris/settings' ? {} : detail),
+    );
+    const { ApiError } = await import('../../lib/api');
+    mock.post.mockRejectedValue(
+      new ApiError(409, {
+        code: 'kuota_penuh',
+        message: 'Kuota penuh',
+        details: { terisi: 2, jumlah: 2 },
+      }),
+    );
+    tampil();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tandai diterima' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/sudah terisi 2 dari 2/)).toBeTruthy(),
+    );
+    expect(screen.getByRole('button', { name: 'Tetap terima' })).toBeTruthy();
+  });
+});

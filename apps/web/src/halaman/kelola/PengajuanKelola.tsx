@@ -114,7 +114,7 @@ export function PengajuanKelola() {
       setDipilih(null);
       void daftar.refetch();
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
+      if (e instanceof ApiError && (e.code === 'conflict' || e.code === 'already_decided')) {
         setSalah('Sudah diputus. Daftar dimuat ulang.');
         setDipilih(null);
         void daftar.refetch();

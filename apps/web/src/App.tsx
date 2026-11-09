@@ -33,7 +33,7 @@ import { Kpi } from './halaman/kelola/Kpi';
 import { OnboardingKelola } from './halaman/kelola/OnboardingKelola';
 import { Penilaian } from './halaman/kelola/Penilaian';
 import { Rekap } from './halaman/kelola/Rekap';
-import { Rekrutmen } from './halaman/kelola/Rekrutmen';
+import { DetailLamaranHalaman, Rekrutmen } from './halaman/kelola/Rekrutmen';
 import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
 import { UangMakan } from './halaman/kelola/UangMakan';
@@ -120,6 +120,7 @@ export function App() {
                 <Route path="penilaian" element={<Penilaian />} />
                 <Route path="rekap" element={<Rekap />} />
                 <Route path="rekrutmen/*" element={<Rekrutmen />} />
+                <Route path="rekrutmen/lamaran/:id" element={<DetailLamaranHalaman />} />
                 <Route path="saldo" element={<Saldo />} />
                 <Route path="skor" element={<SkorKelola />} />
                 <Route path="uang-makan" element={<UangMakan />} />
