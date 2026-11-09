@@ -170,6 +170,17 @@ export function LamaranRekrutmen() {
       }
       return;
     }
+    if (aksi === 'JADIKAN_KARYAWAN' || aksi === 'MASUKKAN_POOL' || aksi === 'LANJUTKAN_KONVERSI') {
+      const next = new URLSearchParams(params);
+      next.set('aksi', aksi);
+      if (window.matchMedia('(min-width: 1024px)').matches) {
+        next.set('buka', lamaran.id);
+        setParams(next);
+      } else {
+        window.location.assign(`/kelola/rekrutmen/lamaran/${lamaran.id}?aksi=${aksi}`);
+      }
+      return;
+    }
     if (aksi !== 'SARING') {
       if (window.matchMedia('(min-width: 1024px)').matches) {
         const next = new URLSearchParams(params);
@@ -283,7 +294,13 @@ export function LamaranRekrutmen() {
             {jadwalHariIni.data?.slice(0, 3).map((item) => (
               <li key={item.id} className="flex items-center justify-between gap-2 py-2">
                 <span className="text-sm">{new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(item.mulai_at)} {item.nama} · {item.posisi} · {item.jenis === 'WAWANCARA' ? 'Wawancara' : 'Coba kerja'}</span>
-                {item.lewat && <Button size="sm" variant="outline" onClick={() => { const next = new URLSearchParams(params); next.set('buka', item.lamaran_id); setParams(next); }}>Catat hasil</Button>}
+                {item.lewat && <Button size="sm" variant="outline" onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.set('buka', item.lamaran_id);
+                  next.set('hasil', item.id);
+                  if (window.matchMedia('(min-width: 1024px)').matches) setParams(next);
+                  else window.location.assign(`/kelola/rekrutmen/lamaran/${item.lamaran_id}?hasil=${encodeURIComponent(item.id)}`);
+                }}>Catat hasil</Button>}
               </li>
             ))}
           </ul>

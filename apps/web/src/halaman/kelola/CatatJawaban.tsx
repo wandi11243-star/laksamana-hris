@@ -51,9 +51,9 @@ export function CatatJawaban(props: Props) {
         <Button variant="bahaya" disabled={sibuk} onClick={() => setKonfirmasiTolak(true)}>Tolak</Button>
       </>}
     </div>
-    <LembarBawah terbuka={konfirmasiTolak} tutup={() => setKonfirmasiTolak(false)} judul={`Catat ${props.nama} menolak penawaran?`} pusat ukuran="ringkas" sibuk={sibuk}>
+    <LembarBawah terbuka={props.terbuka && konfirmasiTolak} tutup={() => setKonfirmasiTolak(false)} judul={`Catat ${props.nama} menolak penawaran?`} pusat ukuran="ringkas" sibuk={sibuk}>
       <div className="flex flex-col gap-3 p-4"><p className="text-sm">Lamaran jadi Mundur.</p><label className="grid gap-1 text-sm">Catatan (boleh kosong)<textarea rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} className="rounded-xl border border-hairline bg-canvas p-3" /></label><Button variant="bahaya" disabled={sibuk} onClick={() => void jawab('TOLAK')}>Catat penolakan</Button><Button variant="outline" onClick={() => setKonfirmasiTolak(false)}>Kembali</Button></div>
     </LembarBawah>
-    <LembarBawah terbuka={!!kuota} tutup={() => setKuota(null)} judul="Kuota lowongan penuh" pusat ukuran="ringkas"><div className="flex flex-col gap-3 p-4"><p className="text-sm">{props.penawaran.posisi} sudah terisi {kuota?.terisi ?? 0} dari {kuota?.jumlah ?? 0}. Tetap terima?</p><Button onClick={() => void jawab('TERIMA', true)}>Terima dengan kuota penuh</Button><Button variant="outline" onClick={() => setKuota(null)}>Batal</Button></div></LembarBawah>
+    <LembarBawah terbuka={props.terbuka && kuota !== null} tutup={() => setKuota(null)} judul="Kuota lowongan penuh" pusat ukuran="ringkas"><div className="flex flex-col gap-3 p-4"><p className="text-sm">{props.penawaran.posisi} sudah terisi {kuota?.terisi ?? 0} dari {kuota?.jumlah ?? 0}. Tetap terima?</p><Button onClick={() => void jawab('TERIMA', true)}>Terima dengan kuota penuh</Button><Button variant="outline" onClick={() => setKuota(null)}>Batal</Button></div></LembarBawah>
   </LembarBawah>;
 }

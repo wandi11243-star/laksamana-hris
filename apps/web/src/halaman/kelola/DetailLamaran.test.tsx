@@ -151,4 +151,16 @@ describe('DetailLamaran', () => {
     );
     expect(screen.getByRole('button', { name: 'Tetap terima' })).toBeTruthy();
   });
+  it('menampilkan tombol konversi utama untuk lamaran yang diterima', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/hris/settings' ? {} : {
+        ...detail,
+        tahap: 'DITERIMA',
+        aksi: 'JADIKAN_KARYAWAN',
+      }),
+    );
+    tampil();
+    expect(await screen.findByRole('button', { name: 'Jadikan karyawan' })).toBeTruthy();
+    expect(screen.getByText(/Hasil:/)).toBeTruthy();
+  });
 });

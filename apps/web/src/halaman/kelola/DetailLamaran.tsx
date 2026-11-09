@@ -74,9 +74,13 @@ export function DetailLamaran({
     const requested = searchParams.get('aksi');
     if (requested === 'TAWARKAN') setTawarkanTerbuka(true);
     if (requested === 'CATAT_JAWABAN') setJawabanTerbuka(true);
-    if (requested === 'TAWARKAN' || requested === 'CATAT_JAWABAN') {
+    if (requested === 'JADIKAN_KARYAWAN' || requested === 'MASUKKAN_POOL' || requested === 'LANJUTKAN_KONVERSI') setKonversiTerbuka(true);
+    const hasil = searchParams.get('hasil');
+    if (hasil) setHasilId(hasil);
+    if (requested || hasil) {
       const next = new URLSearchParams(searchParams);
       next.delete('aksi');
+      next.delete('hasil');
       setSearchParams(next, { replace: true });
     }
   }, [data, searchParams, setSearchParams]);
@@ -374,6 +378,9 @@ function KepalaDetail({
       </div>
       {selesai ? (
         <div className="mt-4 rounded-xl bg-surface p-3 text-sm">
+          {data.tahap === 'DITERIMA' && (aksi === 'JADIKAN_KARYAWAN' || aksi === 'MASUKKAN_POOL' || aksi === 'LANJUTKAN_KONVERSI') && (
+            <Button disabled={sibuk} className="mb-3 w-full" onClick={jalankanAksi}>{aksiLabel ?? 'Lanjutkan'}</Button>
+          )}
           Hasil: <strong>{labelStatusRekrutmen(data.tahap)}</strong>
           {data.tahap === 'DITOLAK' && data.alasan_tolak && (
             <p>

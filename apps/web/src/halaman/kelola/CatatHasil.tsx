@@ -112,7 +112,7 @@ export function CatatHasil({
                         aria-label={`${item.label} ${skor} dari 5`}
                         aria-pressed={item.skor === skor}
                         onClick={() => setKriteria((list) => list.map((value, i) => i === index ? { ...value, skor } : value))}
-                        className="min-h-11 min-w-11 text-xl text-primary focus-visible:outline focus-visible:outline-2"
+                        className={`min-h-11 min-w-11 text-xl focus-visible:outline focus-visible:outline-2 ${item.skor !== null && item.skor >= skor ? 'text-yellow-dark' : 'text-steel'}`}
                       >
                         {item.skor !== null && item.skor >= skor ? '★' : '☆'}
                       </button>
