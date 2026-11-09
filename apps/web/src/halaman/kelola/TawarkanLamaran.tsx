@@ -122,7 +122,7 @@ export function TawarkanLamaran(props: Props) {
           <label className="grid gap-1 text-sm">Lama training (bulan)<input type="number" min={1} value={rincian.training_bulan} onChange={(event) => setRincian((old) => ({ ...old, training_bulan: Number(event.target.value), status_pegawai: `Training (${event.target.value} Bulan)` }))} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
           <label className="grid gap-1 text-sm">Waktu kerja<input value={rincian.waktu_kerja} onChange={(event) => setRincian((old) => ({ ...old, waktu_kerja: event.target.value }))} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
           <label className="grid gap-1 text-sm">Waktu libur<input value={rincian.waktu_libur} onChange={(event) => setRincian((old) => ({ ...old, waktu_libur: event.target.value }))} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
-          <div className="grid gap-2"><p className="text-sm font-medium">Komponen training</p>{rincian.komponen_training.map((item, index) => <div key={`${item.nama}-${index}`} className="grid grid-cols-[1fr_1fr_auto] gap-2"><input aria-label={`Nama komponen training ${index + 1}`} value={item.nama} onChange={(event) => ubahTraining(index, { nama: event.target.value })} className="min-h-10 min-w-0 rounded-lg border border-hairline bg-canvas px-3" />{kolomUang(item.nominal, (value) => ubahTraining(index, { nominal: value }), `Nominal ${item.nama}`)}<button type="button" aria-label={`Hapus ${item.nama}`} onClick={() => setRincian((old) => ({ ...old, komponen_training: old.komponen_training.filter((_, i) => i !== index) }))} className="min-h-10 px-2">Hapus</button></div>)}<button type="button" onClick={() => setRincian((old) => ({ ...old, komponen_training: [...old.komponen_training, { nama: '', nominal: 0 }] }))} className="min-h-10 self-start underline">Tambah komponen</button><p className="text-right text-sm font-semibold">Total: Rp {new Intl.NumberFormat('id-ID').format(totalTraining)}</p></div>
+          <div className="grid gap-2"><p className="text-sm font-medium">Komponen training</p>{rincian.komponen_training.map((item, index) => <div key={`${item.nama}-${index}`} className="flex gap-2"><input aria-label={`Nama komponen training ${index + 1}`} value={item.nama} onChange={(event) => ubahTraining(index, { nama: event.target.value })} className="min-h-10 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3" /><div className="w-28 shrink-0">{kolomUang(item.nominal, (value) => ubahTraining(index, { nominal: value }), `Nominal ${item.nama}`)}</div><button type="button" aria-label={`Hapus ${item.nama}`} onClick={() => setRincian((old) => ({ ...old, komponen_training: old.komponen_training.filter((_, i) => i !== index) }))} className="min-h-10 px-2">Hapus</button></div>)}<button type="button" onClick={() => setRincian((old) => ({ ...old, komponen_training: [...old.komponen_training, { nama: '', nominal: 0 }] }))} className="min-h-10 self-start underline">Tambah komponen</button><p className="text-right text-sm font-semibold">Total: Rp {new Intl.NumberFormat('id-ID').format(totalTraining)}</p></div>
         </section>
         <section className="grid gap-3 rounded-xl border border-hairline p-3" aria-label="Periode kontrak">
           <h3 className="font-semibold">Periode kontrak</h3>
@@ -139,9 +139,8 @@ export function TawarkanLamaran(props: Props) {
       <label className="grid gap-1 text-sm">Pratinjau pesan<textarea aria-label="Pesan WhatsApp" rows={6} value={pesan} onChange={(event) => { setPesan(event.target.value); setDisunting(true); }} className="rounded-xl border border-hairline bg-mint-light p-3" /></label>
       {salah && <p role="alert" className="text-sm text-coral-dark">{salah}</p>}
       <button type="button" className="min-h-11 self-start text-sm underline" onClick={() => void navigator.clipboard.writeText(pesan).catch(() => setSalah('Pesan belum bisa disalin.'))}>Salin pesan</button>
-      <Button disabled={sibuk || (props.jenisKerja === 'KARYAWAN' ? gajiPokok <= 0 : !nominal) || !mulai} onClick={() => void simpan(true)}>Simpan &amp; buka WhatsApp</Button>
-      <Button variant="outline" disabled={sibuk || (props.jenisKerja === 'KARYAWAN' ? gajiPokok <= 0 : !nominal) || !mulai} onClick={() => void simpan(false)}>Simpan tanpa WA</Button>
-      {props.jenisKerja === 'KARYAWAN' && suratId && <>
+      {suratId ? <>
+        {props.jenisKerja === 'KARYAWAN' && <>
         <p className="text-sm text-steel">No. {nomorSurat}</p>
         <Button
           variant="outline"
@@ -150,6 +149,11 @@ export function TawarkanLamaran(props: Props) {
             `surat-penawaran-${suratId}.pdf`,
           )}
         >Unduh surat penawaran (PDF)</Button>
+        </>}
+        <Button onClick={props.tutup}>Selesai</Button>
+      </> : <>
+        <Button disabled={sibuk || (props.jenisKerja === 'KARYAWAN' ? gajiPokok <= 0 : !nominal) || !mulai} onClick={() => void simpan(true)}>Simpan &amp; buka WhatsApp</Button>
+        <Button variant="outline" disabled={sibuk || (props.jenisKerja === 'KARYAWAN' ? gajiPokok <= 0 : !nominal) || !mulai} onClick={() => void simpan(false)}>Simpan tanpa WA</Button>
       </>}
     </div>
   </LembarBawah>;

@@ -90,6 +90,9 @@ describe('TawarkanLamaran', () => {
       );
     });
     expect(container).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Selesai' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Simpan tanpa WA' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Simpan & buka WhatsApp' })).toBeNull();
   });
 
   it('mengisi komponen Karyawan dari setelan dan mengirim rincian', async () => {

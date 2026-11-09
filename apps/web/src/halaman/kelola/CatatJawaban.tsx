@@ -82,6 +82,7 @@ export function CatatJawaban(props: Props) {
     : '—';
 
   return (
+    <>
     <LembarBawah
       terbuka={props.terbuka}
       tutup={props.tutup}
@@ -135,8 +136,9 @@ export function CatatJawaban(props: Props) {
           </>
         )}
       </div>
-      <LembarBawah
-        terbuka={props.terbuka && konfirmasiTolak}
+    </LembarBawah>
+    {props.terbuka && konfirmasiTolak && <LembarBawah
+        terbuka={true}
         tutup={() => setKonfirmasiTolak(false)}
         judul={`Catat ${props.nama} menolak penawaran?`}
         pusat
@@ -161,9 +163,9 @@ export function CatatJawaban(props: Props) {
             Kembali
           </Button>
         </div>
-      </LembarBawah>
-      <LembarBawah
-        terbuka={props.terbuka && kuota !== null}
+      </LembarBawah>}
+    {props.terbuka && kuota !== null && <LembarBawah
+        terbuka={true}
         tutup={() => setKuota(null)}
         judul="Kuota lowongan penuh"
         pusat
@@ -181,7 +183,7 @@ export function CatatJawaban(props: Props) {
             Batal
           </Button>
         </div>
-      </LembarBawah>
-    </LembarBawah>
+      </LembarBawah>}
+    </>
   );
 }
