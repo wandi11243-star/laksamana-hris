@@ -1,4 +1,17 @@
 import { ArrowUUpLeft, CheckCircle, Clock, FileText, XCircle, Gift, UsersThree } from '@phosphor-icons/react';
+import type { AksiLamaran } from '@laksamana/api';
+
+export const LABEL_AKSI_REKRUTMEN: Record<Exclude<AksiLamaran, null>, string> = {
+  SARING: 'Saring',
+  PANGGIL: 'Panggil',
+  LIHAT_JADWAL: 'Lihat jadwal',
+  CATAT_HASIL: 'Catat hasil',
+  TAWARKAN: 'Tawarkan',
+  CATAT_JAWABAN: 'Catat jawaban',
+  LANJUTKAN_KONVERSI: 'Lanjutkan',
+  JADIKAN_KARYAWAN: 'Jadikan karyawan',
+  MASUKKAN_POOL: 'Masukkan ke pool',
+};
 
 export const LABEL_STATUS_REKRUTMEN: Record<string, string> = {
   MENUNGGU_HR: 'Menunggu HR',

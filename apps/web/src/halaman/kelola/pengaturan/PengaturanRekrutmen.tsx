@@ -18,12 +18,37 @@ import type { PenggunaResponse } from '@laksamana/api';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { KartuPertanyaan } from './KartuPertanyaan';
+import { EditorDaftarButir } from './EditorDaftarButir';
 
 interface PengaturanRekrutmenData {
   rekrutmenPenyetuju: string[];
   rekrutmenRetensiBulan: number;
   rekrutmenAlasanTolak: string[];
   rekrutmenTag: string[];
+  rekrutmenTemplatePesan?: Record<string, string>;
+  rekrutmenKriteriaNilai?: Record<string, string[]>;
+  rekrutmenLokasiWawancara?: string;
+  rekrutmenSuratPenawaran?: SuratPenawaranSetting;
+}
+
+interface SuratPenawaranSetting {
+  perusahaan: string;
+  alamat: string;
+  kota: string;
+  kode_surat: string;
+  lampiran: string;
+  perihal: string;
+  pembuka: string;
+  ketentuan: Array<{ teks: string; sub: string[] }>;
+  judul_sop: string;
+  sop: Array<{ teks: string; sub: string[] }>;
+  training_bulan: number;
+  kontrak_bulan: number;
+  waktu_kerja: string;
+  waktu_libur: string;
+  waktu_libur_kontrak: string;
+  komponen_training: string[];
+  komponen_kontrak: Array<{ nama: string; teks?: string | null }>;
 }
 
 export function PengaturanRekrutmen() {
@@ -206,6 +231,58 @@ export function PengaturanRekrutmen() {
       )}
       {query.data && (
         <>
+          <KartuPertanyaan
+            tint="bg-mint-light"
+            ikon={<TagIcon size={20} weight="bold" />}
+            judul="Pesan WhatsApp"
+            jawab="Empat pesan untuk kandidat"
+            efek="Placeholder yang tidak dikenal ditolak saat disimpan."
+            bisaUbah
+            isi={<EditorTemplatePesan
+              templates={query.data.rekrutmenTemplatePesan ?? {}}
+              simpan={simpanNilai}
+              sibuk={sibuk}
+            />}
+          />
+          <KartuPertanyaan
+            tint="bg-lilac-light"
+            ikon={<Clock size={20} weight="bold" />}
+            judul="Surat penawaran"
+            jawab={query.data.rekrutmenSuratPenawaran?.perusahaan || 'Belum diatur'}
+            efek="Rincian ini dipakai pada penawaran Karyawan."
+            bisaUbah
+            isi={<EditorSuratPenawaran
+              nilai={query.data.rekrutmenSuratPenawaran}
+              simpan={simpanNilai}
+              sibuk={sibuk}
+            />}
+          />
+          <KartuPertanyaan
+            tint="bg-lilac-light"
+            ikon={<Check size={20} weight="bold" />}
+            judul="Kriteria nilai wawancara"
+            jawab="Karyawan dan Pekerja Harian"
+            efek="Satu kriteria per baris."
+            bisaUbah
+            isi={<EditorKriteria
+              nilai={query.data.rekrutmenKriteriaNilai ?? {}}
+              simpan={simpanNilai}
+              sibuk={sibuk}
+            />}
+          />
+          <KartuPertanyaan
+            tint="bg-yellow-light"
+            ikon={<Clock size={20} weight="bold" />}
+            judul="Lokasi wawancara bawaan"
+            jawab={query.data.rekrutmenLokasiWawancara || 'Belum diatur'}
+            efek="HR dapat mengganti lokasi saat membuat jadwal."
+            bisaUbah
+            isi={<EditorLokasi
+              nilai={query.data.rekrutmenLokasiWawancara ?? ''}
+              simpan={simpanNilai}
+              sibuk={sibuk}
+            />}
+          />
           <KartuPertanyaan
             tint="bg-yellow-light"
             ikon={<Clock size={20} weight="bold" />}
@@ -437,4 +514,125 @@ export function PengaturanRekrutmen() {
       )}
     </div>
   );
+}
+
+const PLACEHOLDER_PESAN = [
+  '{nama}', '{posisi}', '{hari}', '{tanggal}', '{jam}', '{lokasi}',
+  '{yang_dibawa}', '{jenis}', '{gaji}', '{tanggal_mulai}', '{catatan}',
+];
+
+function EditorTemplatePesan({
+  templates,
+  simpan,
+  sibuk,
+}: {
+  templates: Record<string, string>;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+}) {
+  const [nilai, setNilai] = useState(templates);
+  const [aktif, setAktif] = useState('panggil_wawancara');
+  const fields = [
+    ['panggil_wawancara', 'Panggil wawancara'],
+    ['panggil_coba_kerja', 'Panggil coba kerja'],
+    ['ubah_jadwal', 'Ubah jadwal'],
+    ['penawaran', 'Penawaran'],
+  ] as const;
+  return <div className="flex flex-col gap-3">{fields.map(([key, label]) => (
+    <label key={key} className="grid gap-1 text-sm">{label}<textarea rows={4} value={nilai[key] ?? ''} onFocus={() => setAktif(key)} onChange={(event) => setNilai((old) => ({ ...old, [key]: event.target.value }))} className="rounded-xl border border-hairline bg-canvas p-3" /></label>
+  ))}<div aria-label="Placeholder tersedia" className="flex flex-wrap gap-2">{PLACEHOLDER_PESAN.map((item) => <button key={item} type="button" className="min-h-9 rounded-full bg-surface px-3 text-xs" onClick={() => setNilai((old) => ({ ...old, [aktif]: `${old[aktif] ?? ''}${item}` }))}>{item}</button>)}</div><Button disabled={sibuk} onClick={() => void simpan({ rekrutmenTemplatePesan: nilai })}>Simpan pesan</Button></div>;
+}
+
+function EditorKriteria({
+  nilai,
+  simpan,
+  sibuk,
+}: {
+  nilai: Record<string, string[]>;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+}) {
+  const [draft, setDraft] = useState({
+    KARYAWAN: (nilai.KARYAWAN ?? []).join('\n'),
+    PEKERJA_HARIAN: (nilai.PEKERJA_HARIAN ?? []).join('\n'),
+  });
+  return <div className="flex flex-col gap-3">{(['KARYAWAN', 'PEKERJA_HARIAN'] as const).map((key) => <label key={key} className="grid gap-1 text-sm">{key === 'KARYAWAN' ? 'Karyawan' : 'Pekerja Harian'}<textarea rows={4} value={draft[key]} onChange={(event) => setDraft((old) => ({ ...old, [key]: event.target.value }))} className="rounded-xl border border-hairline bg-canvas p-3" /></label>)}<Button disabled={sibuk} onClick={() => void simpan({ rekrutmenKriteriaNilai: { KARYAWAN: draft.KARYAWAN.split('\n').map((v) => v.trim()).filter(Boolean), PEKERJA_HARIAN: draft.PEKERJA_HARIAN.split('\n').map((v) => v.trim()).filter(Boolean) } })}>Simpan kriteria</Button></div>;
+}
+
+function EditorLokasi({
+  nilai,
+  simpan,
+  sibuk,
+}: {
+  nilai: string;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+}) {
+  const [lokasi, setLokasi] = useState(nilai);
+  return <div className="flex gap-2"><input aria-label="Lokasi wawancara bawaan" value={lokasi} onChange={(event) => setLokasi(event.target.value)} className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3" /><Button disabled={sibuk} onClick={() => void simpan({ rekrutmenLokasiWawancara: lokasi })}>Simpan</Button></div>;
+}
+
+const suratBawaan: SuratPenawaranSetting = {
+  perusahaan: '', alamat: '', kota: '', kode_surat: '', lampiran: '', perihal: '',
+  pembuka: '', ketentuan: [], judul_sop: '', sop: [], training_bulan: 3,
+  kontrak_bulan: 12, waktu_kerja: '', waktu_libur: '', waktu_libur_kontrak: '',
+  komponen_training: ['Gaji Pokok'], komponen_kontrak: [{ nama: 'Gaji Pokok' }, { nama: 'TJ Service Charge', teks: '' }],
+};
+
+function EditorSuratPenawaran({
+  nilai,
+  simpan,
+  sibuk,
+}: {
+  nilai?: SuratPenawaranSetting;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+}) {
+  const [draft, setDraft] = useState<SuratPenawaranSetting>(nilai ?? suratBawaan);
+  const ubah = (key: keyof SuratPenawaranSetting, value: unknown) => setDraft((old) => ({ ...old, [key]: value }));
+  const field = (key: keyof SuratPenawaranSetting, label: string) => <label key={key} className="grid gap-1 text-sm">{label}<input type={key === 'training_bulan' || key === 'kontrak_bulan' ? 'number' : 'text'} value={String(draft[key])} onChange={(event) => ubah(key, key === 'training_bulan' || key === 'kontrak_bulan' ? Number(event.target.value) : event.target.value)} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>;
+  const ubahKomponenKontrak = (index: number, patch: Partial<SuratPenawaranSetting['komponen_kontrak'][number]>) => {
+    ubah('komponen_kontrak', draft.komponen_kontrak.map((item, i) => i === index ? { ...item, ...patch } : item));
+  };
+  return <div className="flex flex-col gap-3">
+    {field('perusahaan', 'Nama perusahaan')}
+    {field('alamat', 'Alamat')}
+    {field('kota', 'Kota')}
+    {field('kode_surat', 'Kode surat')}
+    {field('lampiran', 'Lampiran')}
+    {field('perihal', 'Perihal')}
+    <label className="grid gap-1 text-sm">Paragraf pembuka<textarea rows={4} value={draft.pembuka} onChange={(event) => ubah('pembuka', event.target.value)} className="rounded-xl border border-hairline bg-canvas p-3" /></label>
+    <EditorDaftarButir label="Daftar ketentuan" nilai={draft.ketentuan} ubah={(value) => ubah('ketentuan', value)} sibuk={sibuk} />
+    <p className="text-sm text-steel">Tulis **teks** untuk huruf tebal dan _teks_ untuk huruf miring.</p>
+    {field('judul_sop', 'Judul SOP')}
+    <EditorDaftarButir label="Daftar SOP" nilai={draft.sop} ubah={(value) => ubah('sop', value)} sibuk={sibuk} />
+    <p className="text-sm text-steel">Tulis **teks** untuk huruf tebal dan _teks_ untuk huruf miring.</p>
+    {field('training_bulan', 'Lama training (bulan)')}
+    {field('kontrak_bulan', 'Lama kontrak (bulan)')}
+    {field('waktu_kerja', 'Waktu kerja')}
+    {field('waktu_libur', 'Waktu libur training')}
+    {field('waktu_libur_kontrak', 'Waktu libur kontrak')}
+    <fieldset className="grid gap-2">
+      <legend className="text-sm font-medium">Komponen training bawaan</legend>
+      {draft.komponen_training.map((nama, index) => <div key={index} className="flex gap-2">
+        <input aria-label={`Nama komponen training ${index + 1}`} value={nama} onChange={(event) => ubah('komponen_training', draft.komponen_training.map((item, i) => i === index ? event.target.value : item))} className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3" />
+        <button type="button" disabled={sibuk} onClick={() => ubah('komponen_training', draft.komponen_training.filter((_, i) => i !== index))} className="min-h-11 px-2 text-sm underline">Hapus</button>
+      </div>)}
+      <button type="button" disabled={sibuk} onClick={() => ubah('komponen_training', [...draft.komponen_training, ''])} className="min-h-10 self-start text-sm underline">+ Komponen</button>
+    </fieldset>
+    <fieldset className="grid gap-3">
+      <legend className="text-sm font-medium">Komponen kontrak bawaan</legend>
+      {draft.komponen_kontrak.map((item, index) => <div key={index} className="grid gap-2 rounded-xl border border-hairline p-3">
+        <label className="grid gap-1 text-sm">Nama komponen
+          <input value={item.nama} onChange={(event) => ubahKomponenKontrak(index, { nama: event.target.value })} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" />
+        </label>
+        <label className="grid gap-1 text-sm">Keterangan (boleh kosong, mis. Sesuai ketentuan perusahaan)
+          <input value={item.teks ?? ''} onChange={(event) => ubahKomponenKontrak(index, { teks: event.target.value })} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" />
+        </label>
+        <button type="button" disabled={sibuk} onClick={() => ubah('komponen_kontrak', draft.komponen_kontrak.filter((_, i) => i !== index))} className="min-h-10 self-start text-sm underline">Hapus</button>
+      </div>)}
+      <button type="button" disabled={sibuk} onClick={() => ubah('komponen_kontrak', [...draft.komponen_kontrak, { nama: '', teks: '' }])} className="min-h-10 self-start text-sm underline">+ Komponen</button>
+    </fieldset>
+    <Button disabled={sibuk} onClick={() => void simpan({ rekrutmenSuratPenawaran: draft })}>Simpan surat penawaran</Button>
+  </div>;
 }

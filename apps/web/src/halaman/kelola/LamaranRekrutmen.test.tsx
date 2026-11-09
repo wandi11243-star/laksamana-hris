@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LamaranBaris, Lowongan } from '@laksamana/api';
 import { LamaranRekrutmen } from './LamaranRekrutmen';
@@ -27,6 +27,7 @@ const row: LamaranBaris = {
   ada_cv: false,
   dibuat: new Date('2026-11-06T00:00:00+07:00').getTime(),
   berubah: 2,
+  aksi: 'JADIKAN_KARYAWAN',
 };
 const lowongan: Lowongan = {
   id: 'low-1',
@@ -61,16 +62,26 @@ const response = {
 
 function tampil() {
   mocks.useQueryAman.mockImplementation((key: string[]) =>
-    key[0] === 'kelola-lowongan-semua' ? lowonganQuery : lamaranQuery,
+    key[0] === 'kelola-lowongan-semua'
+      ? lowonganQuery
+      : key[0] === 'lamaran'
+        ? { data: undefined, isPending: true, isError: false }
+        : lamaranQuery,
   );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
         <LamaranRekrutmen />
+        <Lokasi />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+function Lokasi() {
+  const location = useLocation();
+  return <output data-testid="lokasi">{location.search}</output>;
 }
 
 const lowonganQuery = { data: [lowongan], isPending: false, isError: false };
@@ -80,6 +91,7 @@ describe('LamaranRekrutmen', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('menampilkan kartu tindakan yang relevan, filter, dan lamaran', () => {
@@ -98,5 +110,14 @@ describe('LamaranRekrutmen', () => {
     ).toBe(true);
     expect(screen.getAllByText(/WhatsApp/).length).toBeGreaterThan(0);
     expect(screen.getByText('Barista', { selector: 'td' })).toBeTruthy();
+    expect(screen.queryByLabelText('Wawancara hari ini')).toBeNull();
+  });
+
+  it('mengarahkan aksi konversi baris langsung ke lembar konversi', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    tampil();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Jadikan karyawan' })[0]!);
+    expect(new URLSearchParams(screen.getByTestId('lokasi').textContent ?? '').get('aksi')).toBe('JADIKAN_KARYAWAN');
+    expect(new URLSearchParams(screen.getByTestId('lokasi').textContent ?? '').get('buka')).toBe('lam-1');
   });
 });

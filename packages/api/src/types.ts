@@ -578,6 +578,88 @@ export interface LamaranBaris {
   ada_cv: boolean;
   dibuat: number;
   berubah: number;
+  aksi?: AksiLamaran;
+  jadwal_berikut?: Pick<Wawancara, 'id' | 'mulai_at' | 'jenis' | 'status'> | null;
+  konversi?: string;
+}
+
+export type AksiLamaran =
+  | 'SARING'
+  | 'PANGGIL'
+  | 'LIHAT_JADWAL'
+  | 'CATAT_HASIL'
+  | 'TAWARKAN'
+  | 'CATAT_JAWABAN'
+  | 'LANJUTKAN_KONVERSI'
+  | 'JADIKAN_KARYAWAN'
+  | 'MASUKKAN_POOL'
+  | null;
+
+export interface LangkahKonversi {
+  status: 'ok' | 'gagal' | string;
+  pesan: string;
+  waktu?: string;
+}
+
+export interface KonversiPratinjau {
+  jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
+  /** Lamaran version; send back as `berubah` on POST. */
+  berubah: number;
+  nama: string;
+  hp: string;
+  email: string | null;
+  domisili: string | null;
+  divisi: string;
+  divisi_id: string | null;
+  divisi_nama: string | null;
+  posisi: string;
+  tanggal_mulai: string | null;
+  nominal: number | null;
+  satuan: 'BULAN' | 'HARI' | 'SHIFT' | null;
+  konversi: string;
+  langkah: Record<string, LangkahKonversi>;
+  akun_mirip: Array<{ id: string; name: string; sudah_karyawan: boolean }>;
+  jabatan: Array<{ id: string; nama: string }>;
+  status_kerja: string[];
+  dw_mirip: { id: string; nama: string; status: string } | null;
+}
+
+export interface KonversiHasil {
+  konversi: 'SELESAI' | 'PERLU_DILANJUTKAN' | string;
+  langkah: Record<string, LangkahKonversi>;
+  user_id: string | null;
+  onboarding_id: string | null;
+  dw_pekerja_id: string | null;
+}
+
+export interface Wawancara {
+  id: string;
+  lamaran_id: string;
+  jenis: 'WAWANCARA' | 'COBA_KERJA';
+  mulai_at: number;
+  lokasi: string;
+  yang_dibawa: string | null;
+  status: 'TERJADWAL' | 'HADIR' | 'TIDAK_DATANG' | 'DIBATALKAN';
+  wa_dibuka_at: number | null;
+  kriteria: Array<{ label: string; skor: number | null }> | null;
+  catatan: string | null;
+  kesimpulan: 'LANJUT' | 'PERTIMBANGKAN' | 'TIDAK' | null;
+  dinilai_oleh: string | null;
+  dinilai_at: number | null;
+  batal_catatan: string | null;
+  berubah: number;
+}
+
+export interface JadwalBaris {
+  id: string;
+  lamaran_id: string;
+  jenis: 'WAWANCARA' | 'COBA_KERJA';
+  mulai_at: number;
+  lokasi: string;
+  status: 'TERJADWAL' | 'HADIR' | 'TIDAK_DATANG' | 'DIBATALKAN';
+  nama: string;
+  posisi: string;
+  lewat: boolean;
 }
 
 export interface KandidatDetail {
@@ -622,6 +704,16 @@ export interface LamaranDetail {
   dibuat: number;
   diputus_at: number | null;
   berubah: number;
+  aksi?: AksiLamaran;
+  wawancara?: Wawancara[];
+  penawaran: Penawaran[];
+  konversi?: {
+    status: string;
+    user_id: string | null;
+    onboarding_id: string | null;
+    dw_pekerja_id: string | null;
+    langkah?: Record<string, LangkahKonversi>;
+  };
   kandidat: KandidatDetail;
   lamaran_lain: Array<{
     id: string;
@@ -630,6 +722,38 @@ export interface LamaranDetail {
     tahap: TahapLamaran;
   }>;
   riwayat: RiwayatLamaran[];
+}
+
+export interface Penawaran {
+  id: string;
+  lamaran_id: string;
+  versi: number;
+  posisi: string;
+  nominal: number;
+  satuan: 'BULAN' | 'HARI' | 'SHIFT';
+  tanggal_mulai: string | null;
+  catatan: string | null;
+  jawaban: 'MENUNGGU' | 'DITERIMA' | 'DITOLAK' | 'DIUBAH';
+  jawaban_catatan: string | null;
+  jawaban_at: number | null;
+  berubah: number;
+  nomor_surat: string | null;
+  rincian: RincianPenawaran | null;
+}
+
+export interface RincianPenawaran {
+  status_pegawai: string;
+  training_bulan: number;
+  waktu_kerja: string;
+  waktu_libur: string;
+  komponen_training: Array<{ nama: string; nominal: number }>;
+  kontrak_bulan: number;
+  waktu_libur_kontrak: string;
+  komponen_kontrak: Array<{
+    nama: string;
+    nominal: number | null;
+    teks: string | null;
+  }>;
 }
 
 export interface RingkasanLamaran {
@@ -644,6 +768,7 @@ export interface Pemenuhan {
   label: 'SEDANG_DICARI' | 'TERISI' | 'TERPENUHI' | 'DITUTUP';
   terisi: number;
   jumlah: number;
+  mulai_kerja: string | null;
 }
 
 export interface Tiket {
