@@ -28,7 +28,7 @@ export function JadikanKaryawan({ id, selesai }: { id: string; selesai: () => vo
   const kirim = async (pakaiId = akun) => {
     if (!data || !jabatan) { setSalah('Pilih jabatan terlebih dahulu.'); return; }
     setSibuk(true); setSalah('');
-    const body = { jabatan_id: jabatan, status_kerja: status, tanggal_mulai: mulai, pin, ...(pakaiId ? { pakai_user_id: pakaiId } : {}), gaji_pokok: Number(gaji.replace(/\D/g, '')) };
+    const body = { jabatan_id: jabatan, status_kerja: status, tanggal_mulai: mulai, pin, ...(pakaiId ? { pakai_user_id: pakaiId } : {}), gaji_pokok: Number(gaji.replace(/\D/g, '')), berubah: data.berubah };
     try { setHasil(await klien.post<KonversiHasil>(`/hris/lamaran/${id}/konversi`, body)); selesai(); }
     catch (e) {
       if (e instanceof ApiError && e.code === 'nama_dipakai') {

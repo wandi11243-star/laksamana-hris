@@ -603,6 +603,8 @@ export interface LangkahKonversi {
 
 export interface KonversiPratinjau {
   jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
+  /** Lamaran version; send back as `berubah` on POST. */
+  berubah: number;
   nama: string;
   hp: string;
   email: string | null;
