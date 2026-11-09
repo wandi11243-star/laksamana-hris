@@ -603,8 +603,10 @@ function EditorSuratPenawaran({
     {field('perihal', 'Perihal')}
     <label className="grid gap-1 text-sm">Paragraf pembuka<textarea rows={4} value={draft.pembuka} onChange={(event) => ubah('pembuka', event.target.value)} className="rounded-xl border border-hairline bg-canvas p-3" /></label>
     <EditorDaftarButir label="Daftar ketentuan" nilai={draft.ketentuan} ubah={(value) => ubah('ketentuan', value)} sibuk={sibuk} />
+    <p className="text-sm text-steel">Tulis **teks** untuk huruf tebal dan _teks_ untuk huruf miring.</p>
     {field('judul_sop', 'Judul SOP')}
     <EditorDaftarButir label="Daftar SOP" nilai={draft.sop} ubah={(value) => ubah('sop', value)} sibuk={sibuk} />
+    <p className="text-sm text-steel">Tulis **teks** untuk huruf tebal dan _teks_ untuk huruf miring.</p>
     {field('training_bulan', 'Lama training (bulan)')}
     {field('kontrak_bulan', 'Lama kontrak (bulan)')}
     {field('waktu_kerja', 'Waktu kerja')}

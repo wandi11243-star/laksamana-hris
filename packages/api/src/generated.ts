@@ -4745,6 +4745,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/lamaran/{id}/penawaran": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or revise a job offer */
+        post: operations["postHrisLamaranPenawaran"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/lamaran/{id}/penawaran/pratinjau": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview an offer message */
+        post: operations["postHrisLamaranPenawaranPratinjau"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/penawaran/{id}/jawaban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an offer response */
+        post: operations["postHrisPenawaranJawaban"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/penawaran/{id}/surat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an offer PDF */
+        get: operations["getHrisPenawaranSurat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/lamaran/{id}/konversi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview recruitment conversion */
+        get: operations["getHrisLamaranKonversi"];
+        put?: never;
+        /** Convert an accepted application */
+        post: operations["postHrisLamaranKonversi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5322,6 +5408,7 @@ export interface components {
             wawancara?: components["schemas"]["Wawancara"][];
             aksi?: string | null;
             konversi?: components["schemas"]["KonversiLamaran"];
+            penawaran?: components["schemas"]["Penawaran"][];
         };
         KandidatSaran: {
             id?: string;
@@ -5380,6 +5467,27 @@ export interface components {
             user_id?: string | null;
             onboarding_id?: string | null;
             dw_pekerja_id?: string | null;
+        };
+        Penawaran: {
+            id?: string;
+            lamaran_id?: string;
+            versi?: number;
+            posisi?: string;
+            nominal?: number;
+            /** @enum {string} */
+            satuan?: "BULAN" | "HARI" | "SHIFT";
+            /** Format: date */
+            tanggal_mulai?: string;
+            catatan?: string;
+            /** @enum {string} */
+            jawaban?: "MENUNGGU" | "DITERIMA" | "DITOLAK" | "DIUBAH";
+            jawaban_catatan?: string;
+            jawaban_at?: number | null;
+            berubah?: number;
+            nomor_surat?: string | null;
+            rincian?: {
+                [key: string]: unknown;
+            } | null;
         };
     };
     responses: never;
@@ -21473,6 +21581,370 @@ export interface operations {
                 };
             };
             /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisLamaranPenawaran: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    posisi?: string;
+                    /** @description Required for PEKERJA_HARIAN; optional for KARYAWAN when rincian is supplied or can be built from settings. */
+                    nominal?: number;
+                    /** @enum {string} */
+                    satuan: "BULAN" | "HARI" | "SHIFT";
+                    /** Format: date */
+                    tanggal_mulai: string;
+                    catatan?: string;
+                    pesan?: string;
+                    buka_wa?: boolean;
+                    berubah: number;
+                    /** @description KARYAWAN offer snapshot: status_pegawai, training_bulan, waktu_kerja, waktu_libur, komponen_training, kontrak_bulan, waktu_libur_kontrak, komponen_kontrak. */
+                    rincian?: Record<string, never> | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisLamaranPenawaranPratinjau: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    posisi?: string;
+                    /** @description Required for PEKERJA_HARIAN; optional for KARYAWAN when rincian is supplied or can be built from settings. */
+                    nominal?: number;
+                    /** @enum {string} */
+                    satuan: "BULAN" | "HARI" | "SHIFT";
+                    /** Format: date */
+                    tanggal_mulai: string;
+                    catatan?: string;
+                    pesan?: string;
+                    /** @description KARYAWAN offer snapshot: status_pegawai, training_bulan, waktu_kerja, waktu_libur, komponen_training, kontrak_bulan, waktu_libur_kontrak, komponen_kontrak. */
+                    rincian?: Record<string, never> | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisPenawaranJawaban: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    jawaban: "TERIMA" | "TOLAK" | "UBAH";
+                    catatan?: string;
+                    lewat_kuota?: boolean;
+                    berubah: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHrisPenawaranSurat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF download; Cache-Control: no-store, private */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHrisLamaranKonversi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisLamaranKonversi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    jabatan_id: string;
+                    /** @enum {string} */
+                    status_kerja: "PROBATION" | "KONTRAK" | "TETAP" | "MAGANG";
+                    /** Format: date */
+                    tanggal_mulai: string;
+                    pin?: string;
+                    pakai_user_id?: string;
+                    gaji_pokok?: number;
+                    berubah: number;
+                } | {
+                    pakai_dw_id?: string;
+                    berubah: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Conversion status or resumable partial result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Name or DW phone conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation or invalid conversion */
             422: {
                 headers: {
                     [name: string]: unknown;
