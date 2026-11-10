@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type ComponentProps, type ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { NavLink, useLocation } from 'react-router';
 import { SidebarSimple } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
@@ -49,8 +49,16 @@ export function useSidebar() {
 
 export function Sidebar({ className, ...props }: ComponentProps<'nav'>) {
   const { ciut } = useSidebar();
+  const { pathname } = useLocation();
+  const ref = useRef<HTMLElement | null>(null);
+  // Keep the current page visible in a long menu (e.g. a Pengaturan topic
+  // below the fold) after navigating or opening a deep link.
+  useEffect(() => {
+    ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [pathname, ciut]);
   return (
     <nav
+      ref={ref}
       data-ciut={ciut || undefined}
       className={cn(
         'flex h-dvh shrink-0 flex-col border-r border-hairline bg-canvas transition-[width] duration-150',
@@ -67,7 +75,7 @@ export function SidebarHeader({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-3', className)} {...props} />;
+  return <div className={cn('flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-2 py-3', className)} {...props} />;
 }
 
 export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
@@ -111,11 +119,11 @@ export function SidebarMenuButton({ ke, label, ikon, aktif, akhir, lencana, onNa
       to={ke}
       end={akhir}
       onClick={onNavigasi}
-      aria-current={aktif ? 'page' : undefined}
+      aria-current={aktif ? 'page' : false}
       aria-label={ciut ? (adaLencana ? `${label}, ${lencana} menunggu` : label) : undefined}
       title={ciut ? label : undefined}
       className={cn(
-        'baris-tekan relative flex min-h-11 items-center gap-2 rounded-lg border-l-4 text-sm font-medium',
+        'baris-tekan relative flex min-h-11 items-center gap-2 rounded-lg border-l-4 text-sm font-medium md:min-h-10',
         ciut ? 'justify-center px-0' : 'px-3',
         aktif ? 'border-brand-yellow bg-yellow-light text-ink' : 'border-transparent text-slate hover:bg-surface',
       )}
@@ -157,9 +165,9 @@ export function SidebarMenuSubButton({
     <NavLink
       to={ke}
       onClick={onNavigasi}
-      aria-current={aktif ? 'page' : undefined}
+      aria-current={aktif ? 'page' : false}
       className={cn(
-        'baris-tekan flex min-h-10 items-center rounded-lg px-3 text-sm',
+        'baris-tekan flex min-h-10 items-center rounded-lg px-3 text-sm md:min-h-9',
         aktif ? 'bg-yellow-light font-semibold text-ink' : 'text-slate hover:bg-surface',
       )}
     >

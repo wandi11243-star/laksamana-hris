@@ -47,15 +47,17 @@ function BarisMenu({
   // toggle lasts until the next navigation.
   const [manual, setManual] = useState<boolean | null>(null);
   useEffect(() => setManual(null), [pathname]);
-  const buka = anak.length > 0 && (manual ?? aktif);
   const { ciut } = useSidebar();
+  const buka = anak.length > 0 && (manual ?? aktif);
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         ke={m.ke}
         label={m.label}
         ikon={<Ikon size={20} weight="duotone" aria-hidden />}
-        aktif={aktif && !buka}
+        // The parent stays marked when its open sub-list shows the exact page,
+        // except on the icon rail, which has no sub-list.
+        aktif={aktif && (ciut || !buka)}
         akhir={m.akhir}
         lencana={jumlah}
         onNavigasi={onNavigasi}
