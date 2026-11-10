@@ -8,6 +8,8 @@ Dibuat 5 November 2026. Pembanding: Talenta, Gadjian, CATAPA, LinovHR, GreatDay 
 
 **Belum tersedia:** Fase 3 (jadwal wawancara, template WA, penawaran, dan pembuatan karyawan baru dari Lamaran), Fase 4 (website pelamar), dan Fase 5 (AI baca CV). Fase 2 perlu dicoba HR dengan Lamaran sungguhan.
 
+**Pembaruan 10 Nov 2026:** Fase 3 sudah live di produksi sejak 9 Nov 2026. Fase 4 dan 5 ditunda owner. Konteks dan pertanyaan untuk owner tersimpan di `superpowers/plans/rekrutmen-fase-4-bekal.md` dan `superpowers/plans/rekrutmen-fase-5-bekal.md`.
+
 ## Cara mengisi
 
 Di setiap fitur, tandai satu pilihan dengan mengganti `[ ]` menjadi `[x]`, lalu tulis komentar di baris **Catatan** (boleh kosong).
