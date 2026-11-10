@@ -81,15 +81,60 @@ export function CatatJawaban(props: Props) {
     }).format(new Date(`${props.penawaran.tanggal_mulai}T00:00:00+07:00`))
     : '—';
 
+  // One sheet with steps instead of stacked dialogs: the reject
+  // confirmation and the full-quota question replace the sheet content.
+  const langkah = kuota !== null ? 'kuota' : konfirmasiTolak ? 'tolak' : 'jawab';
+  const judul =
+    langkah === 'kuota'
+      ? 'Kuota lowongan penuh'
+      : langkah === 'tolak'
+        ? `Catat ${props.nama} menolak penawaran?`
+        : `Jawaban ${props.nama}`;
   return (
-    <>
     <LembarBawah
       terbuka={props.terbuka}
-      tutup={props.tutup}
-      judul={`Jawaban ${props.nama}`}
+      tutup={() => {
+        if (langkah === 'kuota') setKuota(null);
+        else if (langkah === 'tolak') setKonfirmasiTolak(false);
+        else props.tutup();
+      }}
+      judul={judul}
       pusat
       sibuk={sibuk}
     >
+      {langkah === 'kuota' ? (
+        <div className="flex flex-col gap-3 p-4">
+          <p className="text-sm">
+            {props.penawaran.posisi} sudah terisi {kuota?.terisi ?? 0} dari{' '}
+            {kuota?.jumlah ?? 0}. Tetap terima?
+          </p>
+          <Button onClick={() => void jawab('TERIMA', true)}>
+            Terima dengan kuota penuh
+          </Button>
+          <Button variant="outline" onClick={() => setKuota(null)}>
+            Batal
+          </Button>
+        </div>
+      ) : langkah === 'tolak' ? (
+        <div className="flex flex-col gap-3 p-4">
+          <p className="text-sm">Lamaran jadi Mundur.</p>
+          <label className="grid gap-1 text-sm">
+            Catatan (boleh kosong)
+            <textarea
+              rows={2}
+              value={catatan}
+              onChange={(event) => setCatatan(event.target.value)}
+              className="rounded-xl border border-hairline bg-canvas p-3"
+            />
+          </label>
+          <Button variant="bahaya" disabled={sibuk} onClick={() => void jawab('TOLAK')}>
+            Catat penolakan
+          </Button>
+          <Button variant="outline" onClick={() => setKonfirmasiTolak(false)}>
+            Kembali
+          </Button>
+        </div>
+      ) : (
       <div className="flex flex-col gap-4 p-4">
         <p className="rounded-xl bg-surface p-3 text-sm">
           {props.penawaran.posisi} · Rp {formatUang(props.penawaran.nominal)}{' '}
@@ -136,54 +181,7 @@ export function CatatJawaban(props: Props) {
           </>
         )}
       </div>
+      )}
     </LembarBawah>
-    {props.terbuka && konfirmasiTolak && <LembarBawah
-        terbuka={true}
-        tutup={() => setKonfirmasiTolak(false)}
-        judul={`Catat ${props.nama} menolak penawaran?`}
-        pusat
-        ukuran="ringkas"
-        sibuk={sibuk}
-      >
-        <div className="flex flex-col gap-3 p-4">
-          <p className="text-sm">Lamaran jadi Mundur.</p>
-          <label className="grid gap-1 text-sm">
-            Catatan (boleh kosong)
-            <textarea
-              rows={2}
-              value={catatan}
-              onChange={(event) => setCatatan(event.target.value)}
-              className="rounded-xl border border-hairline bg-canvas p-3"
-            />
-          </label>
-          <Button variant="bahaya" disabled={sibuk} onClick={() => void jawab('TOLAK')}>
-            Catat penolakan
-          </Button>
-          <Button variant="outline" onClick={() => setKonfirmasiTolak(false)}>
-            Kembali
-          </Button>
-        </div>
-      </LembarBawah>}
-    {props.terbuka && kuota !== null && <LembarBawah
-        terbuka={true}
-        tutup={() => setKuota(null)}
-        judul="Kuota lowongan penuh"
-        pusat
-        ukuran="ringkas"
-      >
-        <div className="flex flex-col gap-3 p-4">
-          <p className="text-sm">
-            {props.penawaran.posisi} sudah terisi {kuota?.terisi ?? 0} dari{' '}
-            {kuota?.jumlah ?? 0}. Tetap terima?
-          </p>
-          <Button onClick={() => void jawab('TERIMA', true)}>
-            Terima dengan kuota penuh
-          </Button>
-          <Button variant="outline" onClick={() => setKuota(null)}>
-            Batal
-          </Button>
-        </div>
-      </LembarBawah>}
-    </>
   );
 }

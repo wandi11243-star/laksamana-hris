@@ -468,7 +468,10 @@ export function ProfilKaryawan() {
       </p>)}
     </section>
 
-    <LembarBawah sisi="kanan" terbuka={editor !== null} tutup={penjaga.mintaTutup} sibuk={sibuk} judul={editor === 'pribadi' ?
+    <LembarBawah pusat ukuran="lebar" terbuka={editor !== null} tutup={penjaga.mintaTutup} sibuk={sibuk} kaki={editor && !penjaga.tanya ? <>
+      <Button variant="outline" onClick={penjaga.mintaTutup} disabled={sibuk}>Batal</Button>
+      <Button onClick={() => void simpan()} disabled={sibuk}>{sibuk ? 'Menyimpan…' : 'Simpan perubahan'}</Button>
+    </> : undefined} judul={editor === 'pribadi' ?
       'Ubah data pribadi' : 'Ubah pekerjaan'}>
       {editor && <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -602,10 +605,6 @@ export function ProfilKaryawan() {
           <p className="mt-2 text-xs text-steel">Perubahan dicatat di riwayat.</p>
         </section>}
         {salah && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-hairline bg-white py-3">
-          <Button variant="outline" onClick={penjaga.mintaTutup} disabled={sibuk}>Batal</Button>
-          <Button onClick={() => void simpan()} disabled={sibuk}>{sibuk ? 'Menyimpan…' : 'Simpan perubahan'}</Button>
-        </div>
         {penjaga.tanya && <KonfirmasiBuang lanjut={penjaga.lanjut} buang={penjaga.buang} />}
       </div>}
     </LembarBawah>

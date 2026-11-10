@@ -41,4 +41,13 @@ describe('CatatJawaban', () => {
     expect(screen.getByText('Lamaran jadi Mundur.')).toBeTruthy();
     expect(mock.post).not.toHaveBeenCalled();
   });
+
+  it('konfirmasi tolak menggantikan isi lembar, bukan membuka dialog kedua', () => {
+    render(<CatatJawaban {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tolak' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Catat Nadia menolak penawaran?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
+    expect(screen.getByRole('dialog', { name: 'Jawaban Nadia' })).toBeTruthy();
+  });
 });

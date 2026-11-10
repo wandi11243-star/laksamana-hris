@@ -31,14 +31,14 @@ export function LembarTolak({
   }, [terbuka]);
 
   return (
-    <LembarBawah terbuka={terbuka} tutup={tutup} judul={judul} sibuk={sibuk}>
+    <LembarBawah pusat terbuka={terbuka} tutup={tutup} judul={judul} sibuk={sibuk}>
       <Label>
         {label}
         <Textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder={placeholder} rows={2} />
       </Label>
-      <div className="mt-3 flex gap-2">
-        <Button onClick={() => kirim(nota.trim())} disabled={sibuk || nota.trim() === ''}>{teksKirim}</Button>
+      <div className="mt-3 flex justify-end gap-2">
         <Button variant="outline" onClick={tutup} disabled={sibuk}>Batal</Button>
+        <Button onClick={() => kirim(nota.trim())} disabled={sibuk || nota.trim() === ''}>{teksKirim}</Button>
       </div>
     </LembarBawah>
   );

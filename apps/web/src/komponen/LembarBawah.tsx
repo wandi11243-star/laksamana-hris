@@ -25,6 +25,10 @@ type ModeTinggi = 'ringkas' | 'penuh';
 // long ones, max 85dvh, header with X inside the panel, backdrop click never
 // closes a form. Phones keep the familiar bottom sheet, so resize never
 // mounts a second portal or resets local form state.
+// On 768px and up no variant shows the swipe handle or drags (except the
+// two-height crew sheet, whose handle switches heights): desktop users get
+// an X button and Escape instead. `kaki` holds the form actions; in the
+// centered modal it stays visible below the scrolling body.
 // A locked card (bisaDitutup=false, the S2 Clock In card) docks without a
 // modal overlay instead, so the map and header behind it stay interactive.
 export function LembarBawah({
@@ -40,6 +44,7 @@ export function LembarBawah({
   sibuk = false,
   pulihkanFokus = true,
   kontenPenuh,
+  kaki,
   children,
 }: {
   terbuka: boolean;
@@ -60,6 +65,8 @@ export function LembarBawah({
   /** false = pemanggil mengatur fokus sendiri setelah tutup; jangan kembalikan ke pemicu. */
   pulihkanFokus?: boolean;
   kontenPenuh?: ReactNode;
+  /** Tombol aksi form (Batal/Simpan); di modal tengah tetap terlihat saat isi digulir. */
+  kaki?: ReactNode;
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<ModeTinggi>('ringkas');
@@ -169,9 +176,9 @@ export function LembarBawah({
 
   const mulai = (e: PointerReaksi<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    // Center modals never drag on desktop: no swipe handle there, and a
-    // swipe must not dismiss a form. Phones keep the sheet gesture.
-    if (pusat && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    // Desktop never drags (no handle there, and a swipe must not dismiss a
+    // form); only the two-height sheet keeps its gesture. Phones keep it all.
+    if ((pusat || !ganda) && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       try {
         if (window.matchMedia('(min-width: 768px)').matches) return;
       } catch {
@@ -296,14 +303,32 @@ export function LembarBawah({
           )}
         </div>
       ) : bisaDitutup ? (
-        <Heading className="lembar-judul">{judul}</Heading>
+        <>
+          <Heading className="lembar-judul">{judul}</Heading>
+          {!ganda && (
+            <button
+              type="button"
+              onClick={tutup}
+              disabled={sibuk}
+              aria-label="Tutup"
+              className="lembar-tutup lembar-tutup-desktop"
+            >
+              <X size={20} aria-hidden weight="bold" />
+            </button>
+          )}
+        </>
       ) : (
         <h2 className="lembar-judul">{judul}</h2>
       )}
     </div>
   );
 
-  const isi = <div className="lembar-isi">{ganda && mode === 'penuh' ? kontenPenuh : children}</div>;
+  const isi = (
+    <>
+      <div className="lembar-isi">{ganda && mode === 'penuh' ? kontenPenuh : children}</div>
+      {kaki && <div className="lembar-kaki">{kaki}</div>}
+    </>
+  );
 
   if (!bisaDitutup) {
     if (!terbuka && !menutup) return null;
