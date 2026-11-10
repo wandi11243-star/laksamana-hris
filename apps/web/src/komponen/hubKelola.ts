@@ -7,18 +7,20 @@ import {
   Compass,
   FileText,
   Gear,
+  Hourglass,
   House,
   IdentificationCard,
-  Play,
+  Money,
+  Stack,
   Star,
   Table,
   Target,
   Ticket,
   Tray,
   Users,
-  Wallet,
   Warning,
 } from '@phosphor-icons/react';
+import { DAFTAR_TOPIK } from '../halaman/kelola/pengaturan/topik';
 
 export type MenuItem = {
   ke: string;
@@ -34,22 +36,24 @@ export type MenuItem = {
   juga?: string[];
   /** Lencana jumlah: diisi TataLetakKelola untuk Kotak keputusan. */
   lencana?: 'keputusan';
+  /** Sub-pages listed under this item in the sidebar (folds open while active). */
+  anak?: MenuItem[];
 };
 
 export type GrupMenu = {
   id: string;
+  /** Group heading; empty for a group shown without a label. */
   judul: string;
   item: MenuItem[];
   /** Grup jarang dipakai: tertutup sampai dibuka atau berisi rute aktif. */
   lipat?: boolean;
 };
 
-// Satu sumber kebenaran navigasi Kelola (desain ulang Okt 2026, mockup
-// Codex 01–05): HR mulai dari keputusan yang menunggu, lalu tugas rutin;
-// fitur jarang dipakai ada di "Lainnya". Tidak ada fungsi lama yang hilang:
-// Antrean, Pengajuan, Koreksi absen, Perubahan profil dan ubah shift HR
-// pindah ke Kotak keputusan; Struktur/Divisi/Jabatan jadi satu halaman Organisasi;
-// Shift dan Aktivitas jadi tab Roster.
+// Single source of truth for Kelola navigation. HR starts at decisions
+// waiting for them, then routine work; rarely used screens fold into
+// "Lainnya". Pages with their own tabs (Roster, Rekrutmen) keep the tabs on
+// the page and get no sidebar sub-items, so each place has one nav only.
+// Pengaturan topics are sub-items here instead of a second in-page sidebar.
 export const GRUP_KELOLA: GrupMenu[] = [
   {
     id: 'mulai',
@@ -78,32 +82,28 @@ export const GRUP_KELOLA: GrupMenu[] = [
       },
       { ke: '/kelola/rekap', label: 'Rekap absensi', Ikon: Table },
       { ke: '/kelola/uang-makan', label: 'Uang makan', Ikon: Coins },
-      { ke: '/kelola/saldo', label: 'Saldo cuti', Ikon: Wallet },
+      { ke: '/kelola/saldo', label: 'Saldo cuti', Ikon: Hourglass },
     ],
   },
   {
     id: 'payroll',
     judul: 'Payroll',
     item: [
-      { ke: '/kelola/payroll/run', label: 'Gaji Bulanan', Ikon: Play, perluPeran: true, finance: true },
-      { ke: '/kelola/payroll/struktur', label: 'Struktur gaji', Ikon: Wallet, perluPeran: true },
-      { ke: '/kelola/payroll/laporan', label: 'Laporan', Ikon: FileText, perluPeran: true, finance: true },
+      { ke: '/kelola/payroll/run', label: 'Gaji bulanan', Ikon: Money, perluPeran: true, finance: true, juga: ['/kelola/payroll/slip', '/kelola/payroll/lembur', '/kelola/payroll/klaim'] },
+      { ke: '/kelola/payroll/struktur', label: 'Struktur gaji', Ikon: Stack, perluPeran: true },
+      { ke: '/kelola/payroll/laporan', label: 'Laporan gaji', Ikon: FileText, perluPeran: true, finance: true },
     ],
   },
   {
     id: 'aturan',
-    judul: 'Pengaturan',
+    judul: '',
     item: [
       {
         ke: '/kelola/pengaturan',
         label: 'Pengaturan',
         Ikon: Gear,
-        juga: [
-          '/kelola/payroll/pengaturan',
-          '/kelola/aturan-izin',
-          '/kelola/lokasi',
-          '/kelola/kalender',
-        ],
+        juga: ['/kelola/payroll/pengaturan', '/kelola/aturan-izin', '/kelola/lokasi', '/kelola/kalender'],
+        anak: DAFTAR_TOPIK.map((t) => ({ ke: `/kelola/pengaturan/${t.kunci}`, label: t.label, Ikon: t.Ikon })),
       },
     ],
   },
