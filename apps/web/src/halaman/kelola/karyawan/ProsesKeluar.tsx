@@ -87,7 +87,28 @@ export function ProsesKeluar({ karyawan, terbuka, tutup, tersimpan }: PropsProse
 
   return (
     <>
-      <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={terbuka} tutup={cegah.mintaTutup} judul="Proses keluar">
+      {/* The superior picker replaces this dialog while open (no stacked
+          dialogs); the form state lives here, so nothing typed is lost. */}
+      <LembarBawah
+        pusat
+        ukuran="lebar"
+        sibuk={sibuk}
+        terbuka={terbuka && usulan === null}
+        tutup={cegah.mintaTutup}
+        judul="Proses keluar"
+        kaki={cegah.tanya ? undefined : (
+          <>
+            {bawahan.length > 0 && (
+              <p className="mr-auto self-center text-sm font-medium text-coral-dark">Pindahkan {bawahan.length} bawahan untuk melanjutkan.</p>
+            )}
+            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>Batal</Button>
+            <Button onClick={() => void simpan()} disabled={sibuk || !siap}>
+              {sibuk && <span aria-hidden className="spinner" />}
+              {sibuk ? 'Menyimpan…' : 'Simpan proses keluar'}
+            </Button>
+          </>
+        )}
+      >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-slate">
             {karyawan.nama}
@@ -174,16 +195,6 @@ export function ProsesKeluar({ karyawan, terbuka, tutup, tersimpan }: PropsProse
 
           {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
           {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {bawahan.length > 0 && (
-              <p className="mr-auto text-sm font-medium text-coral-dark">Pindahkan {bawahan.length} bawahan untuk melanjutkan.</p>
-            )}
-            <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>Batal</Button>
-            <Button onClick={() => void simpan()} disabled={sibuk || !siap}>
-              {sibuk && <span aria-hidden className="spinner" />}
-              {sibuk ? 'Menyimpan…' : 'Simpan proses keluar'}
-            </Button>
-          </div>
         </div>
       </LembarBawah>
 
