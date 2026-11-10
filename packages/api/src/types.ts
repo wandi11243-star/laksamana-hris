@@ -1042,6 +1042,27 @@ export interface Divisi {
   berubah: number;
 }
 
+export type JenisDasborTim = 'SEMUA' | 'KARYAWAN' | 'PEKERJA_HARIAN';
+
+export interface KelompokDasborTim {
+  kunci: string;
+  label: string;
+  jumlah: number;
+}
+
+export interface DasborTim {
+  per_tanggal: string;
+  divisi: string | null;
+  jenis: JenisDasborTim;
+  pilihan_divisi: Array<{ kode: string; nama: string }>;
+  aktif: { total: number; karyawan: number; pekerja_harian: number };
+  gender: KelompokDasborTim[];
+  lama_kerja: { kelompok: KelompokDasborTim[]; rata_rata_bulan: number | null };
+  job_level: KelompokDasborTim[];
+  status_kerja: KelompokDasborTim[];
+  peringatan: string[];
+}
+
 export interface LevelJabatan {
   id: number;
   nama: string;

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dasbor Tim Kelola</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Warna dari apps/web/src/gaya/token.css. Semua angka di mockup ini fiktif.
+   Design Read: layar kerja HR di bahasa visual HRIS (Miro), dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+   Batang horizontal, bukan donat: angka kecil per kelompok lebih mudah dibandingkan
+   dan labelnya bisa ditulis langsung di samping batang. */
+:root{--ink:#1c1c1e;--slate:#555a6a;--steel:#6b6f7e;--canvas:#fff;--surface:#f7f8fa;--hairline:#e0e2e8;--strong:#c7cad5;
+--yellow:#ffd02f;--yellowl:#fff4c4;--yellowd:#746019;--blue:#4262ff;--bluel:#d8ebff;--teal:#0fbcb0;--moss:#187574;--tealh:#c3faf5;
+--lilac:#7d6bd6;--lilacl:#e4dcff;--coral:#ff9999;--corald:#600000;--sand:#efe5d3;--stone:#8e91a0}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe2e8;font:14px/1.5 'Noto Sans',system-ui,sans-serif;color:var(--ink)}
+.halaman{padding:32px 16px 64px;display:flex;flex-direction:column;gap:40px;max-width:1440px;margin:0 auto}
+h1{font-size:22px;font-weight:600;margin:0}
+h2{font-size:18px;font-weight:600;margin:0}
+h3{font-size:15px;font-weight:600;margin:0}
+p{margin:0}
+.redup{color:var(--steel);font-size:13px}
+.bab>p.redup{max-width:75ch;margin-top:4px}
+.label-layar{font-size:13px;font-weight:600;color:var(--slate);margin:16px 0 8px}
+
+/* ---------- app frame ---------- */
+.layar{background:var(--canvas);border:1px solid var(--strong);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:220px 1fr}
+.sisi{border-right:1px solid var(--hairline);padding:18px 10px;font-size:13px;color:var(--slate);display:flex;flex-direction:column;gap:2px}
+.sisi b{font-size:11px;color:var(--steel);margin:10px 10px 2px;font-weight:600}
+.sisi span{padding:7px 10px;border-radius:8px}
+.sisi .aktif{background:var(--yellowl);color:var(--ink);font-weight:600}
+.isi{padding:22px 28px 32px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.ada{border:1px dashed var(--strong);border-radius:14px;padding:14px 18px;color:var(--steel);font-size:13px;background:var(--surface)}
+.ada b{color:var(--ink)}
+.ada.kuning{background:#fff8e0;border-color:#e9d68a}
+
+/* ---------- section Tim ---------- */
+.kepala{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.saring{display:flex;flex-wrap:wrap;gap:8px}
+.pil{border:1px solid var(--strong);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:500;background:var(--canvas);white-space:nowrap}
+.pil.pilih{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kisi{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.kartu{border:1px solid var(--hairline);border-radius:14px;padding:18px 20px;background:var(--canvas);display:flex;flex-direction:column;gap:14px;min-width:0}
+.kartu .judul{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.besar{font-size:44px;font-weight:600;line-height:1;letter-spacing:-.02em}
+.pecah{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--slate)}
+.pecah b{display:block;font-size:20px;color:var(--ink)}
+
+/* bar list */
+.batang{display:grid;grid-template-columns:minmax(92px,auto) 1fr 56px;gap:7px 10px;align-items:center;font-size:13px}
+.batang .lj{color:var(--slate);white-space:nowrap}
+.batang .rel{height:12px;background:var(--surface);border-radius:3px;overflow:hidden}
+.batang .isi-b{display:block;height:100%;border-radius:3px}
+.batang .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.batang .n small{font-weight:400;color:var(--steel)}
+.kosong .lj{font-style:italic}
+.kosong .isi-b{background:repeating-linear-gradient(45deg,#c7cad5 0 3px,#eef0f3 3px 6px)}
+
+/* stacked bar */
+.tumpuk{display:flex;height:16px;border-radius:4px;overflow:hidden;gap:2px}
+.tumpuk span{display:block;height:100%}
+.legenda{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 10px;font-size:13px;align-items:center}
+.legenda i{width:10px;height:10px;border-radius:2px;display:block}
+.legenda .n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.legenda .p{text-align:right;color:var(--steel);font-variant-numeric:tabular-nums;min-width:44px}
+.tautan{font-size:13px;color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.catatan-kartu{font-size:12px;color:var(--steel);border-top:1px solid var(--hairline);padding-top:10px;margin-top:auto}
+
+/* ---------- phone ---------- */
+.hp{width:390px;background:var(--canvas);border:1px solid var(--strong);border-radius:28px;overflow:hidden}
+.hp .isi{padding:18px 16px 28px}
+.hp .kisi{grid-template-columns:1fr}
+.baris-layar{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start}
+
+/* ---------- notes ---------- */
+.catatan{background:var(--canvas);border:1px solid var(--strong);border-radius:12px;padding:20px 24px;max-width:980px}
+.catatan table{border-collapse:collapse;width:100%;font-size:13px}
+.catatan th{text-align:left;color:var(--steel);font-weight:600;padding:0 12px 8px 0;border-bottom:1px solid var(--strong)}
+.catatan td{padding:9px 12px 9px 0;border-bottom:1px solid var(--hairline);vertical-align:top}
+.catatan ul{margin:8px 0 0;padding-left:18px}
+.catatan li{margin:4px 0}
+@media (max-width:1100px){.layar{grid-template-columns:1fr}.sisi{display:none}.kisi{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.kisi{grid-template-columns:1fr}.hp{width:100%}}
+</style>
+</head>
+<body>
+<div class="halaman">
+
+<section class="bab">
+  <h1>Dasbor Tim di Beranda Kelola</h1>
+  <p class="redup">Ringkasan tim di Beranda Kelola: jumlah orang aktif, gender, lama kerja, job level, dan status kerja, seperti informasi di Talenta (angkanya saja, tampilannya tidak ditiru). Hanya HR dan pemilik yang melihat. Pekerja Harian ikut dihitung. Semua angka di mockup ini fiktif.</p>
+</section>
+
+<section class="bab">
+  <h2>Desktop, 1366 px</h2>
+  <p class="label-layar">Beranda Kelola: bagian kerja HR tetap di atas, bagian Tim baru di bawahnya</p>
+  <div class="layar">
+    <nav class="sisi" aria-label="Menu contoh">
+      <span>Kembali ke layar kru</span>
+      <b>Mulai</b><span class="aktif">Beranda</span><span>Kotak keputusan</span>
+      <b>Tim</b><span>Karyawan</span><span>Organisasi</span>
+      <b>Kehadiran</b><span>Roster</span><span>Rekap absensi</span>
+      <b>Payroll</b><span>Gaji Bulanan</span><span>Struktur gaji</span>
+    </nav>
+    <div class="isi">
+      <div>
+        <p class="redup">Selasa, 10 November 2026</p>
+        <h1 style="font-size:28px;font-weight:500">Beranda Kelola</h1>
+      </div>
+      <div class="ada kuning"><b>Sudah ada, tidak berubah:</b> kartu Gaji Bulanan (tahap 1 sampai 6).</div>
+      <div class="ada"><b>Sudah ada, tidak berubah:</b> "Apa yang perlu saya kerjakan?", Perlu perhatian, Yang paling lama menunggu, Roster bulan ini.</div>
+
+      <section aria-labelledby="judul-tim" style="display:flex;flex-direction:column;gap:16px">
+        <div class="kepala">
+          <div>
+            <h2 id="judul-tim" style="font-size:22px;font-weight:500">Tim</h2>
+            <p class="redup">Orang aktif per hari ini. Klik baris mana pun untuk membuka daftarnya.</p>
+          </div>
+          <div class="saring" aria-label="Saring">
+            <span class="pil pilih">Semua divisi</span><span class="pil">Bar</span><span class="pil">Kitchen</span><span class="pil">Service</span><span class="pil">Divisi lain ▾</span>
+            <span class="pil">Karyawan + Pekerja Harian ▾</span>
+          </div>
+        </div>
+
+        <div class="kisi">
+          <!-- 1 -->
+          <article class="kartu">
+            <div class="judul"><h3>Orang aktif</h3></div>
+            <p class="besar">52</p>
+            <div class="pecah"><span><b>40</b>Karyawan</span><span><b>12</b>Pekerja Harian</span></div>
+            <p class="catatan-kartu">Karyawan: belum punya tanggal keluar. Pekerja Harian: status Aktif di pool DW.</p>
+          </article>
+
+          <!-- 2 -->
+          <article class="kartu">
+            <div class="judul"><h3>Gender</h3><span class="redup">52 orang</span></div>
+            <div class="tumpuk" role="img" aria-label="Laki-laki 30, perempuan 19, belum diisi 3">
+              <span style="width:57.7%;background:var(--blue)"></span><span style="width:36.5%;background:var(--coral)"></span><span style="width:5.8%;background:repeating-linear-gradient(45deg,#c7cad5 0 3px,#eef0f3 3px 6px)"></span>
+            </div>
+            <div class="legenda">
+              <i style="background:var(--blue)"></i><span>Laki-laki</span><span class="n">30</span><span class="p">57,7%</span>
+              <i style="background:var(--coral)"></i><span>Perempuan</span><span class="n">19</span><span class="p">36,5%</span>
+              <i style="background:repeating-linear-gradient(45deg,#c7cad5 0 3px,#eef0f3 3px 6px)"></i><span><em>Belum diisi</em></span><span class="n">3</span><span class="p">5,8%</span>
+            </div>
+            <a class="tautan" href="#definisi">Lengkapi 3 data</a>
+          </article>
+
+          <!-- 3 -->
+          <article class="kartu">
+            <div class="judul"><h3>Lama kerja</h3><span class="redup">52 orang</span></div>
+            <div class="batang">
+              <span class="lj">&lt; 1 tahun</span><span class="rel"><span class="isi-b" style="width:100%;background:var(--teal)"></span></span><span class="n">24</span>
+              <span class="lj">1 sampai 3 tahun</span><span class="rel"><span class="isi-b" style="width:75%;background:var(--teal)"></span></span><span class="n">18</span>
+              <span class="lj">3 sampai 5 tahun</span><span class="rel"><span class="isi-b" style="width:25%;background:var(--teal)"></span></span><span class="n">6</span>
+              <span class="lj">&gt; 5 tahun</span><span class="rel"><span class="isi-b" style="width:8.3%;background:var(--teal)"></span></span><span class="n">2</span>
+            </div>
+            <div class="batang kosong">
+              <span class="lj">Belum diisi</span><span class="rel"><span class="isi-b" style="width:8.3%"></span></span><span class="n">2</span>
+            </div>
+            <p class="catatan-kartu">Rata-rata 1 tahun 7 bulan. Karyawan dari tanggal gabung, Pekerja Harian dari tanggal masuk pool.</p>
+          </article>
+
+          <!-- 4 -->
+          <article class="kartu">
+            <div class="judul"><h3>Job level</h3><span class="redup">52 orang</span></div>
+            <div class="batang">
+              <span class="lj">Staff</span><span class="rel"><span class="isi-b" style="width:100%;background:var(--lilac)"></span></span><span class="n">22</span>
+              <span class="lj">Supervisor</span><span class="rel"><span class="isi-b" style="width:40.9%;background:var(--lilac)"></span></span><span class="n">9</span>
+              <span class="lj">Kepala Divisi</span><span class="rel"><span class="isi-b" style="width:27.3%;background:var(--lilac)"></span></span><span class="n">6</span>
+              <span class="lj">Manajer</span><span class="rel"><span class="isi-b" style="width:9.1%;background:var(--lilac)"></span></span><span class="n">2</span>
+              <span class="lj">Pekerja Harian</span><span class="rel"><span class="isi-b" style="width:54.5%;background:var(--stone)"></span></span><span class="n">12</span>
+            </div>
+            <div class="batang kosong">
+              <span class="lj">Tanpa jabatan</span><span class="rel"><span class="isi-b" style="width:4.5%"></span></span><span class="n">1</span>
+            </div>
+            <p class="catatan-kartu">Level diambil dari Jabatan di Organisasi. Nama level contoh.</p>
+          </article>
+
+          <!-- 5 -->
+          <article class="kartu" style="grid-column:span 2">
+            <div class="judul"><h3>Status kerja</h3><span class="redup">52 orang</span></div>
+            <div class="tumpuk" role="img" aria-label="Tetap 3, Kontrak 27, Probation 6, Magang 3, Pekerja Harian 12, belum diisi 1">
+              <span style="width:5.8%;background:var(--moss)"></span><span style="width:51.9%;background:var(--blue)"></span><span style="width:11.5%;background:var(--yellow)"></span><span style="width:5.8%;background:var(--coral)"></span><span style="width:23.1%;background:var(--stone)"></span><span style="width:1.9%;background:repeating-linear-gradient(45deg,#c7cad5 0 3px,#eef0f3 3px 6px)"></span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 40px">
+              <div class="legenda">
+                <i style="background:var(--moss)"></i><span>Tetap</span><span class="n">3</span><span class="p">5,8%</span>
+                <i style="background:var(--blue)"></i><span>Kontrak</span><span class="n">27</span><span class="p">51,9%</span>
+                <i style="background:var(--yellow)"></i><span>Probation</span><span class="n">6</span><span class="p">11,5%</span>
+              </div>
+              <div class="legenda" style="align-content:start">
+                <i style="background:var(--coral)"></i><span>Magang</span><span class="n">3</span><span class="p">5,8%</span>
+                <i style="background:var(--stone)"></i><span>Pekerja Harian</span><span class="n">12</span><span class="p">23,1%</span>
+                <i style="background:repeating-linear-gradient(45deg,#c7cad5 0 3px,#eef0f3 3px 6px)"></i><span><em>Belum diisi</em></span><span class="n">1</span><span class="p">1,9%</span>
+              </div>
+            </div>
+            <p class="catatan-kartu">4 kontrak habis dan 2 probation selesai dalam 30 hari ke depan: lihat Perlu perhatian di atas.</p>
+          </article>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="bab">
+  <h2>HP, 390 px</h2>
+  <p class="label-layar">Kartu disusun satu kolom, saringan divisi bisa digeser ke samping</p>
+  <div class="baris-layar">
+    <div class="hp">
+      <div class="isi">
+        <h2 style="font-size:20px;font-weight:500">Tim</h2>
+        <div class="saring" style="flex-wrap:nowrap;overflow:hidden"><span class="pil pilih">Semua divisi</span><span class="pil">Bar</span><span class="pil">Kitchen</span><span class="pil">Service</span></div>
+        <div class="kisi">
+          <article class="kartu"><h3>Orang aktif</h3><p class="besar">52</p><div class="pecah"><span><b>40</b>Karyawan</span><span><b>12</b>Pekerja Harian</span></div></article>
+          <article class="kartu"><div class="judul"><h3>Gender</h3><span class="redup">52 orang</span></div>
+            <div class="tumpuk"><span style="width:57.7%;background:var(--blue)"></span><span style="width:36.5%;background:var(--coral)"></span><span style="width:5.8%;background:repeating-linear-gradient(45deg,#c7cad5 0 3px,#eef0f3 3px 6px)"></span></div>
+            <div class="legenda"><i style="background:var(--blue)"></i><span>Laki-laki</span><span class="n">30</span><span class="p">57,7%</span><i style="background:var(--coral)"></i><span>Perempuan</span><span class="n">19</span><span class="p">36,5%</span></div>
+          </article>
+          <article class="kartu"><div class="judul"><h3>Lama kerja</h3><span class="redup">52 orang</span></div>
+            <div class="batang"><span class="lj">&lt; 1 tahun</span><span class="rel"><span class="isi-b" style="width:100%;background:var(--teal)"></span></span><span class="n">24</span><span class="lj">1 sampai 3 tahun</span><span class="rel"><span class="isi-b" style="width:75%;background:var(--teal)"></span></span><span class="n">18</span></div>
+            <p class="redup">dan seterusnya</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bab" id="definisi">
+  <h2>Definisi dan keputusan</h2>
+  <div class="catatan" style="margin-top:12px">
+    <table>
+      <thead><tr><th>Kartu</th><th>Karyawan</th><th>Pekerja Harian</th></tr></thead>
+      <tbody>
+        <tr><td>Orang aktif</td><td><code>hris_karyawan</code> tanpa <code>tanggal_keluar</code> (atau tanggal keluar setelah hari ini)</td><td><code>dw_pekerja.status = AKTIF</code></td></tr>
+        <tr><td>Gender</td><td><code>jenis_kelamin</code> L / P</td><td><code>dw_pekerja.gender</code>, dipetakan ke L / P</td></tr>
+        <tr><td>Lama kerja</td><td>dari <code>tanggal_gabung</code></td><td>dari <code>dibuat_at</code> (masuk pool). Perlu dicek: lebih tepat tanggal kerja pertama?</td></tr>
+        <tr><td>Job level</td><td>Jabatan → <code>hris_jabatan_level</code>, urut dari level tertinggi</td><td>satu kelompok "Pekerja Harian"</td></tr>
+        <tr><td>Status kerja</td><td><code>status_kerja</code>: Tetap, Kontrak, Probation, Magang</td><td>satu kelompok "Pekerja Harian"</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>Belum diisi selalu tampil</b>, dengan tautan ke daftar Karyawan yang tersaring pada data kosong itu. Menyembunyikannya membuat angka terlihat lengkap padahal tidak.</li>
+      <li><b>Klik baris</b> membuka Karyawan (atau pool DW) dengan saringan yang sama, misalnya Status kerja = Kontrak.</li>
+      <li><b>Saringan divisi</b> berlaku ke semua kartu. Pekerja Harian ikut tersaring lewat kolom <code>divisi</code> di pool DW.</li>
+      <li><b>Hak akses:</b> hanya HR dan pemilik. Kepala Divisi, Finance, dan kru tidak menerima endpoint ini (403).</li>
+      <li><b>Data dan API:</b> tidak perlu tabel baru. Satu endpoint ringkasan baru, misalnya <code>GET /hris/kelola/dasbor/tim?divisi=</code>, yang membaca <code>hris_karyawan</code> dan pool DW. Nama dan nomor HP tidak ikut dikirim, hanya hitungan.</li>
+      <li><b>Tanpa tren bulanan dulu.</b> Talenta juga hanya menampilkan keadaan hari ini. Tren butuh tabel riwayat; bisa menyusul kalau diminta.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
