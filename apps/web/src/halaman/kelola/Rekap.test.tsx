@@ -70,7 +70,7 @@ describe('Rekap absensi', () => {
     });
     const cari = screen.getByPlaceholderText('Nama, divisi, atau jabatan');
     fireEvent.change(cari, { target: { value: 'xyz' } });
-    expect(await screen.findByText('Tidak ada nama yang cocok dengan pencarian.')).toBeTruthy();
+    expect(await screen.findByText('Tidak ada nama yang cocok. Hapus atau ubah kata pencarian.')).toBeTruthy();
   });
 
   it('shows period lock only for HR and posts after confirmation', async () => {

@@ -14,7 +14,7 @@ import { klien } from '../../../lib/api';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { inisial, tintDivisi } from '../organisasi/warna';
-import { KUNCI_KARYAWAN, kelengkapan, sisaHari, teksSisa } from './kontrak';
+import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } from './kontrak';
 
 // Daftar karyawan (mockups 01 and 06): the list reads as HR's to-do list.
 // Four quick filters count what needs action today; the table carries the
@@ -25,7 +25,7 @@ type Cepat = 'lengkapi' | 'kontrak' | 'percobaan' | 'wajah';
 type Lingkup = 'aktif' | 'keluar' | 'semua';
 
 const STATUS_KERJA = ['PROBATION', 'KONTRAK', 'TETAP', 'MAGANG'];
-const LABEL_STATUS: Record<string, string> = { PROBATION: 'Percobaan', KONTRAK: 'Kontrak', TETAP: 'Tetap', MAGANG: 'Magang' };
+const LABEL_STATUS = LABEL_STATUS_KERJA;
 
 /** "1 thn 2 bln", "11 bln", "3 mgg" since the join date. */
 function masaKerja(tgl: string | null): string {
@@ -237,7 +237,7 @@ export function DaftarKaryawan() {
       ) : baris.length === 0 ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">
-            {cepat !== '' ? 'Tidak ada karyawan yang perlu ditindaklanjuti di sini.' : 'Tidak ada karyawan yang cocok dengan filter.'}
+            {cepat !== '' ? 'Tidak ada karyawan yang perlu ditindaklanjuti di sini.' : 'Tidak ada karyawan yang cocok. Kosongkan pencarian atau ubah filter divisi dan status kerja.'}
           </p>
         </Card>
       ) : (

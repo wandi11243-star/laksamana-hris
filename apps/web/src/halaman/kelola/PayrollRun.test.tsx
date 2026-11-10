@@ -186,7 +186,7 @@ describe('PayrollRun', () => {
     tampil(run({ status: 'DRAF' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
     expect(screen.getByRole('columnheader', { name: 'Pokok' })).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'THP' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Gaji bersih' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Tunj. jabatan' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Denda' })).toBeNull();
     expect(screen.queryByText('−Rp0')).toBeNull();
@@ -305,7 +305,7 @@ describe('PayrollRun', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
     expect(await screen.findByText('Draf Gaji Belum Disusun')).toBeTruthy();
     expect(screen.queryByText(/Total Gaji Bersih/i)).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'THP' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Gaji bersih' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Susun draf' })).toBeTruthy();
   });
 

@@ -121,7 +121,7 @@ export function Rekap() {
           cobaLagi={() => void rekap.refetch()} offline={!navigator.onLine}>{() => null}</StatusAsync>
       ) : baris.length === 0 ? (
         <section role="status" className="rounded-2xl border border-hairline bg-surface p-6 text-sm text-steel">
-          {rekap.data.baris.length === 0 ? 'Belum ada data absensi untuk bulan ini.' : 'Tidak ada nama yang cocok dengan pencarian.'}
+          {rekap.data.baris.length === 0 ? 'Belum ada data absensi untuk bulan ini.' : 'Tidak ada nama yang cocok. Hapus atau ubah kata pencarian.'}
         </section>
       ) : <>
         <section aria-label="Ringkasan absensi" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -199,7 +199,7 @@ function SelHari({ baris, tanggal }: { baris: BarisRekapAbsensi; tanggal: string
 function RowPerson({ baris, tanggal, terbuka, toggle }: { baris: BarisRekapAbsensi; tanggal: string[]; terbuka: boolean; toggle: () => void }) {
   return <>
     <TableRow><TableCell><button type="button" aria-expanded={terbuka} onClick={toggle} className="rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"><span className="font-medium text-ink">{baris.nama}</span><span className="block text-xs text-steel">{baris.divisi} · {baris.jabatan ?? 'Tanpa jabatan'}</span></button></TableCell>
-      <TableCell>{baris.total.hadir}</TableCell><TableCell>{baris.total.telat}<span className="block text-xs text-steel">{baris.total.telat_menit} mnt</span></TableCell>
+      <TableCell>{baris.total.hadir}</TableCell><TableCell>{baris.total.telat}<span className="block text-xs text-steel">{baris.total.telat_menit} menit</span></TableCell>
       <TableCell>{baris.total.tidak_lengkap}</TableCell><TableCell className="font-semibold">{baris.total.alfa}</TableCell><TableCell>{baris.total.cuti}</TableCell><TableCell>{baris.total.ph}</TableCell><TableCell>{baris.total.izin}</TableCell><TableCell>{baris.total.belum_dijadwalkan}</TableCell></TableRow>
     {terbuka && <TableRow><TableCell colSpan={9}><BingkaiGeser label="Rincian harian, geser horizontal" petunjuk="Geser untuk melihat semua tanggal" bingkai="rounded-none border-0 bg-transparent"><div className="grid min-w-[64rem] grid-cols-[repeat(31,minmax(2rem,1fr))] gap-1">{tanggal.map((tgl) => <div key={tgl} className="text-center"><span className="mb-1 block text-[10px] text-steel">{tgl.slice(-2)}</span><SelHari baris={baris} tanggal={tgl} /></div>)}</div></BingkaiGeser></TableCell></TableRow>}
   </>;

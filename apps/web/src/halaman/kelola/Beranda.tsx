@@ -20,6 +20,7 @@ import { useToday } from '../../lib/today';
 import { bulanSasaran } from '../../lib/tanggal-wib';
 import { dalamJendelaBeranda, urutPersenTerendah } from './roster-kelengkapan';
 import { hitungHangusDekat, kedaluwarsaTerdekat } from './saldo-helpers';
+import { labelTanggalPanjang } from '@/lib/tanggal-wib';
 
 function tanggalHariIni(): string {
   return new Intl.DateTimeFormat('id-ID', {
@@ -382,7 +383,7 @@ export function BerandaKelola() {
                   <span className="hidden shrink-0 rounded-full px-2 py-0.5 text-xs font-medium text-ink sm:inline bg-surface border border-hairline">
                     {labelJenis(i.jenis)}
                   </span>
-                  <span className="hidden w-36 shrink-0 text-xs text-slate md:block">{i.tanggal}</span>
+                  <span className="hidden w-36 shrink-0 text-xs text-slate md:block">{labelTanggalPanjang(i.tanggal)}</span>
                   <CaretRight size={16} aria-hidden className="shrink-0 text-steel" />
                 </Link>
               </li>
