@@ -20,6 +20,7 @@ import { useToday } from '../../lib/today';
 import { bulanSasaran } from '../../lib/tanggal-wib';
 import { dalamJendelaBeranda, urutPersenTerendah } from './roster-kelengkapan';
 import { hitungHangusDekat, kedaluwarsaTerdekat } from './saldo-helpers';
+import { BagianTim } from './beranda/BagianTim';
 
 function tanggalHariIni(): string {
   return new Intl.DateTimeFormat('id-ID', {
@@ -430,6 +431,8 @@ export function BerandaKelola() {
           </ul>
         </section>
       )}
+
+      <BagianTim />
     </div>
   );
 }
