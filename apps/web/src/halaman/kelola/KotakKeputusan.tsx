@@ -32,6 +32,7 @@ import { LembarPutusanProfil } from './PerubahanProfilKelola';
 import { putuskanLembur, putuskanKlaim, type TahapPutus } from '../../lib/payroll-api';
 import type { PengajuanLembur } from '../../lib/lembur/aturan';
 import { LABEL_KATEGORI, type PengajuanKlaim } from '../../lib/klaim/aturan';
+import { labelTanggalPanjang } from '@/lib/tanggal-wib';
 
 // Kotak keputusan (mockups 02 and 05): the inbox queues in one place. The
 // list on the left is oldest by each queue's own key first (leave by filing
@@ -110,7 +111,7 @@ function BarisDaftar({ item, aktif, pilih, centang }: {
           </span>
           {item.divisi !== '' && <span className="block truncate text-xs text-steel">{item.divisi}</span>}
           <span className="mt-1 block text-xs text-slate">
-            {item.tanggal !== '' ? `${item.tanggal} · ` : ''}{item.ringkas}
+            {item.tanggal !== '' ? `${labelTanggalPanjang(item.tanggal)} · ` : ''}{item.ringkas}
           </span>
           {tahap !== '' && <span className="block text-xs font-medium text-ink">{tahap}</span>}
           {tunggu !== '' && <span className="block text-xs text-steel">Menunggu {tunggu}</span>}
@@ -190,7 +191,7 @@ function PanelAbsen({ item, selesai }: { item: QueueItem; selesai: (pesan: strin
         nota: nota.trim() === '' ? undefined : nota.trim(),
         berubah: item.berubah,
       });
-      selesai(`Absen ${item.nama} ${item.tanggal_kerja} ${setuju ? 'disetujui' : 'ditolak'}.`);
+      selesai(`Absen ${item.nama} ${labelTanggalPanjang(item.tanggal_kerja)} ${setuju ? 'disetujui' : 'ditolak'}.`);
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
         selesai('Absen ini sudah diputus orang lain. Daftar dimuat ulang.');
@@ -301,7 +302,7 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
         <Fakta label="Jenis" nilai={NAMA_PENGAJUAN[item.jenis] ?? item.jenis} />
-        <Fakta label="Tanggal" nilai={item.tgl_mulai === item.tgl_selesai ? item.tgl_mulai : `${item.tgl_mulai} s.d. ${item.tgl_selesai}`} />
+        <Fakta label="Tanggal" nilai={item.tgl_mulai === item.tgl_selesai ? labelTanggalPanjang(item.tgl_mulai) : `${labelTanggalPanjang(item.tgl_mulai)} s.d. ${labelTanggalPanjang(item.tgl_selesai)}`} />
         <Fakta label="Lama" nilai={`${item.hari} hari`} />
       </dl>
       {item.alasan !== '' && (
@@ -364,7 +365,7 @@ function PanelLembur({ item, selesai }: { item: PengajuanLembur; selesai: (pesan
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
-        <Fakta label="Tanggal" nilai={item.tanggal} />
+        <Fakta label="Tanggal" nilai={labelTanggalPanjang(item.tanggal)} />
         <Fakta label="Jam lembur" nilai={`${item.mulai}–${item.selesai} (${item.jam} jam)`} />
         <Fakta label="Estimasi nominal" nilai={`Rp${Math.round(item.nominal).toLocaleString('id-ID')}`} />
       </dl>
@@ -423,7 +424,7 @@ function PanelKlaim({ item, selesai }: { item: PengajuanKlaim; selesai: (pesan: 
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
         <Fakta label="Kategori" nilai={kat} />
-        <Fakta label="Tanggal struk" nilai={item.tanggal} />
+        <Fakta label="Tanggal struk" nilai={labelTanggalPanjang(item.tanggal)} />
         <Fakta label="Nominal" nilai={`Rp${Math.round(item.nominal).toLocaleString('id-ID')}`} />
       </dl>
       {item.adaStruk ? (
@@ -466,7 +467,7 @@ function PanelLembar({ item, buka }: { item: ItemKeputusan; buka: () => void }) 
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-2">
         <Fakta label="Permintaan" nilai={item.ringkas} />
-        {item.tanggal !== '' && <Fakta label="Tanggal kerja" nilai={item.tanggal} />}
+        {item.tanggal !== '' && <Fakta label="Tanggal kerja" nilai={labelTanggalPanjang(item.tanggal)} />}
       </dl>
       <p className="text-sm text-slate">{penjelasan[item.jenis]}</p>
       <Button onClick={buka} className="self-end">Periksa dan putuskan</Button>

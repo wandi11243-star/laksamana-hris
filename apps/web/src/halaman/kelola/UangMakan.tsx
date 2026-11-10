@@ -10,6 +10,7 @@ import { useQueryAman } from '../../lib/query-aman';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { KonfirmasiBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
+import { labelTanggalPanjang } from '@/lib/tanggal-wib';
 
 function bulanBerjalan(): string {
   const k = new Date();
@@ -175,7 +176,7 @@ export function UangMakan() {
         <ul className="mt-3 flex flex-col gap-1">
           {(tarifs.data ?? []).map((t) => (
             <li key={t.id} className="flex items-center justify-between gap-2 text-sm text-ink">
-              <span>{t.divisi}{t.grade !== '' ? `/${t.grade}` : ''} · Rp{t.nominal.toLocaleString('id-ID')} sejak {t.berlaku_dari}</span>
+              <span>{t.divisi}{t.grade !== '' ? `/${t.grade}` : ''} · Rp {t.nominal.toLocaleString('id-ID')} sejak {labelTanggalPanjang(t.berlaku_dari)}</span>
               <Button variant="ghost" size="sm" onClick={() => void hapusTarif(t.id)} aria-label={`Hapus tarif ${t.divisi}`} className="text-destructive">
                 Hapus
               </Button>

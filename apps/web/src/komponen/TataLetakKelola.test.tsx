@@ -20,19 +20,19 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
 
-function pasangMock(bolehKelola: boolean) {
+function pasangMock(bolehKelola: boolean, bolehFinance = false) {
   global.fetch = vi.fn(async (url: string) => {
     if (String(url).endsWith('/hris/me/today')) {
-      return json({ lingkup: bolehKelola ? 'semua' : 'divisi', bolehKelola, perhatian: [] });
+      return json({ lingkup: bolehKelola ? 'semua' : 'divisi', bolehKelola, bolehFinance, perhatian: [], siapa: { id: 'u1', nama: 'Rina HR' } });
     }
     return new Response(JSON.stringify({ error: { code: 'unknown', message: 'unknown' } }), { status: 500 });
   }) as never;
 }
 
-function tampil() {
+function tampil(awal = '/kelola') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <MemoryRouter initialEntries={['/kelola']}>
+    <MemoryRouter initialEntries={[awal]}>
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
           <Routes>
@@ -45,6 +45,8 @@ function tampil() {
               <Route path="jabatan" element={<SegeraHadir judul="Jabatan" />} />
               <Route path="roster" element={<SegeraHadir judul="Roster" />} />
               <Route path="shift" element={<SegeraHadir judul="Shift" />} />
+              <Route path="pengaturan/:topik" element={<SegeraHadir judul="Pengaturan" />} />
+              <Route path="payroll/run" element={<SegeraHadir judul="Gaji bulanan" />} />
             </Route>
           </Routes>
         </PenyediaAuth>
@@ -60,6 +62,7 @@ async function bukaMenu() {
 
 describe('TataLetakKelola menu', () => {
   afterEach(() => {
+    window.localStorage.clear();
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -111,5 +114,37 @@ describe('TataLetakKelola menu', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu Kelola' })).toBeNull());
     menu = await bukaMenu();
     expect(within(menu).getByRole('link', { name: /^Karyawan$/ })).toBeTruthy();
+  });
+
+  it('rute topik pengaturan membuka submenu dan menandai topiknya', async () => {
+    pasangMock(true);
+    tampil('/kelola/pengaturan/cuti');
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    const topik = await within(nav).findByRole('link', { name: 'Cuti dan izin' });
+    expect(topik.getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Absensi dan jam' }).getAttribute('aria-current')).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'Tutup submenu Pengaturan' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('menu desktop bisa diciutkan dan pilihan diingat', async () => {
+    pasangMock(true);
+    tampil();
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Ciutkan menu' }));
+    expect(window.localStorage.getItem('kelola-sidebar-ciut')).toBe('1');
+    expect(within(nav).getByRole('link', { name: 'Karyawan' }).textContent).toBe('');
+    expect(within(nav).getByRole('button', { name: 'Lebarkan menu' })).toBeTruthy();
+    cleanup();
+    tampil();
+    const navLagi = await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(within(navLagi).getByRole('button', { name: 'Lebarkan menu' })).toBeTruthy();
+  });
+
+  it('pengguna Finance saja hanya melihat menu gaji', async () => {
+    pasangMock(false, true);
+    tampil('/kelola/payroll/run');
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    const tautan = within(nav).getAllByRole('link').map((a) => a.textContent);
+    expect(tautan).toEqual(['Gaji bulanan', 'Laporan gaji', 'Kembali ke layar kru']);
   });
 });

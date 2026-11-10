@@ -468,8 +468,11 @@ export function ArsipKandidat() {
         terakhirnya selesai.
       </p>
       <LembarBawah
-        sisi="kanan"
-        terbuka={Boolean(kandidatId)}
+        pusat
+        ukuran="lebar"
+        // The follow-up dialogs (add to vacancy, delete) take the screen
+        // while open; cancelling one brings the candidate detail back.
+        terbuka={Boolean(kandidatId) && !lowonganUntuk && !hapus}
         tutup={() => setKandidatId('')}
         judul={detail.data?.nama ?? 'Detail kandidat'}
         sibuk={sibuk}

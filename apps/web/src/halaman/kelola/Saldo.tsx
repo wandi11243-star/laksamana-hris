@@ -29,6 +29,7 @@ import {
   validasiKoreksiKedaluwarsa,
   type KunciUrutSaldo,
 } from './saldo-helpers';
+import { labelTanggalPanjang } from '@/lib/tanggal-wib';
 
 const PER_HALAMAN = 20;
 const BATAS_RIWAYAT = 200;
@@ -494,7 +495,7 @@ export function Saldo() {
                         <ul className="flex flex-col gap-1">
                           {mutasiTampil.map((m) => (
                             <li key={m.id} className="text-xs text-steel">
-                              {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {labelSumberMutasi(m.sumber)}
+                              {labelTanggalPanjang(m.tanggal)} · {m.jenis === 'CUTI' ? 'Cuti' : m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} hari · {labelSumberMutasi(m.sumber)}
                               {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
                               {isEarnPH(m) && (
                                 <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
@@ -520,7 +521,7 @@ export function Saldo() {
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('nama')}>Nama ↕</Button></TableHead>
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('cuti')}>Saldo cuti ↕</Button></TableHead>
                 <TableHead>Jatah per tahun</TableHead>
-                <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('ph')}>PH ↕</Button></TableHead>
+                <TableHead title="Libur pengganti (PH)"><Button variant="ghost" size="sm" onClick={() => ubahUrut('ph')}>PH ↕</Button></TableHead>
                 <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('hangus')}>Hangus dekat ↕</Button></TableHead>
                 <TableHead className="text-right"><span className="sr-only">Aksi</span></TableHead>
               </TableRow>
@@ -583,7 +584,7 @@ export function Saldo() {
                 <ul className="mt-2 flex flex-col gap-1">
                   {mutasiTampil.map((m) => (
                     <li key={m.id} className="text-sm text-steel">
-                      {m.tanggal} · {m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} · {labelSumberMutasi(m.sumber)}
+                      {labelTanggalPanjang(m.tanggal)} · {m.jenis === 'CUTI' ? 'Cuti' : m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} hari · {labelSumberMutasi(m.sumber)}
                       {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
                       {isEarnPH(m) && (
                         <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">

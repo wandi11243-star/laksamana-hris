@@ -65,3 +65,15 @@ export interface PropsProsesKeluar {
 
 /** Profile route element (Codex): reads :userId and renders the five tabs. */
 export type TabProfil = 'ringkasan' | 'pekerjaan' | 'pribadi' | 'riwayat' | 'gaji';
+
+/** Employment status codes as HR reads them (list filter, badges, profile). */
+export const LABEL_STATUS_KERJA: Record<string, string> = { PROBATION: 'Percobaan', KONTRAK: 'Kontrak', TETAP: 'Tetap', MAGANG: 'Magang' };
+
+export function labelStatusKerja(status?: string | null): string {
+  return status ? (LABEL_STATUS_KERJA[status] ?? status) : '';
+}
+
+/** Division kind: shift-based teams follow the roster, office teams keep fixed hours. */
+export function labelJenisDivisi(jenis?: string | null): string {
+  return jenis === 'shift' ? 'Kerja shift (ikut roster)' : jenis === 'kantor' ? 'Jam kantor' : (jenis ?? '');
+}

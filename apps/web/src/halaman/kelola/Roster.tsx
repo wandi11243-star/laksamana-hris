@@ -691,7 +691,7 @@ export function Roster() {
             </div>
             {ringkasanTerpilih.selesai && (
               <p className="text-sm text-moss-dark">
-                Selesai dicek {new Date(ringkasanTerpilih.selesai.at).toLocaleString('id-ID')}
+                Selesai dicek {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(ringkasanTerpilih.selesai.at))}
               </p>
             )}
             {!ringkasan.data?.terkunci && <p className="text-xs text-steel">Perubahan roster berikutnya akan menghapus tanda selesai.</p>}

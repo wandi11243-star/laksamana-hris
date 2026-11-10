@@ -271,3 +271,62 @@
     transform: none;
   }
 }
+
+/* Desktop: no swipe handle and no drag (the two-height crew sheet keeps its
+ * handle because tapping it switches heights). Dismissible sheets show an X
+ * in the header instead. */
+.lembar-tutup-desktop {
+  display: none;
+}
+
+.lembar-kepala {
+  position: relative;
+}
+
+@media (min-width: 768px) {
+  .lembar:not(.lembar-ringkas):not(.lembar-penuh) .lembar-gagang {
+    display: none;
+  }
+
+  .lembar:not(.lembar-ringkas):not(.lembar-penuh) > .lembar-kepala {
+    cursor: default;
+    touch-action: auto;
+    padding-top: 16px;
+  }
+
+  .lembar-kepala:not(.lembar-kepala-pusat) .lembar-judul {
+    padding-inline: 44px;
+  }
+
+  .lembar-tutup-desktop {
+    display: grid;
+    position: absolute;
+    top: 8px;
+    right: 0;
+    margin: 0;
+  }
+}
+
+/* Form actions: sticky under the content on phones, a fixed strip below the
+ * scrolling body in the centered modal. */
+.lembar-kaki {
+  position: sticky;
+  bottom: calc(-20px - env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 12px -20px 0;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-hairline-soft);
+  background: var(--color-canvas);
+}
+
+@media (min-width: 768px) {
+  .lembar-pusat .lembar-kaki {
+    position: static;
+    flex-shrink: 0;
+    margin: 0 -20px -20px;
+    padding: 12px 20px;
+  }
+}

@@ -22,7 +22,8 @@ import { StatusAsync } from '../../../komponen/StatusAsync';
 import { SeksiWajah } from '../../../komponen/SeksiWajah';
 import { bolehPayroll } from '../PenjagaPayroll';
 import { inisial, tintDivisi } from '../organisasi/warna';
-import { KUNCI_KARYAWAN, hariIniWib, kelengkapan, sisaHari, teksSisa, type TabProfil } from './kontrak';
+import { KUNCI_KARYAWAN, hariIniWib, kelengkapan, labelJenisDivisi, labelStatusKerja, sisaHari, teksSisa, type TabProfil } from './kontrak';
+import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { ProsesKeluar, TombolBatalKeluar } from './ProsesKeluar';
 
 type TabProfilLokal = TabProfil;
@@ -272,7 +273,7 @@ export function ProfilKaryawan() {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold text-ink">{d.nama}</h1>
-          <span className="rounded-full bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">{d.status_kerja}</span>
+          <span className="rounded-full bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">{labelStatusKerja(d.status_kerja)}</span>
           {d.tanggal_keluar &&
             <span className="rounded-full bg-coral-light px-3 py-1 text-xs font-semibold text-ink">Keluar</span>}</div>
         <p className="text-sm text-steel">{d.jabatan?.nama ?? (
@@ -354,11 +355,11 @@ export function ProfilKaryawan() {
                 <strong>{row.CUTI.saldo} hari</strong>
               </p>
               <p className="flex justify-between py-2">
-                <span>PH</span>
+                <span>Libur pengganti (PH)</span>
                 <strong>{row.PH.saldo} hari</strong>
               </p>
               <div className="pt-2 text-xs text-steel">{row.PH.hangus_dekat.length ? row.PH.hangus_dekat.map((h) =>
-                <p key={h.id}>{h.sisa} hari PH hangus {h.kedaluwarsa ?? h.tanggal}</p>) : 'Tidak ada PH yang segera hangus.'}</div>
+                <p key={h.id}>{h.sisa} hari PH hangus {labelTanggalPanjang(h.kedaluwarsa ?? h.tanggal)}</p>) : 'Tidak ada PH yang segera hangus.'}</div>
             </div> : <p className="text-sm text-steel">Saldo belum tersedia.</p>;
           }}</KartuAsinkron>
         </div>
@@ -388,7 +389,7 @@ export function ProfilKaryawan() {
             return aktif.length ? <ul className="divide-y divide-hairline-soft">{aktif.map((p) =>
               <li key={p.id} className="py-2 text-sm">
                 <strong>{p.jenis} · SP {p.sp_ke}</strong>
-                <span className="block text-xs text-steel">{p.tanggal} · {p.keterangan}</span>
+                <span className="block text-xs text-steel">{labelTanggalPanjang(p.tanggal)} · {p.keterangan}</span>
               </li>)}</ul> : <p className="text-sm text-steel">Tidak ada pelanggaran atau SP aktif.</p>;
           }}</KartuAsinkron>
           <Kartu judul="Perlu dilengkapi">{(bolehTulis ? kelengkapanData.kurang : kelengkapanData.kurang.filter((item) =>
@@ -413,10 +414,10 @@ export function ProfilKaryawan() {
         <section aria-label="Pekerjaan" className="rounded-xl border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-2 text-lg font-semibold text-ink">Pekerjaan</h2>
           <dl>
-            <InfoBaris label="Divisi" nilai={d.divisi ? `${d.divisi.nama} · ${d.divisi.jenis}` : ''} />
+            <InfoBaris label="Divisi" nilai={d.divisi?.nama ?? ''} />
             {d.divisi_impor && !d.divisi && <InfoBaris label="Divisi" nilai={`Impor:
   ${d.divisi_impor} (perlu dipetakan)`} />}
-            <InfoBaris label="Jenis" nilai={d.divisi?.jenis} />
+            <InfoBaris label="Pola kerja" nilai={labelJenisDivisi(d.divisi?.jenis)} />
             <InfoBaris label="Jabatan" nilai={d.jabatan ? `${d.jabatan.nama}${d.jabatan.level ?
               ` · ${d.jabatan.level}` : ''}` : ''} />
             {d.jabatan_impor && !d.jabatan && <InfoBaris
@@ -425,10 +426,10 @@ export function ProfilKaryawan() {
             />}
             <InfoBaris label="Atasan" nilai={d.atasan ? `${d.atasan.nama}${d.atasan.otomatis ?
               ' · otomatis dari kepala divisi' : ''}` : 'Otomatis dari kepala divisi'} />
-            <InfoBaris label="Status kerja" nilai={d.status_kerja} />
-            <InfoBaris label="Tanggal gabung" nilai={d.tanggal_gabung} />
-            <InfoBaris label="Akhir percobaan" nilai={d.akhir_percobaan} />
-            <InfoBaris label="Akhir kontrak" nilai={d.akhir_kontrak} />
+            <InfoBaris label="Status kerja" nilai={labelStatusKerja(d.status_kerja)} />
+            <InfoBaris label="Tanggal gabung" nilai={d.tanggal_gabung ? labelTanggalPanjang(d.tanggal_gabung) : d.tanggal_gabung} />
+            <InfoBaris label="Akhir percobaan" nilai={d.akhir_percobaan ? labelTanggalPanjang(d.akhir_percobaan) : d.akhir_percobaan} />
+            <InfoBaris label="Akhir kontrak" nilai={d.akhir_kontrak ? labelTanggalPanjang(d.akhir_kontrak) : d.akhir_kontrak} />
             {d.divisi?.jenis === 'kantor' && <InfoBaris label="Shift bawaan" nilai={d.shift_bawaan || 'Jadwal kantor'} />}
           </dl>
         </section>
@@ -443,10 +444,10 @@ export function ProfilKaryawan() {
         <dl>
           <InfoBaris label="NIK" nilai={d.nik} />
           <InfoBaris label="Jenis kelamin" nilai={d.jenis_kelamin === 'L' ? 'Laki-laki' : d.jenis_kelamin === 'P' ? 'Perempuan' : ''} />
-          <InfoBaris label="Tanggal lahir" nilai={d.tanggal_lahir} />
+          <InfoBaris label="Tanggal lahir" nilai={d.tanggal_lahir ? labelTanggalPanjang(d.tanggal_lahir) : d.tanggal_lahir} />
           <InfoBaris label="Alamat" nilai={d.alamat} />
           <InfoBaris label="Kontak darurat" nilai={[d.kontak_darurat_nama, d.kontak_darurat_hp].filter(Boolean).join(' · ')} />
-          <InfoBaris label="HP" nilai={d.no_hp} />
+          <InfoBaris label="Nomor HP" nilai={d.no_hp} />
           <InfoBaris label="Email" nilai={d.email} />
         </dl>
       </section> : <p className="rounded-xl border border-hairline bg-white p-4 text-sm text-steel">
@@ -468,7 +469,10 @@ export function ProfilKaryawan() {
       </p>)}
     </section>
 
-    <LembarBawah sisi="kanan" terbuka={editor !== null} tutup={penjaga.mintaTutup} sibuk={sibuk} judul={editor === 'pribadi' ?
+    <LembarBawah pusat ukuran="lebar" terbuka={editor !== null} tutup={penjaga.mintaTutup} sibuk={sibuk} kaki={editor && !penjaga.tanya ? <>
+      <Button variant="outline" onClick={penjaga.mintaTutup} disabled={sibuk}>Batal</Button>
+      <Button onClick={() => void simpan()} disabled={sibuk}>{sibuk ? 'Menyimpan…' : 'Simpan perubahan'}</Button>
+    </> : undefined} judul={editor === 'pribadi' ?
       'Ubah data pribadi' : 'Ubah pekerjaan'}>
       {editor && <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -602,10 +606,6 @@ export function ProfilKaryawan() {
           <p className="mt-2 text-xs text-steel">Perubahan dicatat di riwayat.</p>
         </section>}
         {salah && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-hairline bg-white py-3">
-          <Button variant="outline" onClick={penjaga.mintaTutup} disabled={sibuk}>Batal</Button>
-          <Button onClick={() => void simpan()} disabled={sibuk}>{sibuk ? 'Menyimpan…' : 'Simpan perubahan'}</Button>
-        </div>
         {penjaga.tanya && <KonfirmasiBuang lanjut={penjaga.lanjut} buang={penjaga.buang} />}
       </div>}
     </LembarBawah>

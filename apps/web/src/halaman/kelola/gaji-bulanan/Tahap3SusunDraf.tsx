@@ -183,12 +183,12 @@ export function Tahap3SusunDraf({
                 {adaKlaim && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Klaim</th>}
                 {adaRapel && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Rapel</th>}
                 {adaBonus && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Bonus</th>}
-                {adaPajak && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Tunj. Pajak</th>}
-                {adaPajak && <th scope="col" className="py-2.5 px-2 text-right font-semibold">PPh TER</th>}
-                {adaBpjs && <th scope="col" className="py-2.5 px-2 text-right font-semibold">BPJS Kry.</th>}
+                {adaPajak && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Tunjangan pajak</th>}
+                {adaPajak && <th scope="col" className="py-2.5 px-2 text-right font-semibold" title="PPh 21 dengan tarif efektif rata-rata (TER)">PPh 21</th>}
+                {adaBpjs && <th scope="col" className="py-2.5 px-2 text-right font-semibold">BPJS karyawan</th>}
                 {adaPotonganLain && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Potongan</th>}
                 {adaDenda && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Denda</th>}
-                <th scope="col" className="py-2.5 px-3 text-right font-bold text-ink">THP</th>
+                <th scope="col" className="py-2.5 px-3 text-right font-bold text-ink" title="Take home pay: yang diterima karyawan">Gaji bersih</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-soft">
