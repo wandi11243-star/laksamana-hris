@@ -46,6 +46,7 @@ import { PayrollLaporan } from './halaman/kelola/PayrollLaporan';
 import { PayrollRun } from './halaman/kelola/PayrollRun';
 import { PayrollStruktur } from './halaman/kelola/PayrollStruktur';
 import { PayrollStrukturMassal } from './halaman/kelola/PayrollStrukturMassal';
+import { UpahHarian } from './halaman/kelola/UpahHarian';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
 import { DaftarKaryawan } from './halaman/kelola/karyawan/DaftarKaryawan';
 import { ProfilKaryawan } from './halaman/kelola/karyawan/ProfilKaryawan';
@@ -130,6 +131,7 @@ export function App() {
                 <Route path="payroll/lembur" element={<PenjagaPayroll kepalaBoleh><PayrollLembur /></PenjagaPayroll>} />
                 <Route path="payroll/klaim" element={<PenjagaPayroll kepalaBoleh><PayrollKlaim /></PenjagaPayroll>} />
                 <Route path="payroll/run" element={<PenjagaPayroll financeBoleh><PayrollRun /></PenjagaPayroll>} />
+                <Route path="payroll/upah-harian" element={<PenjagaPayroll><UpahHarian /></PenjagaPayroll>} />
                 <Route path="payroll/slip/:userId" element={<PenjagaPayroll financeBoleh><SlipGaji kelola /></PenjagaPayroll>} />
                 <Route path="payroll/laporan" element={<PenjagaPayroll financeBoleh><PayrollLaporan /></PenjagaPayroll>} />
                 {/* ADR-0012 placeholders (issue #23): replaced by issues
