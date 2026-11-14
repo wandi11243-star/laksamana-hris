@@ -1,9 +1,10 @@
-import type { ArahKetukan, FaceCekResult, PunchItem, PunchResult, TodayResponse } from '@laksamana/api';
+import type { ArahKetukan, FaceCekResult, PunchItem, PunchResult, SisaKemarin, TodayResponse } from '@laksamana/api';
 import { ApiError } from '@laksamana/api';
 import { assertDescriptor, FACE_MODEL } from '@laksamana/wajah';
 import { klien } from './api';
 import { FixBasiError, ambilPosisi, fixBasi, type PosisiFix } from './lokasi';
 import { jepret } from './wajah/Kamera';
+import { formatHari } from '../halaman/jadwal';
 import { GalatSidik, mintaSidik, type HasilSidik } from './sidik';
 import type { RgbImage } from './wajah/wajah';
 
@@ -273,4 +274,21 @@ export async function kirimAbsen(
   const fix = await dep.posisi();
   const payload = await siapkanPayload(video, arah, alasan, fix, dep);
   return kirimPayload(payload, dep);
+}
+
+// ------------------------------------------------- forgotten clock-out lock
+
+/** "Sab, 14 Nov" for the open work date. */
+export function teksHariSisa(sisa: SisaKemarin): string {
+  return formatHari(sisa.tanggal_kerja);
+}
+
+/**
+ * Where the crew closes the open date. A shift still running pairs a normal
+ * PULANG; otherwise the real clock-out time goes through Koreksi absen.
+ */
+export function tautanTutup(sisa: SisaKemarin): string {
+  if (!sisa.perlu_koreksi) return '/absen?arah=pulang';
+  const q = new URLSearchParams({ tanggal: sisa.tanggal_kerja, arah: 'PULANG', blok: String(sisa.blok) });
+  return `/pengajuan/koreksi?${q.toString()}`;
 }

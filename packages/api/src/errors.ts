@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   sidik_berubah: 'Draf berubah sejak Anda membukanya. Halaman sudah dimuat ulang; periksa angkanya lalu setujui lagi.',
   version_required: 'Versi data wajib disertakan.',
   already_enrolled: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
+  sudah_diputus: 'Clock out tanggal ini sudah diputus HR. Ajukan koreksi absen kalau perlu diubah.',
   already_decided: 'Absen ini sudah diputus. Muat ulang untuk melihat status terbaru.',
   wajah_milik_orang_lain: 'Wajah ini cocok dengan karyawan lain. Hubungi HR.',
   wajah_tidak_cocok: 'Wajah tidak cocok dengan yang terdaftar. Minta HR mereset bila wajahmu berubah.',

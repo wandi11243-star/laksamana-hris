@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -90,15 +90,15 @@ interface MockOpsi {
   gps?: { akurasi?: number; gagal?: boolean };
   today?: Record<string, unknown>;
   cek?: Record<string, unknown> | { status: number; code: string };
-  punches?: Array<Record<string, unknown> | { status: number; code: string }>;
+  punches?: Array<Record<string, unknown> | { status: number; code: string; message?: string; details?: unknown }>;
 }
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
 
-function galat(code: string, status: number): Response {
-  return new Response(JSON.stringify({ error: { code, message: code } }), { status });
+function galat(code: string, status: number, message = code, details?: unknown): Response {
+  return new Response(JSON.stringify({ error: { code, message, details } }), { status });
 }
 
 function pasangMock(opsi: MockOpsi = {}) {
@@ -135,8 +135,8 @@ function pasangMock(opsi: MockOpsi = {}) {
     if (String(url).endsWith('/hris/punches')) {
       const berikut = antrePunches.shift() ?? punchValid;
       if ('status' in (berikut as object)) {
-        const b = berikut as { status: number; code: string };
-        return galat(b.code, b.status);
+        const b = berikut as { status: number; code: string; message?: string; details?: unknown };
+        return galat(b.code, b.status, b.message, b.details);
       }
       return json(berikut, 201);
     }
@@ -630,13 +630,48 @@ describe('Absen', () => {
     expect(await screen.findByText('Semua blok shift hari ini sudah selesai.')).toBeTruthy();
   });
 
-  it('memberi tahu PULANG menutup kemarin saat ada sisa kemarin dan belum masuk hari ini', async () => {
+  const sisaBuka = { tanggal_kerja: '2026-11-14', arah: 'PULANG', blok: 1, masuk_jam: '22:04', masuk_waktu: 1, perlu_koreksi: true };
+
+  it('menahan MASUK saat ada sisa kemarin dan menawarkan koreksi', async () => {
+    pasangMock({ today: { sisaKemarin: sisaBuka } });
+    tampil(['/absen?arah=masuk']);
+    const peringatan = await screen.findByRole('region', { name: 'Belum clock out' });
+    expect(within(peringatan).getByText(/belum clock out untuk Sab, 14 Nov \(masuk 22:04\)/i)).toBeTruthy();
+    expect(within(peringatan).getByRole('link', { name: /isi jam pulang/i }).getAttribute('href')).toBe('/pengajuan/koreksi?tanggal=2026-11-14&arah=PULANG&blok=1');
+    expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeDisabled();
+    expect(panggilPunches()).toHaveLength(0);
+  });
+
+  it('menawarkan pindah ke Absen Pulang saat shift masih berjalan', async () => {
+    pasangMock({ today: { sisaKemarin: { ...sisaBuka, perlu_koreksi: false } } });
+    tampil(['/absen?arah=masuk']);
+    const peringatan = await screen.findByRole('region', { name: 'Belum clock out' });
+    fireEvent.click(within(peringatan).getByRole('button', { name: /pindah ke absen pulang/i }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Belum clock out' })).toBeNull());
+    expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeEnabled();
+  });
+
+  it('menampilkan pesan server untuk 409 belum_pulang', async () => {
+    const pesan = 'Kamu belum clock out untuk Sab, 14 Nov 2026 (masuk 22:04). Clock out dulu sebelum clock in.';
     pasangMock({
-      today: {
-        sisaKemarin: { tanggal_kerja: '2026-10-25', arah: 'PULANG', masuk_jam: '22:04', masuk_waktu: 1 },
-      },
+      punches: [{
+        status: 409, code: 'belum_pulang', message: pesan,
+        details: { tanggal_kerja: '2026-11-14', blok: 1, masuk_jam: '22:04', masuk_waktu: 1, perlu_koreksi: true },
+      }],
     });
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
+    const peringatan = await screen.findByRole('region', { name: 'Belum clock out' });
+    expect(within(peringatan).getByText(pesan)).toBeTruthy();
+    expect(within(peringatan).getByRole('link', { name: /isi jam pulang/i }).getAttribute('href')).toBe('/pengajuan/koreksi?tanggal=2026-11-14&arah=PULANG&blok=1');
+    expect(screen.getByRole('button', { name: /foto & kirim absen/i })).toBeDisabled();
+  });
+
+  it('mengarahkan PULANG tanpa masuk hari ini ke koreksi saat perlu koreksi', async () => {
+    pasangMock({ today: { sisaKemarin: sisaBuka } });
     tampil(['/absen?arah=pulang']);
-    expect(await screen.findByText(/menutup 2026-10-25 \(masuk 22:04\)/i)).toBeTruthy();
+    expect(await screen.findByText(/harus lewat koreksi absen dengan jam pulang yang sebenarnya/i)).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /isi jam pulang/i })[0]?.getAttribute('href')).toBe('/pengajuan/koreksi?tanggal=2026-11-14&arah=PULANG&blok=1');
   });
 });

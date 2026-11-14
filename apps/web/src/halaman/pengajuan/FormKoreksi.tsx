@@ -25,8 +25,18 @@ import { kunciBaru, segarkanRiwayat, tanggalLokalMundur } from './bersama';
 export function FormKoreksi() {
   const lokasi = useLocation();
   const navigasi = useNavigate();
-  const [tanggal, setTanggal] = useState('');
-  const [arah, setArah] = useState<ArahKoreksi | ''>('');
+  // Prefill from the forgotten clock-out lock (?tanggal=&arah=&blok=): only
+  // well-formed values inside the allowed window are accepted.
+  const [awal] = useState(() => {
+    const cari = new URLSearchParams(lokasi.search);
+    const t = cari.get('tanggal') ?? '';
+    const a = cari.get('arah');
+    const b = Number(cari.get('blok'));
+    const sah = /^\d{4}-\d{2}-\d{2}$/.test(t) && t >= tanggalLokalMundur(7) && t <= tanggalLokalMundur(0) && (a === 'MASUK' || a === 'PULANG');
+    return sah ? { tanggal: t, arah: a as ArahKoreksi, blok: b === 1 || b === 2 ? b : undefined } : null;
+  });
+  const [tanggal, setTanggal] = useState(awal?.tanggal ?? '');
+  const [arah, setArah] = useState<ArahKoreksi | ''>(awal?.arah ?? '');
   const [jam, setJam] = useState('');
   const [alasan, setAlasan] = useState('');
   const [salah, setSalah] = useState('');
@@ -34,7 +44,11 @@ export function FormKoreksi() {
   const langkah = (Number(new URLSearchParams(lokasi.search).get('langkah')) || 1) as LangkahPengajuan;
   const setLangkah = (nomor: LangkahPengajuan) => navigasi({ search: nomor === 1 ? '' : `?langkah=${nomor}` });
   const [terkirim, setTerkirim] = useState(false);
-  const [blok, setBlok] = useState<number | undefined>();
+  const [blok, setBlok] = useState<number | undefined>(awal?.blok);
+  // Prefilled: land on the detail step (jam + alasan) right away.
+  useEffect(() => {
+    if (awal && langkah === 1) navigasi({ search: '?langkah=2' }, { replace: true });
+  }, []);
   useEffect(() => {
     const kotor = Boolean(tanggal || arah || jam || alasan || blok != null);
     const cegahMuatUlang = (event: BeforeUnloadEvent) => {

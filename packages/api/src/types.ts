@@ -135,9 +135,9 @@ export interface TodayResponse {
   /** Clock-out target source, derived from the saved MASUK snapshot. */
   targetAsal?: 'ROSTER' | 'PER_ORANG' | 'SHIFT_BAWAAN' | 'CADANGAN' | null;
   bolehPulang?: string | null;
-  // Unclosed MASUK from a past work date (forgot clock-out): the next
-  // PULANG tap auto-pairs to it while within 18h. Absent (or null) on old
-  // servers and when nothing is open.
+  // Oldest unclosed MASUK from a past work date (forgot clock-out) within
+  // koreksiMaksHari. Clock in is blocked until it is closed. Absent (or null)
+  // on old servers and when nothing is open.
   sisaKemarin?: SisaKemarin | null;
 }
 
@@ -145,8 +145,11 @@ export interface TodayResponse {
 export interface SisaKemarin {
   tanggal_kerja: string;
   arah: 'PULANG';
+  blok: number;
   masuk_jam: string;
   masuk_waktu: number;
+  /** false: a normal PULANG now still pairs to this MASUK (shift running). */
+  perlu_koreksi: boolean;
 }
 
 export interface PengumumanRingkas {

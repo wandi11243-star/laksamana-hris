@@ -49,26 +49,39 @@ describe('Beranda announcements', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Catatan untuk kru' })).getByText(/Ayu ·/)).toBeTruthy();
   });
 
-  it('warns about an unclosed yesterday clock-in with a correction link', async () => {
+  async function tampilSisa(sisa: Record<string, unknown>) {
     localStorage.setItem('hris_token', 'test-token');
     localStorage.setItem('hris_nama', 'Ayu');
     global.fetch = vi.fn(async (url: string) => {
       const u = String(url);
       if (u.endsWith('/hris/me/today')) return json({
-        tgl: '2026-10-22', shift: null, ketukanHariIni: [], perhatian: [],
+        tgl: '2026-11-15', shift: null, ketukanHariIni: [], perhatian: [],
         masuk: null, pulang: null, wajahTerdaftar: false, wajahJumlah: 0, bolehKelola: false, bolehPengumuman: false,
-        sisaKemarin: { tanggal_kerja: '2026-10-21', arah: 'PULANG', masuk_jam: '22:04', masuk_waktu: 1 },
+        sisaKemarin: { tanggal_kerja: '2026-11-14', arah: 'PULANG', blok: 1, masuk_jam: '22:04', masuk_waktu: 1, perlu_koreksi: true, ...sisa },
       });
       if (u.includes('/hris/me/jadwal')) return json([]);
       if (u.endsWith('/hris/balances/me')) return json({ PH: { saldo: 0, hangus_dekat: [] }, CUTI: { saldo: 0, jatah_tahunan: 12 } });
       if (u.endsWith('/hris/pengumuman')) return json([]);
       return json({ error: { code: 'unknown', message: 'unknown' } });
     }) as never;
-
     render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
-    expect(await screen.findByRole('region', { name: 'Kemarin belum clock-out' })).toBeTruthy();
-    expect(screen.getByText(/22:04 tanpa pulang/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Ajukan koreksi absen' })).toBeTruthy();
+    return screen.findByRole('region', { name: 'Belum clock out' });
+  }
+
+  it('locks Absen Masuk and sends Pulang to Koreksi when the open date needs a correction', async () => {
+    const peringatan = await tampilSisa({});
+    expect(within(peringatan).getByText('Kamu belum clock out untuk Sab, 14 Nov (masuk 22:04). Clock out dulu sebelum clock in.')).toBeTruthy();
+    expect(within(peringatan).getByText(/Isi jam pulang yang sebenarnya/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Absen Masuk/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: /Absen Masuk/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Absen Pulang/ }).getAttribute('href')).toBe('/pengajuan/koreksi?tanggal=2026-11-14&arah=PULANG&blok=1');
+  });
+
+  it('keeps the normal clock out when the shift is still running', async () => {
+    const peringatan = await tampilSisa({ perlu_koreksi: false });
+    expect(within(peringatan).queryByText(/Isi jam pulang yang sebenarnya/)).toBeNull();
+    expect((screen.getByRole('button', { name: /Absen Masuk/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('link', { name: /Absen Pulang/ }).getAttribute('href')).toBe('/absen?arah=pulang');
   });
 
   it('compares a split punch with its matching block hours', async () => {

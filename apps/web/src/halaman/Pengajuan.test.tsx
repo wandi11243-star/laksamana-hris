@@ -576,6 +576,42 @@ describe('Pengajuan empat jenis', () => {
     await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen', expect.objectContaining({ blok: 2 })));
   });
 
+  it('koreksi terisi dari query lupa pulang langsung ke langkah jam dan alasan', async () => {
+    vi.setSystemTime(new Date('2026-11-15T10:00:00+07:00'));
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ aturan: { koreksiMaksHari: 7 } });
+      if (String(url).startsWith('/hris/me/jadwal')) return Promise.resolve([]);
+      if (String(url).startsWith('/hris/punches')) return Promise.resolve({ ketukan: [] });
+      return Promise.resolve([]);
+    });
+    kirim.mockResolvedValue({});
+    tampil('/pengajuan/koreksi?tanggal=2026-11-14&arah=PULANG&blok=1');
+
+    expect(await screen.findByLabelText(/jam yang benar/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pulang' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByLabelText(/jam yang benar/i), { target: { value: '23:30' } });
+    fireEvent.change(screen.getByLabelText(/alasan koreksi/i), { target: { value: 'Lupa clock-out' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
+    await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen', expect.objectContaining({
+      tanggal_kerja: '2026-11-14', arah: 'PULANG', jam: '23:30',
+    })));
+  });
+
+  it('koreksi mengabaikan query di luar rentang tanggal', async () => {
+    vi.setSystemTime(new Date('2026-11-15T10:00:00+07:00'));
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ aturan: { koreksiMaksHari: 7 } });
+      return Promise.resolve([]);
+    });
+    tampil('/pengajuan/koreksi?tanggal=2026-10-01&arah=PULANG');
+    expect(await screen.findByText(/maksimal 7 hari ke belakang/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/jam yang benar/i)).toBeNull();
+  });
+
   it('riwayat koreksi tampil dan bisa dibatalkan saat menunggu', async () => {
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
