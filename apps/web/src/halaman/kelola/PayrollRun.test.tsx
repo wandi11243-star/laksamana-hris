@@ -134,27 +134,11 @@ describe('PayrollRun', () => {
     expect(JSON.parse(String(post[1]?.body)).baris).toEqual([]);
   });
 
-  it('kunci nonaktif selama ada prasyarat, dengan tautan ke layarnya', async () => {
-    tampil(run({ status: 'REVIEW', disetujui_finance: true, disetujui_finance_oleh: 'Finance', prasyarat: [
-      { kode: 'pengajuan_menunggu', jumlah: 2, pesan: '2 cuti/PH/izin menunggu putusan.' },
-      { kode: 'bulan_belum_selesai', jumlah: 1, pesan: 'Bulan ini belum selesai.' },
-    ] }));
-    const tautan = await screen.findByRole('link', { name: /2 cuti\/PH\/izin/ });
-    expect(tautan.getAttribute('href')).toBe('/kelola/keputusan?jenis=pengajuan');
-    expect(screen.getByText('Bulan ini belum selesai.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /kunci gaji bulan ini|kunci run/i })).toBeDisabled();
-  });
-
-  it('draf yang disetujui tanpa prasyarat boleh dikunci', async () => {
-    tampil(run({ status: 'REVIEW', disetujui_finance: true, disetujui_finance_oleh: 'Finance' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /kunci gaji bulan ini|kunci run/i })).toBeEnabled());
-  });
-
   it('menandai draf yang tidak lagi cocok dengan datanya', async () => {
     tampil(run({ status: 'DRAF', draf_berubah: true }));
     expect((await screen.findAllByText(/berubah sejak draf/i)).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Tahap 5: Pemilik mengunci' }));
-    expect(screen.getByRole('button', { name: /kunci gaji bulan ini|kunci run/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 4: Persetujuan' }));
+    expect(screen.getByText(/Draf belum disusun atau datanya berubah/)).toBeTruthy();
   });
 
   it('bulan terkunci tidak bisa diedit dan menawarkan file bank', async () => {
@@ -202,11 +186,11 @@ describe('PayrollRun', () => {
     expect(screen.queryByText('−Rp0')).toBeNull();
   });
 
-  it('HR tidak menyetujui sendiri: hanya melihat status menunggu Finance', async () => {
-    tampil(run({ status: 'DRAF' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 4: Finance memeriksa' }));
-    expect(screen.queryByRole('button', { name: /setujui draf/i })).toBeNull();
-    expect(screen.getByText('Menunggu Finance memeriksa draf.')).toBeTruthy();
+  it('tanpa peran yang boleh disetujui, tidak ada tombol setuju', async () => {
+    tampil(run({ status: 'DRAF', peran_saya: [] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 4: Persetujuan' }));
+    expect(screen.queryByRole('button', { name: /^setuju sebagai/i })).toBeNull();
+    expect(screen.getAllByText('0 dari 3 disetujui').length).toBeGreaterThan(0);
   });
 
   it('HR melihat catatan pengembalian Finance sebagai peringatan', async () => {
@@ -215,8 +199,8 @@ describe('PayrollRun', () => {
   });
 
   it('Finance tidak mendapat isian draf, hanya menyetujui atau mengembalikan', async () => {
-    tampil(run({ status: 'DRAF' }), FINANCE);
-    expect(await screen.findByRole('button', { name: 'Setujui draf' })).toBeTruthy();
+    tampil(run({ status: 'DRAF', peran_saya: ['finance'] }), FINANCE);
+    expect(await screen.findByRole('button', { name: 'Setuju sebagai Finance' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^susun (ulang )?draf$/i })).toBeNull();
     expect(screen.queryByLabelText('Hadir Kru Satu')).toBeNull();
     expect(screen.queryByText('Bonus dan potongan')).toBeNull();
@@ -224,8 +208,9 @@ describe('PayrollRun', () => {
   });
 
   it('Kembalikan ke HR mengirim catatan wajib', async () => {
-    const f = tampil(run({ status: 'DRAF' }), FINANCE);
+    const f = tampil(run({ status: 'DRAF', peran_saya: ['finance'] }), FINANCE);
     fireEvent.click(await screen.findByRole('button', { name: /kembalikan ke hr/i }));
+    expect(screen.getByText(/semua persetujuan.*dihapus/i)).toBeTruthy();
     const kirim = screen.getByRole('button', { name: 'Kembalikan' });
     expect(kirim).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Catatan untuk HR'), { target: { value: 'Tunjangan transport belum masuk' } });
@@ -340,6 +325,156 @@ describe('PayrollRun', () => {
   });
 });
 
+describe('PayrollRun persetujuan paralel', () => {
+  const HR_OWNER = { lingkup: 'semua', bolehKelola: true, bolehFinance: false, perhatian: [] };
+  const AT = 1763100000; // 14 Nov 2025 13.00 WIB
+  const sudah = (oleh: string) => ({ oleh, at: AT });
+
+  const postKe = (f: ReturnType<typeof tampil>, bagian: string) =>
+    f.mock.calls.find(([u, i]) => i?.method === 'POST' && String(u).includes(bagian));
+
+  async function bukaTahap4() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 4: Persetujuan' }));
+  }
+
+  it('menampilkan tiga kartu dengan status menunggu atau disetujui beserta waktu WIB', async () => {
+    tampil(run({ status: 'REVIEW', persetujuan: { hr: sudah('Sari'), finance: null, owner: null } }));
+    await bukaTahap4();
+    const hr = screen.getByRole('listitem', { name: 'Persetujuan HR' });
+    expect(hr.textContent).toMatch(/Disetujui Sari · 14 Nov 2025 13\.00 WIB/);
+    expect(screen.getByRole('listitem', { name: 'Persetujuan Finance' }).textContent).toMatch(/Menunggu/);
+    expect(screen.getByRole('listitem', { name: 'Persetujuan Owner' }).textContent).toMatch(/Menunggu/);
+    expect(screen.getAllByText('1 dari 3 disetujui').length).toBeGreaterThan(0);
+  });
+
+  it('dua peran memberi dua tombol terpisah, dan setuju mengirim peran serta sidik yang tampil', async () => {
+    const f = tampil(run({ status: 'DRAF', sidik_draf: 'abc123', peran_saya: ['hr', 'owner'] }), HR_OWNER);
+    await bukaTahap4();
+    expect(screen.getByRole('button', { name: 'Setuju sebagai HR' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Setuju sebagai Finance' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Setuju sebagai Owner' }));
+    await waitFor(() => expect(postKe(f, '/setuju')).toBeTruthy());
+    expect(JSON.parse(String(postKe(f, '/setuju')![1]?.body))).toEqual({ peran: 'owner', sidik: 'abc123' });
+  });
+
+  it('persetujuan terakhir meminta konfirmasi yang menyebut bulannya, dan baru terkirim setelah dikonfirmasi', async () => {
+    const f = tampil(
+      run({ status: 'REVIEW', peran_saya: ['owner'], persetujuan: { hr: sudah('Sari'), finance: sudah('Budi'), owner: null } }),
+      HR_OWNER,
+    );
+    await bukaTahap4();
+    fireEvent.click(screen.getByRole('button', { name: 'Setuju sebagai Owner' }));
+    expect(postKe(f, '/setuju')).toBeUndefined();
+    expect(await screen.findByText(/gaji [A-Z][a-z]+ \d{4} langsung terkunci/)).toBeTruthy();
+    expect(screen.getByText(/tidak bisa dibatalkan/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Setujui sebagai Owner dan kunci/ }));
+    await waitFor(() => expect(postKe(f, '/setuju')).toBeTruthy());
+  });
+
+  it('persetujuan yang bukan terakhir langsung terkirim tanpa dialog', async () => {
+    const f = tampil(run({ status: 'DRAF', peran_saya: ['hr'] }), HR_OWNER);
+    await bukaTahap4();
+    fireEvent.click(screen.getByRole('button', { name: 'Setuju sebagai HR' }));
+    await waitFor(() => expect(postKe(f, '/setuju')).toBeTruthy());
+    expect(screen.queryByText(/langsung terkunci/)).toBeNull();
+  });
+
+  it('409 sidik_berubah memuat ulang run dan memberi tahu draf berubah', async () => {
+    let bacaRun = 0;
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/hris/me/today')) return json(HR_OWNER);
+      if (init?.method === 'POST')
+        return new Response(JSON.stringify({ error: { code: 'sidik_berubah', message: 'x' } }), { status: 409 });
+      if (u.includes('/hris/payroll/pengaturan')) return json({ versi: 1, thrHMinus: 7 });
+      if (u.includes('/hris/payroll/run/')) {
+        bacaRun += 1;
+        return json(run({ status: 'DRAF', peran_saya: ['hr'] }));
+      }
+      return json(null);
+    });
+    global.fetch = f as never;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <PenyediaAuth>
+            <PayrollRun />
+          </PenyediaAuth>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await bukaTahap4();
+    const sebelum = bacaRun;
+    fireEvent.click(screen.getByRole('button', { name: 'Setuju sebagai HR' }));
+    expect(await screen.findByText(/Draf berubah sejak Anda membukanya/)).toBeTruthy();
+    await waitFor(() => expect(bacaRun).toBeGreaterThan(sebelum));
+  });
+
+  it('kegagalan prasyarat kunci menjelaskan bahwa tidak ada yang tersimpan', async () => {
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/hris/me/today')) return json(HR_OWNER);
+      if (init?.method === 'POST')
+        return new Response(JSON.stringify({ error: { code: 'antrean_penuh', message: 'Masih ada antrean.' } }), { status: 422 });
+      if (u.includes('/hris/payroll/pengaturan')) return json({ versi: 1, thrHMinus: 7 });
+      if (u.includes('/hris/payroll/run/'))
+        return json(run({ status: 'REVIEW', peran_saya: ['owner'], persetujuan: { hr: sudah('Sari'), finance: sudah('Budi'), owner: null } }));
+      return json(null);
+    });
+    global.fetch = f as never;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <PenyediaAuth>
+            <PayrollRun />
+          </PenyediaAuth>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    await bukaTahap4();
+    fireEvent.click(screen.getByRole('button', { name: 'Setuju sebagai Owner' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Setujui sebagai Owner dan kunci/ }));
+    expect(await screen.findByText(/Persetujuan ini tidak tersimpan/)).toBeTruthy();
+  });
+
+  it('tombol persetujuan terakhir tertahan selama antrean kunci belum kosong, dengan tautan ke layarnya', async () => {
+    tampil(
+      run({
+        status: 'REVIEW',
+        peran_saya: ['owner'],
+        persetujuan: { hr: sudah('Sari'), finance: sudah('Budi'), owner: null },
+        prasyarat: [{ kode: 'pengajuan_menunggu', jumlah: 2, pesan: '2 cuti/PH/izin menunggu putusan.' }],
+      }),
+      HR_OWNER,
+    );
+    await bukaTahap4();
+    expect(screen.getByRole('button', { name: 'Setuju sebagai Owner' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: /2 cuti\/PH\/izin/ }).getAttribute('href')).toBe('/kelola/keputusan?jenis=pengajuan');
+  });
+
+  it('susun ulang saat persetujuan ada meminta konfirmasi dulu', async () => {
+    const f = tampil(
+      run({ status: 'REVIEW', persetujuan: { hr: sudah('Sari'), finance: null, owner: null } }),
+      HR_OWNER,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
+    expect(await screen.findByText(/semua persetujuan dihapus/)).toBeTruthy();
+    expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Susun ulang' }));
+    await waitFor(() => expect(f.mock.calls.some(([u, i]) => i?.method === 'POST' && String(u).includes('/susun'))).toBe(true));
+  });
+
+  it('tidak ada lagi tombol atau endpoint kunci', async () => {
+    const f = tampil(run({ status: 'REVIEW', persetujuan: { hr: sudah('Sari'), finance: sudah('Budi'), owner: null } }), HR_OWNER);
+    await bukaTahap4();
+    expect(screen.queryByRole('button', { name: /kunci gaji bulan ini/i })).toBeNull();
+    expect(f.mock.calls.some(([u]) => String(u).includes('/kunci'))).toBe(false);
+  });
+});
+
 describe('PayrollRun pergantian gaji', () => {
   const TERTAHAN = { tanggal: '2026-11-22', alasan: 'prorata_hari', pesan: 'Gaji berubah mulai 22 November 2026, tetapi baris ini punya isian prorata hari. Sebulan penuh dihitung dengan paket gaji lama.' };
 
@@ -376,7 +511,7 @@ describe('barisSusun', () => {
   });
 
   const slip = {} as RunBaca['baris'][number]['slip'];
-  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], pergantianGaji: [] }, prasyarat: [], keluarBulanIni: [], pencairanCuti: [] };
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', persetujuan: { hr: null, finance: null, owner: null }, peran_saya: [], disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], pergantianGaji: [] }, prasyarat: [], keluarBulanIni: [], pencairanCuti: [] };
   const b = { tambahan: [], potonganLain: [], kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
   it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {

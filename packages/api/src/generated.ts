@@ -1722,7 +1722,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve the draft, binding sidik_draf (Finance) */
+        /**
+         * Approve the draft in one peran (hr, finance or owner), binding sidik_draf; the third approval locks the run
+         * @description One call approves ONE peran, bound to the sidik_draf the client saw (409 sidik_berubah when stale). Any order; the drafter may approve as hr but not as finance/owner (403 penyusun_tidak_boleh_setuju). Approving a peran twice is a no-op. The third approval locks the run in the same transaction; when a lock precondition fails (422 antrean_belum_kosong, prasyarat_kunci, sidik_berubah, saldo_kurang) nothing is stored. A locking answer also carries baris (count) and total_thp.
+         */
         post: operations["postApiV1HrisPayrollRunBulanSetuju"];
         delete?: never;
         options?: never;
@@ -1739,25 +1742,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Return the draft to HR with a required note (Finance) */
+        /** Return the draft to HR with a required note; voids all approvals (Finance or owner) */
         post: operations["postApiV1HrisPayrollRunBulanKembalikan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/hris/payroll/run/{bulan}/kunci": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Freeze the month into immutable snapshots (owner) */
-        post: operations["postApiV1HrisPayrollRunBulanKunci"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5291,15 +5277,39 @@ export interface components {
         /** @description One payroll run header as returned by HrisPayrollRunService (docs/api/hris.md). */
         HrisPayrollRun: {
             bulan: string;
-            /** @enum {string} */
+            /**
+             * @description DRAF: no approvals; REVIEW: at least one of hr/finance/owner approved; TERKUNCI: all three approved and locked.
+             * @enum {string}
+             */
             status: "DRAF" | "REVIEW" | "TERKUNCI";
             /** @description Draft fingerprint bound at approval. */
             sidik_draf: string;
             disetujui_finance: boolean;
             disetujui_finance_oleh: string;
-            /** @description Finance's note when the draft is returned to HR; cleared on the next draft or approval. */
+            /** @description Note of the Finance/owner who returned the draft to HR; cleared on the next draft or finance approval. */
             catatan_finance: string;
+            /** @description Whoever gave the locking (third) approval. */
             kunci_oleh: string;
+            /** @description Each approval as {oleh, at} or null when not given. Re-draft with changed inputs or kembalikan voids all three. */
+            persetujuan: {
+                hr: {
+                    oleh: string;
+                    /** Format: date-time */
+                    at: string | null;
+                } | null;
+                finance: {
+                    oleh: string;
+                    /** Format: date-time */
+                    at: string | null;
+                } | null;
+                owner: {
+                    oleh: string;
+                    /** Format: date-time */
+                    at: string | null;
+                } | null;
+            };
+            /** @description Which peran the caller holds AND may still approve on this draft (finance/owner left out for the drafter; empty once locked). */
+            peran_saya: ("hr" | "finance" | "owner")[];
         };
         /** @description Drafted payroll run with computed lines (docs/api/hris.md). */
         HrisPayrollDraf: {
@@ -5315,7 +5325,7 @@ export interface components {
                 usulan?: number;
                 ditambahkan?: boolean;
             }[];
-            /** @description What still blocks the lock, as {kode, jumlah, pesan}; empty when the owner may lock. */
+            /** @description What still blocks the lock, as {kode, jumlah, pesan}; empty when nothing blocks the lock. */
             prasyarat?: Record<string, never>[];
             /** @description tanpa_struktur[] as {user_id, nama}: employed people left out of the run. pergantian_gaji[] as {user_id, nama, tanggal, alasan, pesan}: people whose package changes this month but could not be split by date (alasan: prorata_hari, hari_kerja, hadir, tanpa_rincian, rincian_tidak_cocok); they are paid the whole month on the old package. A line that was split carries baris[].pergantian_gaji {tanggal}; a held line carries baris[].pergantian_gaji_tertahan {tanggal, alasan, pesan}. */
             peringatan?: Record<string, never>;
@@ -5338,6 +5348,8 @@ export interface components {
             jumlah_baris: number;
             /** @description Always false: attendance is manual input. */
             hadir_otomatis: boolean;
+            persetujuan: components["schemas"]["HrisPayrollRun"]["persetujuan"];
+            peran_saya: components["schemas"]["HrisPayrollRun"]["peran_saya"];
         };
         /** @description One frozen payslip snapshot as stored by HrisPayrollRunService (docs/api/hris.md). */
         HrisPayrollSlip: {
@@ -12598,7 +12610,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    peran: "hr" | "finance" | "owner";
+                    /** @description The sidik_draf the client saw. */
+                    sidik: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -12636,7 +12657,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Conflict (run already locked) */
+            /** @description Conflict (run already locked, or sidik_berubah: the draft changed since the client loaded it) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12645,7 +12666,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Validation failed (no Finance nominated) */
+            /** @description Validation failed (no Finance nominated, or a lock precondition of the locking approval) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -12668,7 +12689,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Stored in catatan_finance. */
                     catatan: string;
+                    /**
+                     * @description Which role returns the draft; must be one the caller holds. Default: finance, else owner.
+                     * @enum {string}
+                     */
+                    peran?: "finance" | "owner";
                 };
             };
         };
@@ -12719,73 +12746,6 @@ export interface operations {
                 };
             };
             /** @description Validation failed (note required) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    postApiV1HrisPayrollRunBulanKunci: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                bulan: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Success"];
-                };
-            };
-            /** @description Unauthorized (missing/invalid Bearer token) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict (already locked) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Validation failed */
             422: {
                 headers: {
                     [name: string]: unknown;

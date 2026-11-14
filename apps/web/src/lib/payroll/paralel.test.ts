@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bandingCsv, bandingDaftar, bandingParalel, uraiCsvTalenta } from './paralel-check';
+import {
+  bandingCsv,
+  bandingDaftar,
+  bandingParalel,
+  buatCsvHasil,
+  cariNamaKembar,
+  periksaCsv,
+  ringkasBanding,
+  uraiCsvTalenta,
+} from './paralel-check';
 
 describe('paralel talenta', () => {
   it('selisih talenta vs hris < 100', () => {
@@ -64,5 +73,42 @@ describe('paralel talenta', () => {
 
   it('delimiter titik-koma tidak dibaca jadi thp 0 misterius', () => {
     expect(uraiCsvTalenta('nama;thp\nKru Dummy;3000000')).toHaveLength(0);
+  });
+});
+
+describe('paralel talenta: diagnosa berkas dan ringkasan', () => {
+  it('header berbahasa Inggris tidak jadi baris THP 0, tetapi dihitung dilewati', () => {
+    const cek = periksaCsv('Employee Name,Net Pay\nKru Dummy,3000000');
+    expect(cek.baris).toEqual([{ nama: 'Kru Dummy', thp: 3000000 }]);
+    expect(cek.dilewati).toBe(1);
+  });
+
+  it('berkas titik koma terdeteksi, kosong terdeteksi', () => {
+    expect(periksaCsv('nama;thp\nKru Dummy;3000000')).toMatchObject({ titikKoma: true, kosong: false });
+    expect(periksaCsv('  \n')).toMatchObject({ kosong: true, titikKoma: false });
+  });
+
+  it('ringkasan menghitung empat jenis hasil', () => {
+    const { hasil } = bandingCsv('nama,thp\nA,3000000\nB,3000100\nAsing,1000000', [
+      { nama: 'A', thp: 3000000 },
+      { nama: 'B', thp: 3000000 },
+      { nama: 'Hilang', thp: 2000000 },
+    ]);
+    expect(ringkasBanding(hasil)).toEqual({ cocok: 1, selisih: 1, tanpaRun: 1, tanpaTalenta: 1 });
+  });
+
+  it('nama kembar di csv atau run dilaporkan', () => {
+    expect(cariNamaKembar([{ nama: 'Budi', thp: 1 }, { nama: ' budi ', thp: 2 }], [{ nama: 'Siti' }])).toEqual(['Budi']);
+    expect(cariNamaKembar([], [{ nama: 'Ani' }, { nama: 'Ani' }])).toEqual(['Ani']);
+  });
+
+  it('csv hasil membuat nama berawalan rumus tidak aktif dan mengutip koma', () => {
+    const { hasil } = bandingCsv('nama,thp\n"=SUM(A1)",3000000\n"Dua, Nama",3000000', [
+      { nama: 'Dua, Nama', thp: 3000000 },
+    ]);
+    const csv = buatCsvHasil(hasil);
+    expect(csv.split('\n')[0]).toBe('nama,thp_hris,thp_talenta,selisih,status');
+    expect(csv).toContain("'=SUM(A1)");
+    expect(csv).toContain('"Dua, Nama",3000000,3000000,0,Cocok');
   });
 });

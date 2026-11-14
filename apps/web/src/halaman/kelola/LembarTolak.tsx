@@ -14,6 +14,7 @@ export function LembarTolak({
   label = 'Alasan untuk kru',
   placeholder = 'Contoh: jadwal event batal',
   teksKirim = 'Tolak',
+  penjelasan,
 }: {
   terbuka: boolean;
   judul: string;
@@ -23,6 +24,7 @@ export function LembarTolak({
   label?: string;
   placeholder?: string;
   teksKirim?: string;
+  penjelasan?: string;
 }) {
   const [nota, setNota] = useState('');
 
@@ -32,6 +34,7 @@ export function LembarTolak({
 
   return (
     <LembarBawah pusat terbuka={terbuka} tutup={tutup} judul={judul} sibuk={sibuk}>
+      {penjelasan && <p className="mb-3 text-sm text-steel">{penjelasan}</p>}
       <Label>
         {label}
         <Textarea value={nota} onChange={(e) => setNota(e.target.value)} placeholder={placeholder} rows={2} />

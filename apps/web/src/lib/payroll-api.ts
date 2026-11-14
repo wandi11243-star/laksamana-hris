@@ -2,7 +2,17 @@
 // Bearer token, and screens only ever see the mapped types below. Payroll math
 // resolves on the server; run, slip and report rows are shown as received.
 
-import { ApiError, pesanError, type components } from '@laksamana/api';
+import {
+  ApiError,
+  pesanError,
+  type BodyKembalikanRun,
+  type BodySetujuRun,
+  type components,
+  type HrisPayrollRunPersetujuan,
+  type PeranPersetujuan,
+  type PersetujuanPeran,
+  type PersetujuanRun,
+} from '@laksamana/api';
 import { klien } from './api';
 import { unduhTerlindungi } from './unduh';
 import type { PengajuanKlaim } from './klaim/aturan';
@@ -784,18 +794,43 @@ export interface RunKepala {
   /** Finance's note when the draft was returned to HR; empty otherwise. */
   catatan_finance: string;
   kunci_oleh: string;
+  /** Who approved as HR, Finance and Owner; null while waiting. */
+  persetujuan: PersetujuanRun;
+  /** Roles the caller holds and may still approve for this draft. */
+  peran_saya: PeranPersetujuan[];
 }
 
-export function petakanRun(s: Omit<Skema['HrisPayrollRun'], 'status'> & { status: string }): RunKepala {
+const PERAN_VALID: readonly PeranPersetujuan[] = ['hr', 'finance', 'owner'];
+
+function petakanPersetujuanPeran(v: unknown): PersetujuanPeran | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const o = v as { oleh?: unknown; at?: unknown };
+  const at = typeof o.at === 'number' || typeof o.at === 'string' ? o.at : '';
+  return { oleh: teks(o.oleh), at };
+}
+
+export function petakanRun(
+  s: Omit<Skema['HrisPayrollRun'], 'status'> & { status: string } & Partial<HrisPayrollRunPersetujuan>,
+): RunKepala {
   const status = teks(s.status);
+  const mentah = (s.persetujuan ?? {}) as Partial<Record<PeranPersetujuan, unknown>>;
+  const persetujuan: PersetujuanRun = {
+    hr: petakanPersetujuanPeran(mentah.hr),
+    finance: petakanPersetujuanPeran(mentah.finance),
+    owner: petakanPersetujuanPeran(mentah.owner),
+  };
   return {
+    persetujuan,
+    peran_saya: (Array.isArray(s.peran_saya) ? s.peran_saya : []).filter((p): p is PeranPersetujuan =>
+      PERAN_VALID.includes(p),
+    ),
     bulan: teks(s.bulan),
     status: status === 'TERKUNCI' || status === 'REVIEW' || status === 'BELUM' ? status : 'DRAF',
     sidik_draf: teks(s.sidik_draf),
-    disetujui_finance: s.disetujui_finance === true,
-    disetujui_finance_oleh: teks(s.disetujui_finance_oleh),
+    disetujui_finance: persetujuan.finance !== null || s.disetujui_finance === true,
+    disetujui_finance_oleh: persetujuan.finance?.oleh ?? teks(s.disetujui_finance_oleh),
     catatan_finance: teks(s.catatan_finance),
-    kunci_oleh: teks(s.kunci_oleh),
+    kunci_oleh: teks(s.kunci_oleh) || (status === 'TERKUNCI' ? (persetujuan.owner?.oleh ?? '') : ''),
   };
 }
 
@@ -952,18 +987,20 @@ export async function susunRun(b: string, opsi: OpsiSusun): Promise<RunKepala> {
   return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollDraf']>(`${AWAL}/run/${bulan(b)}/susun`, { ...opsi })));
 }
 
-export async function setujuRun(b: string): Promise<RunKepala> {
-  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/setuju`, {})));
+/**
+ * One call approves one role with the fingerprint the screen shows. The third
+ * approval locks the run in the same call; a lock precondition error stores
+ * nothing, and 409 sidik_berubah means the draft moved on.
+ */
+export async function setujuRun(b: string, peran: PeranPersetujuan, sidik: string): Promise<RunKepala> {
+  const body: BodySetujuRun = { peran, sidik };
+  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/setuju`, body)));
 }
 
-/** Finance sends the draft back to HR; the server refuses an empty note. */
-export async function kembalikanRun(b: string, catatan: string): Promise<RunKepala> {
-  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/kembalikan`, { catatan })));
-}
-
-/** 422 when unapproved or the queue is not empty, 403 for anyone but the owner. */
-export async function kunciRun(b: string): Promise<RunKepala> {
-  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/kunci`, {})));
+/** Finance or the owner sends the draft back: every approval is voided. The server refuses an empty note. */
+export async function kembalikanRun(b: string, catatan: string, peran?: PeranPersetujuan): Promise<RunKepala> {
+  const body: BodyKembalikanRun = peran ? { catatan, peran } : { catatan };
+  return panggil(async () => petakanRun(await klien.post<Skema['HrisPayrollRun']>(`${AWAL}/run/${bulan(b)}/kembalikan`, body)));
 }
 
 /** Signed correction paid in the month after `b`; the answer names that month. */

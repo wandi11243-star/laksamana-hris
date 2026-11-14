@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Lock, Warning } from '@phosphor-icons/react';
+import { ApiError, type PeranPersetujuan } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -12,7 +13,6 @@ import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import {
   bacaRun,
   kembalikanRun,
-  kunciRun,
   muatPengaturan,
   rapelRun,
   setujuRun,
@@ -24,21 +24,24 @@ import {
   type MasukanBaris,
   type RunBaca,
 } from '../../lib/payroll-api';
+import { jumlahSetuju, LABEL_PERAN, namaBulan, persetujuanTerakhir, URUTAN_PERAN } from '../../lib/payroll/persetujuan';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { PenandaTahap } from './gaji-bulanan/PenandaTahap';
 import { Tahap1Kehadiran } from './gaji-bulanan/Tahap1Kehadiran';
 import { Tahap2BonusPotongan } from './gaji-bulanan/Tahap2BonusPotongan';
 import { Tahap3SusunDraf } from './gaji-bulanan/Tahap3SusunDraf';
-import { Tahap4Finance } from './gaji-bulanan/Tahap4Finance';
-import { Tahap5Kunci } from './gaji-bulanan/Tahap5Kunci';
+import { Tahap4Persetujuan } from './gaji-bulanan/Tahap4Persetujuan';
+import { BandingTalenta } from './gaji-bulanan/BandingTalenta';
 import { Tahap6Bayar } from './gaji-bulanan/Tahap6Bayar';
 import { LembarTolak } from './LembarTolak';
 
-// Payroll run: HR drafts, Finance approves, the owner locks. Every figure comes
-// from the server. Opening the screen only reads; a draft is written when HR
-// presses Susun draf, so looking at a month can never void its approval.
-// Finance-only users get the same figures read-only plus approve/return.
+// Payroll run: HR drafts, then HR, Finance and Owner each approve the same
+// draft in any order; the third approval locks the run on the server. Every
+// figure comes from the server. Opening the screen only reads; a draft is
+// written when HR presses Susun draf, so looking at a month can never void its
+// approvals. Finance-only users get the same figures read-only plus
+// approve/return.
 
 export interface KehadiranBaris {
   hariKerja: number;
@@ -182,10 +185,9 @@ function ambilKodeKomponen(baris: BarisRun[]): { kode: string; nama: string }[] 
 
 export function hitungTahapAktif(run: RunBaca | null, berubah: boolean): number {
   if (!run) return 1;
-  if (run.status === 'TERKUNCI') return 6;
+  if (run.status === 'TERKUNCI') return 5;
   if (run.status !== 'BELUM' && (run.draf_berubah || berubah)) return 3;
-  if (run.status === 'REVIEW' || run.disetujui_finance) return 5;
-  if (run.status === 'DRAF') return 4;
+  if (run.status === 'REVIEW' || run.status === 'DRAF') return 4;
   return 1;
 }
 
@@ -208,7 +210,8 @@ export function PayrollRun() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [eksporSibuk, setEksporSibuk] = useState(false);
-  const [tanyaKunci, setTanyaKunci] = useState(false);
+  const [tanyaSetuju, setTanyaSetuju] = useState<PeranPersetujuan | null>(null);
+  const [tanyaSusun, setTanyaSusun] = useState(false);
   const [tanyaKembali, setTanyaKembali] = useState(false);
   const [rapelKru, setRapelKru] = useState('');
   const [rapelNominal, setRapelNominal] = useState('');
@@ -236,6 +239,11 @@ export function PayrollRun() {
     kembali.size > 0 ||
     (hariRaya !== null && hariRaya !== (run?.masukan.hari_raya ?? ''));
   const prasyarat = run?.prasyarat ?? [];
+  const peranSaya = run?.peran_saya ?? [];
+  const bolehKembalikan = bolehFinance || peranSaya.includes('finance') || peranSaya.includes('owner');
+  // Finance wins when the caller holds both; an owner-only caller names the role.
+  const peranKembali: PeranPersetujuan | undefined =
+    bolehFinance || peranSaya.includes('finance') ? undefined : 'owner';
 
   const tahapAktif = hitungTahapAktif(run, berubah);
   const tahapTerbuka = tahapManual ?? tahapAktif;
@@ -302,7 +310,7 @@ export function PayrollRun() {
   const susun = () =>
     jalankan(async () => {
       if (!run) return '';
-      const tadinyaSetuju = run.disetujui_finance;
+      const tadinyaSetuju = jumlahSetuju(run.persetujuan) > 0;
       const hasil = await susunRun(bulan, {
         hari_raya: hariRayaAktif === '' ? null : hariRayaAktif,
         baris: barisSusun(run, ubahan, kembali, itemUbah),
@@ -311,30 +319,51 @@ export function PayrollRun() {
       setKembali(new Set());
       setItemUbah({});
       setHariRaya(null);
-      return tadinyaSetuju && !hasil.disetujui_finance
-        ? 'Draf disusun. Angkanya berubah, jadi persetujuan Finance gugur dan perlu diulang.'
+      setTanyaSusun(false);
+      return tadinyaSetuju && jumlahSetuju(hasil.persetujuan) === 0
+        ? 'Draf disusun. Angkanya berubah, jadi semua persetujuan gugur dan perlu diulang.'
         : 'Draf disusun.';
     }, 'Gagal menyusun draf.');
 
-  const setujui = () =>
+  // Approvals bind to the draft figures, so ask before a re-susun that could void them.
+  const mintaSusun = () => {
+    if (run && jumlahSetuju(run.persetujuan) > 0) setTanyaSusun(true);
+    else void susun();
+  };
+
+  const kirimSetuju = (peran: PeranPersetujuan) =>
     jalankan(async () => {
-      const hasil = await setujuRun(bulan);
-      return `Persetujuan tercatat oleh ${hasil.disetujui_finance_oleh}.`;
+      if (!run) return '';
+      try {
+        const hasil = await setujuRun(bulan, peran, run.sidik_draf);
+        setTanyaSetuju(null);
+        return hasil.status === 'TERKUNCI'
+          ? `Gaji bulan ${namaBulan(bulan)} terkunci. Slip dan file bank sudah dibekukan.`
+          : `Persetujuan ${LABEL_PERAN[peran]} tercatat oleh ${hasil.persetujuan[peran]?.oleh ?? ''}.`;
+      } catch (e) {
+        setTanyaSetuju(null);
+        if (e instanceof ApiError) {
+          // The figures or the queue moved on: show what the server holds now.
+          void runQ.refetch();
+          if (e.code !== 'sidik_berubah' && (e.status === 409 || e.status === 422))
+            throw new Error(`${e.message} Persetujuan ini tidak tersimpan. Selesaikan dulu daftar di Tahap 4, lalu setujui lagi.`, { cause: e });
+        }
+        throw e;
+      }
     }, 'Gagal menyimpan persetujuan.');
+
+  // The last missing approval locks the run, so it needs an explicit yes first.
+  const setujui = (peran: PeranPersetujuan) => {
+    if (run && persetujuanTerakhir(run.persetujuan, peran)) setTanyaSetuju(peran);
+    else void kirimSetuju(peran);
+  };
 
   const kembalikanDraf = (catatan: string) =>
     jalankan(async () => {
-      const hasil = await kembalikanRun(bulan, catatan);
+      const hasil = await kembalikanRun(bulan, catatan, peranKembali);
       setTanyaKembali(false);
-      return `Draf dikembalikan ke HR. Catatan: ${hasil.catatan_finance}.`;
+      return `Draf dikembalikan ke HR dan semua persetujuan dihapus. Catatan: ${hasil.catatan_finance || catatan}.`;
     }, 'Gagal mengembalikan draf.');
-
-  const kunci = () =>
-    jalankan(async () => {
-      const hasil = await kunciRun(bulan);
-      setTanyaKunci(false);
-      return `Gaji bulanan ${hasil.bulan} terkunci oleh ${hasil.kunci_oleh}.`;
-    }, 'Gagal mengunci gaji bulanan.');
 
   const kirimRapel = () =>
     jalankan(async () => {
@@ -406,7 +435,7 @@ export function PayrollRun() {
   const lencana = terkunci
     ? { varian: 'sukses' as const, teks: 'Terkunci' }
     : run?.status === 'REVIEW'
-      ? { varian: 'info' as const, teks: 'Disetujui Finance' }
+      ? { varian: 'info' as const, teks: `Disetujui ${run ? jumlahSetuju(run.persetujuan) : 0} dari 3` }
       : run?.status === 'DRAF'
         ? { varian: 'tunggu' as const, teks: 'Draf' }
         : { varian: 'netral' as const, teks: 'Belum disusun' };
@@ -438,11 +467,6 @@ export function PayrollRun() {
   const keluar = run?.keluarBulanIni ?? [];
   const pencairanCuti = run?.pencairanCuti ?? [];
   const perluSusun = !run || run.status === 'BELUM' || run.draf_berubah || berubah;
-  const alasanKunci = perluSusun
-    ? 'Susun draf dulu supaya angkanya tersimpan.'
-    : run.status !== 'REVIEW'
-      ? 'Minta Finance menyetujui draf dulu.'
-      : '';
 
   const drafTersimpan = run && run.status !== 'BELUM';
   const adaDrafBerubah = run?.draf_berubah === true || (drafTersimpan && berubah);
@@ -453,7 +477,7 @@ export function PayrollRun() {
       <section aria-label="Gaji bulanan" className={cardVariants({ variant: 'kuning' })}>
         <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
           <Lock size={18} aria-hidden />{' '}
-          {financeSaja ? 'Finance memeriksa - pemilik kunci' : 'HR susun - Finance setuju - pemilik kunci'}
+          {financeSaja ? 'Finance memeriksa dan menyetujui' : 'HR susun - HR, Finance, Owner setuju - terkunci'}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="text-[26px] font-semibold tracking-tight text-ink">Gaji bulanan</h1>
@@ -639,7 +663,7 @@ export function PayrollRun() {
               <Tahap3SusunDraf
                 run={run}
                 baris={baris}
-                susun={susun}
+                susun={mintaSusun}
                 ekspor={ekspor}
                 sibuk={sibuk}
                 eksporSibuk={eksporSibuk}
@@ -668,53 +692,42 @@ export function PayrollRun() {
             )}
 
             {tahapTerbuka === 4 && (
-              <Tahap4Finance
+              <Tahap4Persetujuan
                 run={run}
                 setujui={setujui}
                 bukaKembalikan={() => setTanyaKembali(true)}
+                bolehKembalikan={bolehKembalikan}
                 sibuk={sibuk}
                 perluSusun={perluSusun}
-                financeSaja={financeSaja}
-                bolehFinance={bolehFinance}
                 terkunci={terkunci}
+                prasyarat={prasyarat}
+                tautanPrasyarat={TAUTAN_PRASYARAT}
                 rp={rp}
                 onLanjut={() => setTahapManual(5)}
               />
             )}
 
             {tahapTerbuka === 5 && (
-              <Tahap5Kunci
-                run={run}
-                bukaKunci={() => setTanyaKunci(true)}
-                alasanKunci={alasanKunci}
-                prasyarat={prasyarat}
-                tautanPrasyarat={TAUTAN_PRASYARAT}
-                sibuk={sibuk}
-                terkunci={terkunci}
-                financeSaja={financeSaja}
-                rp={rp}
-                onLanjut={() => setTahapManual(6)}
-              />
-            )}
-
-            {tahapTerbuka === 6 && (
-              <Tahap6Bayar
-                bulan={bulan}
-                run={run}
-                baris={baris}
-                terkunci={terkunci}
-                financeSaja={financeSaja}
-                unduhBank={unduhBank}
-                ekspor={ekspor}
-                eksporSibuk={eksporSibuk}
-                rapelKru={rapelKru}
-                setRapelKru={setRapelKru}
-                rapelNominal={rapelNominal}
-                setRapelNominal={setRapelNominal}
-                kirimRapel={kirimRapel}
-                sibuk={sibuk}
-                rp={rp}
-              />
+              <>
+                <Tahap6Bayar
+                  bulan={bulan}
+                  run={run}
+                  baris={baris}
+                  terkunci={terkunci}
+                  financeSaja={financeSaja}
+                  unduhBank={unduhBank}
+                  ekspor={ekspor}
+                  eksporSibuk={eksporSibuk}
+                  rapelKru={rapelKru}
+                  setRapelKru={setRapelKru}
+                  rapelNominal={rapelNominal}
+                  setRapelNominal={setRapelNominal}
+                  kirimRapel={kirimRapel}
+                  sibuk={sibuk}
+                  rp={rp}
+                />
+                {terkunci && <BandingTalenta bulan={bulan} baris={baris} />}
+              </>
             )}
           </>
         )}
@@ -723,7 +736,8 @@ export function PayrollRun() {
       {/* Dialog Kembalikan Draf ke HR */}
       <LembarTolak
         terbuka={tanyaKembali}
-        judul={`Kembalikan draf ${bulan} ke HR?`}
+        judul={`Kembalikan draf ${namaBulan(bulan)} ke HR?`}
+        penjelasan="Semua persetujuan (HR, Finance, Owner) dihapus dan draf kembali ke HR. Persetujuan harus diulang setelah HR menyusun ulang."
         sibuk={sibuk}
         tutup={() => {
           if (!sibuk) setTanyaKembali(false);
@@ -736,24 +750,48 @@ export function PayrollRun() {
         teksKirim="Kembalikan"
       />
 
-      {/* Dialog Penguncian oleh Pemilik */}
+      {/* Konfirmasi persetujuan terakhir: menyetujui berarti mengunci */}
       <LembarBawah
         pusat
         ukuran="ringkas"
-        terbuka={tanyaKunci}
+        terbuka={tanyaSetuju !== null}
         tutup={() => {
-          if (!sibuk) setTanyaKunci(false);
+          if (!sibuk) setTanyaSetuju(null);
         }}
-        judul="Kunci gaji bulanan?"
+        judul="Setujui dan kunci gaji?"
         sibuk={sibuk}
       >
         <KonfirmasiBuang
-          judul={`Kunci gaji bulanan ${bulan}?`}
-          deskripsi="Mengunci gaji bulanan membekukan slip dan absensi bulan ini. Setelah itu absensi bulan ini tidak bisa diubah; koreksi gaji dicatat sebagai rapel bulan berikutnya."
+          judul={`Setujui dan kunci gaji ${namaBulan(bulan)}?`}
+          deskripsi={`Ini persetujuan terakhir. Begitu disimpan, gaji ${namaBulan(bulan)} langsung terkunci: slip dan file bank dibekukan, absensi bulan itu ditutup, dan tidak bisa dibatalkan. Koreksi sesudahnya hanya lewat rapel di gaji bulan berikutnya.`}
           teksLanjut="Kembali"
-          teksBuang={sibuk ? 'Mengunci…' : 'Kunci gaji bulanan'}
-          lanjut={() => setTanyaKunci(false)}
-          buang={() => void kunci()}
+          teksBuang={sibuk ? 'Mengunci…' : `Setujui sebagai ${tanyaSetuju ? LABEL_PERAN[tanyaSetuju] : ''} dan kunci`}
+          lanjut={() => setTanyaSetuju(null)}
+          buang={() => {
+            if (tanyaSetuju) void kirimSetuju(tanyaSetuju);
+          }}
+          sibuk={sibuk}
+        />
+      </LembarBawah>
+
+      {/* Peringatan susun ulang saat persetujuan sudah ada */}
+      <LembarBawah
+        pusat
+        ukuran="ringkas"
+        terbuka={tanyaSusun}
+        tutup={() => {
+          if (!sibuk) setTanyaSusun(false);
+        }}
+        judul="Susun ulang draf?"
+        sibuk={sibuk}
+      >
+        <KonfirmasiBuang
+          judul={`Susun ulang draf ${namaBulan(bulan)}?`}
+          deskripsi={`Draf ini sudah disetujui ${run ? URUTAN_PERAN.filter((p) => run.persetujuan[p] !== null).map((p) => LABEL_PERAN[p]).join(' dan ') : ''}. Kalau angkanya berubah setelah disusun ulang, semua persetujuan dihapus dan HR, Finance, dan Owner harus menyetujui lagi. Kalau angkanya sama, persetujuan tetap.`}
+          teksLanjut="Batal"
+          teksBuang={sibuk ? 'Menyusun…' : 'Susun ulang'}
+          lanjut={() => setTanyaSusun(false)}
+          buang={() => void susun()}
           sibuk={sibuk}
         />
       </LembarBawah>

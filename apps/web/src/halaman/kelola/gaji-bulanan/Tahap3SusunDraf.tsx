@@ -80,7 +80,7 @@ export function Tahap3SusunDraf({
 
         {drafTersimpan && !perluSusunUlang && (
           <Button onClick={onLanjut} variant="outline" size="sm" className="self-start sm:self-auto shrink-0">
-            Lanjut ke Pemeriksaan Finance
+            Lanjut ke Persetujuan
             <ArrowRight size={16} weight="bold" aria-hidden />
           </Button>
         )}
