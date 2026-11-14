@@ -20,7 +20,7 @@ describe('TataLetakKru', () => {
   it('sapaan ringkas hanya di beranda dan hilang ketika pindah tab', () => {
     tampil('/');
     expect(screen.getByText('Kru Uji')).toBeTruthy();
-    expect(screen.getByAltText('Laksamana Muda')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Buka akun' })).toHaveAttribute('href', '/profil');
     expect(screen.queryByRole('button', { name: 'Keluar' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Pengajuan' }));
     expect(screen.queryByText('Kru Uji')).toBeNull();
