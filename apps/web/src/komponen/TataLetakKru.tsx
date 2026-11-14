@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { Clock, FileText, House, ListBullets, User } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
@@ -17,6 +17,10 @@ function sapaan(): string {
   if (jam < 15) return 'Selamat siang';
   if (jam < 19) return 'Selamat sore';
   return 'Selamat malam';
+}
+
+function inisial(nama: string): string {
+  return nama.trim().charAt(0).toUpperCase() || 'K';
 }
 
 // Five tabs, each pointing at a real crew route (R-24): Beranda, Absen,
@@ -68,11 +72,19 @@ export function TataLetakKru() {
   return (
     <div className={`mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-canvas${fokusAbsen ? ' h-dvh' : ''}`}>
       {beranda && (
-        <header className="kop-statis flex items-center gap-3 px-4 pb-2 pt-4">
-          <img src="/ikon-192.png" alt="Laksamana Muda" width={36} height={36} className="size-9 rounded-lg" />
+        // Same light surface as the page, so the schedule card's canary
+        // header stays the one strong colour at the top.
+        <header className="kop-statis flex items-center gap-3 bg-surface px-4 pb-1 pt-[max(1rem,env(safe-area-inset-top))]">
+          <Link
+            to="/profil"
+            aria-label="Buka akun"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-lg font-semibold text-brand-yellow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            {inisial(sesi?.nama ?? 'Kru')}
+          </Link>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-steel">{sapaan()},</p>
-            <p className="break-words text-base font-medium text-ink">{sesi?.nama ?? 'Kru'}</p>
+            <p className="text-sm text-steel">{sapaan()},</p>
+            <p className="truncate text-xl font-semibold leading-tight tracking-tight text-ink">{sesi?.nama ?? 'Kru'}</p>
           </div>
         </header>
       )}
