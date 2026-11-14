@@ -85,6 +85,19 @@ const JENIS_IZIN = [
   { id: 'j-lain', nama: 'Lainnya', dibayar: false, wajib_bukti: false, aktif: true, urutan: 2, berubah: 1 },
 ];
 
+function besokIso(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function jadwalUbah() {
+  return [
+    { tanggal: besokIso(), kode: 'PAGI', nama: 'Pagi', warna: '#fca5a5', mulai: '08:00', selesai: '17:00', blok: [], libur: false },
+    { tanggal: '2099-01-01', kode: 'OFF', nama: 'Off', warna: '', mulai: '', selesai: '', blok: [], libur: true },
+  ];
+}
+
 describe('Pengajuan empat jenis', () => {
   beforeEach(() => {
     // The calendar opens on the current month; the fixtures are October 2026.
@@ -145,7 +158,7 @@ describe('Pengajuan empat jenis', () => {
     expect(await screen.findByRole('heading', { name: 'Mau mengajukan apa?' })).toBeTruthy();
   });
 
-  it('form ubah shift menampilkan konteks jadwal dan mengirim sekali setelah tinjau', async () => {
+  it('form ubah shift memilih dari daftar jadwal sendiri dan mengirim sekali setelah tinjau', async () => {
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {
@@ -153,33 +166,24 @@ describe('Pengajuan empat jenis', () => {
       if (String(url).startsWith('/hris/tim/ubah-shift')) return Promise.resolve([]);
       if (String(url).startsWith('/hris/tim/koreksi-absen')) return Promise.resolve([]);
       if (String(url).startsWith('/hris/kelola/shift')) return Promise.resolve(shiftMaster);
-      if (String(url).startsWith('/hris/tim/roster')) {
-        return Promise.resolve({
-          dari: '2026-10-26', sampai: '2026-10-26', divisi: 'bar', masalah: [],
-          hari: [{
-            tanggal: '2026-10-26',
-            kru: [{
-              user_id: 'u-1', nama: 'Kru Uji', jabatan: null, divisi: { kode: 'bar', nama: 'Bar' },
-              milik_sendiri: true, status: 'Dijadwalkan',
-              shift: { kode: 'PAGI', nama: 'Pagi', warna: '#fff', mulai: '08:00', selesai: '17:00', lintas_hari: false, blok: [], libur: false },
-            }],
-            jumlah: { dijadwalkan: 1, tidak_masuk: 0, belum_diatur: 0 },
-          }],
-        });
-      }
+      if (String(url).startsWith('/hris/me/profile')) return Promise.resolve({ divisi: { id: 'd1', kode: 'bar', nama: 'Bar' } });
+      if (String(url).startsWith('/hris/me/jadwal')) return Promise.resolve(jadwalUbah());
       return Promise.resolve(daftarIzin);
     });
     kirim.mockResolvedValue({});
     tampil();
 
     fireEvent.click(await screen.findByRole('link', { name: 'Ubah shift' }));
-    const kini = new Date();
-    const hariIniIso = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
-    const pilihanHari = within(screen.getByLabelText('Tanggal 14 hari')).getAllByRole('button')[0];
-    fireEvent.click(pilihanHari!);
-    expect(await screen.findByRole('region', { name: 'Jadwal saat ini' })).toBeTruthy();
-    expect(await screen.findByText(/PAGI · 08:00–17:00/)).toBeTruthy();
+    const daftar = await screen.findByRole('list', { name: 'Jadwal kerjamu' });
+    // OFF days are not offered; only the working shift is.
+    const pilihan = within(daftar).getAllByRole('button');
+    expect(pilihan).toHaveLength(1);
+    expect(pilihan[0]!.textContent).toContain('Besok');
+    expect(pilihan[0]!.textContent).toContain('08:00–17:00');
+    fireEvent.click(pilihan[0]!);
+    expect(pilihan[0]!.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    expect(await screen.findByText(/Sekarang Pagi, 08:00–17:00/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Malam · MALAM/i }));
     fireEvent.change(screen.getByLabelText(/^alasan/i), { target: { value: 'Acara keluarga' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
@@ -189,29 +193,24 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
     expect(kirim.mock.calls[0]?.[0]).toBe('/hris/tim/ubah-shift');
-    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ tanggal_kerja: hariIniIso, shift_baru: 'MALAM', alasan: 'Acara keluarga' });
+    expect(kirim.mock.calls[0]?.[1]).toMatchObject({ tanggal_kerja: besokIso(), shift_baru: 'MALAM', alasan: 'Acara keluarga' });
     expect(typeof kirim.mock.calls[0]?.[1]?.idempotency_key).toBe('string');
     expect(await screen.findByText(/pengajuan terkirim/i)).toBeTruthy();
   });
 
-  it('strip 14 hari menampilkan shift tanggal yang dipilih', async () => {
+  it('form ubah shift tanpa shift kerja menampilkan keadaan kosong dan bisa memuat 2 minggu berikutnya', async () => {
     const ambil = klien.get as Mock;
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
       if (String(url).startsWith('/hris/kelola/shift')) return Promise.resolve(shiftMaster);
-      if (String(url).startsWith('/hris/tim/roster')) return Promise.resolve({
-        hari: [{ kru: [{ milik_sendiri: true, divisi: { kode: 'bar' }, shift: {
-          kode: 'PAGI', nama: 'Pagi', mulai: '08:00', selesai: '17:00', lintas_hari: false, blok: [], libur: false,
-        } }] }],
-      });
       return Promise.resolve([]);
     });
     tampil();
     fireEvent.click(await screen.findByRole('link', { name: 'Ubah shift' }));
-    const hari = within(screen.getByLabelText('Tanggal 14 hari')).getAllByRole('button');
-    expect(hari).toHaveLength(14);
-    fireEvent.click(hari[0]!);
-    expect(await screen.findByText('PAGI · 08:00–17:00')).toBeTruthy();
+    expect(await screen.findByText(/belum ada shift kerja dalam 14 hari ke depan/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan 2 minggu berikutnya' }));
+    expect(await screen.findByText(/belum ada shift kerja dalam 28 hari ke depan/i)).toBeTruthy();
+    expect(ambil.mock.calls.some(([u]) => String(u).startsWith('/hris/me/jadwal') && String(u).includes('sampai='))).toBe(true);
   });
 
   it('cuti menghitung tiga hari kerja dan saldo tersisa sebelum mengirim', async () => {
@@ -428,7 +427,26 @@ describe('Pengajuan empat jenis', () => {
     expect(await screen.findByText('Diajukan ke Rina · Kepala Bar')).toBeTruthy();
   });
 
-  it('tombol terkirim membuka riwayat dan beranda memiliki tujuan', async () => {
+  it('lembar terkirim membuka pengajuan saya', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
+      return Promise.resolve([]);
+    });
+    kirim.mockResolvedValue({});
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
+    pilihTanggalKalender(28);
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.change(screen.getByLabelText(/^alasan/i), { target: { value: 'Acara keluarga' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Lihat pengajuan saya' }));
+    expect(await screen.findByRole('heading', { name: 'Pengajuan saya' })).toBeTruthy();
+  });
+
+  it('setelah kirim kembali ke daftar pengajuan dengan lembar terkirim', async () => {
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {
@@ -444,9 +462,12 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
     expect(await screen.findByRole('heading', { name: 'Pengajuan terkirim' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Kembali ke Beranda' })).toHaveAttribute('href', '/');
-    fireEvent.click(screen.getByRole('button', { name: 'Lihat pengajuan saya' }));
-    expect(await screen.findByRole('heading', { name: 'Pengajuan saya' })).toBeTruthy();
+    // The sheet sits over the hub (inert while the modal is open).
+    expect(screen.getByRole('heading', { name: 'Mau mengajukan apa?', hidden: true })).toBeTruthy();
+    expect(screen.getByText(/Cuti · .*Acara keluarga/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Pengajuan terkirim' })).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Mau mengajukan apa?' })).toBeTruthy();
   });
 
   it('riwayat bisa disaring jenis dan status', async () => {

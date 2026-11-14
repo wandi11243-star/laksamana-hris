@@ -11,12 +11,10 @@ import {
   Clock,
   ClockCountdown,
   Fingerprint,
-  ListBullets,
   Receipt,
   SignIn,
   SignOut,
   Table,
-  User,
   Users,
   Wallet,
 } from '@phosphor-icons/react';
@@ -122,16 +120,14 @@ export function Beranda() {
   // hidden routes still resolve directly for testing.
   const menu = [
     { ke: '/absen', label: 'Absen', Ikon: Clock },
-    { ke: '/jadwal', label: 'Jadwal', Ikon: CalendarDots },
+    { ke: '/jadwal', label: 'Jadwal saya', Ikon: CalendarDots },
     { ke: '/roster', label: 'Roster tim', Ikon: Table },
     { ke: '/direktori', label: 'Direktori', Ikon: Users },
-    { ke: '/riwayat', label: 'Riwayat', Ikon: ListBullets },
     { ke: '/lembur', label: 'Lembur', Ikon: ClockCountdown },
     { ke: '/klaim', label: 'Klaim', Ikon: Receipt },
     { ke: '/slip', label: 'Slip gaji', Ikon: Wallet },
-    t.wajahTerdaftar
-      ? { ke: '/profil', label: 'Akun Saya', Ikon: User }
-      : { ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint },
+    // Riwayat and Akun live in the bottom bar, so they are not tiled here.
+    ...(t.wajahTerdaftar ? [] : [{ ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint }]),
     ...(t.lingkup === 'divisi' ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
     ...(t.lingkup === 'divisi' || t.bolehSetujuRekrutmen ? [{ ke: '/permintaan-tenaga', label: t.bolehSetujuRekrutmen ? 'Persetujuan rekrutmen' : 'Permintaan tenaga', Ikon: Users }] : []),
   ];
