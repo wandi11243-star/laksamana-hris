@@ -21,10 +21,9 @@ import { Terkirim } from './Terkirim';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 
-export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan; lihatPengajuan?: () => void }) {
+export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
   const lokasi = useLocation();
   const navigasi = useNavigate();
-  const lihatSaya = lihatPengajuan ?? (() => navigasi('/pengajuan/saya'));
   const saldo = useSaldo();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [dari, setDari] = useState('');
@@ -195,7 +194,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   // drafts ask inside LembarBawah instead of the browser dialog.
   const kotor = Boolean(dari || sampai || alasan || lampiran);
   const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
-  if (terkirim) return <Terkirim ringkasan={`${judul} · ${ringkasanTanggal} · ${alasan.trim()}`} lihat={lihatSaya} />;
+  if (terkirim) return <Terkirim ringkasan={`${judul} · ${ringkasanTanggal} · ${alasan.trim()}`} />;
 
   // Backend contract: lampiran base64 must stay within the server limit.
   const BATAS_LAMPIRAN = 14000000;

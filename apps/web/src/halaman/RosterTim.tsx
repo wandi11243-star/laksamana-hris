@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarDots, CalendarX, CaretLeft, CaretRight, Question } from '@phosphor-icons/react';
+import { CalendarDots, CalendarX, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { pesanError, type DivisiTim, type HariTim, type KruTim, type RosterTimResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -14,7 +14,7 @@ import { StatusAsync } from '../komponen/StatusAsync';
 import { awalMinggu, formatHari, formatTanggal, geserHari, mingguDari, tanggalKini } from './jadwal';
 
 // Roster tim untuk kru (issue #346): siapa yang dijadwalkan bekerja,
-// bukan kehadiran. Sel kosong tetap Belum diatur; shift bawaan tidak
+// bukan kehadiran. Sel kosong (Belum diatur) tidak ditampilkan ke kru; shift bawaan tidak
 // dihitung. Peer DTO hanya memuat tampilan minimum.
 function namaHari(tgl: string): string {
   return formatHari(tgl);
@@ -249,12 +249,11 @@ function RingkasanHari({ hari, kini }: { hari: HariTim; kini: string }) {
       )}
       <div
         role="group"
-        aria-label={`${hari.jumlah.dijadwalkan} dijadwalkan, ${hari.jumlah.tidak_masuk} tidak masuk, ${hari.jumlah.belum_diatur} belum diatur`}
-        className="grid grid-cols-3 gap-2"
+        aria-label={`${hari.jumlah.dijadwalkan} dijadwalkan, ${hari.jumlah.tidak_masuk} tidak masuk`}
+        className="grid grid-cols-2 gap-2"
       >
         <RingkasanJumlah label="Dijadwalkan" nilai={hari.jumlah.dijadwalkan} kelas="border-teal-light bg-teal-light text-moss-dark" />
         <RingkasanJumlah label="Tidak masuk" nilai={hari.jumlah.tidak_masuk} kelas="border-coral-light bg-coral-light/40 text-coral-dark" />
-        <RingkasanJumlah label="Belum diatur" nilai={hari.jumlah.belum_diatur} kelas="border-yellow-light bg-yellow-light text-ink" />
       </div>
     </div>
   );
@@ -280,12 +279,12 @@ function RingkasanMinggu({ hari, pilih, ubah }: { hari: HariTim[]; pilih: string
               type="button"
               onClick={() => ubah(h.tanggal)}
               aria-pressed={h.tanggal === pilih}
-              aria-label={`${formatTanggal(h.tanggal)}: ${h.jumlah.dijadwalkan} dijadwalkan, ${h.jumlah.tidak_masuk} tidak masuk, ${h.jumlah.belum_diatur} belum diatur${h.tanggal === kini ? ', hari ini' : ''}`}
+              aria-label={`${formatTanggal(h.tanggal)}: ${h.jumlah.dijadwalkan} dijadwalkan, ${h.jumlah.tidak_masuk} tidak masuk${h.tanggal === kini ? ', hari ini' : ''}`}
               className={`flex min-h-11 w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${h.tanggal === pilih || h.tanggal === kini ? 'bg-yellow-light text-ink' : 'text-steel'}`}
             >
               <span className="font-medium">{formatTanggal(h.tanggal)}</span>
               <span className="text-xs text-steel">
-                {h.jumlah.dijadwalkan} dijadwalkan · {h.jumlah.tidak_masuk} tidak masuk · {h.jumlah.belum_diatur} belum diatur
+                {h.jumlah.dijadwalkan} dijadwalkan · {h.jumlah.tidak_masuk} tidak masuk
               </span>
             </button>
           </li>
@@ -298,8 +297,7 @@ function RingkasanMinggu({ hari, pilih, ubah }: { hari: HariTim[]; pilih: string
 function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }) {
   const grup = kelompokShift(hari.kru);
   const tidakMasuk = hari.kru.filter((k) => k.status === 'Tidak masuk');
-  const belum = hari.kru.filter((k) => k.status === 'Belum diatur');
-  const total = hari.jumlah.dijadwalkan + hari.jumlah.tidak_masuk + hari.jumlah.belum_diatur;
+  const total = hari.jumlah.dijadwalkan + hari.jumlah.tidak_masuk;
   if (total === 0) {
     return (
       <Card asChild>
@@ -349,19 +347,6 @@ function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }
                   <p className="font-medium text-ink">{k.nama}{k.milik_sendiri ? ' (kamu)' : ''}</p>
                   <p className="text-xs text-steel">Tidak dijadwalkan bekerja</p>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {belum.length > 0 && (
-        <section aria-label="Belum diatur" className={cn(cardVariants(), 'bg-surface p-4')}>
-          <h2 className="text-base font-medium text-ink">Belum diatur</h2>
-          <ul className="mt-1 divide-y divide-hairline-soft">
-            {belum.map((k) => (
-              <li key={k.user_id} className="flex items-center gap-2 py-2 text-sm">
-                <Question aria-hidden="true" size={20} className="shrink-0 text-steel" />
-                <span className="font-medium text-ink">{k.nama}{k.milik_sendiri ? ' (kamu)' : ''}</span>
               </li>
             ))}
           </ul>

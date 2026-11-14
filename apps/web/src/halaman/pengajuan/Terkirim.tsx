@@ -1,18 +1,43 @@
+import { useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { CheckCircle } from '@phosphor-icons/react';
-import { Link } from 'react-router';
+import { LembarBawah } from '../../komponen/LembarBawah';
 
-export function Terkirim({ ringkasan, lihat }: { ringkasan: string; lihat: () => void }) {
+interface StateTerkirim {
+  terkirim?: string;
+}
+
+// A sent request returns to the Pengajuan hub, which confirms it in a sheet
+// over the crew's own list instead of a dead-end full page.
+export function Terkirim({ ringkasan }: { ringkasan: string }) {
+  const navigasi = useNavigate();
+  useEffect(() => {
+    navigasi('/pengajuan', { replace: true, state: { terkirim: ringkasan } satisfies StateTerkirim });
+  }, [navigasi, ringkasan]);
+  return null;
+}
+
+export function LembarTerkirim() {
+  const lokasi = useLocation();
+  const navigasi = useNavigate();
+  const ringkasan = (lokasi.state as StateTerkirim | null)?.terkirim ?? '';
+  // Clearing the state keeps a refresh or back step from reopening the sheet.
+  const tutup = () => navigasi(lokasi.pathname, { replace: true, state: null });
   return (
-    <section aria-label="Pengajuan terkirim" className="flex flex-col items-center gap-4 py-8 text-center">
-      <CheckCircle size={56} weight="fill" className="text-moss-dark" aria-hidden />
-      <h2 className="text-2xl font-semibold text-ink">Pengajuan terkirim</h2>
-      <p className="max-w-md text-steel">{ringkasan}</p>
-      <button type="button" onClick={lihat} className="min-h-12 w-full rounded-full bg-ink px-6 py-3 font-semibold text-white">
-        Lihat pengajuan saya
-      </button>
-      <Link to="/" className="inline-flex min-h-11 items-center px-4 font-medium text-ink underline underline-offset-4">
-        Kembali ke Beranda
-      </Link>
-    </section>
+    <LembarBawah terbuka={ringkasan !== ''} tutup={tutup} tutupLuar judul="Pengajuan terkirim">
+      <div className="flex flex-col gap-4">
+        <p className="flex items-start gap-3 text-ink">
+          <CheckCircle size={28} weight="fill" className="shrink-0 text-moss-dark" aria-hidden />
+          <span>{ringkasan}</span>
+        </p>
+        <p className="text-sm text-steel">Statusnya bisa dipantau di daftar pengajuanmu.</p>
+        <Link to="/pengajuan/saya" className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          Lihat pengajuan saya
+        </Link>
+        <button type="button" onClick={tutup} className="min-h-11 w-full rounded-full border border-hairline px-6 font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          Selesai
+        </button>
+      </div>
+    </LembarBawah>
   );
 }

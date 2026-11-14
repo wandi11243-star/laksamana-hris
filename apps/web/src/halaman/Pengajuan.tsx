@@ -7,6 +7,7 @@ import { FormIzinCuti } from './pengajuan/FormIzinCuti';
 import { FormUbahShift } from './pengajuan/FormUbahShift';
 import { FormKoreksi } from './pengajuan/FormKoreksi';
 import { DaftarPengajuan } from './pengajuan/DaftarPengajuan';
+import { LembarTerkirim } from './pengajuan/Terkirim';
 
 type JenisForm = JenisPengajuan | 'UBAH_SHIFT' | 'KOREKSI_ABSEN';
 const JENIS: { kunci: JenisForm; route: string; label: string; keterangan: string; Ikon: typeof Suitcase; warna: string }[] = [
@@ -62,6 +63,7 @@ function BerandaPengajuan() {
         </div>
       </section>
       <DaftarPengajuan />
+      <LembarTerkirim />
     </div>
   );
 }

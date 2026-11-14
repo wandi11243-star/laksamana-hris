@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { pesanError, type ProfilResponse, type RosterTimResponse, type Shift, type UbahShiftBody } from '@laksamana/api';
+import { pesanError, type JadwalSayaItem, type ProfilResponse, type Shift, type UbahShiftBody } from '@laksamana/api';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
@@ -12,11 +12,29 @@ import { Tinjau } from './Tinjau';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { jamPratinjau, kunciBaru, segarkanRiwayat } from './bersama';
+import { formatHari, geserHari, tanggalKini } from '../jadwal';
 
-export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void } = {}) {
+const HARI_AWAL = 14;
+// /hris/me/jadwal accepts at most 62 days; four fortnights stay inside it.
+const HARI_MAKS = 56;
+
+function jamKini(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Hours on one line: block shifts list every block, comma-separated. */
+function jamRingkas(j: JadwalSayaItem): string {
+  return j.blok.length >= 2 ? j.blok.map((b) => `${b.mulai}–${b.selesai}`).join(', ') : jamPratinjau(j.mulai, j.selesai);
+}
+
+function warnaHex(warna: string): string | null {
+  return /^#([\da-f]{3}|[\da-f]{6})$/i.test(warna) ? warna : null;
+}
+
+export function FormUbahShift() {
   const lokasi = useLocation();
   const navigasi = useNavigate();
-  const lihatSaya = lihatPengajuan ?? (() => navigasi('/pengajuan/saya'));
   const [tanggal, setTanggal] = useState('');
   const [tujuan, setTujuan] = useState('');
   const [alasan, setAlasan] = useState('');
@@ -33,35 +51,27 @@ export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void 
     window.addEventListener('beforeunload', cegahMuatUlang);
     return () => window.removeEventListener('beforeunload', cegahMuatUlang);
   }, [terkirim, tanggal, tujuan, alasan]);
-  const [tanggalAcuan, setTanggalAcuan] = useState(() => {
-    const sekarang = new Date();
-    return new Date(sekarang.getFullYear(), sekarang.getMonth(), sekarang.getDate());
-  });
-  const tanggal14 = Array.from({ length: 14 }, (_, indeks) => {
-    const hari = new Date(tanggalAcuan);
-    hari.setDate(hari.getDate() + indeks);
-    return hari;
-  });
-  const tanggalIso = (hari: Date) => `${hari.getFullYear()}-${String(hari.getMonth() + 1).padStart(2, '0')}-${String(hari.getDate()).padStart(2, '0')}`;
-  const konteks = useQueryAman(['ubah-konteks', tanggal], () => {
-    const q = new URLSearchParams({ dari: tanggal, sampai: tanggal, divisi: 'semua' });
-    return klien.get<RosterTimResponse>(`/hris/tim/roster?${q}`);
-  }, { enabled: tanggal !== '' });
+  const kini = tanggalKini();
+  const [rentangHari, setRentangHari] = useState(HARI_AWAL);
+  const sampai = geserHari(kini, rentangHari - 1);
+  const jadwal = useQueryAman(['jadwal-saya', kini, sampai], () =>
+    klien.get<JadwalSayaItem[]>(`/hris/me/jadwal?dari=${kini}&sampai=${sampai}`));
+  // Only explicit working cells can be changed (OFF, leave and empty days cannot).
+  const hariKerja = (jadwal.data ?? []).filter((j) => !j.libur && !['OFF', 'CUTI', 'IZIN'].includes(j.kode));
   const shiftMaster = useQueryAman(['shift-master'], () => klien.get<Shift[]>('/hris/kelola/shift'));
   const profil = useQueryAman(['profil'], () => klien.get<ProfilResponse>('/hris/me/profile'));
-  const saya = (konteks.data?.hari[0]?.kru ?? []).find((k) => k.milik_sendiri);
-  const shiftLama = saya?.shift;
-  const kodeAsal = shiftLama && !shiftLama.libur ? shiftLama.kode : null;
+  const shiftLama = hariKerja.find((j) => j.tanggal === tanggal);
+  const kodeAsal = shiftLama?.kode ?? null;
   useEffect(() => {
     if (langkah >= 2 && (!tanggal || kodeAsal == null)) setLangkah(1);
     if (langkah === 3 && (!tujuan || !alasan.trim())) setLangkah(1);
   }, [langkah, tanggal, kodeAsal, tujuan, alasan]);
   const opsi = useMemo(() => {
-    const divisi = saya?.divisi?.kode ?? '';
+    const divisi = profil.data?.divisi?.kode ?? '';
     return (shiftMaster.data ?? []).filter((s) => s.aktif && !s.libur && !['OFF', 'CUTI', 'IZIN'].includes(s.kode)
       && (s.divisi.length === 0 || divisi === '' || s.divisi.includes(divisi))
       && (kodeAsal == null || s.kode !== kodeAsal));
-  }, [shiftMaster.data, saya?.divisi?.kode, kodeAsal]);
+  }, [shiftMaster.data, profil.data?.divisi?.kode, kodeAsal]);
   const shiftBaru = opsi.find((s) => s.kode === tujuan);
   const gantiTanggal = (nilai: string) => {
     setTanggal(nilai);
@@ -72,7 +82,7 @@ export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void 
     setSalah('');
     if (langkah === 1) {
       if (!tanggal || kodeAsal == null) {
-        setSalah('Pilih tanggal kerja yang sudah memiliki shift.');
+        setSalah('Pilih dulu jadwal yang mau diubah.');
         return;
       }
       setLangkah(2);
@@ -99,17 +109,13 @@ export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void 
     }
   };
   const tanggalRingkas = tanggal ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(`${tanggal}T00:00:00`)) : '';
-  const waktuShift = (shift: { mulai: string; selesai: string; lintas_hari?: boolean; blok?: { mulai: string; selesai: string }[] }) =>
-    shift.blok && shift.blok.length >= 2
-      ? shift.blok.map((b, i) => `Blok ${i + 1} ${b.mulai}–${b.selesai}`).join(' · ')
-      : jamPratinjau(shift.mulai, shift.selesai, shift.lintas_hari);
   const namaShift = (shift: { nama: string; kode: string; mulai: string; selesai: string; lintas_hari?: boolean }) =>
     `${shift.nama} (${shift.kode}) · ${jamPratinjau(shift.mulai, shift.selesai, shift.lintas_hari)}`;
   // Discard guard for the back button: clean drafts leave at once, dirty
   // drafts ask inside LembarBawah instead of the browser dialog.
   const kotor = Boolean(tanggal || tujuan || alasan);
   const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
-  if (terkirim) return <Terkirim ringkasan={`Ubah shift · ${tanggalRingkas} · ${shiftBaru?.nama ?? tujuan}`} lihat={lihatSaya} />;
+  if (terkirim) return <Terkirim ringkasan={`Ubah shift · ${tanggalRingkas} · ${shiftBaru?.nama ?? tujuan}`} />;
 
   return (
     <>
@@ -117,36 +123,58 @@ export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void 
       {langkah < 3 && <section aria-label={langkah === 1 ? 'Tanggal' : 'Detail'} className={cardVariants()}>
         <CardContent className="flex flex-col gap-4">
           {langkah === 1 && <>
-            <div aria-label="Tanggal 14 hari" className="flex gap-2 overflow-x-auto pb-1">
-              {tanggal14.map((hari) => {
-                const iso = tanggalIso(hari);
-                const dipilih = tanggal === iso;
-                return (
-                  <button key={iso} type="button" aria-pressed={dipilih} onClick={() => gantiTanggal(iso)}
-                    className={`grid min-w-16 place-items-center rounded-xl px-3 py-2 ${dipilih ? 'bg-brand-yellow text-ink' : 'bg-surface text-ink'}`}>
-                    <span className="font-semibold">{hari.getDate()}</span>
-                    <span className="text-xs">{new Intl.DateTimeFormat('id-ID', { weekday: 'short' }).format(hari)}</span>
-                  </button>
-                );
-              })}
+            <div>
+              <h2 className="text-xl font-semibold text-ink">Jadwal mana yang mau diubah?</h2>
+              <p className="mt-1 text-sm text-steel">Shift kerjamu {rentangHari} hari ke depan. Hari libur dan hari yang belum dijadwalkan tidak bisa diubah di sini.</p>
             </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="text-sm text-steel" onClick={() => setTanggalAcuan((awal) => new Date(awal.getFullYear(), awal.getMonth(), awal.getDate() - 7))}>Sebelumnya</button>
-              <button type="button" className="text-sm text-steel" onClick={() => setTanggalAcuan((awal) => new Date(awal.getFullYear(), awal.getMonth(), awal.getDate() + 7))}>Berikutnya</button>
-            </div>
-            {tanggal && <section aria-label="Jadwal saat ini" className="rounded-xl bg-surface p-4">
-              <h2 className="font-semibold text-ink">Jadwal saat ini</h2>
-              {konteks.isPending ? <p className="text-sm text-steel">Memuat jadwal…</p> : shiftLama ? <>
-                <p className="mt-1 inline-flex rounded-full bg-surface-yellow px-3 py-1 font-semibold text-ink">
-                  {shiftLama.kode} · {waktuShift(shiftLama)}
-                </p>
-                {shiftLama.blok.length >= 2 && <ul className="mt-2 flex flex-col gap-1 text-sm text-steel">
-                  {shiftLama.blok.map((b, i) => <li key={`${b.mulai}-${b.selesai}`}>Blok {i + 1} · {b.mulai}–{b.selesai}</li>)}
-                </ul>}
-              </> : <p className="text-sm text-steel">Belum ada shift kerja pada tanggal ini.</p>}
-            </section>}
+            {jadwal.isPending ? <p role="status" className="text-sm text-steel">Memuat jadwalmu…</p>
+              : jadwal.isError ? <div role="alert" className="flex flex-col items-start gap-2">
+                <p className="text-sm text-coral-dark">Jadwalmu gagal dimuat.</p>
+                <button type="button" onClick={() => void jadwal.refetch()} className="min-h-11 rounded-full border border-hairline px-4 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Muat ulang</button>
+              </div>
+              : hariKerja.length === 0 ? <p className="rounded-xl bg-surface p-4 text-sm text-steel">
+                Belum ada shift kerja dalam {rentangHari} hari ke depan. Hubungi kepala divisi kalau jadwalmu belum diisi.
+              </p>
+              : <ul aria-label="Jadwal kerjamu" className="flex flex-col gap-2">
+                {hariKerja.map((j) => {
+                  const dipilih = tanggal === j.tanggal;
+                  const mulai = j.blok[0]?.mulai ?? j.mulai;
+                  const sudahMulai = j.tanggal === kini && mulai !== '' && jamKini() >= mulai;
+                  const label = j.tanggal === kini ? 'Hari ini' : j.tanggal === geserHari(kini, 1) ? 'Besok' : null;
+                  const titik = warnaHex(j.warna);
+                  return <li key={j.tanggal}>
+                    <button type="button" aria-pressed={dipilih} disabled={sudahMulai} onClick={() => gantiTanggal(j.tanggal)}
+                      className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${sudahMulai ? 'border-hairline bg-surface' : dipilih ? 'border-yellow-deep bg-surface-yellow' : 'border-hairline bg-canvas'}`}>
+                      <span className="w-16 shrink-0">
+                        <span className="block text-sm font-semibold text-ink">{formatHari(j.tanggal).split(', ')[1]}</span>
+                        <span className="block text-xs text-steel">{label ?? formatHari(j.tanggal).split(', ')[0]}</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 font-semibold text-ink">
+                          {titik && <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: titik }} />}
+                          <span className="truncate">{j.nama}</span>
+                        </span>
+                        <span className="block text-sm text-steel">{sudahMulai ? 'Sudah mulai, hubungi HR' : jamRingkas(j)}</span>
+                      </span>
+                      {!sudahMulai && <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full border ${dipilih ? 'border-yellow-deep bg-brand-yellow' : 'border-stone'}`}>
+                        {dipilih && <span className="size-2.5 rounded-full bg-ink" />}
+                      </span>}
+                    </button>
+                  </li>;
+                })}
+              </ul>}
+            {!jadwal.isPending && !jadwal.isError && rentangHari < HARI_MAKS && (
+              <button type="button" onClick={() => setRentangHari((n) => Math.min(HARI_MAKS, n + HARI_AWAL))}
+                className="min-h-11 self-start rounded-full border border-hairline px-4 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Tampilkan 2 minggu berikutnya
+              </button>
+            )}
           </>}
           {langkah === 2 && <>
+            {shiftLama && <p className="rounded-xl bg-surface p-3 text-sm text-steel">
+              <span className="block font-semibold text-ink">{formatHari(shiftLama.tanggal)}</span>
+              Sekarang {shiftLama.nama}, {jamRingkas(shiftLama)}
+            </p>}
             <h2 className="text-xl font-semibold text-ink">Pilih shift baru</h2>
             {opsi.map((shift) => {
               const dipilih = tujuan === shift.kode;
@@ -172,7 +200,7 @@ export function FormUbahShift({ lihatPengajuan }: { lihatPengajuan?: () => void 
         baris={[
           { label: 'Jenis', nilai: 'Ubah shift' },
           { label: 'Tanggal', nilai: tanggalRingkas },
-          { label: 'Shift lama → Shift baru', nilai: <span>{shiftLama ? namaShift(shiftLama) : '—'} → {shiftBaru ? namaShift(shiftBaru) : '—'}</span> },
+          { label: 'Shift lama → Shift baru', nilai: <span>{shiftLama ? `${shiftLama.nama} (${shiftLama.kode}) · ${jamRingkas(shiftLama)}` : '-'} → {shiftBaru ? namaShift(shiftBaru) : '-'}</span> },
           { label: 'Alasan', nilai: alasan.trim() },
         ]}
         pemutus={profil.data?.pemutus}

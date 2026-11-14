@@ -22,10 +22,9 @@ import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { kunciBaru, segarkanRiwayat, tanggalLokalMundur } from './bersama';
 
-export function FormKoreksi({ lihatPengajuan }: { lihatPengajuan?: () => void } = {}) {
+export function FormKoreksi() {
   const lokasi = useLocation();
   const navigasi = useNavigate();
-  const lihatSaya = lihatPengajuan ?? (() => navigasi('/pengajuan/saya'));
   const [tanggal, setTanggal] = useState('');
   const [arah, setArah] = useState<ArahKoreksi | ''>('');
   const [jam, setJam] = useState('');
@@ -106,7 +105,7 @@ export function FormKoreksi({ lihatPengajuan }: { lihatPengajuan?: () => void } 
   // drafts ask inside LembarBawah instead of the browser dialog.
   const kotor = Boolean(tanggal || arah || jam || alasan || blok != null);
   const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
-  if (terkirim) return <Terkirim ringkasan={`Koreksi absen · ${tanggalRingkas} · ${arahTeks} ${jam}`} lihat={lihatSaya} />;
+  if (terkirim) return <Terkirim ringkasan={`Koreksi absen · ${tanggalRingkas} · ${arahTeks} ${jam}`} />;
 
   return (
     <>

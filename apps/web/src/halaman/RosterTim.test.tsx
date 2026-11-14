@@ -81,12 +81,14 @@ describe('RosterTim', () => {
     tampil();
 
     expect(await screen.findByRole('heading', { name: /roster tim/i })).toBeTruthy();
-    expect(await screen.findByRole('group', { name: /1 dijadwalkan, 1 tidak masuk, 1 belum diatur/i })).toBeTruthy();
+    expect(await screen.findByRole('group', { name: /^1 dijadwalkan, 1 tidak masuk$/i })).toBeTruthy();
     expect(screen.getAllByText(/Kru Uji/).length).toBeGreaterThan(0);
     expect(screen.getByRole('region', { name: /jadwalmu hari ini/i })).toBeTruthy();
     expect(screen.getAllByText(/08:00–17:00/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Kru Libur/)).toBeTruthy();
-    expect(screen.getByText(/Kru Kosong/)).toBeTruthy();
+    // Unset cells stay hidden from crew; HR sees them in Kelola › Roster.
+    expect(screen.queryByText(/Kru Kosong/)).toBeNull();
+    expect(screen.queryByText(/belum diatur/i)).toBeNull();
     expect(screen.getAllByText('Pagi').length).toBeGreaterThan(0);
     expect(screen.getByText('Tidak dijadwalkan bekerja')).toBeTruthy();
     expect(screen.getByRole('button', { name: /kru uji/i }).getAttribute('class')).toContain('bg-yellow-light');
