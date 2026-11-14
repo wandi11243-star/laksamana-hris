@@ -14,7 +14,7 @@ export function PeringatanBelumPulang({ sisa, pesan, aksi }: { sisa: SisaKemarin
         {pesan ?? `Kamu belum clock out untuk ${teksHariSisa(sisa)} (masuk ${sisa.masuk_jam}). Clock out dulu sebelum clock in.`}
       </p>
       {sisa.perlu_koreksi && (
-        <p className="mt-1 text-sm text-steel">Isi jam pulang yang sebenarnya. Pengajuan ini diperiksa kepala divisi atau HR.</p>
+        <p className="mt-1 text-sm text-charcoal">Isi jam pulang yang sebenarnya. Pengajuan ini diperiksa kepala divisi atau HR.</p>
       )}
       {aksi}
     </section>

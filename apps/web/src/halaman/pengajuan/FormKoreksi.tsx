@@ -151,6 +151,7 @@ export function FormKoreksi() {
             </section>}
           </>}
           {langkah === 2 && <>
+            {tanggalRingkas && <p className="rounded-xl bg-surface p-3 text-sm text-ink">Tanggal kerja <span className="font-semibold">{tanggalRingkas}</span></p>}
             <fieldset>
               <legend className="mb-2 font-semibold text-ink">Arah yang dikoreksi</legend>
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="Arah yang dikoreksi">
