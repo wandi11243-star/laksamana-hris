@@ -46,10 +46,10 @@ export function Tahap6Bayar({
   const totalThp = baris.reduce((total, b) => total + b.slip.thp, 0);
 
   return (
-    <section aria-label="6. Pembayaran dan slip gaji" className={`${cardVariants()} flex flex-col gap-5`}>
+    <section aria-label="5. Pembayaran dan slip gaji" className={`${cardVariants()} flex flex-col gap-5`}>
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-yellow-dark">TAHAP 6</span>
+          <span className="text-xs font-bold text-yellow-dark">TAHAP 5</span>
           <CardTitle className="text-xl">Pembayaran &amp; Buka Slip</CardTitle>
         </div>
         <p className="text-sm text-steel">

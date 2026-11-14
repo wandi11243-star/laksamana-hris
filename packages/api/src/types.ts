@@ -1546,3 +1546,36 @@ export interface DirektoriKaryawanItem {
   jabatan: string | null;
   divisi: string | null;
 }
+
+// Payroll run approvals (parallel HR / Finance / Owner). Hand-written until
+// the openapi snapshot carries them; consistent with laksamana-api
+// HrisPayrollRunService.
+export type PeranPersetujuan = 'hr' | 'finance' | 'owner';
+
+/** One recorded approval: who, and when (unix seconds, unix ms or ISO text). */
+export interface PersetujuanPeran {
+  oleh: string;
+  /** ISO 8601; null for a Finance approval given before parallel approval. */
+  at: number | string | null;
+}
+
+export type PersetujuanRun = Record<PeranPersetujuan, PersetujuanPeran | null>;
+
+/** Extra run-header fields next to the generated HrisPayrollRun shape. */
+export interface HrisPayrollRunPersetujuan {
+  persetujuan: PersetujuanRun;
+  /** Roles the caller holds AND may still approve for this draft. */
+  peran_saya: PeranPersetujuan[];
+}
+
+/** POST /hris/payroll/run/{bulan}/setuju: one call approves one role. */
+export interface BodySetujuRun {
+  peran: PeranPersetujuan;
+  sidik: string;
+}
+
+/** POST /hris/payroll/run/{bulan}/kembalikan: voids every approval. */
+export interface BodyKembalikanRun {
+  catatan: string;
+  peran?: PeranPersetujuan;
+}

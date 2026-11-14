@@ -15,6 +15,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { JENIS_KEPUTUSAN, labelJenis, useKotakKeputusan } from '../../lib/keputusan';
 import { klien } from '../../lib/api';
 import { bacaRun, type RunBaca } from '../../lib/payroll-api';
+import { jumlahSetuju } from '../../lib/payroll/persetujuan';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { bulanSasaran } from '../../lib/tanggal-wib';
@@ -44,9 +45,8 @@ const TAHAP_GAJI = [
   { no: 1, label: 'Kehadiran' },
   { no: 2, label: 'Bonus, potongan' },
   { no: 3, label: 'Susun Draf' },
-  { no: 4, label: 'Finance memeriksa' },
-  { no: 5, label: 'Pemilik mengunci' },
-  { no: 6, label: 'Bayar & Slip' },
+  { no: 4, label: 'Persetujuan' },
+  { no: 5, label: 'Bayar & Slip' },
 ] as const;
 
 function statusGajiBulanIni(run: RunBaca | null | undefined): {
@@ -63,7 +63,7 @@ function statusGajiBulanIni(run: RunBaca | null | undefined): {
   }
   if (run.status === 'TERKUNCI') {
     return {
-      tahapAktif: 6,
+      tahapAktif: 5,
       keterangan: run.kunci_oleh ? `Gaji terkunci oleh ${run.kunci_oleh}` : 'Gaji bulan ini sudah terkunci',
       lencana: { teks: 'Terkunci', varian: 'sukses' },
     };
@@ -75,19 +75,18 @@ function statusGajiBulanIni(run: RunBaca | null | undefined): {
       lencana: { teks: 'Perlu susun ulang', varian: 'tolak' },
     };
   }
-  if (run.status === 'REVIEW' || run.disetujui_finance) {
+  const setuju = jumlahSetuju(run.persetujuan);
+  if (run.status === 'REVIEW' || setuju > 0) {
     return {
-      tahapAktif: 5,
-      keterangan: run.disetujui_finance_oleh
-        ? `Disetujui Finance oleh ${run.disetujui_finance_oleh} · Menunggu Pemilik mengunci`
-        : 'Disetujui Finance · Menunggu Pemilik mengunci',
-      lencana: { teks: 'Disetujui Finance', varian: 'info' },
+      tahapAktif: 4,
+      keterangan: `${setuju} dari 3 sudah menyetujui · Menunggu persetujuan yang tersisa`,
+      lencana: { teks: `Disetujui ${setuju} dari 3`, varian: 'info' },
     };
   }
   return {
     tahapAktif: 4,
-    keterangan: 'Draf siap · Menunggu pemeriksaan Finance',
-    lencana: { teks: 'Menunggu Finance', varian: 'tunggu' },
+    keterangan: 'Draf siap · Menunggu HR, Finance, dan Owner menyetujui',
+    lencana: { teks: 'Menunggu persetujuan', varian: 'tunggu' },
   };
 }
 
@@ -175,8 +174,8 @@ export function BerandaKelola() {
             <Badge variant={infoGaji.lencana.varian}>{infoGaji.lencana.teks}</Badge>
           </div>
 
-          {/* Stepper 6 Tahap */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {/* Stepper 5 Tahap */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {TAHAP_GAJI.map((t) => {
               const sudah = t.no < infoGaji.tahapAktif;
               const aktif = t.no === infoGaji.tahapAktif;

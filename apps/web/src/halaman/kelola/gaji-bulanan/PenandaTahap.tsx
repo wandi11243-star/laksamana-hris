@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CheckCircle } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import type { RunBaca } from '../../../lib/payroll-api';
+import { jumlahSetuju } from '../../../lib/payroll/persetujuan';
 
 export interface PenandaTahapProps {
   tahapAktif: number;
@@ -27,6 +28,7 @@ export function PenandaTahap({
     aktifRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [tahapTerbuka]);
 
+  const setuju = run ? jumlahSetuju(run.persetujuan) : 0;
   const perluSusunUlang = !terkunci && (berubah || Boolean(run?.draf_berubah));
 
   // Stepper definition
@@ -34,9 +36,8 @@ export function PenandaTahap({
     { no: 1, judul: 'Periksa Hadir', sub: `${run?.baris.length ?? 0} kru` },
     { no: 2, judul: 'Bonus, potongan', sub: 'Kompensasi & bonus' },
     { no: 3, judul: 'Susun Draf', sub: run?.status === 'BELUM' ? 'Belum disusun' : 'Pratinjau THP' },
-    { no: 4, judul: 'Finance memeriksa', sub: !perluSusunUlang && run?.disetujui_finance ? 'Disetujui' : 'Pemeriksaan' },
-    { no: 5, judul: 'Pemilik mengunci', sub: terkunci ? 'Terkunci' : 'Bekukan data' },
-    { no: 6, judul: 'Bayar & Slip', sub: terkunci ? 'Siap diunduh' : 'File bank & slip' },
+    { no: 4, judul: 'Persetujuan', sub: terkunci ? 'Terkunci' : `${setuju} dari 3 disetujui` },
+    { no: 5, judul: 'Bayar & Slip', sub: terkunci ? 'Siap diunduh' : 'File bank & slip' },
   ];
 
   // Server state badge & label
@@ -45,18 +46,16 @@ export function PenandaTahap({
 
   if (terkunci) {
     statusBadge = { teks: 'Terkunci', varian: 'sukses' };
-    statusDesc = run?.kunci_oleh ? `Gaji dikunci oleh ${run.kunci_oleh}` : 'Gaji bulan ini sudah terkunci';
+    statusDesc = run?.kunci_oleh ? `Gaji terkunci oleh ${run.kunci_oleh}` : 'Gaji bulan ini sudah terkunci';
   } else if (perluSusunUlang) {
     statusBadge = { teks: 'Perlu Susun Ulang', varian: 'tolak' };
     statusDesc = 'Data berubah sejak draf disimpan · Menunggu HR menyusun ulang';
-  } else if (run?.status === 'REVIEW' || run?.disetujui_finance) {
-    statusBadge = { teks: 'Disetujui Finance', varian: 'info' };
-    statusDesc = run?.disetujui_finance_oleh
-      ? `Disetujui oleh ${run.disetujui_finance_oleh} · Menunggu Pemilik mengunci`
-      : 'Disetujui Finance · Menunggu Pemilik mengunci';
+  } else if (run?.status === 'REVIEW' || setuju > 0) {
+    statusBadge = { teks: `Disetujui ${setuju} dari 3`, varian: 'info' };
+    statusDesc = 'Sebagian sudah menyetujui · Menunggu persetujuan yang tersisa';
   } else if (run?.status === 'DRAF') {
-    statusBadge = { teks: 'Menunggu Finance', varian: 'tunggu' };
-    statusDesc = 'Draf siap · Menunggu Finance memeriksa dan menyetujui';
+    statusBadge = { teks: 'Menunggu persetujuan', varian: 'tunggu' };
+    statusDesc = 'Draf siap · Menunggu HR, Finance, dan Owner menyetujui';
   } else {
     statusBadge = { teks: 'Belum Disusun', varian: 'netral' };
     statusDesc = 'Menunggu HR memeriksa kehadiran dan menyusun draf pertama';
@@ -67,7 +66,7 @@ export function PenandaTahap({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/60 pb-3">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-steel">
-            Alur 6 Tahap Penggajian
+            Alur 5 Tahap Penggajian
           </span>
           <p className="text-sm font-medium text-ink">
             {statusDesc}
@@ -78,7 +77,7 @@ export function PenandaTahap({
 
       <nav
         aria-label="Tahap gaji bulanan"
-        className="flex max-w-full gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-6 lg:overflow-visible"
+        className="flex max-w-full gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
       >
         {daftarTahap.map((t) => {
           const sedangDibuka = t.no === tahapTerbuka;

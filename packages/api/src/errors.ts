@@ -5,6 +5,7 @@ const MESSAGES: Record<string, string> = {
   not_found: 'Data tidak ditemukan.',
   validation_failed: 'Periksa kembali isian formulir.',
   version_conflict: 'Data sudah diubah orang lain. Muat ulang lalu coba lagi.',
+  sidik_berubah: 'Draf berubah sejak Anda membukanya. Halaman sudah dimuat ulang; periksa angkanya lalu setujui lagi.',
   version_required: 'Versi data wajib disertakan.',
   already_enrolled: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
   already_decided: 'Absen ini sudah diputus. Muat ulang untuk melihat status terbaru.',
