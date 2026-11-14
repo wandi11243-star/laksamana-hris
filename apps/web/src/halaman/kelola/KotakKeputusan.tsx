@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, Camera, Check, ListChecks, Paperclip, X } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem, type TodayResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
+import { Badge } from '@/komponen/ui/badge';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
@@ -369,6 +370,7 @@ function PanelLembur({ item, selesai }: { item: PengajuanLembur; selesai: (pesan
         <Fakta label="Jam lembur" nilai={`${item.mulai}–${item.selesai} (${item.jam} jam)`} />
         <Fakta label="Estimasi nominal" nilai={`Rp${Math.round(item.nominal).toLocaleString('id-ID')}`} />
       </dl>
+      {item.dispensasi && <p className="w-fit"><Badge variant="tunggu">Dispensasi tanggal merah</Badge></p>}
       {item.alasan !== '' && (
         <div>
           <p className="text-xs font-medium text-steel">Alasan lembur</p>

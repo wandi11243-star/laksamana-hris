@@ -299,6 +299,7 @@ describe('Kotak keputusan', () => {
       nama: 'Kru Lembur',
       status: 'MENUNGGU_HR',
       bulan_run: '2026-10',
+      dispensasi: true,
     };
     (klien.get as Mock).mockImplementation(async (url: string) => {
       if (url === '/hris/queue') return [];
@@ -313,6 +314,7 @@ describe('Kotak keputusan', () => {
     tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=lembur');
     const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
     expect(await within(panel).findByText(/Tahap HR/)).toBeTruthy();
+    expect(within(panel).getByText('Dispensasi tanggal merah')).toBeTruthy();
 
     // Rejection without note is blocked
     fireEvent.click(within(panel).getByRole('button', { name: 'Tolak' }));

@@ -63,6 +63,23 @@ function pilihTanggalKalender(hari: number) {
   fireEvent.click(tombol!);
 }
 
+const SALDO_8 = { PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 8, jatah_tahunan: 12 } };
+
+// Server preview answer for a range; `ganti` overrides single fields.
+const pratinjauHari = (ganti: Record<string, unknown> = {}) => ({
+  hari: 3, hari_saldo: 3, tanggal_libur: [], saldo: 8, cukup: true, ...ganti,
+});
+
+function mockSaldoDanPratinjau(pratinjau: () => Promise<unknown>, saldo: unknown = SALDO_8) {
+  (klien.get as Mock).mockImplementation((url: string) => {
+    const u = String(url);
+    if (u.startsWith('/hris/requests/preview')) return pratinjau();
+    if (u.startsWith('/hris/balances')) return Promise.resolve(saldo);
+    if (u.startsWith('/hris/calendar') || u.startsWith('/hris/me/jadwal')) return Promise.resolve([]);
+    return Promise.resolve([]);
+  });
+}
+
 const JENIS_IZIN = [
   { id: 'j-sakit', nama: 'Sakit', dibayar: true, wajib_bukti: true, aktif: true, urutan: 1, berubah: 1 },
   { id: 'j-lain', nama: 'Lainnya', dibayar: false, wajib_bukti: false, aktif: true, urutan: 2, berubah: 1 },
@@ -201,6 +218,7 @@ describe('Pengajuan empat jenis', () => {
     const ambil = klien.get as Mock;
     const kirim = klien.post as Mock;
     ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/requests/preview')) return Promise.resolve(pratinjauHari());
       if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 8, jatah_tahunan: 12 } });
       if (String(url).startsWith('/hris/tim/ubah-shift')) return Promise.resolve([]);
       if (String(url).startsWith('/hris/tim/koreksi-absen')) return Promise.resolve([]);
@@ -213,8 +231,9 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
     pilihTanggalKalender(28);
     pilihTanggalKalender(30);
-    expect(await screen.findByText('3 hari kerja')).toBeTruthy();
+    expect(await screen.findByText('3 hari dipotong dari saldo cuti')).toBeTruthy();
     expect(screen.getByText('Sisa jadi 5 hari')).toBeTruthy();
+    expect(klien.get).toHaveBeenCalledWith('/hris/requests/preview?jenis=CUTI&dari=2026-10-28&sampai=2026-10-30');
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.change(screen.getByLabelText(/^alasan/i), { target: { value: 'Acara keluarga' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
@@ -227,18 +246,85 @@ describe('Pengajuan empat jenis', () => {
   });
 
   it('kalender memilih rentang tiga hari kerja dan memperbarui ringkasan saldo', async () => {
-    const ambil = klien.get as Mock;
-    ambil.mockImplementation((url: string) => {
-      if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 8, jatah_tahunan: 12 } });
-      if (String(url).startsWith('/hris/calendar') || String(url).startsWith('/hris/me/jadwal')) return Promise.resolve([]);
-      return Promise.resolve([]);
-    });
+    mockSaldoDanPratinjau(() => Promise.resolve(pratinjauHari()));
     tampil();
     fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
     pilihTanggalKalender(28);
     pilihTanggalKalender(30);
-    expect(await screen.findByText('3 hari kerja')).toBeTruthy();
+    expect(await screen.findByText('3 hari dipotong dari saldo cuti')).toBeTruthy();
     expect(screen.getByText('Sisa jadi 5 hari')).toBeTruthy();
+  });
+
+  it('hari yang tidak dipotong dari server dicantumkan dan sisa memakai hari_saldo', async () => {
+    mockSaldoDanPratinjau(() => Promise.resolve(pratinjauHari({ hari: 3, hari_saldo: 2, tanggal_libur: ['2026-10-29'] })));
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
+    pilihTanggalKalender(28);
+    pilihTanggalKalender(30);
+    expect(await screen.findByText('2 hari dipotong dari saldo cuti')).toBeTruthy();
+    expect(screen.getByText(/Tidak dipotong \(hari libur\): 29 Okt/)).toBeTruthy();
+    expect(screen.getByText('Sisa jadi 6 hari')).toBeTruthy();
+  });
+
+  it('semua tanggal sudah libur: dijelaskan dan tidak ada saldo terpakai', async () => {
+    mockSaldoDanPratinjau(() => Promise.resolve(pratinjauHari({ hari: 2, hari_saldo: 0, tanggal_libur: ['2026-10-24', '2026-10-25'] })));
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Libur pengganti' }));
+    pilihTanggalKalender(24);
+    pilihTanggalKalender(25);
+    expect(await screen.findByText(/sudah hari libur, jadi tidak ada saldo yang terpakai/)).toBeTruthy();
+    expect(screen.getByText('0 hari dipotong dari saldo PH')).toBeTruthy();
+  });
+
+  it('saldo tidak cukup menampilkan kekurangan, menahan lanjut dan kirim', async () => {
+    mockSaldoDanPratinjau(() => Promise.resolve(pratinjauHari({ hari_saldo: 3, saldo: 1, cukup: false })));
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
+    pilihTanggalKalender(28);
+    pilihTanggalKalender(30);
+    expect(await screen.findByText(/Saldo cuti kurang 2 hari/)).toBeTruthy();
+    expect(screen.queryByText(/Sisa jadi/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Saldo cuti kurang 2 hari/);
+    expect(screen.queryByLabelText(/^alasan/i)).toBeNull();
+    expect(klien.post).not.toHaveBeenCalled();
+  });
+
+  it('pratinjau gagal: estimasi diberi tahu tidak tersedia dan pengajuan tetap bisa dikirim', async () => {
+    mockSaldoDanPratinjau(() => Promise.reject(galat('server_error', 'Gagal', 500)));
+    (klien.post as Mock).mockResolvedValue({});
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
+    pilihTanggalKalender(28);
+    expect(await screen.findByText(/Perkiraan hari belum tersedia/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.change(await screen.findByLabelText(/^alasan/i), { target: { value: 'Acara keluarga' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    expect(await screen.findByText('Perkiraan tidak tersedia')).toBeTruthy();
+    const kirimTombol = screen.getByRole('button', { name: /kirim pengajuan/i });
+    expect(kirimTombol).toBeEnabled();
+    fireEvent.click(kirimTombol);
+    await waitFor(() => expect(klien.post).toHaveBeenCalled());
+  });
+
+  it('jawaban pratinjau lama tidak menimpa pilihan tanggal yang baru', async () => {
+    let selesaiLama: (nilai: unknown) => void = () => {};
+    let panggilan = 0;
+    mockSaldoDanPratinjau(() => {
+      panggilan += 1;
+      if (panggilan === 1) return new Promise((selesai) => { selesaiLama = selesai; });
+      return Promise.resolve(pratinjauHari({ hari: 1, hari_saldo: 1, saldo: 8 }));
+    });
+    tampil();
+    fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
+    pilihTanggalKalender(28);
+    await waitFor(() => expect(panggilan).toBe(1));
+    pilihTanggalKalender(30);
+    expect(await screen.findByText('1 hari dipotong dari saldo cuti')).toBeTruthy();
+    selesaiLama(pratinjauHari({ hari_saldo: 9, saldo: 8, cukup: false }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('1 hari dipotong dari saldo cuti')).toBeTruthy();
+    expect(screen.queryByText(/kurang/)).toBeNull();
   });
 
   it('filter Menunggu hanya menampilkan item menunggu dan catatan penolakan tampil', async () => {
@@ -323,6 +409,7 @@ describe('Pengajuan empat jenis', () => {
     const ambil = klien.get as Mock;
     ambil.mockImplementation((url: string) => {
       if (String(url).startsWith('/hris/balances')) return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 8, jatah_tahunan: 12 } });
+      if (String(url).startsWith('/hris/requests/preview')) return Promise.resolve(pratinjauHari({ hari: 1, hari_saldo: 1 }));
       if (String(url).startsWith('/hris/me/profile')) return Promise.resolve({
         pemutus: { divisi: { id: 'd1', nama: 'Bar' }, kepala: [{ user_id: 'u1', nama: 'Rina' }], hr_pengganti: false },
       });

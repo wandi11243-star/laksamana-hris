@@ -7,7 +7,7 @@ export interface MasukLembur {
   selesai: string; // HH:MM, same day
   /** Kepala sudah memberi persetujuan awal sebelum lembur dikerjakan. */
   praSetuju?: boolean;
-  /** Tanggalnya merah (libur nasional) menurut kalender. */
+  /** Tanggalnya merah: any calendar row (NASIONAL or PERUSAHAAN) counts. */
   tanggalMerah?: boolean;
   /** Kru menyatakan HR sudah memberi dispensasi untuk tanggal merah ini. */
   dispensasi?: boolean;
@@ -34,6 +34,11 @@ export function hitungJamLembur(mulai: string, selesai: string): number {
   return Math.round(((b - a) / 60) * 100) / 100;
 }
 
+/** Red dates for the overtime gate: every calendar row, whatever its kind (the server refuses all). */
+export function tanggalMerahDariKalender(baris: ReadonlyArray<{ tanggal: string; jenis?: string }>): Set<string> {
+  return new Set(baris.map((h) => h.tanggal));
+}
+
 export function validasiLembur(masuk: MasukLembur, maksJamHari: number): HasilLembur {
   const jam = hitungJamLembur(masuk.mulai, masuk.selesai);
   if (jam <= 0) return { jam, ditolakAlasan: 'Jam selesai harus setelah jam mulai (format JJ:MM).' };
@@ -58,6 +63,8 @@ export interface PengajuanLembur {
   oleh: string;
   status: StatusLembur;
   bulan: string;
+  /** HR dispensation for a red date was recorded on this filing. */
+  dispensasi?: boolean;
 }
 
 function bulanKeAngka(bulan: string): number | null {

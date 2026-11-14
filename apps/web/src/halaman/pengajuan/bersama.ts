@@ -1,5 +1,7 @@
 import { queryClient } from '../../lib/query';
-import type { UbahShiftDetail } from '@laksamana/api';
+import { useEffect, useState } from 'react';
+import type { JenisPengajuan, PratinjauHariPengajuan, UbahShiftDetail } from '@laksamana/api';
+import { klien } from '../../lib/api';
 
 export type Pemutus = {
   divisi: { id: string; nama: string } | null;
@@ -45,3 +47,23 @@ export function waktuKeTanggal(waktu: number | null): string {
   return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(waktu * 1000));
 }
 
+
+/** Server estimate of the days a filing would charge (GET /hris/requests/preview). */
+export function pratinjauHariPengajuan(jenis: JenisPengajuan, dari: string, sampai: string): Promise<PratinjauHariPengajuan> {
+  const q = new URLSearchParams({ jenis, dari });
+  if (sampai !== '') q.set('sampai', sampai);
+  return klien.get<PratinjauHariPengajuan>(`/hris/requests/preview?${q}`).then((jawab) => {
+    if (typeof jawab?.hari_saldo !== 'number') throw new Error('Jawaban pratinjau tidak dikenal.');
+    return jawab;
+  });
+}
+
+/** Value that follows `nilai` after it has been stable for `ms`. */
+export function useTunda<T>(nilai: T, ms: number): T {
+  const [tunda, setTunda] = useState(nilai);
+  useEffect(() => {
+    const t = window.setTimeout(() => setTunda(nilai), ms);
+    return () => window.clearTimeout(t);
+  }, [nilai, ms]);
+  return tunda;
+}

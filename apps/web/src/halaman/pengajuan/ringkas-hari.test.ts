@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { hitungHariKerja, sisaSaldo } from './ringkas-hari';
+import { kekurangan, sisaJadi } from './ringkas-hari';
 
-describe('ringkasan hari cuti', () => {
-  it('menghitung hari kerja sambil melewati akhir pekan dan hari libur', () => {
-    expect(hitungHariKerja('2026-10-26', '2026-10-30', new Set(['2026-10-29']))).toBe(4);
+const dasar = { hari: 3, hari_saldo: 3, tanggal_libur: [], saldo: 8, cukup: true };
+
+describe('ringkasan estimasi hari pengajuan', () => {
+  it('menghitung sisa saldo setelah pengajuan', () => {
+    expect(sisaJadi(dasar)).toBe(5);
   });
 
-  it('mengurangi saldo dengan batas minimum nol', () => {
-    expect(hitungHariKerja('2026-10-28', '2026-10-30', new Set())).toBe(3);
-    expect(sisaSaldo(8, 3)).toBe(5);
-    expect(sisaSaldo(2, 3)).toBe(0);
+  it('sisa tidak pernah negatif dan kosong bila jenis tanpa saldo', () => {
+    expect(sisaJadi({ ...dasar, saldo: 2, cukup: false })).toBe(0);
+    expect(sisaJadi({ ...dasar, saldo: null })).toBeNull();
+  });
+
+  it('menghitung kekurangan hanya saat saldo tidak cukup', () => {
+    expect(kekurangan(dasar)).toBe(0);
+    expect(kekurangan({ ...dasar, saldo: 1.5, cukup: false })).toBe(1.5);
   });
 });

@@ -16,6 +16,7 @@ import { useQueryAman } from '../lib/query-aman';
 import {
   hitungJamLembur,
   jamLemburAktif,
+  tanggalMerahDariKalender,
   validasiLembur,
   type PengajuanLembur,
 } from '../lib/lembur/aturan';
@@ -55,7 +56,7 @@ export function Lembur() {
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
   const riwayatQ = useQueryAman(['lembur-saya'], riwayatLemburSaya);
-  // National holidays for the red-date gate, so a red date is flagged before
+  // Calendar rows (national and company) for the red-date gate, so a red date is flagged before
   // sending. A dead lookup yields an empty set; the server still refuses.
   const kalenderQ = useQueryAman(['lembur-kalender-kru', tanggal.slice(0, 7)], async (): Promise<KalenderHari[]> => {
     try {
@@ -66,10 +67,7 @@ export function Lembur() {
     }
   });
 
-  const merahKalender = useMemo(
-    () => new Set((kalenderQ.data ?? []).filter((h) => h.jenis === 'NASIONAL').map((h) => h.tanggal)),
-    [kalenderQ.data],
-  );
+  const merahKalender = useMemo(() => tanggalMerahDariKalender(kalenderQ.data ?? []), [kalenderQ.data]);
   const tanggalMerah = tanggal !== '' && merahKalender.has(tanggal);
 
   const info = useMemo(() => {
@@ -220,6 +218,7 @@ export function Lembur() {
                     {r.tanggal} · {r.mulai}–{r.selesai} · {r.jam} jam · {rp(r.nominal)}
                   </span>
                   <span className="flex items-center gap-2">
+                    {r.dispensasi && <Badge variant="info">Dispensasi tanggal merah</Badge>}
                     <Badge variant="netral">Run {r.bulan}</Badge>
                     <Badge variant={r.status === 'disetujui' ? 'sukses' : r.status === 'ditolak' ? 'tolak' : 'tunggu'}>{LABEL_STATUS[r.status]}</Badge>
                   </span>

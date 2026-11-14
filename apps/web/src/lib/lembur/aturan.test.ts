@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hitungJamLembur, jamLemburAktif, validasiLembur } from './aturan';
+import { hitungJamLembur, jamLemburAktif, tanggalMerahDariKalender, validasiLembur } from './aturan';
 
 describe('validasiLembur', () => {
   it('tolak melewati batas jam per hari', () => {
@@ -35,5 +35,21 @@ describe('perhitungan', () => {
       { bulan: '2026-11', jam: 2, status: 'ditolak' as const },
     ];
     expect(jamLemburAktif(items, 3, '2026-11')).toBe(3);
+  });
+});
+
+describe('tanggalMerahDariKalender', () => {
+  it('menandai semua baris kalender, nasional maupun perusahaan', () => {
+    const merah = tanggalMerahDariKalender([
+      { tanggal: '2026-11-10', jenis: 'NASIONAL' },
+      { tanggal: '2026-11-20', jenis: 'PERUSAHAAN' },
+    ]);
+    expect(merah.has('2026-11-10')).toBe(true);
+    expect(merah.has('2026-11-20')).toBe(true);
+    expect(merah.has('2026-11-21')).toBe(false);
+  });
+
+  it('tanpa baris kalender tidak ada tanggal merah', () => {
+    expect(tanggalMerahDariKalender([]).size).toBe(0);
   });
 });

@@ -35,8 +35,10 @@ Data lama di `localStorage` perangkat (`hris_payroll_*`, `hris_lembur_v1`,
 - **Laporan tanpa rincian komponen**: server hanya membawa total per orang.
 - **Setuju tak bisa dicabut**: tidak ada endpoint batal setuju; persetujuan gugur
   sendiri saat draf disusun ulang dengan angka berbeda.
-- **Dispensasi tanggal merah**: masih pernyataan kru di form, belum ada persetujuan
-  HR yang tercatat di server.
+- **Dispensasi tanggal merah**: flag dispensasi kini disimpan di server pada
+  pengajuan lembur dan tampil sebagai lencana "Dispensasi tanggal merah" bagi
+  penyetuju (Kotak Keputusan dan antrean lembur). Semua baris kalender, nasional
+  maupun perusahaan, dianggap tanggal merah.
 
 ## Checklist manual manusia (tidak otomatis di ronde ini)
 

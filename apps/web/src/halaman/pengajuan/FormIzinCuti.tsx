@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { pesanError, type JenisIzin, type JenisPengajuan, type KalenderHari, type JadwalSayaItem, type PengajuanBody, type ProfilResponse } from '@laksamana/api';
+import { pesanError, type JenisIzin, type PratinjauHariPengajuan, type JenisPengajuan, type KalenderHari, type JadwalSayaItem, type PengajuanBody, type ProfilResponse } from '@laksamana/api';
 import { CalendarBlank, CaretRight } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { CardContent, cardVariants } from '@/komponen/ui/card';
@@ -9,12 +9,12 @@ import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
 import { AlurSaya } from '../../komponen/AlurSaya';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { pratinjauLokal, queryPratinjau, type PratinjauJawab, type TahapIzin } from '../kelola/aturan-izin';
+import { pratinjauLokal, rentangHari, queryPratinjau, type PratinjauJawab, type TahapIzin } from '../kelola/aturan-izin';
 import { useQueryAman } from '../../lib/query-aman';
 import { jepret, Kamera } from '../../lib/wajah/Kamera';
 import { useSaldo } from '../../komponen/StripSaldo';
-import { hitungHariKerja, sisaSaldo } from './ringkas-hari';
-import { kunciBaru, segarkanRiwayat } from './bersama';
+import { kekurangan, sisaJadi } from './ringkas-hari';
+import { kunciBaru, pratinjauHariPengajuan, segarkanRiwayat, useTunda } from './bersama';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Tinjau } from './Tinjau';
 import { Terkirim } from './Terkirim';
@@ -78,12 +78,29 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   const jadwal = useQueryAman(['cuti-jadwal', awalBulan], () =>
     klien.get<JadwalSayaItem[]>(`/hris/me/jadwal?dari=${awalBulan}&sampai=${akhirBulan}`), { enabled: jenis === 'CUTI' || jenis === 'PH' || jenis === 'IZIN' },
   );
-  const bukanHariKerja = new Set([
-    ...(jadwal.data ?? []).filter((hari) => hari.libur).map((hari) => hari.tanggal),
-    ...(kalender.data ?? []).filter((hari) => hari.jenis === 'NASIONAL').map((hari) => hari.tanggal),
-  ]);
   const liburNasional = (kalender.data ?? []).filter((hari) => hari.jenis === 'NASIONAL');
-  const hariKerja = hitungHariKerja(dari, sampai || dari, bukanHariKerja);
+  // The server owns the day count: it skips this person's roster OFF days and
+  // calendar holidays only for office divisions, so no local guess is made.
+  const dariTunda = useTunda(dari, 300);
+  const sampaiTunda = useTunda(sampai, 300);
+  const menghitung = dari !== dariTunda || sampai !== sampaiTunda;
+  const bisaEstimasi = dariTunda !== '' && (sampaiTunda === '' || sampaiTunda >= dariTunda);
+  const estimasiQ = useQueryAman(
+    ['pengajuan-pratinjau-hari', jenis, dariTunda, sampaiTunda],
+    () => pratinjauHariPengajuan(jenis, dariTunda, sampaiTunda),
+    { enabled: bisaEstimasi && validTanggal },
+  );
+  // A stale answer never shows: the query key carries the debounced dates.
+  const estimasi = !menghitung && estimasiQ.data ? estimasiQ.data : null;
+  const estimasiMemuat = dari !== '' && validTanggal && (menghitung || estimasiQ.isPending);
+  const estimasiGagal = !menghitung && estimasiQ.isError;
+  const bersaldo = jenis === 'CUTI' || jenis === 'PH';
+  const saldoKurang = bersaldo && estimasi !== null && !estimasi.cukup;
+  const pesanKurang = estimasi !== null && saldoKurang
+    ? `Saldo ${jenis === 'PH' ? 'PH' : 'cuti'} kurang ${kekurangan(estimasi)} hari untuk tanggal ini. Kurangi tanggal yang dipilih.`
+    : '';
+  // Only used by the local approval-path fallback when the network fails.
+  const hariKira = estimasi?.hari_saldo ?? rentangHari(dari, sampai || dari);
   const statusKerja = profil.data?.status_kerja?.toUpperCase();
   const cutiKosongProbation = jenis === 'CUTI' && saldo.data?.CUTI.saldo === 0 && statusKerja === 'PROBATION';
   // Approval path for the applicant's own division; local default only when
@@ -96,7 +113,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
     } catch {
       // Network error: fall back to the local default.
     }
-    return pratinjauLokal(jenis, hariKerja);
+    return pratinjauLokal(jenis, hariKira);
   }, { enabled: dari !== '' });
   const offsetAwal = (new Date(bulan.getFullYear(), bulan.getMonth(), 1).getDay() + 6) % 7;
   const gridBulan = Array.from({ length: 42 }, (_, indeks) => new Date(bulan.getFullYear(), bulan.getMonth(), indeks - offsetAwal + 1));
@@ -110,6 +127,12 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
     } else {
       setSampai(tanggal);
     }
+  };
+
+  const sisaTinjau = (est: typeof estimasi): string => {
+    if (est === null) return estimasiMemuat ? 'Menghitung…' : 'Perkiraan tidak tersedia';
+    const sisa = sisaJadi(est);
+    return sisa === null ? 'Perkiraan tidak tersedia' : `${sisa} hari`;
   };
 
   const kirim = async () => {
@@ -139,6 +162,10 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
     if (langkah === 1) {
       if (!dari || (sampai !== '' && sampai < dari)) {
         setSalah('Pilih tanggal mulai dan rentang tanggal yang benar.');
+        return;
+      }
+      if (saldoKurang) {
+        setSalah(pesanKurang);
         return;
       }
       setLangkah(2);
@@ -290,13 +317,15 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
           </div>
         )}
         {(jenis === 'IZIN' || jenis === 'CUTI' || jenis === 'PH') && dari !== '' && (
-          <div className="rounded-xl bg-surface-yellow p-3" role="status">
-            <p className="font-semibold text-ink">{hariKerja} hari kerja</p>
-            {saldo.data && jenis === 'CUTI' && <p className="text-sm text-steel">Sisa jadi {sisaSaldo(saldo.data.CUTI.saldo, hariKerja)} hari</p>}
-            {saldo.data && jenis === 'PH' && <p className="text-sm text-steel">Sisa jadi {sisaSaldo(saldo.data.PH.saldo, hariKerja)} hari</p>}
-            {liburNasional.length > 0 && <p className="mt-1 text-xs text-steel">Libur nasional: {liburNasional.map((hari) => hari.nama).join(', ')}</p>}
-            <p className="mt-1 text-xs text-steel">Hari libur di jadwalmu tidak memotong saldo.</p>
-          </div>
+          <RingkasanHari
+            jenis={jenis}
+            memuat={estimasiMemuat}
+            gagal={estimasiGagal}
+            estimasi={estimasi}
+            pesanKurang={pesanKurang}
+            liburNasional={liburNasional.map((hari) => hari.nama)}
+            cobaLagi={() => void estimasiQ.refetch()}
+          />
         )}
         {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
         </>}
@@ -392,7 +421,7 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
       <Tinjau
         baris={[
           { label: 'Jenis', nilai: judul },
-          { label: 'Tanggal', nilai: `${ringkasanTanggal} · ${hariKerja} hari kerja` },
+          { label: 'Tanggal', nilai: `${ringkasanTanggal}${estimasi && bersaldo ? ` · ${estimasi.hari_saldo} hari dipotong` : ''}` },
           { label: 'Alasan', nilai: alasan.trim() },
           ...(jenis === 'IZIN'
             ? [{
@@ -409,18 +438,19 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
           ...(jenis === 'CUTI' ? [{
             label: 'Saldo setelah diajukan',
             nilai: saldo.data
-              ? `${sisaSaldo(saldo.data.CUTI.saldo, hariKerja)} hari${cutiKosongProbation ? ' (jatah mulai bertambah setelah lulus probation)' : ''}`
+              ? `${sisaTinjau(estimasi)}${cutiKosongProbation ? ' (jatah mulai bertambah setelah lulus probation)' : ''}`
               : 'Memuat saldo…',
           }] : []),
           ...(jenis === 'PH' ? [{
             label: 'Saldo setelah diajukan',
-            nilai: saldo.data ? `${sisaSaldo(saldo.data.PH.saldo, hariKerja)} hari` : 'Memuat saldo…',
+            nilai: saldo.data ? sisaTinjau(estimasi) : 'Memuat saldo…',
           }] : []),
         ]}
         pemutus={profil.data?.pemutus}
         kirim={kirim}
         sibuk={sibuk}
-        salah={salah}
+        salah={salah || pesanKurang}
+        terkunci={saldoKurang}
       />
       <section aria-label="Jalur persetujuan" className={cardVariants()}>
         <CardContent className="flex flex-col gap-2">
@@ -450,3 +480,43 @@ export function FormIzinCuti({ jenis, lihatPengajuan }: { jenis: JenisPengajuan;
   );
 }
 
+
+function RingkasanHari({ jenis, memuat, gagal, estimasi, pesanKurang, liburNasional, cobaLagi }: {
+  jenis: JenisPengajuan;
+  memuat: boolean;
+  gagal: boolean;
+  estimasi: PratinjauHariPengajuan | null;
+  pesanKurang: string;
+  liburNasional: string[];
+  cobaLagi: () => void;
+}) {
+  const bersaldo = jenis === 'CUTI' || jenis === 'PH';
+  const namaSaldo = jenis === 'PH' ? 'PH' : 'cuti';
+  const tanggalPendek = (tanggal: string) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(`${tanggal}T00:00:00`));
+  return (
+    <div className="rounded-xl bg-surface-yellow p-3" role="status" aria-live="polite">
+      {memuat && <p className="text-sm text-steel">Menghitung hari…</p>}
+      {!memuat && gagal && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-sm text-steel">Perkiraan hari belum tersedia. Pengajuan tetap bisa dikirim, server yang memeriksa saldo.</p>
+          <Button type="button" variant="link" onClick={cobaLagi}>Coba lagi</Button>
+        </div>
+      )}
+      {!memuat && estimasi && !bersaldo && <p className="font-semibold text-ink">{estimasi.hari} hari tidak masuk</p>}
+      {!memuat && estimasi && bersaldo && (
+        <>
+          <p className="font-semibold text-ink">{estimasi.hari_saldo} hari dipotong dari saldo {namaSaldo}</p>
+          {estimasi.hari_saldo === 0 && (
+            <p className="mt-1 text-sm text-steel">Semua tanggal yang kamu pilih sudah hari libur, jadi tidak ada saldo yang terpakai.</p>
+          )}
+          {estimasi.tanggal_libur.length > 0 && (
+            <p className="mt-1 text-sm text-steel">Tidak dipotong (hari libur): {estimasi.tanggal_libur.map(tanggalPendek).join(', ')}</p>
+          )}
+          {estimasi.cukup && estimasi.saldo !== null && <p className="text-sm text-steel">Sisa jadi {sisaJadi(estimasi)} hari</p>}
+          {!estimasi.cukup && <p className="mt-1 text-sm font-medium text-coral-dark">{pesanKurang}</p>}
+        </>
+      )}
+      {liburNasional.length > 0 && <p className="mt-1 text-xs text-steel">Libur nasional bulan ini: {liburNasional.join(', ')}</p>}
+    </div>
+  );
+}

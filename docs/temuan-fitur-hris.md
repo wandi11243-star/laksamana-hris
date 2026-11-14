@@ -107,7 +107,7 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 - Di HRIS lain: Talenta, GreatDay.
 - Di aplikasi kita: hanya nama berkas yang tersimpan, HR tidak bisa melihat fotonya.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: Sudah dibuat: foto struk klaim tersimpan dan bisa dilihat HR.
 
 ### F11. Aturan cuti lebih lengkap: setengah hari, prorata, sisa terbawa, cuti wajib berturut
 - Di HRIS lain: Talenta.
@@ -131,7 +131,7 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 - Di HRIS lain: Talenta menyebut slip digital.
 - Di aplikasi kita: hanya cetak dari browser.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan: butuh tapi sepertinya perlu yang lebih rapi, jadi harusnya ini agak banyak thinkingnya
+- Catatan: butuh tapi sepertinya perlu yang lebih rapi, jadi harusnya ini agak banyak thinkingnya. (Sudah dibuat: slip gaji PDF.)
 
 ### F15. Lembur dicek ke data absen
 - Di HRIS lain: belum saya pastikan.
@@ -152,7 +152,7 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 - Di HRIS lain: Talenta.
 - Di aplikasi kita: belum saya temukan.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: Sudah dibuat: direktori karyawan untuk kru.
 
 ### F18. Polling di pengumuman
 - Di HRIS lain: Talenta.

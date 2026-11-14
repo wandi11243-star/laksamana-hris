@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Check, Clock, X } from '@phosphor-icons/react';
-import type { KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -9,7 +8,6 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { daftarLembur, muatPengaturanKru, putuskanLembur, type TahapPutus } from '../../lib/payroll-api';
-import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import type { PengajuanLembur } from '../../lib/lembur/aturan';
@@ -44,18 +42,6 @@ export function PayrollLembur() {
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
   const daftarQ = useQueryAman(['payroll-lembur', bulan], () => daftarLembur(bulan));
-  const kalenderQ = useQueryAman(['lembur-kalender', bulan], async (): Promise<KalenderHari[]> => {
-    try {
-      const jawab = await klien.get<KalenderHari[]>(`/hris/calendar?dari=${bulan}-01&sampai=${bulan}-31`);
-      return Array.isArray(jawab) ? jawab : [];
-    } catch {
-      return [];
-    }
-  });
-  const merahKalender = useMemo(
-    () => new Set((kalenderQ.data ?? []).filter((h) => h.jenis === 'NASIONAL').map((h) => h.tanggal)),
-    [kalenderQ.data],
-  );
 
   const putuskan = async (id: string, setuju: boolean, tahap: TahapPutus, nota?: string) => {
     setSalah('');
@@ -139,7 +125,7 @@ export function PayrollLembur() {
                     </span>
                     <span className="text-sm text-steel">"{r.alasan}"</span>
                     <div className="flex flex-wrap items-center gap-2">
-                      {merahKalender.has(r.tanggal) && <Badge variant="tolak">Tanggal merah, dengan dispensasi</Badge>}
+                      {r.dispensasi && <Badge variant="tunggu">Dispensasi tanggal merah</Badge>}
                     </div>
                     <div className="flex gap-2">
                       <Button size="sm" onClick={() => void putuskan(r.id, true, tahap)} disabled={sibuk}>
@@ -163,7 +149,7 @@ export function PayrollLembur() {
           <ul className="mt-2 flex flex-col gap-1">
             {selesai.map((r) => (
               <li key={r.id} className="text-sm text-steel">
-                {r.tanggal} · {r.oleh} · {r.jam} jam · {TAHAP[r.status]}
+                {r.tanggal} · {r.oleh} · {r.jam} jam · {TAHAP[r.status]}{r.dispensasi ? ' · dispensasi tanggal merah' : ''}
               </li>
             ))}
           </ul>
