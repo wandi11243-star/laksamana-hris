@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { ClipboardText, PencilSimple, SignOut } from '@phosphor-icons/react';
 import {
   pesanError,
   type BedaanProfil,
@@ -149,9 +150,10 @@ export function Profil() {
 
               {KELOMPOK.map((k) => (
                 <section key={k.id} aria-label={k.judul} className={cardVariants()}>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-base font-medium tracking-tight text-ink">{k.judul}</h2>
                     <Button variant="outline" size="sm" onClick={() => setKelompok(k)} disabled={profil.isPending}>
+                      <PencilSimple size={18} aria-hidden />
                       Ajukan perubahan
                     </Button>
                   </div>
@@ -170,6 +172,7 @@ export function Profil() {
 
               <p className="text-sm text-steel">Sesi tersimpan di perangkat ini. Jangan bagikan PIN ke siapa pun.</p>
               <Button variant="bahaya" onClick={() => void keluar()}>
+                <SignOut size={18} aria-hidden />
                 Keluar
               </Button>
             </>
@@ -229,6 +232,7 @@ function KartuAktif({ ringkas, buka }: { ringkas: NonNullable<ProfilResponse['pe
       </p>
       <p className="mt-1 text-sm text-steel">Untuk perubahan baru, batalkan pengajuan ini dulu lalu ajukan ulang.</p>
       <Button variant="outline" size="sm" onClick={buka} className="mt-2">
+        <ClipboardText size={18} aria-hidden />
         Lihat pengajuan
       </Button>
     </Card>

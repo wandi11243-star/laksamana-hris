@@ -6,7 +6,7 @@ import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { muatLaporan } from '../../lib/payroll-api';
@@ -82,17 +82,9 @@ export function PayrollLaporan() {
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Label>
             Bulan
-            <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
+            <Input ukuran="filter" type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />
           </Label>
-          <Label>
-            Divisi
-            <NativeSelect value={divisi} onChange={(e) => setDivisi(e.target.value)} aria-label="Filter divisi">
-              <option value="">Semua divisi</option>
-              {(divisiQ.data ?? []).map((d) => (
-                <option key={d.id} value={d.nama}>{d.nama}</option>
-              ))}
-            </NativeSelect>
-          </Label>
+          <Pilih label="Divisi" nilai={divisi} ubah={setDivisi} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisiQ.data ?? []).map((d) => ({ kunci: d.nama, label: d.nama }))]} />
         </CardContent>
       </section>
 

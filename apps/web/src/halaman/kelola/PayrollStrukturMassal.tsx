@@ -205,7 +205,7 @@ export function PayrollStrukturMassal() {
         <div className="mt-2 flex flex-col gap-3 md:flex-row md:items-end">
           <Label className="md:max-w-xs">
             Cari nama
-            <Input value={cari} onChange={(e) => setCari(e.target.value)} />
+            <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} />
           </Label>
           <Checkbox isSelected={belumSaja} onChange={setBelumSaja}>Yang belum diisi saja</Checkbox>
         </div>

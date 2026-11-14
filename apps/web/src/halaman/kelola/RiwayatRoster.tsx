@@ -4,7 +4,6 @@ import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
 import { Badge } from '@/komponen/ui/badge';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -89,15 +88,15 @@ export function RiwayatRoster() {
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:items-end">
         <Label>
           Tgl kerja dari
-          <Input type="date" value={tglDari} onChange={(e) => atur(setTglDari)(e.target.value)} />
+          <Input ukuran="filter" type="date" value={tglDari} onChange={(e) => atur(setTglDari)(e.target.value)} />
         </Label>
         <Label>
           Tgl kerja sampai
-          <Input type="date" value={tglSampai} onChange={(e) => atur(setTglSampai)(e.target.value)} />
+          <Input ukuran="filter" type="date" value={tglSampai} onChange={(e) => atur(setTglSampai)(e.target.value)} />
         </Label>
         <Label>
           Diubah pada
-          <Input type="date" value={diubahPada} onChange={(e) => atur(setDiubahPada)(e.target.value)} />
+          <Input ukuran="filter" type="date" value={diubahPada} onChange={(e) => atur(setDiubahPada)(e.target.value)} />
         </Label>
         <Pilih
           label="Sumber"
@@ -111,15 +110,9 @@ export function RiwayatRoster() {
             { kunci: 'SISTEM', label: 'Sistem' },
           ]}
         />
-        <Label className="max-md:col-span-2">
-          Divisi
-          <NativeSelect value={divisi} onChange={(e) => atur(setDivisi)(e.target.value)}>
-            <option value="">Semua divisi</option>
-            {(Array.isArray(divisiDaftar.data) ? divisiDaftar.data : []).map((d) => (
-              <option key={d.kode} value={d.kode}>{d.nama}</option>
-            ))}
-          </NativeSelect>
-        </Label>
+        <div className="max-md:col-span-2">
+          <Pilih label="Divisi" nilai={divisi} ubah={atur(setDivisi)} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(Array.isArray(divisiDaftar.data) ? divisiDaftar.data : []).map((d) => ({ kunci: d.kode, label: d.nama }))]} />
+        </div>
         <div className="max-md:col-span-2">
           <PilihPengguna label="Kru" nilai={user} ubah={(v) => { setUser(v); setHalaman(1); }} semuaLabel="Semua kru" />
         </div>

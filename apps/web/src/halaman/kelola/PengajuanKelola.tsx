@@ -209,7 +209,7 @@ export function PengajuanKelola() {
         />
         <Label>
           Cari nama atau alasan
-          <Input value={cari} onChange={(e) => { setCari(e.target.value); setHalaman(1); }} placeholder="Nama atau alasan" />
+          <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); setHalaman(1); }} placeholder="Nama atau alasan" />
         </Label>
       </div>
       {salah !== '' && !dipilih && !konfirmBatal && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}

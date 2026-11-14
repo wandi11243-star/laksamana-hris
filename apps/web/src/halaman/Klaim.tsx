@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Receipt } from '@phosphor-icons/react';
+import { Camera, Eye, Images, PaperPlaneTilt, Receipt } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -295,9 +295,11 @@ export function Klaim() {
                 <Kamera videoRef={videoRef} />
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={() => void moto()}>
+                    <Camera size={18} aria-hidden />
                     Jepret struk
                   </Button>
                   <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                    <Images size={18} aria-hidden />
                     Pilih dari galeri
                   </Button>
                 </div>
@@ -305,9 +307,11 @@ export function Klaim() {
             ) : (
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
+                  <Camera size={18} aria-hidden />
                   Foto struk
                 </Button>
                 <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                  <Images size={18} aria-hidden />
                   Pilih dari galeri
                 </Button>
               </div>
@@ -322,6 +326,7 @@ export function Klaim() {
         )}
         <div className="mt-3">
           <Button onClick={() => setTerbuka(true)} disabled={!info || galatKirim !== undefined || sibuk}>
+            <Eye size={18} aria-hidden />
             Tinjau &amp; kirim
           </Button>
           {(!struk) && (
@@ -353,6 +358,7 @@ export function Klaim() {
                     {r.adaStruk ? (
                       <div>
                         <Button size="sm" variant="outline" onClick={() => setLihatStruk(r)}>
+                          <Receipt size={18} aria-hidden />
                           Lihat struk
                         </Button>
                       </div>
@@ -383,7 +389,7 @@ export function Klaim() {
           />
         )}
         <div className="mt-3 flex gap-2">
-          <Button onClick={() => void kirim()} disabled={sibuk}>Kirim</Button>
+          <Button onClick={() => void kirim()} disabled={sibuk}><PaperPlaneTilt size={18} aria-hidden />Kirim</Button>
           <Button variant="outline" onClick={() => setTerbuka(false)} disabled={sibuk}>Batal</Button>
         </div>
       </LembarBawah>

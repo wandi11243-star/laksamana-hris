@@ -92,9 +92,8 @@ describe('Direktori', () => {
     tampil();
 
     await screen.findByText('Adit Pratama');
-    const pilihDivisi = screen.getByLabelText('Divisi');
-
-    fireEvent.change(pilihDivisi, { target: { value: 'Kitchen' } });
+    fireEvent.click(screen.getByRole('button', { name: /Semua divisi.*Divisi/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Kitchen' }));
     expect(screen.getByText('Bima Saputra')).toBeTruthy();
     expect(screen.queryByText('Adit Pratama')).toBeNull();
   });

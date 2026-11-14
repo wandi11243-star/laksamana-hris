@@ -7,6 +7,8 @@ import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -311,45 +313,9 @@ export function ArsipKandidat() {
       </div>
       {filterTerbuka && (
         <section className="grid gap-3 rounded-xl border border-hairline p-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Label>
-            Jenis kerja
-            <select
-              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3"
-              value={jenis}
-              onChange={(event) => setJenis(event.target.value)}
-            >
-              <option value="">Semua</option>
-              <option value="KARYAWAN">Karyawan</option>
-              <option value="PEKERJA_HARIAN">Pekerja Harian</option>
-            </select>
-          </Label>
-          <Label>
-            Hasil terakhir
-            <select
-              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3"
-              value={hasil}
-              onChange={(event) => setHasil(event.target.value)}
-            >
-              {HASIL.map((item) => (
-                <option key={item} value={item}>
-                  {item ? labelStatusRekrutmen(item) : 'Semua hasil'}
-                </option>
-              ))}
-            </select>
-          </Label>
-          <Label>
-            Tag
-            <select
-              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3"
-              value={tag}
-              onChange={(event) => setTag(event.target.value)}
-            >
-              <option value="">Semua tag</option>
-              {(settings.data?.rekrutmenTag ?? []).map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </Label>
+          <Pilih label="Jenis kerja" nilai={jenis} ubah={setJenis} opsi={[{ kunci: '', label: 'Semua' }, { kunci: 'KARYAWAN', label: 'Karyawan' }, { kunci: 'PEKERJA_HARIAN', label: 'Pekerja Harian' }]} />
+          <Pilih label="Hasil terakhir" nilai={hasil} ubah={setHasil} opsi={HASIL.map((item) => ({ kunci: item, label: item ? labelStatusRekrutmen(item) : 'Semua hasil' }))} />
+          <Pilih label="Tag" nilai={tag} ubah={setTag} opsi={[{ kunci: '', label: 'Semua tag' }, ...(settings.data?.rekrutmenTag ?? []).map((item) => ({ kunci: item, label: item }))]} />
           <Label>
             Dari
             <Input
@@ -686,8 +652,7 @@ export function ArsipKandidat() {
           </p>
           <Label>
             Lowongan
-            <select
-              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3"
+            <NativeSelect
               value={lowonganId}
               onChange={(event) => setLowonganId(event.target.value)}
             >
@@ -705,7 +670,7 @@ export function ArsipKandidat() {
                     {l.posisi}
                   </option>
                 ))}
-            </select>
+            </NativeSelect>
           </Label>
           {salah && (
             <p role="alert" className="text-sm text-coral-dark">

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Lowongan, SumberLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -203,10 +204,9 @@ export function TambahLamaran({
         {gantiLowongan || !lowonganAktif ? (
           <label className="grid gap-1 text-sm">
             Lowongan
-            <select
+            <NativeSelect
               value={posisiId}
               onChange={(event) => setPosisiId(event.target.value)}
-              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3"
             >
               <option value="">Pilih lowongan</option>
               {lowonganPilihan.map((item) => (
@@ -214,7 +214,7 @@ export function TambahLamaran({
                   {item.posisi}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
         ) : (
           <p className="text-sm">

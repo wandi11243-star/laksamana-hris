@@ -6,6 +6,7 @@ import type { AksiLamaran, LamaranDetail, TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -760,8 +761,8 @@ function DialogTolak({
   return (
     <>
       <p>{nama} tetap ada di Arsip.</p>
-      <select
-        className="min-h-11 rounded-xl border bg-canvas px-3"
+      <NativeSelect
+        aria-label="Alasan"
         value={alasan}
         onChange={(e) => setAlasan(e.target.value)}
       >
@@ -769,7 +770,7 @@ function DialogTolak({
         {opsi.map((item) => (
           <option key={item}>{item}</option>
         ))}
-      </select>
+      </NativeSelect>
       <textarea
         className="min-h-20 rounded-xl border bg-canvas p-3"
         placeholder="Catatan (wajib untuk Lainnya)"
@@ -828,8 +829,8 @@ function DialogPindah({
 }) {
   const tahap = TAHAP.filter((item) => item !== 'BARU');
   return (
-    <select
-      className="min-h-11 rounded-xl border bg-canvas px-3"
+    <NativeSelect
+      aria-label="Tahap tujuan"
       value={alasan}
       onChange={(e) => setAlasan(e.target.value)}
     >
@@ -838,7 +839,7 @@ function DialogPindah({
           {labelStatusRekrutmen(item)}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 

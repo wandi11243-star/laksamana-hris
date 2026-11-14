@@ -12,7 +12,7 @@ import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -145,27 +145,10 @@ export function AktivitasRoster() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Label>
           Bulan
-          <Input type="month" value={bulan} onChange={(e) => ubahFilter(() => setBulan(e.target.value))} />
+          <Input ukuran="filter" type="month" value={bulan} onChange={(e) => ubahFilter(() => setBulan(e.target.value))} />
         </Label>
-        <Label>
-          Divisi
-          <NativeSelect value={divisi} onChange={(e) => ubahFilter(() => setDivisi(e.target.value))}>
-            <option value="">Semua divisi</option>
-            {(divisiQ.data ?? [])
-              .filter((d) => d.jenis === 'shift')
-              .map((d) => (
-                <option key={d.kode} value={d.kode}>{d.nama}</option>
-              ))}
-          </NativeSelect>
-        </Label>
-        <Label>
-          Peran
-          <NativeSelect value={peran} onChange={(e) => ubahFilter(() => setPeran(e.target.value))}>
-            <option value="">Semua peran</option>
-            <option value="HR">HR</option>
-            <option value="KEPALA">Kepala Divisi</option>
-          </NativeSelect>
-        </Label>
+        <Pilih label="Divisi" nilai={divisi} ubah={(v) => ubahFilter(() => setDivisi(v))} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisiQ.data ?? []).filter((d) => d.jenis === 'shift').map((d) => ({ kunci: d.kode, label: d.nama }))]} />
+        <Pilih label="Peran" nilai={peran} ubah={(v) => ubahFilter(() => setPeran(v))} opsi={[{ kunci: '', label: 'Semua peran' }, { kunci: 'HR', label: 'HR' }, { kunci: 'KEPALA', label: 'Kepala Divisi' }]} />
       </div>
       {today.isPending || today.isError || daftar.isPending || daftar.isError ? (
         <StatusAsync

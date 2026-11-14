@@ -136,6 +136,21 @@ function mount(atur: OpsiMount = {}) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Saldo kelola', () => {
+  it('memilih karyawan dengan ID tepat dan reset mengembalikan semua orang', async () => {
+    mount({ roster: [{ id: 'u-ayu', nama: 'Ayu', divisi: 'Dapur' }, { id: 'u-ayu-dua', nama: 'Ayu Dua', divisi: 'Bar' }] });
+    await screen.findByText('Ayu Dua');
+    const orang = screen.getByRole('combobox', { name: 'Karyawan' });
+    fireEvent.focus(orang);
+    fireEvent.change(orang, { target: { value: 'Ayu' } });
+    fireEvent.click(screen.getByRole('button', { name: /Buka pilihan karyawan/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Ayu(?! Dua)/ }));
+    await waitFor(() => expect(screen.queryByText('Ayu Dua')).toBeNull());
+    expect(screen.getByText('Total 1 orang')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus pilihan karyawan' }));
+    expect(await screen.findByText('Ayu Dua')).toBeTruthy();
+    expect(screen.getByText('Total 2 orang')).toBeTruthy();
+  });
+
   it('membuka riwayat tanpa crash dan menampilkan kedaluwarsa', async () => {
     mount();
     await screen.findByText('Ayu');
@@ -309,7 +324,11 @@ describe('Saldo kelola', () => {
     await screen.findByText('Ayu');
     fireEvent.click(screen.getByRole('button', { name: 'Sesuaikan saldo' }));
     const dialog = await screen.findByRole('dialog', { name: 'Sesuaikan saldo' });
-    fireEvent.change(within(dialog as HTMLElement).getByLabelText(/id user/i), { target: { value: 'u-ayu' } });
+    const orang = within(dialog as HTMLElement).getByRole('combobox', { name: /id user/i });
+    fireEvent.focus(orang);
+    fireEvent.change(orang, { target: { value: 'Ayu' } });
+    fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: /Buka pilihan id user/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Ayu/ }));
     fireEvent.change(within(dialog as HTMLElement).getByLabelText(/delta/i), { target: { value: '-10' } });
     fireEvent.change(within(dialog as HTMLElement).getByLabelText(/catatan/i), { target: { value: 'koreksi uji' } });
     fireEvent.click(within(dialog as HTMLElement).getByRole('button', { name: 'Simpan penyesuaian' }));

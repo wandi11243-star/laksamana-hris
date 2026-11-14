@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import {
   CalendarDots,
+  ArrowClockwise,
+  CameraPlus,
+  GearSix,
+  Megaphone,
+  PencilSimple,
+  CaretRight,
   ClipboardText,
   Clock,
   ClockCountdown,
   Fingerprint,
   ListBullets,
   Receipt,
+  SignIn,
+  SignOut,
   Table,
   User,
   Users,
@@ -21,7 +29,6 @@ import { useToday } from '../lib/today';
 import { blokKerja, keteranganPulang, pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
-import { StripSaldo } from '../komponen/StripSaldo';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { TautanLayar } from '../komponen/TautanLayar';
 import { geserHari, ringkasShift, tanggalKini } from './jadwal';
@@ -131,65 +138,70 @@ export function Beranda() {
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="Jadwal shift hari ini" className={cardVariants({ variant: 'kuning' })}>
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium">Jadwal shift untuk {t.tgl}</p>
-          {punyaBlok && t.shift !== false && t.shift !== null && (
-            <span className="rounded-full bg-canvas/70 px-3 py-1 text-sm font-semibold">
-              {t.shift.kode} · {blokList.length} blok
-            </span>
+      <section aria-label="Jadwal shift hari ini" className="rounded-2xl border border-hairline-soft bg-canvas text-ink">
+        <header className="flex items-center justify-center gap-3 rounded-t-2xl bg-brand-yellow px-4 py-3">
+          <CalendarDots size={24} aria-hidden className="shrink-0" />
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">{new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(`${t.tgl}T12:00:00+07:00`))}</h2>
+            <p className="text-xs text-charcoal">Jadwal hari ini</p>
+          </div>
+        </header>
+        <div className="px-4 py-4">
+        <div className="mb-4 text-center">
+          <p className="text-lg font-semibold leading-snug tracking-tight">
+            {t.shift === false ? 'Jadwal tidak terbaca' : t.shift === null ? 'Belum ada jadwal' : t.shift.libur ? 'Hari libur' : `Shift ${t.shift.kode}`}
+          </p>
+          {!punyaBlok && t.shift !== false && t.shift !== null && !t.shift.libur && (
+            <p className="mt-1 text-base tabular-nums">{t.shift.mulai}–{t.shift.selesai}{t.shift.selesai < t.shift.mulai ? ' (+1 hari)' : ''}</p>
           )}
+          {t.shift !== false && t.shift !== null && !t.shift.libur && labelSumber(t.shift) && <p className="mt-1 text-xs text-charcoal">{labelSumber(t.shift)}</p>}
+          {t.shift === null && <p className="mt-1 text-sm text-charcoal">Absen tetap bisa dengan catatan untuk HR.</p>}
+          {t.shift === false && <p className="mt-1 text-sm text-charcoal">Absen tetap dicatat untuk diperiksa HR.</p>}
         </div>
-        {!punyaBlok && <p className="mt-2 text-center text-[28px] font-medium leading-tight tracking-tight">{labelShift(t.shift)}</p>}
         {!punyaBlok && t.shift !== false && t.shift !== null && t.shift.kode.toUpperCase().includes('SPLIT') && (
-          <p className="mt-1 text-center text-xs text-charcoal">Jam blok split belum diatur HR. Absen tetap tercatat.</p>
+          <p className="mb-3 text-xs text-charcoal">Jam blok split belum diatur HR. Absen tetap tercatat.</p>
         )}
-        {labelSumber(t.shift) != null && (
-          <p className="mt-1 text-center text-sm text-charcoal">{labelSumber(t.shift)}</p>
-        )}
-        {teksBesok !== '' && <p className="mt-1 text-center text-sm">{teksBesok}</p>}
-        <div className="mt-4 flex gap-2" role="group" aria-label="Pilih absen masuk atau absen pulang">
-          <Button asChild className="flex-1">
-            <TautanLayar ke={`/absen?arah=${punyaBlok && pasanganBlok(ketukan, kerja.blok).masuk ? 'pulang' : 'masuk'}`}>
-              {punyaBlok ? `${pasanganBlok(ketukan, kerja.blok).masuk ? 'Absen Pulang' : 'Absen Masuk'} Blok ${kerja.blok}` : 'Absen Masuk'}
-            </TautanLayar>
-          </Button>
-        </div>
-        {t.shift === null && (
-          <p className="mt-2 text-center text-sm text-charcoal">Tanpa jadwal: tulis catatan saat absen.</p>
-        )}
-        <div className="mt-4 flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-1 text-center text-sm">
           {punyaBlok ? (
-            <ul aria-label="Ringkasan blok hari ini" className="flex flex-col gap-2">
+            <ul aria-label="Ringkasan blok hari ini" className="flex flex-col gap-2 text-left">
               {blokList.map((b, i) => {
                 const nomor = i + 1;
                 const p = pasanganBlok(ketukan, nomor);
                 const telat = p.masuk?.status === 'VALID' && (p.masuk.telat_menit ?? 0) > 0;
                 return (
                   <li key={nomor}>
-                    <div className={`rounded-xl border p-3 ${kerja.blok === nomor ? 'border-moss-dark bg-teal-light/40' : 'border-hairline-soft bg-canvas'}`}>
-                    <p className="font-medium">Blok {nomor} <span className="font-normal text-charcoal">· {b.mulai}–{b.selesai}</span></p>
-                    <p className="text-charcoal">
+                    <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-xl border px-3 py-2.5 ${kerja.blok === nomor && !kerja.selesai ? 'border-brand-yellow bg-yellow-light' : 'border-hairline-soft'}`}>
+                    <div className="border-r border-hairline-soft pr-3">
+                      <p className="font-semibold">Blok {nomor}</p>
+                      <p className="mt-0.5 text-xs text-charcoal">{p.masuk && p.pulang ? 'Selesai' : kerja.blok === nomor && !kerja.selesai ? 'Aktif' : nomor < kerja.blok ? 'Terlewat' : 'Berikutnya'}</p>
+                    </div>
+                    <div className="min-w-0">
+                    <p className="font-medium tabular-nums">{b.mulai}–{b.selesai}{b.selesai < b.mulai ? ' (+1 hari)' : ''}</p>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-charcoal">
+                    <span>
                       {p.masuk ? (
                         <>
                           Masuk <span className="font-semibold text-ink">{p.masuk.jam}</span>{' '}
-                          <LencanaStatus status={p.masuk.status} />
+                          {p.masuk.status !== 'VALID' && <LencanaStatus status={p.masuk.status} />}
                         </>
                       ) : (
-                        'Belum mulai'
+                        'Belum masuk'
                       )}
-                      {' · '}
+                    </span>
+                    <span>
                       {p.pulang ? (
                         <>
                           Pulang <span className="font-semibold text-ink">{p.pulang.jam}</span>{' '}
-                          <LencanaStatus status={p.pulang.status} />
+                          {p.pulang.status !== 'VALID' && <LencanaStatus status={p.pulang.status} />}
                         </>
                       ) : (
-                        p.masuk ? 'Pulang —' : 'Belum mulai'
+                        'Belum pulang'
                       )}
-                    </p>
+                    </span>
+                    </div>
                     {telat && <p className="text-coral-dark">Telat {Math.round(p.masuk?.telat_menit ?? 0)} mnt</p>}
                     {pulangTerlewat(ketukan, nomor) && <p className="text-coral-dark">Pulang terlewat</p>}
+                    </div>
                     </div>
                   </li>
                 );
@@ -228,9 +240,25 @@ export function Beranda() {
             </>
           )}
         </div>
+        <div className="mt-4 grid grid-cols-2 rounded-full bg-primary" role="group" aria-label="Pilih absen masuk atau absen pulang">
+          <Button asChild size="sm" className="min-h-12 min-w-0 gap-1.5 rounded-r-none px-2 text-xs sm:text-sm">
+            <TautanLayar ke="/absen?arah=masuk"><SignIn size={20} aria-hidden /> Absen Masuk</TautanLayar>
+          </Button>
+          <Button asChild size="sm" className="min-h-12 min-w-0 gap-1.5 rounded-l-none border-l border-white/25 px-2 text-xs sm:text-sm">
+            <TautanLayar ke="/absen?arah=pulang"><SignOut size={20} aria-hidden /> Absen Pulang</TautanLayar>
+          </Button>
+        </div>
+        {punyaBlok && <p className="mt-2 text-center text-xs text-charcoal">{kerja.selesai ? 'Semua blok sudah selesai.' : `Absen untuk Blok ${kerja.blok}`}</p>}
         {t.masuk && jadwalBerbedaDariSnapshot(t) && (
           <p className="mt-2 text-xs text-steel">Jadwal yang terbaca sekarang ({labelShift(t.shift)}) berbeda dari sumber jam yang tersimpan saat masuk ({t.masuk.shift_sumber || 'tanpa jadwal'}{t.masuk.shift_kode ? ` · ${t.masuk.shift_kode} ${t.masuk.shift_mulai}–${t.masuk.shift_selesai}` : ''}). Target tetap memakai sumber ketukan masuk.</p>
         )}
+        </div>
+        <footer className="border-t border-hairline-soft">
+          <TautanLayar ke="/jadwal" className="flex min-h-12 items-center justify-center gap-3 rounded-b-2xl px-4 py-3 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            Lihat semua jadwal <CaretRight size={18} aria-hidden />
+          </TautanLayar>
+          {teksBesok !== '' && <p className="px-4 pb-3 text-center text-xs text-charcoal">{teksBesok}</p>}
+        </footer>
       </section>
 
       {t.sisaKemarin && (
@@ -244,7 +272,7 @@ export function Beranda() {
             ajukan koreksi dengan jam yang benar.
           </p>
           <Button asChild className="mt-3 w-full">
-            <TautanLayar ke="/pengajuan/koreksi">Ajukan koreksi absen</TautanLayar>
+            <TautanLayar ke="/pengajuan/koreksi"><PencilSimple size={18} aria-hidden />Ajukan koreksi absen</TautanLayar>
           </Button>
         </section>
       )}
@@ -254,23 +282,23 @@ export function Beranda() {
           <p className="font-medium text-ink">Lengkapi wajah ({t.wajahJumlah} dari 3 foto).</p>
           <p className="mt-1 text-sm text-steel">Tambah 1 foto lagi agar absen tetap cocok saat rambut berubah.</p>
           <Button asChild className="mt-3 w-full">
-            <TautanLayar ke="/lengkapi-wajah">Tambah foto</TautanLayar>
+            <TautanLayar ke="/lengkapi-wajah"><CameraPlus size={18} aria-hidden />Tambah foto</TautanLayar>
           </Button>
         </section>
       )}
 
-      <nav aria-label="Menu kru" className="grid grid-cols-2 gap-2">
+      <nav aria-label="Menu kru" className="grid grid-cols-4 gap-x-1 gap-y-2 rounded-2xl border border-hairline-soft bg-canvas px-2 py-3 sm:gap-x-2 sm:px-3">
         {menu.map((m, i) => (
           <TautanLayar
             key={m.ke + m.label}
             ke={m.ke}
             gaya={susul ? { animationDelay: `${Math.min(i * 25, 175)}ms` } : undefined}
-            className={`tile-tekan flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border border-hairline-soft bg-canvas px-1 py-2 text-center${susul ? ' tile-masuk' : ''}`}
+            className={`tile-tekan flex min-h-22 min-w-0 flex-col items-center justify-start gap-2 rounded-xl px-0.5 py-2 text-center hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring${susul ? ' tile-masuk' : ''}`}
           >
-            <span className={`grid h-11 w-11 place-items-center rounded-full text-ink ${TINTA[i % TINTA.length]}`}>
-              <m.Ikon size={22} weight="duotone" aria-hidden />
+            <span className={`grid size-10 shrink-0 place-items-center rounded-full text-ink ${TINTA[i % TINTA.length]}`}>
+              <m.Ikon size={24} weight="duotone" aria-hidden />
             </span>
-            <span className="text-xs font-medium leading-tight text-ink">{m.label}</span>
+            <span className="w-full text-[11px] font-medium leading-4 text-ink sm:text-xs">{m.label}</span>
           </TautanLayar>
         ))}
       </nav>
@@ -313,7 +341,7 @@ export function Beranda() {
         <section aria-label="Pengumuman terbaru" className={cardVariants()}>
           <CardTitle>Pengumuman</CardTitle>
           {pengumuman.isPending && <p role="status" className="mt-2 text-sm text-steel">Memuat pengumuman…</p>}
-          {pengumuman.isError && <div className="mt-2 flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Pengumuman tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void pengumuman.refetch()}>Coba lagi</Button></div>}
+          {pengumuman.isError && <div className="mt-2 flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Pengumuman tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void pengumuman.refetch()}><ArrowClockwise size={18} aria-hidden />Coba lagi</Button></div>}
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
             {pengumuman.data?.map((p) => (
               <li key={p.id} className="py-3 first:pt-1 last:pb-0">
@@ -328,25 +356,23 @@ export function Beranda() {
         </section>
       )}
 
-      <StripSaldo />
-
       {t.bolehKelola === true && (
         <Button asChild className="w-full">
-          <TautanLayar ke="/kelola">Kelola</TautanLayar>
+          <TautanLayar ke="/kelola"><GearSix size={18} aria-hidden />Kelola</TautanLayar>
         </Button>
       )}
       {t.lingkup === 'semua' && t.bolehKelola !== true && t.bolehFinance !== true && (
         <Button asChild className="w-full">
-          <TautanLayar ke="/kelola/rekrutmen">Rekrutmen</TautanLayar>
+          <TautanLayar ke="/kelola/rekrutmen"><Users size={18} aria-hidden />Rekrutmen</TautanLayar>
         </Button>
       )}
       {t.bolehPengumuman === true && (
         <Button asChild variant="outline" className="w-full">
-          <TautanLayar ke="/pengumuman">Kelola pengumuman</TautanLayar>
+          <TautanLayar ke="/pengumuman"><Megaphone size={18} aria-hidden />Kelola pengumuman</TautanLayar>
         </Button>
       )}
       <LembarBawah sisi="kanan" terbuka={pilihPengumuman !== null} tutup={() => setPilihPengumuman(null)} judul={detailPengumuman.data?.judul ?? 'Pengumuman'} tutupLuar>
-        {detailPengumuman.isPending ? <p role="status" className="text-sm text-steel">Memuat pengumuman…</p> : detailPengumuman.isError ? <div className="flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Pengumuman tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void detailPengumuman.refetch()}>Coba lagi</Button></div> : detailPengumuman.data ? (
+        {detailPengumuman.isPending ? <p role="status" className="text-sm text-steel">Memuat pengumuman…</p> : detailPengumuman.isError ? <div className="flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Pengumuman tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void detailPengumuman.refetch()}><ArrowClockwise size={18} aria-hidden />Coba lagi</Button></div> : detailPengumuman.data ? (
           <article className="max-h-[70dvh] overflow-y-auto pb-5">
             <p className="break-words text-xs text-steel [overflow-wrap:anywhere]">{detailPengumuman.data.author_name} · {detailPengumuman.data.published_at ? new Date(detailPengumuman.data.published_at).toLocaleString('id-ID') : ''}</p>
             {detailPengumuman.data.updated_at && detailPengumuman.data.published_at && Date.parse(detailPengumuman.data.updated_at) > Date.parse(detailPengumuman.data.published_at) && <p className="mt-1 text-xs text-steel">Diperbarui {new Date(detailPengumuman.data.updated_at).toLocaleString('id-ID')}</p>}

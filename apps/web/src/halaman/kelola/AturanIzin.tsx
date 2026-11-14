@@ -150,6 +150,7 @@ export function AturanIzin() {
         <CardContent>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Pilih
+              ukuran="form"
               label="Jenis"
               nilai={jenis}
               ubah={(v) => setJenis(v as JenisPengajuan)}

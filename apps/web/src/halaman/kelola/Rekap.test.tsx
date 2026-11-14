@@ -59,10 +59,9 @@ describe('Rekap absensi', () => {
 
   it('filters rows and summary by Divisi and name', async () => {
     mount();
-    const sel = await screen.findByRole('combobox', { name: 'Filter Divisi' });
-    // A value only sticks once its option exists, so wait for the Divisi list.
-    await screen.findByRole('option', { name: 'Bar' });
-    fireEvent.change(sel, { target: { value: '2' } });
+    await screen.findByText('Bima');
+    fireEvent.click(screen.getByRole('button', { name: /Semua Divisi.*Divisi/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Bar' }));
     // The refetch shows a loading state first, so wait for both conditions.
     await waitFor(() => {
       expect(screen.getByText('Bima')).toBeTruthy();

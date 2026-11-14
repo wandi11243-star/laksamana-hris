@@ -290,6 +290,48 @@ describe('Roster', () => {
     expect(screen.getByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' })).toBeTruthy();
   });
 
+  it('kosongkan membatalkan salah isi, melewati cuti, dan bisa diurungkan terpisah', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Isi cepat' }))[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: /SPLIT1 · Split 1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' }));
+    expect(await screen.findByText('1 sel belum disimpan.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Kosongkan jadwal' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Andi 2026-10-02: Split 1 / }));
+    expect(screen.getByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' })).toBeTruthy();
+    expect(screen.queryByText('1 sel belum disimpan.')).toBeNull();
+    const cuti = screen.getByRole('button', { name: /Andi 2026-10-01/ });
+    expect(cuti).toBeDisabled();
+    fireEvent.click(cuti);
+    expect(screen.getByText('Pengajuan disetujui')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Urungkan' })[0]!);
+    expect(await screen.findByRole('button', { name: /^Andi 2026-10-02: Split 1 / })).toBeTruthy();
+    expect(panggil('PUT', '/hris/roster')).toHaveLength(0);
+  });
+
+  it('sapuan memperlihatkan pratinjau sebelum dilepas dan pointercancel membatalkannya', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    await bukaJadwal();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Isi cepat' }))[0]!);
+    const awal = screen.getByRole('button', { name: 'Andi 2026-10-02: Belum diatur, tidak terjadwal' });
+    const berikutnya = screen.getByRole('button', { name: 'Andi 2026-10-03: Belum diatur, tidak terjadwal' });
+    const mulai = new Event('pointerdown', { bubbles: true, cancelable: true });
+    Object.assign(mulai, { button: 0, pointerType: 'mouse' });
+    fireEvent(awal, mulai);
+    fireEvent.pointerOver(berikutnya);
+    expect(screen.getByText('2 sel dipilih · Lepaskan untuk mengisi OFFICE')).toBeTruthy();
+    expect(awal).toHaveAccessibleName(/dipilih untuk shift OFFICE/);
+    expect(berikutnya).toHaveAccessibleName(/dipilih untuk shift OFFICE/);
+    fireEvent.pointerCancel(window);
+    expect(screen.queryByText(/sel dipilih/)).toBeNull();
+    expect(awal).toHaveAccessibleName('Andi 2026-10-02: Belum diatur, tidak terjadwal');
+    expect(screen.queryByText(/sel belum disimpan/)).toBeNull();
+    expect(panggil('PUT', '/hris/roster')).toHaveLength(0);
+  });
+
   it('duplikat bulan lalu menampilkan hitungan dan menerapkan isi', async () => {
     pasangMock();
     tampil(<Roster />);

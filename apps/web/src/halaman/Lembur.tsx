@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Clock } from '@phosphor-icons/react';
+import { Clock, Eye, PaperPlaneTilt } from '@phosphor-icons/react';
 import type { KalenderHari } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
@@ -195,6 +195,7 @@ export function Lembur() {
         )}
         <div className="mt-3">
           <Button onClick={() => setTerbuka(true)} disabled={!info || galatKirim !== undefined || sibuk}>
+            <Eye size={18} aria-hidden />
             Tinjau &amp; kirim
           </Button>
           {galatKirim !== undefined && galatKirim !== '' && (
@@ -235,7 +236,7 @@ export function Lembur() {
           {tanggal} · {mulai}–{selesai} ({info?.jam ?? 0} jam) = {rp(info?.rupiah ?? 0)}. Ikut run {bulanRunInfo}.
         </p>
         <div className="mt-3 flex gap-2">
-          <Button onClick={() => void kirim()} disabled={sibuk}>Kirim</Button>
+          <Button onClick={() => void kirim()} disabled={sibuk}><PaperPlaneTilt size={18} aria-hidden />Kirim</Button>
           <Button variant="outline" onClick={() => setTerbuka(false)} disabled={sibuk}>Batal</Button>
         </div>
       </LembarBawah>

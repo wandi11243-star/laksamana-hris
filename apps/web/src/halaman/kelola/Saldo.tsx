@@ -192,7 +192,12 @@ export function Saldo() {
     { enabled: riwayatUser !== null },
   );
 
-  const disaring = useMemo(() => filterSaldo(daftarQ.data?.baris ?? [], cariTunda), [daftarQ.data, cariTunda]);
+  const disaring = useMemo(() => {
+    const baris = daftarQ.data?.baris ?? [];
+    return penggunaQ.data?.pengguna.some((p) => p.id === cariTunda)
+      ? baris.filter((r) => r.user_id === cariTunda)
+      : filterSaldo(baris, cariTunda);
+  }, [daftarQ.data, penggunaQ.data, cariTunda]);
   const terurut = useMemo(() => urutSaldo(disaring, urut.kunci, urut.arah), [disaring, urut]);
   const totalHalaman = Math.max(1, Math.ceil(terurut.length / PER_HALAMAN));
   const halamanAktif = Math.min(halaman, totalHalaman);
@@ -392,17 +397,13 @@ export function Saldo() {
         <p className="mt-1 text-sm text-steel">Ringkasan per orang dan riwayat mutasi. Penyesuaian hanya oleh HR.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-3 md:items-end">
+      <div className="grid grid-cols-1 gap-3 md:max-w-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-end">
         <PilihPengguna
           nilai={penggunaQ.data?.pengguna.some((p) => p.id === cari) ? cari : ''}
           ubah={(id) => { setCari(id); setCariTunda(id); setHalaman(1); }}
-          label="Pilih orang"
+          label="Karyawan"
           semuaLabel="Semua orang"
         />
-        <Label>
-          Cari nama
-          <Input value={cari} onChange={(e) => { setCari(e.target.value); setHalaman(1); }} placeholder="Cari nama" aria-label="Cari nama" className="max-w-md" />
-        </Label>
         <Pilih label="Jenis" nilai={jenis} ubah={(v) => { setJenis(v); setHalaman(1); }} opsi={JENIS_OPSI} />
       </div>
 

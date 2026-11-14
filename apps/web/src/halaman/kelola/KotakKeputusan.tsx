@@ -650,7 +650,7 @@ export function KotakKeputusan() {
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, divisi, tanggal" aria-label="Cari di kotak keputusan" className="sm:w-72" />
+          <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, divisi, tanggal" aria-label="Cari di kotak keputusan" className="sm:w-72" />
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate">
             <input
               type="checkbox"

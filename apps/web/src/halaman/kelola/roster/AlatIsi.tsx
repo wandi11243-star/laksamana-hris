@@ -1,8 +1,10 @@
-import { ArrowClockwise, ArrowCounterClockwise, Copy, FloppyDisk, Stamp } from '@phosphor-icons/react';
+import { ArrowClockwise, ArrowCounterClockwise, Copy, Eraser, FloppyDisk, Stamp } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import type { Shift } from '@laksamana/api';
 import { cn } from '@/lib/utils';
 import { warnaShift } from './warna-shift';
+
+export const KOSONGKAN_ROSTER = '__kosongkan__';
 
 interface AlatIsiProps {
   shift: Shift[];
@@ -60,7 +62,7 @@ export function AlatIsi(props: AlatIsiProps) {
         <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-canvas p-3">
           <div className="flex items-center justify-between gap-2">
             <p id="label-isi-cepat" className="text-sm font-medium text-ink">
-              Pilih shift, lalu ketuk sel untuk mengisi
+              {props.isiCepat === KOSONGKAN_ROSTER ? 'Ketuk atau tarik pada sel untuk mengosongkan jadwal' : 'Pilih shift atau Kosongkan, lalu ketuk atau tarik pada sel'}
             </p>
             <Button variant="ghost" size="sm" onClick={props.selesaiIsi}>
               Selesai
@@ -100,10 +102,23 @@ export function AlatIsi(props: AlatIsiProps) {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => props.setIsiCepat(KOSONGKAN_ROSTER)}
+              aria-label="Kosongkan jadwal"
+              aria-pressed={props.isiCepat === KOSONGKAN_ROSTER}
+              className={cn(
+                'tombol flex min-h-11 items-center gap-2 rounded-full border px-3 py-2 text-left text-sm transition-colors',
+                props.isiCepat === KOSONGKAN_ROSTER ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-transparent text-ink hover:bg-accent',
+              )}
+            >
+              <Eraser size={22} aria-hidden />
+              <span className="leading-tight">Kosongkan<span className={cn('block text-xs', props.isiCepat === KOSONGKAN_ROSTER ? 'text-primary-foreground/80' : 'text-steel')}>Tidak terjadwal</span></span>
+            </button>
           </div>
         </div>
       )}
-      <div className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-hairline bg-canvas p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+      <div className="fixed inset-x-0 bottom-[var(--tinggi-nav-kelola,0px)] z-30 grid grid-cols-5 gap-1 border-t border-hairline bg-canvas p-2 md:hidden">
         <Button className="min-h-11 px-1 text-xs" variant={props.isiCepat ? 'default' : 'outline'} onClick={props.isiCepat ? props.selesaiIsi : props.mulaiIsi}>{props.isiCepat ? 'Selesai' : 'Isi'}</Button>
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.duplikat}>Duplikat</Button>
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.undo} disabled={props.langkahUndo === 0}>Urungkan</Button>

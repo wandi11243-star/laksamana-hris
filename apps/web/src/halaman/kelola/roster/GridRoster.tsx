@@ -1,6 +1,6 @@
 import type { RosterBulan } from '@laksamana/api';
 import type { KeyboardEvent } from 'react';
-import { Lock } from '@phosphor-icons/react';
+import { Check, Eraser, Lock } from '@phosphor-icons/react';
 import {
   DndContext,
   DragOverlay,
@@ -32,6 +32,8 @@ interface GridRosterProps {
   selected: Set<string>;
   activeCell?: string;
   staged: StagedRoster;
+  quickFill?: boolean;
+  paintTrail?: ReadonlyMap<string, SelRoster | null>;
   keyOf: (u: string, d: string) => string;
   effective: (u: string, d: string) => SelRoster | undefined;
   label: (u: string, d: string) => string;
@@ -150,7 +152,8 @@ export function GridRoster(props: GridRosterProps) {
             </TableHead>
             {props.data.hari.map((day) => {
               const key = props.keyOf(crew.user_id, day);
-              const cell = props.effective(crew.user_id, day);
+              const painted = props.paintTrail?.has(key) ?? false;
+              const cell = painted ? props.paintTrail?.get(key) ?? undefined : props.effective(crew.user_id, day);
               const definition = cell ? shifts.get(cell.t) : undefined;
               const selected = props.selected.has(key) || props.activeCell === key;
               const changed = props.staged.has(key);
@@ -169,7 +172,7 @@ export function GridRoster(props: GridRosterProps) {
                 key={day}
                 className={cn('p-1 text-center align-middle', weekend && 'bg-yellow-light/25', isToday && 'bg-yellow-light/50', !props.visibleDays.includes(day) && 'hidden md:table-cell')}
               >
-                <TargetCell u={crew.user_id} d={day} enabled={props.editable && !isLocked} draggable={cell != null && !restricted} kode={cell?.t ?? ''}>
+                <TargetCell u={crew.user_id} d={day} enabled={props.editable && !isLocked && !props.quickFill} draggable={cell != null && !restricted} kode={cell?.t ?? ''}>
                 <button
                   type="button"
                   onClick={() => props.onCellClick(crew.user_id, day)}
@@ -187,19 +190,22 @@ export function GridRoster(props: GridRosterProps) {
                   data-roster-date={day}
                   tabIndex={0}
                   disabled={!props.editable || isLocked || (restricted && !props.allowRestrictedTarget)}
-                  aria-label={props.label(crew.user_id, day)}
+                  aria-label={`${props.label(crew.user_id, day)}${painted ? cell ? `, dipilih untuk shift ${cell.t}` : ', dipilih untuk dikosongkan' : ''}`}
                   aria-pressed={props.multiSelect ? selected : undefined}
                   className={cn(
-                    'grid h-14 w-full min-w-16 place-content-center rounded-lg border px-1 text-xs leading-tight transition-colors',
+                    'relative grid h-14 w-full min-w-16 place-content-center rounded-lg border px-1 text-xs leading-tight transition-colors',
                     tint ? `${tint.latar} ${tint.teks} border-transparent` : 'border-dashed border-hairline-strong bg-canvas text-steel',
                     isLocked && 'cursor-not-allowed opacity-60',
                     restricted && 'cursor-not-allowed bg-[repeating-linear-gradient(135deg,#f7f8fa,#f7f8fa_5px,#e8ebef_5px,#e8ebef_9px)] text-steel',
                     changed && 'outline outline-2 outline-offset-[-2px] outline-yellow-deep',
                     isToday && 'ring-1 ring-inset ring-yellow-deep/60',
                     selected && 'outline outline-2 outline-offset-[-2px] outline-primary',
+                    painted && 'outline outline-2 outline-offset-[-2px] outline-primary',
+                    props.quickFill && !isLocked && !restricted && 'cursor-crosshair select-none',
                     props.editable && !isLocked && !restricted && 'hover:border-yellow-deep',
                   )}
                 >
+                  {painted && <span aria-hidden className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-primary text-on-primary">{cell ? <Check size={11} weight="bold" /> : <Eraser size={11} weight="bold" />}</span>}
                   {restricted ? (
                     <>
                       <Lock size={15} aria-hidden />
@@ -250,8 +256,8 @@ function TargetCell({ u, d, enabled, draggable, kode, children }: {
   const setRef = (node: HTMLDivElement | null) => { setTargetRef(node); drag.setNodeRef(node); };
   return <div
     ref={setRef}
-    {...drag.attributes}
-    {...drag.listeners}
+    {...(enabled && draggable ? drag.attributes : {})}
+    {...(enabled && draggable ? drag.listeners : {})}
     className={cn(isOver && 'rounded-lg outline outline-2 outline-yellow-deep', drag.isDragging && 'opacity-40')}
   >
     {children}

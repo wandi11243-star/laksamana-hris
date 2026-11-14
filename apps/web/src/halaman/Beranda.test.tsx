@@ -103,8 +103,11 @@ describe('Beranda announcements', () => {
 
     await tampilkan(blok);
     expect(screen.queryByText(/Jadwal yang terbaca sekarang/)).toBeNull();
-    expect(screen.getByText('SPLIT · 2 blok')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Absen Pulang Blok 1' })).toBeTruthy();
+    expect(screen.getByText('Shift SPLIT')).toBeTruthy();
+    expect(screen.getByText('Blok 1')).toBeTruthy();
+    expect(screen.getByText('Blok 2')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Absen Pulang' })).toHaveAttribute('href', '/absen?arah=pulang');
+    expect(screen.getByText('Absen untuk Blok 1')).toBeTruthy();
     cleanup();
     queryClient.clear();
     await tampilkan([{ mulai: '11:30', selesai: '15:00' }, blok[1]!]);

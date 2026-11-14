@@ -3,7 +3,7 @@ import { pesanError, type Divisi, type RekapAbsensi, type BarisRekapAbsensi } fr
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '../../komponen/ui/dialog';
 import { BingkaiGeser } from '../../komponen/BingkaiGeser';
@@ -104,14 +104,9 @@ export function Rekap() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_16rem_minmax(14rem,1fr)]">
-        <Label>Bulan<Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} /></Label>
-        {bolehKunci && <Label>Divisi
-          <NativeSelect value={divisi} onChange={(e) => setDivisi(e.target.value)} aria-label="Filter Divisi">
-            <option value="">Semua Divisi</option>
-            {(divisiQ.data ?? []).map((d) => <option key={d.id} value={String(d.id)}>{d.nama}</option>)}
-          </NativeSelect>
-        </Label>}
-        <Label>Cari nama<Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Nama, divisi, atau jabatan" /></Label>
+        <Label>Bulan<Input ukuran="filter" type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} /></Label>
+        {bolehKunci && <Pilih label="Divisi" nilai={divisi} ubah={setDivisi} opsi={[{ kunci: '', label: 'Semua Divisi' }, ...(divisiQ.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />}
+        <Label>Cari nama<Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Nama, divisi, atau jabatan" /></Label>
       </div>
 
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}

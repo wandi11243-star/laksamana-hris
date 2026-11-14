@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarX, Question } from '@phosphor-icons/react';
+import { CalendarDots, CalendarX, CaretLeft, CaretRight, Question } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { pesanError, type DivisiTim, type HariTim, type KruTim, type RosterTimResponse } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
-import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { Tabs, TabsList, TabsTrigger } from '@/komponen/ui/tabs';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
@@ -95,21 +94,12 @@ export function RosterTim() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster tim</h1>
         <Button variant="outline" size="sm" asChild>
-          <Link to="/jadwal">Jadwal saya</Link>
+          <Link to="/jadwal"><CalendarDots size={18} aria-hidden />Jadwal saya</Link>
         </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:items-end">
-        <Label>
-          Divisi
-          <NativeSelect value={divisi} onChange={(e) => setDivisi(e.target.value)}>
-            <option value="">Divisi saya</option>
-            <option value="semua">Semua divisi</option>
-            {(daftarDivisi.data ?? []).map((d) => (
-              <option key={d.kode} value={d.kode}>{d.nama}</option>
-            ))}
-          </NativeSelect>
-        </Label>
+        <Pilih label="Divisi" nilai={divisi} ubah={setDivisi} opsi={[{ kunci: '', label: 'Divisi saya' }, { kunci: 'semua', label: 'Semua divisi' }, ...(daftarDivisi.data ?? []).map((d) => ({ kunci: d.kode, label: d.nama }))]} />
         <Tabs selectedKey={mode} onSelectionChange={(k) => {
           if (k === 'minggu') setHariMinggu(tanggal);
           setMode(k === 'minggu' ? 'minggu' : 'hari');
@@ -123,6 +113,7 @@ export function RosterTim() {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="outline" size="sm" onClick={() => pindah(mode === 'hari' ? -1 : -7)}>
+          <CaretLeft size={18} aria-hidden />
           {mode === 'hari' ? 'Kemarin' : 'Minggu lalu'}
         </Button>
         <p role="status" className="order-first basis-full text-center text-sm font-medium text-ink sm:order-none sm:basis-auto">
@@ -131,11 +122,13 @@ export function RosterTim() {
         <div className="flex gap-2">
           {tanggal !== kini && (
             <Button variant="outline" size="sm" onClick={() => { setTanggal(kini); setHariMinggu(kini); }}>
+              <CalendarDots size={18} aria-hidden />
               Hari ini
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={() => pindah(mode === 'hari' ? 1 : 7)}>
             {mode === 'hari' ? 'Besok' : 'Minggu depan'}
+            <CaretRight size={18} aria-hidden />
           </Button>
         </div>
       </div>

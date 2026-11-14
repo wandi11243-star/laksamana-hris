@@ -10,7 +10,7 @@ import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { cn } from '@/lib/utils';
 import { inisial, tintDivisi } from './warna';
 import { klien } from '../../../lib/api';
@@ -165,18 +165,10 @@ export function PohonStruktur() {
       </div>
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:max-w-2xl">
-        <Label>
-          Divisi
-          <NativeSelect value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)}>
-            <option value="">Semua divisi</option>
-            {(divisi.data ?? []).map((d) => (
-              <option key={d.id} value={String(d.id)}>{d.nama}</option>
-            ))}
-          </NativeSelect>
-        </Label>
+        <Pilih label="Divisi" nilai={divisiFilter} ubah={setDivisiFilter} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisi.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />
         <Label>
           Cari nama
-          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama" />
+          <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama" />
         </Label>
       </div>
 

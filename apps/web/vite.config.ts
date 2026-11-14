@@ -67,6 +67,7 @@ export default defineConfig({
   server: {
     // Local dev: the face service runs on 8080 (apps/wajah).
     proxy: {
+      '/api': { target: 'https://dev-api.laksamanamuda.id', changeOrigin: true },
       '/face': { target: 'http://127.0.0.1:8080', changeOrigin: false },
     },
   },

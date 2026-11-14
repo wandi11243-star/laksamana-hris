@@ -17,11 +17,13 @@ export function Pilih({
   nilai,
   ubah,
   opsi,
+  ukuran = 'filter',
 }: {
   label: string;
   nilai: string;
   ubah: (kunci: string) => void;
   opsi: Pilihan[];
+  ukuran?: 'filter' | 'form';
 }) {
   return (
     <Select
@@ -32,7 +34,7 @@ export function Pilih({
       }}
     >
       <Label>{label}</Label>
-      <SelectTrigger />
+      <SelectTrigger className={ukuran === 'form' ? 'md:min-h-11 md:py-2' : undefined} />
       <SelectContent>
         {opsi.map((o) => (
           <SelectItem key={o.kunci} id={o.kunci === '' ? KOSONG : o.kunci}>

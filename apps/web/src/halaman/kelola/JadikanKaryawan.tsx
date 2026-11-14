@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { KonversiHasil, KonversiPratinjau } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { formatHpIndonesia } from './format-hp';
 
@@ -44,8 +45,8 @@ export function JadikanKaryawan({ id, selesai }: { id: string; selesai: () => vo
     <h3 className="text-xl font-semibold">Jadikan karyawan · {data.nama}</h3>
     <div className="rounded-xl bg-surface p-4 text-sm"><h4 className="font-semibold">Ringkasan penawaran</h4><dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1"><dt>Nama</dt><dd>{data.nama}</dd><dt>HP</dt><dd>{formatHpIndonesia(data.hp)}</dd><dt>Divisi</dt><dd>{data.divisi_nama ?? data.divisi}</dd><dt>Posisi</dt><dd>{data.posisi}</dd><dt>Mulai kerja</dt><dd>{tanggal(data.tanggal_mulai)}</dd><dt>Gaji pokok</dt><dd>Rp {angka(data.nominal ?? 0)}</dd></dl></div>
     <h4 className="font-semibold">Lengkapi data karyawan</h4>
-    <label className="grid gap-1 text-sm">Jabatan<select required value={jabatan} onChange={e => setJabatan(e.target.value)} className="min-h-11 rounded-xl border bg-canvas px-3"><option value="">Pilih jabatan</option>{data.jabatan.map(j => <option key={j.id} value={j.id}>{j.nama}</option>)}</select></label>
-    <label className="grid gap-1 text-sm">Status kerja<select value={status} onChange={e => setStatus(e.target.value)} className="min-h-11 rounded-xl border bg-canvas px-3">{['PROBATION','KONTRAK','TETAP','MAGANG'].map((s,i)=><option key={s} value={s}>{['Probation','Kontrak','Tetap','Magang'][i]}</option>)}</select></label>
+    <label className="grid gap-1 text-sm">Jabatan<NativeSelect required value={jabatan} onChange={e => setJabatan(e.target.value)}><option value="">Pilih jabatan</option>{data.jabatan.map(j => <option key={j.id} value={j.id}>{j.nama}</option>)}</NativeSelect></label>
+    <label className="grid gap-1 text-sm">Status kerja<NativeSelect value={status} onChange={e => setStatus(e.target.value)}>{['PROBATION','KONTRAK','TETAP','MAGANG'].map((s,i)=><option key={s} value={s}>{['Probation','Kontrak','Tetap','Magang'][i]}</option>)}</NativeSelect></label>
     <label className="grid gap-1 text-sm">Mulai kerja<input type="date" value={mulai} onChange={e => setMulai(e.target.value)} className="min-h-11 rounded-xl border bg-canvas px-3" /></label>
     <label className="grid gap-1 text-sm">Gaji pokok<input inputMode="numeric" value={angka(Number(gaji.replace(/\D/g,'')) || 0)} onChange={e => setGaji(e.target.value.replace(/\D/g,''))} className="min-h-11 rounded-xl border bg-canvas px-3" /></label>
     <label className="grid gap-1 text-sm">PIN awal<input value={pin} onChange={e => setPin(e.target.value)} placeholder="Kosong = 1111" className="min-h-11 rounded-xl border bg-canvas px-3" /></label>

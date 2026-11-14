@@ -6,7 +6,7 @@ import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
@@ -189,34 +189,11 @@ export function DaftarKaryawan() {
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr] md:items-end">
         <Label className="col-span-2 md:col-span-1">
           Cari
-          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, HP, atau email" />
+          <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, HP, atau email" />
         </Label>
-        <Label>
-          Divisi
-          <NativeSelect value={divisiFilter} onChange={(e) => setDivisiFilter(e.target.value)}>
-            <option value="">Semua divisi</option>
-            {(divisi.data ?? []).map((d) => (
-              <option key={d.id} value={String(d.id)}>{d.nama}</option>
-            ))}
-          </NativeSelect>
-        </Label>
-        <Label>
-          Status kerja
-          <NativeSelect value={statusKerja} onChange={(e) => setStatusKerja(e.target.value)}>
-            <option value="">Semua status kerja</option>
-            {STATUS_KERJA.map((s) => (
-              <option key={s} value={s}>{LABEL_STATUS[s]}</option>
-            ))}
-          </NativeSelect>
-        </Label>
-        <Label>
-          Tampilkan
-          <NativeSelect value={lingkup} onChange={(e) => setLingkup(e.target.value as Lingkup)}>
-            <option value="aktif">Aktif</option>
-            <option value="keluar">Sudah keluar</option>
-            <option value="semua">Semua</option>
-          </NativeSelect>
-        </Label>
+        <Pilih label="Divisi" nilai={divisiFilter} ubah={setDivisiFilter} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisi.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />
+        <Pilih label="Status kerja" nilai={statusKerja} ubah={setStatusKerja} opsi={[{ kunci: '', label: 'Semua status kerja' }, ...STATUS_KERJA.map((s) => ({ kunci: s, label: LABEL_STATUS[s] ?? s }))]} />
+        <Pilih label="Tampilkan" nilai={lingkup} ubah={(v) => setLingkup(v as Lingkup)} opsi={[{ kunci: 'aktif', label: 'Aktif' }, { kunci: 'keluar', label: 'Sudah keluar' }, { kunci: 'semua', label: 'Semua' }]} />
       </div>
 
       {cepat !== '' && (

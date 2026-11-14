@@ -3,7 +3,7 @@ import { pesanError, type DirektoriKaryawanItem } from '@laksamana/api';
 import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Pilih } from '@/komponen/Pilih';
 import { StatusAsync, useDaring } from '../komponen/StatusAsync';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
@@ -77,17 +77,7 @@ export function Direktori() {
             placeholder="Cari nama karyawan"
           />
         </Label>
-        <Label>
-          Divisi
-          <NativeSelect value={divisi} onChange={(e) => setDivisi(e.target.value)}>
-            <option value="">Semua divisi</option>
-            {daftarDivisi.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </NativeSelect>
-        </Label>
+        <Pilih label="Divisi" nilai={divisi} ubah={setDivisi} opsi={[{ kunci: '', label: 'Semua divisi' }, ...daftarDivisi.map((d) => ({ kunci: d, label: d }))]} />
       </div>
 
       {baris.length === 0 ? (

@@ -1,7 +1,7 @@
 import type { PenggunaResponse } from '@laksamana/api';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
-import { NativeSelect } from '@/komponen/ui/native-select';
+import { Combobox, type OpsiCombobox } from '@/komponen/ui/combobox';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 
@@ -13,11 +13,13 @@ export function PilihPengguna({
   ubah,
   label,
   semuaLabel,
+  filter = false,
 }: {
   nilai: string;
   ubah: (id: string) => void;
   label: string;
   semuaLabel?: string;
+  filter?: boolean;
 }) {
   const q = useQueryAman(['pengguna'], () => klien.get<PenggunaResponse>('/hris/pengguna'));
 
@@ -25,23 +27,14 @@ export function PilihPengguna({
     return (
       <Label>
         {label} (isi manual)
-        <Input value={nilai} onChange={(e) => ubah(e.target.value)} placeholder="u-dwipa" />
+        <Input ukuran={filter || semuaLabel !== undefined ? 'filter' : 'form'} value={nilai} onChange={(e) => ubah(e.target.value)} placeholder="u-dwipa" />
       </Label>
     );
   }
 
-  const daftar = q.data?.pengguna ?? [];
+  const opsi: OpsiCombobox[] = (q.data?.pengguna ?? []).map((p) => ({ id: p.id, nama: p.nama, keterangan: p.divisi || undefined }));
+  if (semuaLabel) opsi.unshift({ id: '__semua__', nama: semuaLabel });
   return (
-    <Label>
-      {label}
-      <NativeSelect value={nilai} onChange={(e) => ubah(e.target.value)} disabled={q.isPending}>
-        <option value="">{q.isPending ? 'Memuat daftar orang…' : semuaLabel ?? 'Pilih orang'}</option>
-        {daftar.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.nama}{p.divisi !== '' ? ` · ${p.divisi}` : ''}
-          </option>
-        ))}
-      </NativeSelect>
-    </Label>
+    <Combobox label={label} opsi={opsi} nilai={nilai || (semuaLabel ? '__semua__' : null)} ubah={(id) => ubah(id === '__semua__' ? '' : id)} hapus={nilai ? () => ubah('') : undefined} placeholder={q.isPending ? 'Memuat daftar orang…' : 'Cari nama atau divisi…'} disabled={q.isPending} filter={filter || semuaLabel !== undefined} />
   );
 }

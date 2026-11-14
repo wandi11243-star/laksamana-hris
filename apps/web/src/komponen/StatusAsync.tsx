@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowClockwise } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { MS_TUNDA_MEMUAT } from '../lib/gerak';
@@ -55,6 +56,7 @@ export function StatusAsync({
         <p className="font-medium text-ink">Tidak ada koneksi internet.</p>
         <p className="mt-1 text-sm text-steel">Perubahan hanya tersimpan saat online. Data yang tampil mungkin kedaluwarsa.</p>
         <Button onClick={cobaLagi} className="mt-3">
+          <ArrowClockwise size={18} aria-hidden />
           Coba lagi
         </Button>
       </Card>
@@ -74,6 +76,7 @@ export function StatusAsync({
         <p className="font-medium text-ink">Gagal memuat.</p>
         <p className="mt-1 text-sm text-steel">{salah}</p>
         <Button onClick={cobaLagi} className="mt-3">
+          <ArrowClockwise size={18} aria-hidden />
           Coba lagi
         </Button>
       </Card>

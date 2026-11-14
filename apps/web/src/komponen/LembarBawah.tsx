@@ -352,7 +352,7 @@ export function LembarBawah({
           type="button"
           aria-hidden
           tabIndex={-1}
-          className="sr-only"
+          className="sr-only fixed top-0 left-0"
           onFocus={() => {
             if (!pulihkanFokus) return;
             const pemicu = pemicuRef.current;

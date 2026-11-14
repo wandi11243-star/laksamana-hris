@@ -3,6 +3,7 @@ import type { DasborTim, JenisDasborTim, KelompokDasborTim } from '@laksamana/ap
 import { Link } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
+import { Pilih } from '@/komponen/Pilih';
 import { useQueryAman } from '@/lib/query-aman';
 import { useToday } from '@/lib/today';
 import { muatDasborTim } from '@/lib/kelola-tim-api';
@@ -211,14 +212,9 @@ export function BagianTim() {
             <h2 id="judul-tim" className="text-[22px] font-medium leading-tight tracking-tight text-ink">Tim</h2>
             <p className="text-[13px] text-steel">Orang aktif per hari ini. Angka mengikuti saringan yang dipilih.</p>
           </div>
-          <label className="flex min-h-11 items-center gap-2 text-[13px] font-medium text-slate">
-            <span className="sr-only">Jenis orang</span>
-            <select value={jenis} onChange={(event) => setJenis(event.target.value as JenisDasborTim)} className="min-h-11 max-w-full rounded-full border border-input bg-canvas px-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              <option value="SEMUA">Karyawan + Pekerja Harian</option>
-              <option value="KARYAWAN">Karyawan saja</option>
-              <option value="PEKERJA_HARIAN">Pekerja Harian saja</option>
-            </select>
-          </label>
+          <div className="w-full sm:w-64">
+            <Pilih label="Jenis orang" nilai={jenis} ubah={(v) => setJenis(v as JenisDasborTim)} opsi={[{ kunci: 'SEMUA', label: 'Karyawan + Pekerja Harian' }, { kunci: 'KARYAWAN', label: 'Karyawan saja' }, { kunci: 'PEKERJA_HARIAN', label: 'Pekerja Harian saja' }]} />
+          </div>
         </div>
         <div className="flex min-w-0">
           <div aria-label="Saring divisi" className="flex max-w-full gap-2 overflow-x-auto pb-1">

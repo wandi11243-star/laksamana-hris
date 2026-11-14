@@ -37,7 +37,8 @@ import {
 } from './roster-batch';
 import { reduksiRiwayat, riwayatAwal } from './roster/riwayat-edit';
 import { rencanaSalin } from './roster/salin';
-import { AlatIsi } from './roster/AlatIsi';
+import { AlatIsi, KOSONGKAN_ROSTER } from './roster/AlatIsi';
+import { Pilih } from '@/komponen/Pilih';
 import { AktivitasTerkini } from './roster/AktivitasTerkini';
 import { TabRekap } from './roster/TabRekap';
 import { TabRingkasan } from './roster/TabRingkasan';
@@ -121,7 +122,8 @@ export function Roster() {
   const [sibuk, setSibuk] = useState(false);
   const [isiCepat, setIsiCepat] = useState('');
   const [sedangCat, setSedangCat] = useState(false);
-  const sapuanIsi = useRef<Map<string, SelRoster>>(new Map());
+  const [jejakIsi, setJejakIsi] = useState<StagedRoster>(new Map());
+  const sapuanIsi = useRef<StagedRoster>(new Map());
   const selCutiIsi = useRef<Set<string>>(new Set());
   const tahanKlikIsi = useRef(false);
   const [lewatiCuti, setLewatiCuti] = useState(0);
@@ -221,12 +223,16 @@ export function Roster() {
   }, [kotor, riwayat.lalu.length, riwayat.depan.length]);
 
   useEffect(() => {
+    setJejakIsi(new Map());
+    setSedangCat(false);
     if (isiCepat === '') return;
     const keluar = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setIsiCepat('');
       sapuanAktif.current = false;
       sapuanIsi.current.clear();
+      setJejakIsi(new Map());
+      setSedangCat(false);
     };
     window.addEventListener('keydown', keluar);
     return () => window.removeEventListener('keydown', keluar);
@@ -247,6 +253,7 @@ export function Roster() {
   useEffect(() => {
     const berhenti = () => {
       setSedangCat(false);
+      setJejakIsi(new Map());
       if (sapuanIsi.current.size > 0) {
         kirimRiwayat({ tipe: 'apply', sel: [...sapuanIsi.current], lanjutan: sapuanAktif.current });
         sapuanAktif.current = true;
@@ -254,8 +261,19 @@ export function Roster() {
         tahanKlikIsi.current = true;
       }
     };
+    const batal = () => {
+      setSedangCat(false);
+      setJejakIsi(new Map());
+      sapuanIsi.current.clear();
+    };
     window.addEventListener('pointerup', berhenti);
-    return () => window.removeEventListener('pointerup', berhenti);
+    window.addEventListener('pointercancel', batal);
+    window.addEventListener('blur', batal);
+    return () => {
+      window.removeEventListener('pointerup', berhenti);
+      window.removeEventListener('pointercancel', batal);
+      window.removeEventListener('blur', batal);
+    };
   }, [setTahap]);
 
   useEffect(() => {
@@ -540,7 +558,7 @@ export function Roster() {
   };
 
   const terapkanIsi = (u: string, d: string, kode = isiCepat, sapuan = false) => {
-    if (!kode || !data) return;
+    if (!kode || !data || !bolehTulis || tanggalTerkunci(d)) return;
     if (isKodeCutiTerkunci(kode)) return;
     const existing = selEfektif(u, d);
     if (existing && isSelCutiTerlindungi(existing)) {
@@ -551,8 +569,14 @@ export function Roster() {
       }
       return;
     }
-    if (existing?.t === kode) return;
-    const nilai = { t: kode, m: '', s: '', n: '' };
+    const kosongkan = kode === KOSONGKAN_ROSTER;
+    const nilai = kosongkan ? null : { t: kode, m: '', s: '', n: '' };
+    if (sapuan) setJejakIsi((prev) => {
+      const key = kunciSel(u, d);
+      if (prev.has(key)) return prev;
+      return new Map(prev).set(key, existing?.t === kode ? existing : nilai);
+    });
+    if (kosongkan ? existing === undefined : existing?.t === kode) return;
     if (sapuan) sapuanIsi.current.set(kunciSel(u, d), nilai);
     else {
       kirimRiwayat({ tipe: 'apply', sel: [[kunciSel(u, d), nilai]], lanjutan: sapuanAktif.current });
@@ -625,16 +649,9 @@ export function Roster() {
       {tab !== 'ringkasan' && <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
         <Label>
           Bulan
-          <Input type="month" value={bulanAktif} onChange={(e) => gantiBulanDivisi(e.target.value, divisi)} />
+          <Input ukuran="filter" type="month" value={bulanAktif} onChange={(e) => gantiBulanDivisi(e.target.value, divisi)} />
         </Label>
-        <Label>
-          Divisi
-          <NativeSelect value={divisi} onChange={(e) => gantiBulanDivisi(bulanAktif, e.target.value)}>
-            {opsiDivisi.map((d) => (
-              <option key={d.id} value={d.kode}>{d.nama}</option>
-            ))}
-          </NativeSelect>
-        </Label>
+        <Pilih label="Divisi" nilai={divisi} ubah={(v) => gantiBulanDivisi(bulanAktif, v)} opsi={opsiDivisi.map((d) => ({ kunci: d.kode, label: d.nama }))} />
         {kotor > 0 && (
           <p role="status" className="text-sm font-medium text-ink max-md:col-span-2 md:text-right">
             {kotor} sel belum disimpan.
@@ -733,7 +750,10 @@ export function Roster() {
               <AlatIsi
                 shift={shiftManual}
                 isiCepat={isiCepat}
-                setIsiCepat={setIsiCepat}
+                setIsiCepat={(kode) => {
+                  if (kode !== isiCepat) sapuanAktif.current = false;
+                  setIsiCepat(kode);
+                }}
                 mulaiIsi={() => {
                   setIsiCepat(shiftManual[0]?.kode ?? '');
                   sapuanAktif.current = false;
@@ -800,6 +820,7 @@ export function Roster() {
               </div>
             )}
             <p className="rounded-xl bg-surface-yellow p-3 text-sm text-ink md:hidden">Pilih sel, lalu pilih tujuan untuk pindah atau tukar.</p>
+            {sedangCat && jejakIsi.size > 0 && <p role="status" className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary md:bottom-6">{jejakIsi.size} sel dipilih · {isiCepat === KOSONGKAN_ROSTER ? 'Lepaskan untuk mengosongkan' : `Lepaskan untuk mengisi ${isiCepat}`}</p>}
             <GridRoster
               data={data}
               today={today.data?.tgl}
@@ -809,6 +830,8 @@ export function Roster() {
               selected={terpilih}
               activeCell={editor && editor !== 'massal' ? kunciSel(editor.u, editor.d) : undefined}
               staged={tahap}
+              quickFill={isiCepat !== ''}
+              paintTrail={jejakIsi}
               keyOf={kunciSel}
               effective={selEfektif}
               label={labelSel}
@@ -847,7 +870,16 @@ export function Roster() {
                 else if (isiCepat) terapkanIsi(u, d);
                 else ketukSel(u, d);
               }}
-              onPointerDown={(event, u, d) => { if (isiCepat && event.pointerType !== 'touch') { setSedangCat(true); terapkanIsi(u, d, isiCepat, true); } }}
+              onPointerDown={(event, u, d) => {
+                if (isiCepat && event.pointerType !== 'touch' && event.button === 0) {
+                  event.preventDefault();
+                  event.currentTarget.focus({ preventScroll: true });
+                  setJejakIsi(new Map());
+                  tahanKlikIsi.current = true;
+                  setSedangCat(true);
+                  terapkanIsi(u, d, isiCepat, true);
+                }
+              }}
               onPointerEnter={(u, d) => { if (isiCepat && sedangCat) terapkanIsi(u, d, isiCepat, true); }}
               onPointerUp={() => setSedangCat(false)}
               onCellKeyDown={(event, u, d) => {

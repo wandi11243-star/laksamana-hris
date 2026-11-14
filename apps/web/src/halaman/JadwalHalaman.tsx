@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarDots, CaretLeft, CaretRight } from '@phosphor-icons/react';
+import { CalendarDots, CaretLeft, CaretRight, Table } from '@phosphor-icons/react';
 import { pesanError, type JadwalSayaItem } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -152,7 +152,7 @@ export function Jadwal() {
         <div className="flex shrink-0 flex-col items-end gap-2">
           <CalendarDots size={28} weight="duotone" aria-hidden className="shrink-0 text-yellow-dark" />
           <Button variant="outline" size="sm" asChild>
-            <Link to="/roster">Roster tim</Link>
+            <Link to="/roster"><Table size={18} aria-hidden />Roster tim</Link>
           </Button>
         </div>
       </div>
@@ -186,6 +186,7 @@ export function Jadwal() {
 
       {!periodeIni && (
         <Button variant="outline" onClick={keHariIni} className="self-start">
+          <CalendarDots size={18} aria-hidden />
           Kembali ke hari ini
         </Button>
       )}

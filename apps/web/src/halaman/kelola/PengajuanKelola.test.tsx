@@ -105,7 +105,7 @@ describe('PengajuanKelola', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
     await waitFor(() => expect((klien.halaman as Mock).mock.calls.some(([url]) => String(url).includes('page=2&per_page=20'))).toBe(true));
 
-    fireEvent.change(screen.getByRole('textbox', { name: /cari nama atau alasan/i }), { target: { value: 'Wandi Target' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: /cari nama atau alasan/i }), { target: { value: 'Wandi Target' } });
     expect((await screen.findAllByText('Wandi Target')).length).toBeGreaterThan(0);
     expect(screen.getByText('Total 1 pengajuan')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Sebelumnya' }) as HTMLButtonElement).disabled).toBe(true);

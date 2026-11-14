@@ -45,7 +45,8 @@ Layar tidak menata tombol, isian, atau kartu sendiri; pakai komponen ini.
 | Komponen | Pakai untuk | Catatan |
 |---|---|---|
 | `Button` | semua aksi | varian `default` (pill hitam), `outline`, `bahaya` (teks coral), `kuning`, `biru`, `putih` (di latar gelap), `ghost`, `link`; ukuran `default`, `sm`, `icon` (semua 44px). `onClick`/`disabled` adalah alias `onPress`/`isDisabled`. Tautan router: `<Button asChild><Link/></Button>` |
-| `Input`, `Textarea`, `NativeSelect` | isian form | `NativeSelect` untuk form (pemilih bawaan HP) |
+| `Input`, `Textarea`, `NativeSelect` | isian form | `NativeSelect` untuk form (pemilih bawaan HP). `Input ukuran="filter"` untuk tanggal/bulan di toolbar; `type="search"` otomatis memakai ukuran filter. Target sentuh mobile tetap 44px. |
+| `Combobox` (lewat `komponen/PilihPengguna`) | memilih karyawan | pencarian nama/divisi dalam dropdown React Aria; `semuaLabel` menambahkan pilihan reset dan memakai ukuran filter |
 | `Label` | label isian | bungkus kontrolnya: `<Label>Nama<Input/></Label>` |
 | `Checkbox`, `Switch` | ya/tidak | teks label adalah anaknya: `<Checkbox isSelected onChange>Aktif</Checkbox>` |
 | `Select` (lewat `komponen/Pilih`) | filter ringkas di Kelola | listbox React Aria |

@@ -75,6 +75,7 @@ export function Penilaian() {
               />
             </Label>
             <Pilih
+              ukuran="form"
               label="Nilai"
               nilai={nilai[nama] ?? ''}
               ubah={(k) => setNilai((semua) => ({ ...semua, [nama]: k }))}

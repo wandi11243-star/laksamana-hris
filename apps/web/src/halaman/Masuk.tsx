@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarBlank, Clock, Eye, EyeSlash, NoteBlank } from '@phosphor-icons/react';
+import { CalendarBlank, Clock, Eye, EyeSlash, NoteBlank, SignIn } from '@phosphor-icons/react';
 import { Navigate, useNavigate } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
@@ -118,6 +118,7 @@ export function Masuk() {
                 </p>
               )}
               <Button type="submit" variant="kuning" disabled={sibuk} className="min-h-12 w-full rounded-xl text-base font-semibold">
+                <SignIn size={20} aria-hidden />
                 {sibuk ? 'Masuk…' : 'Masuk'}
               </Button>
             </form>

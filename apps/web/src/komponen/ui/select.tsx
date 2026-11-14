@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 // RAC: a <Label> placed inside <Select> names the trigger.
 
 function Select({ className, ...props }: Omit<ComponentProps<typeof SelectPrimitive>, 'className'> & { className?: string }) {
-  return <SelectPrimitive data-slot="select" className={cn('flex flex-col gap-1', className)} {...props} />;
+  return <SelectPrimitive data-slot="select" className={cn('flex min-w-0 flex-col gap-1', className)} {...props} />;
 }
 
 function SelectTrigger({ className, children }: { className?: string; children?: ReactNode }) {
@@ -23,11 +23,11 @@ function SelectTrigger({ className, children }: { className?: string; children?:
     <ButtonPrimitive
       data-slot="select-trigger"
       className={cn(
-        'flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-canvas px-4 py-3 text-left text-base text-ink outline-none data-disabled:cursor-not-allowed data-disabled:bg-surface data-disabled:text-steel data-focus-visible:border-ring data-focus-visible:outline-2 data-focus-visible:-outline-offset-1 data-focus-visible:outline-ring',
+        'flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-input bg-canvas px-3 py-2 text-left text-base text-ink outline-none transition-colors data-disabled:cursor-not-allowed data-disabled:bg-surface data-disabled:text-steel data-focus-visible:border-ink data-focus-visible:outline-2 data-focus-visible:-outline-offset-1 data-focus-visible:outline-ink md:min-h-9 md:py-1.5 md:text-sm',
         className,
       )}
     >
-      {children ?? <SelectValuePrimitive className="truncate data-placeholder:text-steel" />}
+      {children ?? <SelectValuePrimitive className="min-w-0 truncate data-placeholder:text-steel" />}
       <CaretDown size={16} aria-hidden className="shrink-0 text-steel" />
     </ButtonPrimitive>
   );
@@ -39,7 +39,7 @@ function SelectContent({ className, children }: { className?: string; children: 
       data-slot="select-content"
       offset={4}
       className={cn(
-        'z-50 min-w-(--trigger-width) overflow-hidden rounded-xl border border-hairline bg-popover text-popover-foreground shadow-[0_8px_24px_rgb(0_0_0/0.12)]',
+        'z-50 w-(--trigger-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-hairline bg-popover text-popover-foreground shadow-[0_8px_24px_rgb(0_0_0/0.12)]',
         className,
       )}
     >
@@ -54,7 +54,7 @@ function SelectItem({ className, children, ...props }: Omit<ComponentProps<typeo
       data-slot="select-item"
       textValue={children}
       className={cn(
-        'relative flex min-h-11 cursor-default items-center rounded-lg py-2 pr-9 pl-3 text-sm text-ink outline-none select-none data-disabled:text-pudar data-focused:bg-surface',
+        'relative flex min-h-11 cursor-default items-center rounded-lg py-2 pr-9 pl-3 text-sm text-ink outline-none select-none data-disabled:text-pudar data-focused:bg-surface data-selected:bg-yellow-light',
         className,
       )}
       {...props}
