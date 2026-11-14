@@ -2,6 +2,7 @@ import { queryClient } from '../../lib/query';
 import { useEffect, useState } from 'react';
 import type { JenisPengajuan, PratinjauHariPengajuan, UbahShiftDetail } from '@laksamana/api';
 import { klien } from '../../lib/api';
+import { KUNCI_TODAY } from '../../lib/today';
 
 export type Pemutus = {
   divisi: { id: string; nama: string } | null;
@@ -29,6 +30,8 @@ export function segarkanRiwayat() {
   void queryClient.invalidateQueries({ queryKey: ['pengajuan'] });
   void queryClient.invalidateQueries({ queryKey: ['ubah-shift'] });
   void queryClient.invalidateQueries({ queryKey: ['koreksi-absen'] });
+  // A koreksi PULANG unlocks clock in on Beranda (sisaKemarin clears).
+  void queryClient.invalidateQueries({ queryKey: KUNCI_TODAY });
 }
 
 // Local date bounds for the correction form (server re-validates in WIB).

@@ -24,7 +24,8 @@ import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
-import { blokKerja, keteranganPulang, pasanganBlok, pulangTerlewat } from '../lib/absen';
+import { blokKerja, keteranganPulang, pasanganBlok, pulangTerlewat, tautanTutup } from '../lib/absen';
+import { PeringatanBelumPulang } from '../komponen/PeringatanBelumPulang';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { LembarBawah } from '../komponen/LembarBawah';
@@ -237,11 +238,18 @@ export function Beranda() {
           )}
         </div>
         <div className="mt-4 grid grid-cols-2 rounded-full bg-primary" role="group" aria-label="Pilih absen masuk atau absen pulang">
-          <Button asChild size="sm" className="min-h-12 min-w-0 gap-1.5 rounded-r-none px-2 text-xs sm:text-sm">
-            <TautanLayar ke="/absen?arah=masuk"><SignIn size={20} aria-hidden /> Absen Masuk</TautanLayar>
-          </Button>
+          {t.sisaKemarin ? (
+            // Locked until the open date is closed: a real disabled button, not a dead link.
+            <Button size="sm" disabled className="min-h-12 min-w-0 gap-1.5 rounded-r-none px-2 text-xs sm:text-sm">
+              <SignIn size={20} aria-hidden /> Absen Masuk
+            </Button>
+          ) : (
+            <Button asChild size="sm" className="min-h-12 min-w-0 gap-1.5 rounded-r-none px-2 text-xs sm:text-sm">
+              <TautanLayar ke="/absen?arah=masuk"><SignIn size={20} aria-hidden /> Absen Masuk</TautanLayar>
+            </Button>
+          )}
           <Button asChild size="sm" className="min-h-12 min-w-0 gap-1.5 rounded-l-none border-l border-white/25 px-2 text-xs sm:text-sm">
-            <TautanLayar ke="/absen?arah=pulang"><SignOut size={20} aria-hidden /> Absen Pulang</TautanLayar>
+            <TautanLayar ke={t.sisaKemarin ? tautanTutup(t.sisaKemarin) : '/absen?arah=pulang'}><SignOut size={20} aria-hidden /> Absen Pulang</TautanLayar>
           </Button>
         </div>
         {punyaBlok && <p className="mt-2 text-center text-xs text-charcoal">{kerja.selesai ? 'Semua blok sudah selesai.' : `Absen untuk Blok ${kerja.blok}`}</p>}
@@ -258,19 +266,17 @@ export function Beranda() {
       </section>
 
       {t.sisaKemarin && (
-        <section aria-label="Kemarin belum clock-out" className={cardVariants({ variant: 'kuning' })}>
-          <p className="font-medium text-ink">
-            Kemarin ({t.sisaKemarin.tanggal_kerja}) belum clock-out.
-          </p>
-          <p className="mt-1 text-sm text-steel">
-            Absen masuk tercatat pukul {t.sisaKemarin.masuk_jam} tanpa pulang. Clock-out
-            sekarang akan menutup hari kemarin, bukan hari ini. Bila jamnya sudah lewat,
-            ajukan koreksi dengan jam yang benar.
-          </p>
-          <Button asChild className="mt-3 w-full">
-            <TautanLayar ke="/pengajuan/koreksi"><PencilSimple size={18} aria-hidden />Ajukan koreksi absen</TautanLayar>
-          </Button>
-        </section>
+        <PeringatanBelumPulang
+          sisa={t.sisaKemarin}
+          aksi={
+            <Button asChild className="mt-3 w-full">
+              <TautanLayar ke={tautanTutup(t.sisaKemarin)}>
+                {t.sisaKemarin.perlu_koreksi ? <PencilSimple size={18} aria-hidden /> : <SignOut size={18} aria-hidden />}
+                {t.sisaKemarin.perlu_koreksi ? 'Isi jam pulang' : 'Clock out sekarang'}
+              </TautanLayar>
+            </Button>
+          }
+        />
       )}
 
       {t.wajahTerdaftar && (t.wajahJumlah ?? 0) >= 1 && (t.wajahJumlah ?? 0) < 3 && (

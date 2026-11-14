@@ -8,6 +8,7 @@ import {
   type LokasiAbsen,
   type PunchItem,
   type PunchResult,
+  type SisaKemarin,
   type TodayResponse,
 } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -26,10 +27,13 @@ import {
   msBolehPulang,
   pasanganBlok,
   siapkanPayload,
+  tautanTutup,
+  teksHariSisa,
   PESAN_LAYANAN_MATI,
   type PasanganBlok,
   type PayloadAbsen,
 } from '../lib/absen';
+import { PeringatanBelumPulang } from '../komponen/PeringatanBelumPulang';
 import { GalatSidik } from '../lib/sidik';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { getar } from '../lib/gerak';
@@ -213,6 +217,8 @@ export function Absen() {
   // A send that failed for no fixable reason (network, server): shown in the
   // result drawer with a failure icon instead of a line under the camera.
   const [gagalKirim, setGagalKirim] = useState('');
+  // Set when the server answers 409 belum_pulang (stale Beranda data).
+  const [belumPulang, setBelumPulang] = useState<{ sisa: SisaKemarin; pesan: string } | null>(null);
   const qc = useQueryClient();
   const [kameraSiap, setKameraSiap] = useState(false);
   const [gagalWajah, setGagalWajah] = useState(0);
@@ -303,6 +309,26 @@ export function Absen() {
     setSalah(pesan);
   };
 
+  // 409 belum_pulang: remember the open date and show the same warning as the
+  // lock, instead of a generic failure sheet. Returns true when handled.
+  const tanganiBelumPulang = (e: unknown): boolean => {
+    if (!(e instanceof ApiError) || e.code !== 'belum_pulang') return false;
+    const d = (e.details ?? {}) as Partial<SisaKemarin>;
+    setBelumPulang({
+      sisa: {
+        tanggal_kerja: String(d.tanggal_kerja ?? ''),
+        arah: 'PULANG',
+        blok: Number(d.blok ?? 1),
+        masuk_jam: String(d.masuk_jam ?? ''),
+        masuk_waktu: Number(d.masuk_waktu ?? 0),
+        perlu_koreksi: d.perlu_koreksi === true,
+      },
+      pesan: e.message,
+    });
+    void qc.invalidateQueries({ queryKey: KUNCI_TODAY });
+    return true;
+  };
+
   const eksekusiKirim = async () => {
     setSibuk(true);
     setSalah('');
@@ -379,7 +405,7 @@ export function Absen() {
         setPerluCatatanUlang(true);
         setSalah('Absen butuh catatan. Tulis catatan lalu kirim ulang (tanpa foto ulang).');
       } else {
-        setGagalKirim(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+        if (!tanganiBelumPulang(e)) setGagalKirim(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
       }
     } finally {
       setSibuk(false);
@@ -407,7 +433,7 @@ export function Absen() {
       } else if (e instanceof ApiError && e.status === 422) {
         setSalah('Server masih menolak. Perbaiki catatan lalu kirim ulang.');
       } else {
-        setGagalKirim(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+        if (!tanganiBelumPulang(e)) setGagalKirim(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
       }
     } finally {
       setSibuk(false);
@@ -437,7 +463,7 @@ export function Absen() {
         setPerluCatatanUlang(true);
         setSalah('Absen butuh catatan. Perbaiki catatan lalu kirim ulang.');
       } else {
-        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
+        if (!tanganiBelumPulang(e)) setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mengirim absen.');
       }
     } finally {
       setSibuk(false);
@@ -480,6 +506,8 @@ export function Absen() {
   }
 
   const t = q.data;
+  const sisaBuka = t.sisaKemarin ?? belumPulang?.sisa ?? null;
+  const masukTerkunci = arah === 'MASUK' && sisaBuka != null;
   const akurasiMaks = t.aturan?.akurasiMaks ?? 100;
   const awalMenit = t.aturan?.awalMenit ?? 180;
   const pulangLewatMenit = t.aturan?.pulangLewatMenit ?? 180;
@@ -541,6 +569,20 @@ export function Absen() {
     void eksekusiKirim();
   };
 
+  const peringatanKunci = masukTerkunci && sisaBuka != null && (
+    <PeringatanBelumPulang
+      sisa={sisaBuka}
+      pesan={t.sisaKemarin == null ? belumPulang?.pesan : undefined}
+      aksi={sisaBuka.perlu_koreksi ? (
+        <Button asChild className="mt-3 w-full">
+          <TautanLayar ke={tautanTutup(sisaBuka)}><NotePencil size={18} aria-hidden />Isi jam pulang</TautanLayar>
+        </Button>
+      ) : (
+        <Button className="mt-3 w-full" onClick={() => setArah('PULANG')}>Pindah ke Absen Pulang</Button>
+      )}
+    />
+  );
+
   const isiSatu = (
     <>
       <ToggleGroup
@@ -598,7 +640,8 @@ export function Absen() {
               </Button>
             </div>
           )}
-          <Button variant="kuning" onClick={() => pindah(2)} disabled={!posisi || mencariGps} className="w-full whitespace-normal rounded-xl" aria-label="Lanjutkan ke foto wajah">
+          {peringatanKunci}
+          <Button variant="kuning" onClick={() => pindah(2)} disabled={masukTerkunci || !posisi || mencariGps} className="w-full whitespace-normal rounded-xl" aria-label="Lanjutkan ke foto wajah">
             {area && !area.dalam ? 'Lanjutkan dengan catatan' : 'Lanjutkan ke foto wajah'}
           </Button>
           {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
@@ -650,9 +693,10 @@ export function Absen() {
         </Button>
         {peringatanWajah !== '' && <p key={peringatanWajah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{peringatanWajah}</p>}
         {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
+        {peringatanKunci}
         {tahap !== '' && <p role="status" className="memuat-pudar text-sm text-steel">{tahap}</p>}
 
-        <Button variant="kuning" onClick={klikKirim} disabled={sibuk || (!kameraSiap && !(perluCatatanUlang && payload))} className="w-full whitespace-normal rounded-xl">
+        <Button variant="kuning" onClick={klikKirim} disabled={masukTerkunci || sibuk || (!kameraSiap && !(perluCatatanUlang && payload))} className="w-full whitespace-normal rounded-xl">
           {sibuk && <span aria-hidden className="spinner" />}
           {sibuk ? 'Mengirim…' : catatanWajib && !alasan.trim() ? 'Isi catatan dahulu' : perluCatatanUlang && payload ? 'Kirim ulang' : 'Foto & kirim absen'}
         </Button>
@@ -807,10 +851,10 @@ export function Absen() {
           )}
         </div>
         {pesanBlok !== '' && <p className="mt-2 text-xs text-steel">{pesanBlok}</p>}
-        {t.sisaKemarin != null && arah === 'PULANG' && konteks.masuk == null && (
+        {t.sisaKemarin != null && t.sisaKemarin.perlu_koreksi && arah === 'PULANG' && konteks.masuk == null && (
           <p role="status" className="mt-2 rounded-lg bg-surface-yellow px-3 py-2 text-xs text-ink">
-            PULANG ini menutup {t.sisaKemarin.tanggal_kerja} (masuk {t.sisaKemarin.masuk_jam}),
-            bukan hari ini. Bila jamnya sudah lewat, ajukan koreksi dari Beranda.
+            Clock out untuk {teksHariSisa(t.sisaKemarin)} (masuk {t.sisaKemarin.masuk_jam}) harus lewat koreksi absen dengan jam pulang yang sebenarnya.{' '}
+            <TautanLayar ke={tautanTutup(t.sisaKemarin)} className="font-medium underline">Isi jam pulang</TautanLayar>
           </p>
         )}
       </div>
