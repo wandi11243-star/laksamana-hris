@@ -8,12 +8,14 @@ export function Tinjau({
   kirim,
   sibuk,
   salah,
+  terkunci = false,
 }: {
   baris: { label: string; nilai: ReactNode }[];
   pemutus: Pemutus;
   kirim: () => Promise<void>;
   sibuk: boolean;
   salah: string;
+  terkunci?: boolean;
 }) {
   return (
     <section aria-label="Tinjau pengajuan" className="flex flex-col gap-4">
@@ -37,7 +39,7 @@ export function Tinjau({
       <button
         type="button"
         onClick={() => void kirim()}
-        disabled={sibuk}
+        disabled={sibuk || terkunci}
         className="min-h-12 w-full rounded-full bg-ink px-6 py-3 font-semibold text-white disabled:opacity-60"
       >
         {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}

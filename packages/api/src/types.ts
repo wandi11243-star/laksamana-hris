@@ -440,6 +440,20 @@ export interface ImporMutasiHasil {
   coba: boolean;
 }
 
+/** GET /hris/requests/preview: what the server would charge for a filing. */
+export interface PratinjauHariPengajuan {
+  /** Calendar days in the chosen range. */
+  hari: number;
+  /** Days actually charged to the balance. */
+  hari_saldo: number;
+  /** Dates in the range that are not charged (roster OFF, calendar holiday). */
+  tanggal_libur: string[];
+  /** Current balance for the kind; null when the kind has no balance (IZIN). */
+  saldo: number | null;
+  /** False when the balance cannot cover hari_saldo. */
+  cukup: boolean;
+}
+
 export interface KalenderHari {
   id: string;
   tanggal: string;

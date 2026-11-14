@@ -65,6 +65,24 @@ describe('PayrollLembur', () => {
     expect(JSON.parse(String(post[1]?.body))).toEqual({ status: 'DITOLAK', nota: 'Jadwal batal' });
   });
 
+  it('pengajuan dengan dispensasi menampilkan lencana, tanpa dispensasi tidak', async () => {
+    const f = tampil('semua');
+    await screen.findByText('Kru Satu');
+    expect(screen.queryByText('Dispensasi tanggal merah')).toBeNull();
+    cleanup();
+    f.mockClear();
+    global.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/hris/lembur')) return json([{ ...LEMBUR, dispensasi: true }]);
+      if (String(url).includes('/payroll/pengaturan')) return json({ versi: 1, tarifLemburJam: 10000, maksLemburJamHari: 4, jabatanEligible: [] });
+      return json({ lingkup: 'semua', bolehKelola: true, perhatian: [] });
+    }) as never;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter><QueryClientProvider client={qc}><PenyediaAuth><PayrollLembur /></PenyediaAuth></QueryClientProvider></MemoryRouter>,
+    );
+    expect(await screen.findByText('Dispensasi tanggal merah')).toBeTruthy();
+  });
+
   it('Kepala Divisi tidak melihat setelan jabatan dan tidak meminta pengaturan penuh', async () => {
     const f = tampil('divisi');
     await screen.findByText('Kru Satu');

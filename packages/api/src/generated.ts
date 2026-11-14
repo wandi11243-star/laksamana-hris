@@ -1111,6 +1111,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/requests/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dry run of filing a CUTI/PH/IZIN request for the caller: the days it would charge and whether the balance covers them */
+        get: operations["getApiV1HrisRequestsPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/requests/{id}": {
         parameters: {
             query?: never;
@@ -1798,6 +1815,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/upah-harian/{senin}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly payment overview for Pekerja Harian (HR or DW-HRD) */
+        get: operations["getApiV1HrisUpahHarianSenin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/upah-harian/{senin}/tandai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark or unmark weekly transfer status (DW-HRD) */
+        post: operations["postApiV1HrisUpahHarianSeninTandai"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/upah-harian/{senin}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export weekly pay CSV for Pekerja Harian (HR or DW-HRD) */
+        get: operations["getApiV1HrisUpahHarianSeninExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/slip": {
         parameters: {
             query?: never;
@@ -2385,6 +2453,23 @@ export interface paths {
         };
         /** Recent wajah_dicek rows of one person, newest first (HR) */
         get: operations["getApiV1HrisFacesUserIdCek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/dasbor/tim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan anonim orang aktif hari ini menurut divisi dan jenis; HR/superadmin */
+        get: operations["getApiV1HrisKelolaDasborTim"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5096,6 +5181,8 @@ export interface components {
             nominal: number;
             alasan: string;
             pra_setuju: boolean;
+            /** @description The filer asked for a dispensation to work a holiday date; approvers see the flag and approving the filing grants it. */
+            dispensasi: boolean;
             /** @enum {string} */
             status: "MENUNGGU" | "MENUNGGU_HR" | "DISETUJUI" | "DITOLAK";
             /** @description Calendar month of tanggal. */
@@ -10166,6 +10253,71 @@ export interface operations {
             };
         };
     };
+    getApiV1HrisRequestsPreview: {
+        parameters: {
+            query: {
+                jenis: "CUTI" | "PH" | "IZIN";
+                dari: string;
+                /** @description Defaults to dari; at most 31 days. */
+                sampai?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: {
+                            /** @description Calendar days in the range. */
+                            hari: number;
+                            /** @description Days that would be charged to the balance. */
+                            hari_saldo: number;
+                            /** @description Dates in the range that are not charged (day off, or holiday for office divisions). */
+                            tanggal_libur: string[];
+                            /** @description Current balance of the kind; null for IZIN. */
+                            saldo: number | null;
+                            /** @description True when a filing would pass the balance check (always true for IZIN); false when every day is off or the balance is short. */
+                            cukup: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiV1HrisRequestsId: {
         parameters: {
             query?: never;
@@ -12804,6 +12956,180 @@ export interface operations {
             };
         };
     };
+    getApiV1HrisUpahHarianSenin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Senin awal minggu (YYYY-MM-DD) */
+                senin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: {
+                            senin?: string;
+                            sampai?: string;
+                            boleh_tandai?: boolean;
+                            jam_dasar?: number;
+                            tambahan_panjang?: number;
+                            tarif_kosong?: string[];
+                            ringkasan?: Record<string, never>;
+                            tujuan?: Record<string, never>[];
+                        };
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisUpahHarianSeninTandai: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Senin awal minggu (YYYY-MM-DD) */
+                senin: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kunci: string;
+                    nyala: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: {
+                            kunci?: string;
+                            nyala?: boolean;
+                            lunas?: Record<string, never> | null;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisUpahHarianSeninExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Senin awal minggu (YYYY-MM-DD) */
+                senin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV bytes (bukan JSON); Content-Disposition: attachment, nama berkas upah-harian-{senin}.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiV1HrisSlip: {
         parameters: {
             query: {
@@ -14987,6 +15313,47 @@ export interface operations {
             };
             /** @description Forbidden (module not granted or outside Lingkup) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaDasborTim: {
+        parameters: {
+            query?: {
+                divisi?: string;
+                jenis?: "SEMUA" | "KARYAWAN" | "PEKERJA_HARIAN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ringkasan hitungan tanpa data pribadi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unknown divisi or jenis */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

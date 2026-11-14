@@ -188,6 +188,7 @@ export function petakanLembur(s: Skema['HrisLembur']): PengajuanLembur {
     oleh: teks(s.nama, teks(s.user_id)),
     status: statusPengajuan(s.status),
     bulan: teks(s.bulan_run),
+    dispensasi: s.dispensasi === true,
   };
 }
 
