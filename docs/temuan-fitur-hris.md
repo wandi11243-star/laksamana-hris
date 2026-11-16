@@ -113,13 +113,13 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 - Di HRIS lain: Talenta.
 - Di aplikasi kita: jatah rata 12 hari. Coret yang tidak perlu di Catatan.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan: Sudah dibuat sebagian: jatah bulanan, sisa terbawa, pencairan sisa cuti; setengah hari dan cuti wajib berturut-turut belum.
+- Catatan: Sudah dibuat sebagian: jatah bulanan, sisa terbawa, pencairan sisa cuti; cuti bersama di kalender libur (17 November 2026): staf kantor libur tanpa memotong saldo, kru shift tetap hari kerja biasa tanpa PH. Cuti setengah hari ditunda atas keputusan owner.
 
 ### F12. Delegasi persetujuan saat atasan cuti
 - Di HRIS lain: Talenta.
 - Di aplikasi kita: belum ada.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: Sudah dibuat (17 November 2026): HR menunjuk wakil per divisi dan periode (maksimal 60 hari) di Kelola, Delegasi persetujuan; wakil hanya mendapat antrean persetujuan, bukan data tim; kalau kepala cuti tanpa wakil, HR otomatis memutus tahap kepala dan mendapat pengingat 3 hari sebelumnya.
 
 ### F13. Dokumen dan kontrak: arsip dan pengingat habis kontrak
 - Di HRIS lain: Talenta.
