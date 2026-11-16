@@ -7,7 +7,7 @@ export interface MasukLembur {
   selesai: string; // HH:MM, same day
   /** Kepala sudah memberi persetujuan awal sebelum lembur dikerjakan. */
   praSetuju?: boolean;
-  /** Tanggalnya merah: any calendar row (NASIONAL or PERUSAHAAN) counts. */
+  /** Tanggalnya merah: a NASIONAL or PERUSAHAAN calendar row (CUTI_BERSAMA does not count). */
   tanggalMerah?: boolean;
   /** Kru menyatakan HR sudah memberi dispensasi untuk tanggal merah ini. */
   dispensasi?: boolean;
@@ -34,9 +34,9 @@ export function hitungJamLembur(mulai: string, selesai: string): number {
   return Math.round(((b - a) / 60) * 100) / 100;
 }
 
-/** Red dates for the overtime gate: every calendar row, whatever its kind (the server refuses all). */
+/** Red dates for the overtime gate: NASIONAL and PERUSAHAAN rows. CUTI_BERSAMA is a normal day for overtime, as on the server. */
 export function tanggalMerahDariKalender(baris: ReadonlyArray<{ tanggal: string; jenis?: string }>): Set<string> {
-  return new Set(baris.map((h) => h.tanggal));
+  return new Set(baris.filter((h) => h.jenis !== 'CUTI_BERSAMA').map((h) => h.tanggal));
 }
 
 export function validasiLembur(masuk: MasukLembur, maksJamHari: number): HasilLembur {

@@ -7,6 +7,7 @@ import {
   Compass,
   FileText,
   Gear,
+  Handshake,
   Hourglass,
   House,
   IdentificationCard,
@@ -30,6 +31,8 @@ export type MenuItem = {
   akhir?: boolean;
   /** Hanya tampil bila lingkup bukan kru-sendiri (master org & roster). */
   perluPeran?: boolean;
+  /** Hanya HR penuh (lingkup 'semua'); kepala divisi tidak melihat item ini. */
+  hanyaHr?: boolean;
   /** Rute yang juga terbuka untuk pengguna Finance-saja. */
   finance?: boolean;
   /** Rute lain yang termasuk item ini (tab satu layar), untuk status aktif. */
@@ -70,6 +73,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
       { ke: '/kelola/karyawan', label: 'Karyawan', Ikon: IdentificationCard, perluPeran: true },
       { ke: '/kelola/organisasi', label: 'Organisasi', Ikon: Buildings, perluPeran: true },
       { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
+      { ke: '/kelola/delegasi', label: 'Delegasi persetujuan', Ikon: Handshake, perluPeran: true, hanyaHr: true },
     ],
   },
   {

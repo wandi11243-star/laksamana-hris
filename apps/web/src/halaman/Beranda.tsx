@@ -67,6 +67,9 @@ const KODE_KARYAWAN = new Set([
   'kontrak_segera_habis', 'kontrak_lewat', 'kontrak_data_kurang', 'pkwt_batas', 'dokumen_segera_habis',
 ]);
 
+// F12 delegation items: the wakil lands on the queue, HR on the delegation page.
+const KODE_DELEGASI = new Set(['mewakili_kepala', 'kepala_cuti_tanpa_wakil']);
+
 const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-light'];
 
 // Tile stagger runs once per app load (module flag); later visits to Beranda
@@ -134,7 +137,9 @@ export function Beranda() {
     { ke: '/slip', label: 'Slip gaji', Ikon: Wallet },
     // Riwayat and Akun live in the bottom bar, so they are not tiled here.
     ...(t.wajahTerdaftar ? [] : [{ ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint }]),
-    ...(t.lingkup === 'divisi' ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
+    // A wakil (F12) only gets the approval queue: lingkup stays 'sendiri', so the
+    // team tiles below keep depending on lingkup alone.
+    ...(t.lingkup === 'divisi' || (t.mewakili ?? []).length > 0 ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
     ...(t.lingkup === 'divisi' || t.bolehSetujuRekrutmen ? [{ ke: '/permintaan-tenaga', label: t.bolehSetujuRekrutmen ? 'Persetujuan rekrutmen' : 'Permintaan tenaga', Ikon: Users }] : []),
   ];
 
@@ -327,9 +332,9 @@ export function Beranda() {
               // A head can lead several Divisi, so one kode may repeat.
               return (
                 <li key={`${p.kode}-${i}`} className="py-3 first:pt-1 last:pb-0">
-                  {p.kode === 'roster_bulan_depan' || p.kode === 'draf_gaji_menunggu' || p.kode === 'draf_gaji_dikembalikan' || KODE_KARYAWAN.has(p.kode) ? (
+                  {p.kode === 'roster_bulan_depan' || p.kode === 'draf_gaji_menunggu' || p.kode === 'draf_gaji_dikembalikan' || KODE_KARYAWAN.has(p.kode) || KODE_DELEGASI.has(p.kode) ? (
                     <TautanLayar
-                      ke={p.layar || (KODE_KARYAWAN.has(p.kode) ? '/kelola/karyawan' : '/kelola/roster')}
+                      ke={p.layar || (KODE_KARYAWAN.has(p.kode) ? '/kelola/karyawan' : p.kode === 'mewakili_kepala' ? '/persetujuan' : p.kode === 'kepala_cuti_tanpa_wakil' ? '/kelola/delegasi' : '/kelola/roster')}
                       className="block min-h-11 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
                     >
                       {isi}

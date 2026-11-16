@@ -75,4 +75,28 @@ describe('DaftarPengajuan', () => {
     expect(await screen.findByText('2 hari · acara keluarga')).toBeTruthy();
     expect(screen.queryByText('3 hari · acara keluarga')).toBeNull();
   });
+
+  it('menulis siapa memutus dan Kepala yang diwakili bila wakil yang memutus', async () => {
+    pasang();
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url === '/hris/requests') return [{ ...izin, head_oleh: 'Budi', tahapan: [{ id: 't1', urutan: 1, peran: 'KEPALA_DIVISI', status: 'DISETUJUI', oleh_id: 'u-budi', mewakili_id: 'u-arif', mewakili: 'Arif' }] }];
+      if (url.startsWith('/hris/tim/')) return [];
+      throw new Error(`unexpected ${url}`);
+    });
+    tampil();
+    expect(await screen.findByText('Diputus oleh Budi, mewakili Arif')).toBeTruthy();
+    expect(screen.queryByText('Diputus Budi')).toBeNull();
+  });
+
+  it('tanpa mewakili tetap menulis nama pemutus biasa', async () => {
+    pasang();
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url === '/hris/requests') return [{ ...izin, head_oleh: 'Arif', tahapan: [] }];
+      if (url.startsWith('/hris/tim/')) return [];
+      throw new Error(`unexpected ${url}`);
+    });
+    tampil();
+    expect(await screen.findByText('Diputus Arif')).toBeTruthy();
+    expect(screen.queryByText(/mewakili/)).toBeNull();
+  });
 });

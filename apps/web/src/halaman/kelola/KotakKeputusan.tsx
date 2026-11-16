@@ -25,6 +25,7 @@ import {
   type ItemKeputusan,
   type JenisKeputusan,
 } from '../../lib/keputusan';
+import { teksMewakili } from '../../lib/delegasi';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
@@ -314,7 +315,10 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
       )}
       {item.head_oleh !== '' && (
         <p className="text-sm text-slate">
-          Sudah disetujui Kepala Divisi ({item.head_oleh}){item.head_nota !== '' ? `: ${item.head_nota}` : '.'}
+          {teksMewakili(item) !== null
+            ? `Tahap Kepala Divisi disetujui. ${teksMewakili(item)}`
+            : `Sudah disetujui Kepala Divisi (${item.head_oleh})`}
+          {item.head_nota !== '' ? `: ${item.head_nota}` : '.'}
         </p>
       )}
       {item.status === 'MENUNGGU' || item.status === 'MENUNGGU_HRD' ? (

@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
 import { saringTeks } from '../../lib/saring';
+import { teksMewakili } from '../../lib/delegasi';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { unduhTerlindungi } from '../../lib/unduh';
@@ -322,6 +323,7 @@ export function PengajuanKelola() {
               <div>
                 <dt className="text-xs text-steel">Pemutus Kadiv</dt>
                 <dd className="text-base font-semibold text-ink">{dipilih.head_oleh === '' ? '—' : dipilih.head_oleh}</dd>
+                {teksMewakili(dipilih) !== null && <dd className="mt-0.5 text-sm text-slate">{teksMewakili(dipilih)}</dd>}
                 {dipilih.head_nota !== '' && <dd className="mt-0.5 text-sm text-slate">{dipilih.head_nota}</dd>}
               </div>
               <div>

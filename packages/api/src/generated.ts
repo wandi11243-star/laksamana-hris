@@ -667,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[] */
+        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[], mewakili[{divisi, divisi_nama, kepala_nama, sampai}] (F12, empty when the user is nobody's wakil today; lingkup stays `sendiri`) */
         get: operations["getApiV1HrisMeToday"];
         put?: never;
         post?: never;
@@ -5058,6 +5058,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/kelola/delegasi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** F12: approval delegations, newest first (HR only). data[] = HrisDelegasi. Filters: status (aktif|mendatang|selesai|semua), divisi (kode) */
+        get: operations["getApiV1HrisKelolaDelegasi"];
+        put?: never;
+        /** F12: HR names a wakil for one Divisi and one Kepala for a date window (max 60 days, inclusive). 422 bukan_kepala_divisi, karyawan_nonaktif, delegasi_tumpang_tindih, validation_failed */
+        post: operations["postApiV1HrisKelolaDelegasi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/delegasi/kepala": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** F12: Divisi with heads for the create form. data[] = {divisi, divisi_id, nama, jenis, kepala[{user_id, nama, cuti_hari_ini, cuti_mendatang[{jenis,dari,sampai}]}], delegasi_aktif[HrisDelegasi]} (HR only) */
+        get: operations["getApiV1HrisKelolaDelegasiKepala"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/delegasi/{id}/batal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** F12: end a delegation softly (HR only); the row stays with status DIBATALKAN. 409 delegasi_dibatalkan when already cancelled */
+        post: operations["postApiV1HrisKelolaDelegasiIdBatal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5264,6 +5316,10 @@ export interface components {
             oleh_id?: string | null;
             nota?: string | null;
             diputus_at?: number;
+            /** @description F12: the Kepala a wakil represented when deciding this step. */
+            mewakili_id?: string | null;
+            /** @description F12: that Kepala's name. UI: Diputus oleh <oleh>, mewakili <mewakili>. */
+            mewakili?: string | null;
         };
         /** @description One earn batch with remainder (hangus_dekat entries). */
         HrisBalanceBatch: {
@@ -5811,6 +5867,34 @@ export interface components {
             rincian?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** @description One approval delegation (F12, docs/api/hris.md). */
+        HrisDelegasi: {
+            id: string;
+            /** @description Divisi kode (the Jadwal code of a shift Divisi). */
+            divisi: string;
+            divisi_id: string | null;
+            divisi_nama: string;
+            kepala_user_id: string;
+            kepala_nama: string;
+            wakil_user_id: string;
+            wakil_nama: string;
+            /** Format: date */
+            mulai: string;
+            /**
+             * Format: date
+             * @description Inclusive, WIB.
+             */
+            sampai: string;
+            alasan: string;
+            /** @enum {string} */
+            status: "AKTIF" | "AKAN_DATANG" | "SELESAI" | "DIBATALKAN";
+            dibuat_oleh: string;
+            /** Format: date-time */
+            dibatalkan_at: string | null;
+            dibatalkan_oleh: string | null;
+            alasan_batal: string | null;
+            berubah: number;
         };
     };
     responses: never;
@@ -23222,6 +23306,219 @@ export interface operations {
             };
             /** @description Validation or invalid conversion */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaDelegasi: {
+        parameters: {
+            query?: {
+                status?: "aktif" | "mendatang" | "selesai" | "semua";
+                divisi?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (HR only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid status filter */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisKelolaDelegasi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Divisi kode */
+                    divisi: string;
+                    kepala_user_id: string;
+                    wakil_user_id: string;
+                    /** Format: date */
+                    mulai: string;
+                    /** Format: date */
+                    sampai: string;
+                    alasan: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (HR only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaDelegasiKepala: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (HR only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisKelolaDelegasiIdBatal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    alasan?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (HR only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Already cancelled */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -139,6 +139,17 @@ export interface TodayResponse {
   // koreksiMaksHari. Clock in is blocked until it is closed. Absent (or null)
   // on old servers and when nothing is open.
   sisaKemarin?: SisaKemarin | null;
+  /** F12: Kepala this user stands in for today (empty when nobody's wakil). `lingkup` stays `sendiri`. */
+  mewakili?: Mewakili[];
+}
+
+/** One active approval delegation seen from the wakil's side (me/today). */
+export interface Mewakili {
+  divisi: string;
+  divisi_nama: string;
+  kepala_nama: string;
+  /** Inclusive last day of the delegation, YYYY-MM-DD (WIB). */
+  sampai: string;
 }
 
 /** Unclosed clock-in from a past work date waiting for its clock-out. */
@@ -379,6 +390,22 @@ export interface Pengajuan {
   hrd_oleh: string;
   hrd_nota: string;
   berubah: number;
+  /** Frozen approval chain; absent on legacy two-step rows. */
+  tahapan?: TahapPengajuan[];
+}
+
+/** One step of a request's approval chain (the F12 `mewakili` pair is set when a wakil decided). */
+export interface TahapPengajuan {
+  id: string;
+  urutan: number;
+  peran: string;
+  status: string;
+  oleh_id?: string | null;
+  nota?: string | null;
+  diputus_at?: number;
+  mewakili_id?: string | null;
+  /** Name of the Kepala the wakil represented. */
+  mewakili?: string | null;
 }
 
 /** POST /hris/requests body: note the dari/sampai keys. */
@@ -457,11 +484,14 @@ export interface PratinjauHariPengajuan {
   cukup: boolean;
 }
 
+/** CUTI_BERSAMA: office staff off without a saldo cut; shift crew work a normal day. */
+export type JenisKalender = 'NASIONAL' | 'PERUSAHAAN' | 'CUTI_BERSAMA';
+
 export interface KalenderHari {
   id: string;
   tanggal: string;
   nama: string;
-  jenis: 'NASIONAL' | 'PERUSAHAAN';
+  jenis: JenisKalender;
   sumber: string;
 }
 
@@ -1641,4 +1671,62 @@ export interface BodySetujuRun {
 export interface BodyKembalikanRun {
   catatan: string;
   peran?: PeranPersetujuan;
+}
+
+// F12 approval delegation (HR only, /hris/kelola/delegasi).
+export type StatusDelegasi = 'AKTIF' | 'AKAN_DATANG' | 'SELESAI' | 'DIBATALKAN';
+
+export interface Delegasi {
+  id: string;
+  /** Divisi kode (the Jadwal code of a shift Divisi). */
+  divisi: string;
+  divisi_id: string | null;
+  divisi_nama: string;
+  kepala_user_id: string;
+  kepala_nama: string;
+  wakil_user_id: string;
+  wakil_nama: string;
+  mulai: string;
+  /** Inclusive, WIB. */
+  sampai: string;
+  alasan: string;
+  status: StatusDelegasi;
+  dibuat_oleh: string;
+  dibatalkan_at: string | null;
+  dibatalkan_oleh: string | null;
+  alasan_batal: string | null;
+  berubah: number;
+}
+
+export interface DelegasiCutiMendatang {
+  jenis: string;
+  dari: string;
+  sampai: string;
+}
+
+export interface DelegasiKepala {
+  user_id: string;
+  nama: string;
+  cuti_hari_ini: boolean;
+  /** Approved leave inside the next 30 days. */
+  cuti_mendatang: DelegasiCutiMendatang[];
+}
+
+/** GET /hris/kelola/delegasi/kepala: one row per active Divisi that has a head. */
+export interface DelegasiDivisi {
+  divisi: string;
+  divisi_id: string | null;
+  nama: string;
+  jenis: string;
+  kepala: DelegasiKepala[];
+  delegasi_aktif: Delegasi[];
+}
+
+export interface DelegasiBody {
+  divisi: string;
+  kepala_user_id: string;
+  wakil_user_id: string;
+  mulai: string;
+  sampai: string;
+  alasan: string;
 }

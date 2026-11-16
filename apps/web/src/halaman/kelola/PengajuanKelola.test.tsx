@@ -268,4 +268,13 @@ describe('PengajuanKelola', () => {
       expect(ambil.mock.calls.some((c) => String(c[0]).includes('page=2'))).toBe(true);
     });
   });
+
+  it('dialog menulis Diputus oleh wakil, mewakili Kepala', async () => {
+    pasang();
+    (klien.halaman as Mock).mockResolvedValue({
+      data: [{ ...item, head_oleh: 'Budi', tahapan: [{ id: 't1', urutan: 1, peran: 'KEPALA_DIVISI', status: 'DISETUJUI', oleh_id: 'u-budi', mewakili_id: 'u-arif', mewakili: 'Arif' }] }], meta: { total: 1, page: 1, per_page: 20 },
+    });
+    const dialog = await bukaDialog();
+    expect(await within(dialog as HTMLElement).findByText('Diputus oleh Budi, mewakili Arif')).toBeTruthy();
+  });
 });
