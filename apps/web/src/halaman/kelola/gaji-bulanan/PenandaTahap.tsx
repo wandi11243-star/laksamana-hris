@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { CheckCircle } from '@phosphor-icons/react';
-import { Badge } from '@/komponen/ui/badge';
+import { Check } from '@phosphor-icons/react';
 import type { RunBaca } from '../../../lib/payroll-api';
 import { jumlahSetuju } from '../../../lib/payroll/persetujuan';
 
@@ -14,14 +13,35 @@ export interface PenandaTahapProps {
   berubah: boolean;
 }
 
-export function PenandaTahap({
-  tahapAktif,
-  tahapTerbuka,
-  onPilihTahap,
-  run,
-  terkunci,
-  berubah,
-}: PenandaTahapProps) {
+export type VarianStatus = 'sukses' | 'info' | 'tunggu' | 'netral' | 'tolak';
+
+// One source for the run status: the header shows the badge, the stepper
+// shows the next step. Before this, the same state was written three times.
+export function statusRun(run: RunBaca | null, terkunci: boolean, berubah: boolean): { teks: string; varian: VarianStatus; berikutnya: string } {
+  const setuju = run ? jumlahSetuju(run.persetujuan) : 0;
+  if (terkunci) {
+    return {
+      teks: 'Terkunci',
+      varian: 'sukses',
+      berikutnya: `${run?.kunci_oleh ? `Dikunci oleh ${run.kunci_oleh}. ` : ''}Unduh file bank dan slip di tahap Bayar & slip.`,
+    };
+  }
+  if (berubah || run?.draf_berubah) {
+    return { teks: 'Perlu susun ulang', varian: 'tolak', berikutnya: 'Data berubah sejak draf disimpan. Susun ulang draf di tahap 3.' };
+  }
+  if (run?.status === 'REVIEW' || setuju > 0) {
+    return { teks: `Disetujui ${setuju} dari 3`, varian: 'info', berikutnya: 'Menunggu persetujuan yang tersisa. Persetujuan ketiga mengunci gaji.' };
+  }
+  if (run?.status === 'DRAF') {
+    return { teks: 'Menunggu persetujuan', varian: 'tunggu', berikutnya: 'Draf siap. HR, Finance, dan Owner menyetujui di tahap 4.' };
+  }
+  return { teks: 'Belum disusun', varian: 'netral', berikutnya: 'Periksa kehadiran, isi bonus, potongan, dan THR, lalu susun draf.' };
+}
+
+// Numbered stepper joined by a line. The step that needs work now gets the
+// one yellow accent on this screen; finished steps get a check; the step
+// being viewed is marked with aria-current and a dark underline.
+export function PenandaTahap({ tahapAktif, tahapTerbuka, onPilihTahap, run, terkunci, berubah }: PenandaTahapProps) {
   const aktifRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -29,112 +49,55 @@ export function PenandaTahap({
   }, [tahapTerbuka]);
 
   const setuju = run ? jumlahSetuju(run.persetujuan) : 0;
-  const perluSusunUlang = !terkunci && (berubah || Boolean(run?.draf_berubah));
-
-  // Stepper definition
   const daftarTahap = [
-    { no: 1, judul: 'Periksa Hadir', sub: `${run?.baris.length ?? 0} kru` },
-    { no: 2, judul: 'Bonus, potongan', sub: 'Kompensasi & bonus' },
-    { no: 3, judul: 'Susun Draf', sub: run?.status === 'BELUM' ? 'Belum disusun' : 'Pratinjau THP' },
+    { no: 1, judul: 'Periksa hadir', sub: `${run?.baris.length ?? 0} kru` },
+    { no: 2, judul: 'Bonus & potongan', sub: 'Termasuk THR' },
+    { no: 3, judul: 'Susun draf', sub: run?.status === 'BELUM' || !run ? 'Belum disusun' : 'Pratinjau THP' },
     { no: 4, judul: 'Persetujuan', sub: terkunci ? 'Terkunci' : `${setuju} dari 3 disetujui` },
-    { no: 5, judul: 'Bayar & Slip', sub: terkunci ? 'Siap diunduh' : 'File bank & slip' },
+    { no: 5, judul: 'Bayar & slip', sub: terkunci ? 'Siap diunduh' : 'File bank & slip' },
   ];
-
-  // Server state badge & label
-  let statusBadge: { teks: string; varian: 'sukses' | 'info' | 'tunggu' | 'netral' | 'tolak' };
-  let statusDesc: string;
-
-  if (terkunci) {
-    statusBadge = { teks: 'Terkunci', varian: 'sukses' };
-    statusDesc = run?.kunci_oleh ? `Gaji terkunci oleh ${run.kunci_oleh}` : 'Gaji bulan ini sudah terkunci';
-  } else if (perluSusunUlang) {
-    statusBadge = { teks: 'Perlu Susun Ulang', varian: 'tolak' };
-    statusDesc = 'Data berubah sejak draf disimpan · Menunggu HR menyusun ulang';
-  } else if (run?.status === 'REVIEW' || setuju > 0) {
-    statusBadge = { teks: `Disetujui ${setuju} dari 3`, varian: 'info' };
-    statusDesc = 'Sebagian sudah menyetujui · Menunggu persetujuan yang tersisa';
-  } else if (run?.status === 'DRAF') {
-    statusBadge = { teks: 'Menunggu persetujuan', varian: 'tunggu' };
-    statusDesc = 'Draf siap · Menunggu HR, Finance, dan Owner menyetujui';
-  } else {
-    statusBadge = { teks: 'Belum Disusun', varian: 'netral' };
-    statusDesc = 'Menunggu HR memeriksa kehadiran dan menyusun draf pertama';
-  }
+  const { berikutnya } = statusRun(run, terkunci, berubah);
 
   return (
-    <div className="flex max-w-full flex-col gap-3 overflow-hidden rounded-2xl border border-hairline bg-canvas p-4 shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/60 pb-3">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-steel">
-            Alur 5 Tahap Penggajian
-          </span>
-          <p className="text-sm font-medium text-ink">
-            {statusDesc}
-          </p>
-        </div>
-        <Badge variant={statusBadge.varian}>{statusBadge.teks}</Badge>
-      </div>
-
-      <nav
-        aria-label="Tahap gaji bulanan"
-        className="flex max-w-full gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-5 lg:overflow-visible"
-      >
-        {daftarTahap.map((t) => {
-          const sedangDibuka = t.no === tahapTerbuka;
-          const sudahSelesai = t.no < tahapAktif;
-          const sedangBerjalan = t.no === tahapAktif;
-
-          return (
-            <button
-              key={t.no}
-              ref={sedangDibuka ? aktifRef : undefined}
-              type="button"
-              onClick={() => onPilihTahap(t.no)}
-              aria-label={`Tahap ${t.no}: ${t.judul}`}
-              aria-current={sedangDibuka ? 'step' : undefined}
-              className={`baris-tekan flex min-h-[56px] w-[140px] shrink-0 sm:w-[160px] lg:w-auto flex-col justify-between rounded-xl p-2.5 text-left transition-all ${
-                sedangDibuka
-                  ? 'border-2 border-primary bg-surface shadow-xs'
-                  : sedangBerjalan
-                    ? 'border-2 border-yellow-deep bg-surface-yellow hover:bg-yellow-light/40'
-                    : sudahSelesai
-                      ? 'border border-hairline bg-surface-soft hover:bg-surface'
-                      : 'border border-dashed border-hairline bg-canvas opacity-70 hover:opacity-100'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span
-                  className={`text-[11px] font-bold ${
-                    sedangDibuka
-                      ? 'text-primary'
-                      : sedangBerjalan
-                        ? 'text-yellow-dark'
-                        : sudahSelesai
-                          ? 'text-moss-dark'
-                          : 'text-stone'
-                  }`}
+    <div className="flex flex-col gap-3">
+      <nav aria-label="Tahap gaji bulanan" className="max-w-full overflow-x-auto">
+        <ol className="flex min-w-[40rem] items-start">
+          {daftarTahap.map((t, i) => {
+            const dibuka = t.no === tahapTerbuka;
+            const selesai = t.no < tahapAktif;
+            const berjalan = t.no === tahapAktif;
+            const bulatan = berjalan
+              ? 'bg-brand-yellow text-ink'
+              : selesai
+                ? 'bg-mint-light text-moss-dark'
+                : 'border border-hairline-strong bg-canvas text-slate';
+            return (
+              <li key={t.no} className="flex flex-1 items-start">
+                <button
+                  ref={dibuka ? aktifRef : undefined}
+                  type="button"
+                  onClick={() => onPilihTahap(t.no)}
+                  aria-label={`Tahap ${t.no}: ${t.judul}`}
+                  aria-current={dibuka ? 'step' : undefined}
+                  className={`flex min-h-11 w-full flex-col items-start gap-1.5 rounded-lg border-b-2 px-2 pt-1 pb-2 text-left hover:bg-surface ${dibuka ? 'border-ink' : 'border-transparent'}`}
                 >
-                  TAHAP {t.no}
-                </span>
-                {sudahSelesai ? (
-                  <CheckCircle size={14} weight="fill" className="text-moss-dark shrink-0" aria-hidden />
-                ) : sedangBerjalan ? (
-                  <span className="size-2 rounded-full bg-brand-yellow shrink-0" aria-hidden />
-                ) : null}
-              </div>
-
-              <div className="mt-1">
-                <p className={`text-[13px] font-semibold leading-tight ${sedangDibuka ? 'text-primary' : 'text-ink'}`}>
-                  {t.judul}
-                </p>
-                <p className="text-[11px] text-steel truncate">
-                  {t.sub}
-                </p>
-              </div>
-            </button>
-          );
-        })}
+                  <span className="flex w-full items-center gap-2">
+                    <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${bulatan}`}>
+                      {selesai ? <Check size={16} weight="bold" aria-hidden /> : t.no}
+                    </span>
+                    {i < daftarTahap.length - 1 && (
+                      <span aria-hidden className={`h-0.5 flex-1 rounded ${selesai ? 'bg-moss-dark/40' : 'bg-hairline'}`} />
+                    )}
+                  </span>
+                  <span className={`text-sm leading-tight ${dibuka ? 'font-semibold text-ink' : 'font-medium text-ink'}`}>{t.judul}</span>
+                  <span className="text-xs text-slate">{t.sub}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
       </nav>
+      <p className="text-sm text-ink"><span className="font-semibold">Langkah berikutnya:</span> {berikutnya}</p>
     </div>
   );
 }

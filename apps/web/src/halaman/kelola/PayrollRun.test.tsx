@@ -71,7 +71,7 @@ describe('PayrollRun', () => {
     fireEvent.click(await screen.findByRole('button', { name: /sesuaikan kru satu|sesuaikan/i }));
     fireEvent.change(screen.getByLabelText('Alpa Kru Satu'), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun draf' }));
     fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
@@ -81,13 +81,13 @@ describe('PayrollRun', () => {
 
   it('bonus yang ditambahkan ikut terkirim saat Susun draf', async () => {
     const f = tampil(run());
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus & potongan' }));
     fireEvent.change(await screen.findByLabelText('Kru bonus atau potongan'), { target: { value: 'u1' } });
     fireEvent.change(screen.getByLabelText('Keterangan'), { target: { value: 'Bonus event' } });
     fireEvent.change(screen.getByLabelText(/nominal/i), { target: { value: '500000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tambah' }));
     expect(screen.getByText(/Kru Satu · Bonus event/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun draf' }));
     fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
@@ -96,10 +96,10 @@ describe('PayrollRun', () => {
 
   it('kompensasi sisa cuti hanya masuk setelah ditambahkan HR', async () => {
     const f = tampil(run({ keluar_bulan_ini: [{ user_id: 'u1', nama: 'Kru Satu', tanggal_keluar: '2026-11-15', sisa_cuti: 3, upah_harian: 100000, usulan_kompensasi: 300000 }] }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus & potongan' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Tambahkan kompensasi' }));
     expect(screen.getByText('Kompensasi ditambahkan')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun draf' }));
     fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
@@ -114,8 +114,28 @@ describe('PayrollRun', () => {
 
   it('karyawan tanpa struktur diperingatkan dengan tautan ke formnya', async () => {
     tampil(run({ peringatan: { tanpa_struktur: [{ user_id: 'u2', nama: 'Kru Baru' }] } }));
-    const tautan = await screen.findByRole('link', { name: 'Kru Baru' });
+    expect(await screen.findByText('1 karyawan belum punya struktur gaji, jadi tidak ikut gaji bulan ini')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Kru Baru' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Atur struktur gaji massal' }).getAttribute('href')).toBe('/kelola/payroll/struktur/massal');
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat 1 nama' }));
+    const tautan = screen.getByRole('link', { name: 'Kru Baru' });
     expect(tautan.getAttribute('href')).toBe('/kelola/payroll/struktur?id=u2');
+  });
+
+  it('periode diganti lewat tombol bulan, Hari Raya diisi di tahap 2 dan ikut saat susun', async () => {
+    const f = tampil(run());
+    await screen.findAllByText('Kru Satu');
+    const awal = screen.getByRole('group', { name: 'Periode' }).textContent ?? '';
+    fireEvent.click(screen.getByRole('button', { name: 'Bulan berikutnya' }));
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Periode' }).textContent).not.toBe(awal));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus & potongan' }));
+    fireEvent.change(screen.getByLabelText('Hari Raya'), { target: { value: '2027-03-20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun draf' }));
+    fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
+    await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
+    const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(String(post[1]?.body)).hari_raya).toBe('2027-03-20');
   });
 
   it('kru keluar pertengahan bulan menampilkan hari aktifnya', async () => {
@@ -127,7 +147,7 @@ describe('PayrollRun', () => {
     const f = tampil(run({ baris: [{ ...BARIS, sumber_hadir: 'manual' }], masukan: { baris: [{ user_id: 'u1', hadir: 10 }], hari_raya: '' } }));
     fireEvent.click(await screen.findByRole('button', { name: /sesuaikan kru satu|sesuaikan/i }));
     fireEvent.click(screen.getByRole('button', { name: /kembalikan ke absensi|pakai absensi/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun draf' }));
     fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
@@ -168,7 +188,7 @@ describe('PayrollRun', () => {
 
   it('kolom slip yang nol di semua baris disembunyikan, Pokok dan THP tetap ada', async () => {
     tampil(run({ status: 'DRAF' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun draf' }));
     expect(screen.getByRole('columnheader', { name: 'Pokok' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Gaji bersih' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Tunj. jabatan' })).toBeNull();
@@ -181,7 +201,7 @@ describe('PayrollRun', () => {
       { ...BARIS, denda_telat: 1000, denda_alpa: 0 },
       { ...BARIS, user_id: 'u2', nama: 'Kru Dua', denda_telat: 0, denda_alpa: 0 },
     ] }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun draf' }));
     expect(screen.getByRole('columnheader', { name: 'Denda' })).toBeTruthy();
     expect(screen.queryByText('−Rp0')).toBeNull();
   });
@@ -235,7 +255,7 @@ describe('PayrollRun', () => {
         },
       ],
     }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun draf' }));
     // TJ Kesehatan muncul karena bernilai > 0
     expect(screen.getByRole('columnheader', { name: 'TJ Kesehatan' })).toBeTruthy();
     expect(screen.getByText('Rp250.000')).toBeTruthy();
@@ -261,7 +281,7 @@ describe('PayrollRun', () => {
         },
       ],
     }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun draf' }));
     expect(screen.getByRole('columnheader', { name: 'Tunj. jabatan' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Transport + makan' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Tunj. kehadiran' })).toBeTruthy();
@@ -270,9 +290,9 @@ describe('PayrollRun', () => {
 
   it('menampilkan petunjuk service charge dan unpaid training', async () => {
     tampil(run());
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus & potongan' }));
     expect(await screen.findByText(/Service charge diisi di sini per bulan/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Tahap 1: Periksa Hadir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 1: Periksa hadir' }));
     fireEvent.click(await screen.findByRole('button', { name: /sesuaikan kru satu|sesuaikan/i }));
     expect(screen.getByText(/isi 0 untuk unpaid training saat mundur di minggu pertama/i)).toBeTruthy();
     const inputDibayar = screen.getByLabelText('Dibayar Kru Satu');
@@ -282,12 +302,12 @@ describe('PayrollRun', () => {
   it('hitungTahapAktif membuka tahap 3 saat draf sudah disetujui lalu berubah, lewat tampilan', async () => {
     tampil(run({ status: 'REVIEW', disetujui_finance: true, draf_berubah: true }));
     expect((await screen.findAllByText(/Draf perlu disusun ulang/i)).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('button', { name: 'Tahap 3: Susun draf' })).toHaveAttribute('aria-current', 'step');
   });
 
   it('Tahap 3 tidak menampilkan THP sebelum draf pertama', async () => {
     tampil(run({ status: 'BELUM' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun draf' }));
     expect(await screen.findByText('Draf Gaji Belum Disusun')).toBeTruthy();
     expect(screen.queryByText(/Total Gaji Bersih/i)).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Gaji bersih' })).toBeNull();
@@ -307,10 +327,10 @@ describe('PayrollRun', () => {
         ditambahkan: false,
       }],
     }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus & potongan' }));
     expect(await screen.findByRole('region', { name: /Usulan pencairan sisa cuti/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Slip/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tahap 3: Susun draf' }));
     fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     await waitFor(() => expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true));
     const post = f.mock.calls.find(([, i]) => i?.method === 'POST')!;
@@ -320,7 +340,7 @@ describe('PayrollRun', () => {
 
     cleanup();
     tampil(run({ pencairan_cuti: [] }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus, potongan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 2: Bonus & potongan' }));
     expect(screen.queryByRole('region', { name: /Usulan pencairan sisa cuti/i })).toBeNull();
   });
 });
@@ -459,7 +479,7 @@ describe('PayrollRun persetujuan paralel', () => {
       run({ status: 'REVIEW', persetujuan: { hr: sudah('Sari'), finance: null, owner: null } }),
       HR_OWNER,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun Draf' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tahap 3: Susun draf' }));
     fireEvent.click(screen.getByRole('button', { name: /^susun (ulang )?draf$/i }));
     expect(await screen.findByText(/semua persetujuan dihapus/)).toBeTruthy();
     expect(f.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(false);

@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Lock, Warning } from '@phosphor-icons/react';
+import { CaretDown, CaretLeft, CaretRight, Check, Warning } from '@phosphor-icons/react';
 import { ApiError, type PeranPersetujuan } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
-import { CardContent, cardVariants } from '@/komponen/ui/card';
-import { Input } from '@/komponen/ui/input';
-import { Label } from '@/komponen/ui/label';
+import { Button, buttonVariants } from '@/komponen/ui/button';
+import { cardVariants } from '@/komponen/ui/card';
 import { KonfirmasiBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
@@ -27,7 +26,7 @@ import {
 import { jumlahSetuju, LABEL_PERAN, namaBulan, persetujuanTerakhir, URUTAN_PERAN } from '../../lib/payroll/persetujuan';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
-import { PenandaTahap } from './gaji-bulanan/PenandaTahap';
+import { PenandaTahap, statusRun } from './gaji-bulanan/PenandaTahap';
 import { Tahap1Kehadiran } from './gaji-bulanan/Tahap1Kehadiran';
 import { Tahap2BonusPotongan } from './gaji-bulanan/Tahap2BonusPotongan';
 import { Tahap3SusunDraf } from './gaji-bulanan/Tahap3SusunDraf';
@@ -52,6 +51,12 @@ export interface KehadiranBaris {
   masaKerja: number;
   /** Empty = THR follows the feast-date window; a figure overrides it. */
   thrManual: string;
+}
+
+function geserBulan(bulan: string, arah: number): string {
+  const [t = 0, b = 1] = bulan.split('-').map(Number);
+  const d = new Date(t, b - 1 + arah, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 // Gajian tanggal 5 mengerjakan bulan lalu, so the screen opens there.
@@ -215,6 +220,7 @@ export function PayrollRun() {
   const [tanyaKembali, setTanyaKembali] = useState(false);
   const [rapelKru, setRapelKru] = useState('');
   const [rapelNominal, setRapelNominal] = useState('');
+  const [lihatTanpaStruktur, setLihatTanpaStruktur] = useState(false);
   const daring = useDaring();
   const today = useToday();
 
@@ -432,13 +438,7 @@ export function PayrollRun() {
     );
   }
 
-  const lencana = terkunci
-    ? { varian: 'sukses' as const, teks: 'Terkunci' }
-    : run?.status === 'REVIEW'
-      ? { varian: 'info' as const, teks: `Disetujui ${run ? jumlahSetuju(run.persetujuan) : 0} dari 3` }
-      : run?.status === 'DRAF'
-        ? { varian: 'tunggu' as const, teks: 'Draf' }
-        : { varian: 'netral' as const, teks: 'Belum disusun' };
+  const status = statusRun(run, terkunci, berubah);
 
   const baris = run?.baris ?? [];
   const tanpaJadwal = baris.filter((b) => b.sumberHadir === 'bawaan').length;
@@ -468,39 +468,43 @@ export function PayrollRun() {
   const pencairanCuti = run?.pencairanCuti ?? [];
   const perluSusun = !run || run.status === 'BELUM' || run.draf_berubah || berubah;
 
+  const tanpaStruktur = terkunci ? [] : run?.peringatan.tanpaStruktur ?? [];
+  const pergantian = terkunci ? [] : run?.peringatan.pergantianGaji ?? [];
   const drafTersimpan = run && run.status !== 'BELUM';
   const adaDrafBerubah = run?.draf_berubah === true || (drafTersimpan && berubah);
+  const jumlahPerhatian = [
+    (run?.catatan_finance ?? '') !== '',
+    Boolean(adaDrafBerubah),
+    tanpaStruktur.length > 0,
+    pergantian.length > 0,
+    tanpaJadwal > 0 && !terkunci,
+  ].filter(Boolean).length;
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Kartu Ringkasan Header */}
-      <section aria-label="Gaji bulanan" className={cardVariants({ variant: 'kuning' })}>
-        <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
-          <Lock size={18} aria-hidden />{' '}
-          {financeSaja ? 'Finance memeriksa dan menyetujui' : 'HR susun - HR, Finance, Owner setuju - terkunci'}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-[26px] font-semibold tracking-tight text-ink">Gaji bulanan</h1>
-          <Badge variant={lencana.varian}>{lencana.teks}</Badge>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[26px] font-semibold tracking-tight text-ink">Gaji bulanan</h1>
+            <Badge variant={status.varian}>{status.teks}</Badge>
+          </div>
+          <p className="mt-1 max-w-prose text-sm text-slate">
+            {financeSaja
+              ? 'Finance memeriksa angka, lalu menyetujui atau mengembalikan draf ke HR.'
+              : 'HR menyusun draf, lalu HR, Finance, dan Owner menyetujui. Persetujuan ketiga mengunci gaji.'}
+          </p>
         </div>
-        {!financeSaja && (
-          <p className="mt-1 max-w-prose text-sm text-steel">
-            THR proporsional ikut bila bulan gaji dalam H-{pengaturanQ.data.thrHMinus} Hari Raya, atau isi nominal per
-            kru.
-          </p>
-        )}
-        {drafTersimpan && (
-          <p className="mt-3 text-sm text-steel">
-            Total THP{' '}
-            <span className="text-[24px] font-semibold tracking-tight text-ink">
-              {rp(run?.total_thp ?? 0)}
-            </span>
-            {baris.length > 0 && <span> · {baris.length} kru</span>}
-          </p>
-        )}
-      </section>
+        <div role="group" aria-label="Periode" className="flex items-center gap-1">
+          <Button type="button" size="icon" variant="ghost" aria-label="Bulan sebelumnya" onClick={() => gantiBulan(geserBulan(bulan, -1))}>
+            <CaretLeft size={20} aria-hidden />
+          </Button>
+          <span aria-live="polite" className="min-w-36 text-center text-lg font-semibold text-ink">{namaBulan(bulan)}</span>
+          <Button type="button" size="icon" variant="ghost" aria-label="Bulan berikutnya" onClick={() => gantiBulan(geserBulan(bulan, 1))}>
+            <CaretRight size={20} aria-hidden />
+          </Button>
+        </div>
+      </header>
 
-      {/* Pesan Feedback */}
       {salah !== '' && (
         <p role="alert" className="text-sm font-medium text-coral-dark">
           {salah}
@@ -512,103 +516,118 @@ export function PayrollRun() {
         </p>
       )}
 
-      {/* Peringatan Draf Berubah */}
-      {adaDrafBerubah && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-coral-light bg-coral-light/30 p-3.5 text-sm text-coral-dark"
-        >
-          <Warning size={20} className="shrink-0 mt-0.5 text-coral-dark" aria-hidden />
-          <div>
-            <p className="font-semibold">Draf perlu disusun ulang</p>
-            <p className="text-xs text-coral-dark/90 mt-0.5">
-              Data kehadiran, struktur, lembur, klaim, atau bonus/potongan telah berubah sejak draf disimpan.
-              Silakan periksa di Tahap 3 (Susun Draf) untuk memperbarui hitungan di server.
-            </p>
-          </div>
+      {/* Control card: the figures, who approved, and where the run stands. */}
+      <section aria-label="Ringkasan dan tahap" className={`${cardVariants()} flex flex-col gap-4`}>
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline-soft pb-4">
+          <dl className="flex flex-wrap gap-x-8 gap-y-2">
+            <div>
+              <dt className="text-xs text-slate">Total THP</dt>
+              <dd className="text-[22px] font-semibold tracking-tight tabular-nums text-ink">{drafTersimpan ? rp(run?.total_thp ?? 0) : <span className="text-base font-medium tracking-normal text-slate">Muncul setelah draf disusun</span>}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate">Kru dalam gaji</dt>
+              <dd className="text-[22px] font-semibold tracking-tight tabular-nums text-ink">{baris.length}</dd>
+            </div>
+          </dl>
+          <ul aria-label="Persetujuan" className="flex flex-wrap gap-2">
+            {URUTAN_PERAN.map((p) => {
+              const sudah = run?.persetujuan[p] != null;
+              return (
+                <li key={p} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${sudah ? 'bg-mint-light text-moss-dark' : 'bg-surface text-slate'}`}>
+                  {sudah ? <Check size={14} weight="bold" aria-hidden /> : <span aria-hidden className="size-1.5 rounded-full bg-stone" />}
+                  {LABEL_PERAN[p]}
+                  <span className="sr-only">{sudah ? 'sudah menyetujui' : 'belum menyetujui'}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-      )}
-
-      {(run?.catatan_finance ?? '') !== '' && (
-        <p role="alert" className="rounded-xl border border-hairline-soft bg-rose-light/50 p-3.5 text-sm font-medium text-coral-dark">
-          Catatan Finance: {run?.catatan_finance}
-        </p>
-      )}
-
-      {/* Pilihan Periode dan Hari Raya */}
-      <section aria-label="Periode dan Hari Raya" className={cardVariants()}>
-        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Label>
-            Periode
-            <Input type="month" value={bulan} onChange={(e) => gantiBulan(e.target.value)} />
-          </Label>
-          {!financeSaja && (
-            <Label>
-              Hari Raya (untuk THR otomatis)
-              <Input
-                type="date"
-                value={hariRayaAktif}
-                onChange={(e) => setHariRaya(e.target.value)}
-                disabled={terkunci}
-              />
-              <span className="text-xs font-normal text-steel">
-                Dibayar H-{pengaturanQ.data.thrHMinus}; kosong berarti tanpa THR otomatis.
-              </span>
-            </Label>
-          )}
-        </CardContent>
-        {(run?.peringatan.tanpaStruktur.length ?? 0) > 0 && !terkunci && (
-          <div role="alert" className="mt-2 text-sm font-medium text-coral-dark">
-            <p>
-              {run?.peringatan.tanpaStruktur.length} karyawan belum punya struktur gaji, jadi tidak ikut gaji bulan
-              ini:
-            </p>
-            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-normal">
-              {run?.peringatan.tanpaStruktur.map((o) => (
-                <li key={o.user_id}>
-                  <Link
-                    className="underline"
-                    to={`/kelola/payroll/struktur?id=${encodeURIComponent(o.user_id)}`}
-                  >
-                    {o.nama}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {(run?.peringatan.pergantianGaji.length ?? 0) > 0 && !terkunci && (
-          <div role="alert" className="mt-2 text-sm font-medium text-coral-dark">
-            <p>
-              {run?.peringatan.pergantianGaji.length} karyawan berganti gaji bulan ini, tetapi harinya tidak bisa
-              dibagi per tanggal:
-            </p>
-            <ul className="mt-1 flex flex-col gap-1 font-normal">
-              {run?.peringatan.pergantianGaji.map((o) => (
-                <li key={o.user_id}>
-                  <span className="font-medium">{o.nama}.</span> {o.pesan}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {tanpaJadwal > 0 && !terkunci && (
-          <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
-            {tanpaJadwal} kru tidak punya jadwal bulan ini, jadi dihitung penuh selama masa kerjanya. Periksa rosternya atau isi manual.
-          </p>
-        )}
+        <PenandaTahap
+          tahapAktif={tahapAktif}
+          tahapTerbuka={tahapTerbuka}
+          onPilihTahap={(no) => setTahapManual(no)}
+          run={run}
+          terkunci={terkunci}
+          financeSaja={financeSaja}
+          berubah={berubah}
+        />
       </section>
 
-      {/* Penanda Tahap (Stepper) */}
-      <PenandaTahap
-        tahapAktif={tahapAktif}
-        tahapTerbuka={tahapTerbuka}
-        onPilihTahap={(no) => setTahapManual(no)}
-        run={run}
-        terkunci={terkunci}
-        financeSaja={financeSaja}
-        berubah={berubah}
-      />
+      {/* Everything that needs a decision before the numbers are right, in one
+          place. Red = the draft itself is wrong or returned; amber = people or
+          days the draft handles in a way HR may not want. */}
+      {jumlahPerhatian > 0 && (
+        <section aria-labelledby="judul-perhatian" className={`${cardVariants()} flex flex-col gap-3`}>
+          <h2 id="judul-perhatian" className="font-semibold text-ink">Perlu perhatian ({jumlahPerhatian})</h2>
+          <ul className="flex flex-col divide-y divide-hairline-soft">
+            {(run?.catatan_finance ?? '') !== '' && (
+              <li role="alert" className="flex gap-3 py-3 first:pt-0">
+                <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-coral-dark" aria-hidden />
+                <p className="text-sm text-coral-dark"><span className="font-semibold">Catatan Finance: {run?.catatan_finance}</span></p>
+              </li>
+            )}
+            {adaDrafBerubah && (
+              <li role="alert" className="flex flex-wrap items-start gap-3 py-3 first:pt-0">
+                <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-coral-dark" aria-hidden />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-semibold text-coral-dark">Draf perlu disusun ulang</p>
+                  <p className="mt-0.5 text-slate">Kehadiran, struktur, lembur, klaim, atau bonus/potongan berubah sejak draf disimpan.</p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setTahapManual(3)}>Buka Susun draf</Button>
+              </li>
+            )}
+            {tanpaStruktur.length > 0 && (
+              <li className="flex flex-col gap-2 py-3 first:pt-0">
+                <div className="flex flex-wrap items-start gap-3">
+                  <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-yellow-dark" aria-hidden />
+                  <div className="min-w-0 flex-1 text-sm">
+                    <p className="font-semibold text-ink">{tanpaStruktur.length} karyawan belum punya struktur gaji, jadi tidak ikut gaji bulan ini</p>
+                    <button type="button" aria-expanded={lihatTanpaStruktur} onClick={() => setLihatTanpaStruktur((v) => !v)}
+                      className="mt-0.5 inline-flex min-h-11 items-center gap-1 text-brand-blue hover:underline sm:min-h-0">
+                      {lihatTanpaStruktur ? 'Sembunyikan nama' : `Lihat ${tanpaStruktur.length} nama`}
+                      <CaretDown size={14} className={lihatTanpaStruktur ? 'rotate-180' : ''} aria-hidden />
+                    </button>
+                  </div>
+                  {!financeSaja && (
+                    <Link to="/kelola/payroll/struktur/massal" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Atur struktur gaji massal</Link>
+                  )}
+                </div>
+                {lihatTanpaStruktur && (
+                  <ul className="grid gap-x-4 gap-y-1 pl-8 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                    {tanpaStruktur.map((o) => (
+                      <li key={o.user_id}>
+                        <Link className="text-brand-blue hover:underline" to={`/kelola/payroll/struktur?id=${encodeURIComponent(o.user_id)}`}>{o.nama}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )}
+            {pergantian.length > 0 && (
+              <li className="flex gap-3 py-3 first:pt-0">
+                <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-yellow-dark" aria-hidden />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-semibold text-ink">{pergantian.length} karyawan berganti gaji bulan ini, tetapi harinya tidak bisa dibagi per tanggal:</p>
+                  <ul className="mt-1 flex flex-col gap-1 text-slate">
+                    {pergantian.map((o) => (
+                      <li key={o.user_id}><span className="font-medium text-ink">{o.nama}.</span> {o.pesan}</li>
+                    ))}
+                  </ul>
+                </div>
+              </li>
+            )}
+            {tanpaJadwal > 0 && !terkunci && (
+              <li className="flex flex-wrap items-start gap-3 py-3 first:pt-0">
+                <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-yellow-dark" aria-hidden />
+                <p className="min-w-0 flex-1 text-sm text-ink">
+                  <span className="font-semibold">{tanpaJadwal} kru tidak punya jadwal bulan ini</span>, jadi dihitung penuh selama masa kerjanya. Periksa rosternya atau isi manual di tahap 1.
+                </p>
+                {!financeSaja && <Link to="/kelola/roster" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Buka roster</Link>}
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
 
       {/* Konten Tahap yang Sedang Dibuka */}
       <StatusAsync
@@ -655,6 +674,9 @@ export function PayrollRun() {
                 terkunci={terkunci}
                 financeSaja={financeSaja}
                 rp={rp}
+                hariRaya={hariRayaAktif}
+                setHariRaya={setHariRaya}
+                thrHMinus={pengaturanQ.data.thrHMinus}
                 onLanjut={() => setTahapManual(3)}
               />
             )}

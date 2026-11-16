@@ -31,6 +31,10 @@ export interface Tahap2BonusPotonganProps {
   terkunci: boolean;
   financeSaja: boolean;
   rp: (n: number) => string;
+  /** Feast date for automatic THR; '' = no automatic THR this month. */
+  hariRaya: string;
+  setHariRaya: (v: string) => void;
+  thrHMinus: number;
   onLanjut: () => void;
 }
 
@@ -52,6 +56,9 @@ export function Tahap2BonusPotongan({
   terkunci,
   financeSaja,
   rp,
+  hariRaya,
+  setHariRaya,
+  thrHMinus,
   onLanjut,
 }: Tahap2BonusPotonganProps) {
   const adaItemKru = baris.some(
@@ -193,6 +200,21 @@ export function Tahap2BonusPotongan({
               );
             })}
           </ul>
+        </section>
+      )}
+
+      {/* THR lives with the other extra payments: HR sets it before the draft. */}
+      {!financeSaja && (
+        <section aria-label="THR" className={`${cardVariants()} flex flex-col gap-3`}>
+          <CardTitle className="text-xl">THR</CardTitle>
+          <Label className="max-w-xs">
+            Hari Raya
+            <Input type="date" value={hariRaya} onChange={(e) => setHariRaya(e.target.value)} disabled={terkunci} />
+          </Label>
+          <p className="max-w-prose text-sm text-slate">
+            THR proporsional ikut bila bulan gaji dalam H-{thrHMinus} Hari Raya. Kosongkan kalau bulan ini tanpa THR
+            otomatis, atau isi nominal THR per kru di tahap 1.
+          </p>
         </section>
       )}
 
