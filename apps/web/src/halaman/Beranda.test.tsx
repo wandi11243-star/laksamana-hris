@@ -49,6 +49,30 @@ describe('Beranda announcements', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Catatan untuk kru' })).getByText(/Ayu ·/)).toBeTruthy();
   });
 
+  it('HR contract and document reminders link to the filtered employee list', async () => {
+    localStorage.setItem('hris_token', 'test-token');
+    localStorage.setItem('hris_nama', 'Ayu');
+    global.fetch = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.endsWith('/hris/me/today')) return json({
+        tgl: '2026-11-15', shift: null, ketukanHariIni: [], masuk: null, pulang: null, wajahTerdaftar: false, wajahJumlah: 0,
+        bolehKelola: true, bolehPengumuman: false,
+        perhatian: [
+          { kode: 'kontrak_segera_habis', judul: 'Kontrak segera habis', pesan: '3 kontrak berakhir dalam 30 hari.', layar: '/kelola/karyawan?saring=kontrak', tingkat: 'penting' },
+          { kode: 'dokumen_segera_habis', judul: 'Dokumen segera habis', pesan: '2 dokumen perlu diperbarui.', layar: '/kelola/karyawan?saring=dokumen', tingkat: 'info' },
+        ],
+      });
+      if (u.includes('/hris/me/jadwal')) return json([]);
+      if (u.endsWith('/hris/balances/me')) return json({ PH: { saldo: 0, hangus_dekat: [] }, CUTI: { saldo: 0, jatah_tahunan: 12 } });
+      if (u.endsWith('/hris/pengumuman')) return json([]);
+      return json({ error: { code: 'unknown', message: 'unknown' } });
+    }) as never;
+    render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
+    const bagian = await screen.findByRole('region', { name: 'Perlu perhatian' });
+    expect(within(bagian).getByRole('link', { name: /Kontrak segera habis/ }).getAttribute('href')).toBe('/kelola/karyawan?saring=kontrak');
+    expect(within(bagian).getByRole('link', { name: /Dokumen segera habis/ }).getAttribute('href')).toBe('/kelola/karyawan?saring=dokumen');
+  });
+
   async function tampilSisa(sisa: Record<string, unknown>) {
     localStorage.setItem('hris_token', 'test-token');
     localStorage.setItem('hris_nama', 'Ayu');

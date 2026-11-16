@@ -21,6 +21,7 @@ import { useQueryAman } from '../lib/query-aman';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
+import { KontrakSaya } from './KontrakSaya';
 
 // Profil kru: nilai berlaku dari API, kelompok kontak dengan alur
 // Ubah -> Periksa perubahan -> Kirim ke HR, plus kartu pengajuan aktif
@@ -145,6 +146,8 @@ export function Profil() {
                   </div>
                 </dl>
               </Card>
+
+              <KontrakSaya />
 
               {aktif && <KartuAktif ringkas={aktif} buka={() => void bukaDetail(aktif.id)} />}
 

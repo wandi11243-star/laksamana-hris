@@ -61,6 +61,19 @@ function PenandaTenggat({ tgl }: { tgl: string | null }) {
   );
 }
 
+const LABEL_SARING = { kontrak: 'Kontrak perlu ditindaklanjuti', dokumen: 'Dokumen segera habis' } as const;
+type Saring = keyof typeof LABEL_SARING;
+
+// Contract countdown from the list row: only shown within 30 days or once passed.
+function LencanaKontrak({ sisa }: { sisa: number | null | undefined }) {
+  if (sisa === null || sisa === undefined || sisa > 30) return null;
+  return (
+    <span className={cn('w-fit rounded-full px-2 py-0.5 text-xs font-medium', sisa < 0 ? 'bg-coral-light text-coral-dark' : 'bg-yellow-light text-yellow-dark')}>
+      {sisa < 0 ? `Kontrak lewat ${-sisa} hari` : sisa === 0 ? 'Kontrak berakhir hari ini' : `Kontrak ${sisa} hari lagi`}
+    </span>
+  );
+}
+
 function Kelengkapan({ k }: { k: Karyawan }) {
   const { isi, total } = kelengkapan(k);
   return (
@@ -82,6 +95,8 @@ export function DaftarKaryawan() {
   const navigasi = useNavigate();
   const [params, setParams] = useSearchParams();
   const cepat = (params.get('cepat') ?? '') as Cepat | '';
+  const saringParam = params.get('saring');
+  const saring: Saring | '' = saringParam === 'kontrak' || saringParam === 'dokumen' ? saringParam : '';
   const [lingkup, setLingkup] = useState<Lingkup>('aktif');
   const [divisiFilter, setDivisiFilter] = useState('');
   const [statusKerja, setStatusKerja] = useState('');
@@ -99,7 +114,8 @@ export function DaftarKaryawan() {
   const param = new URLSearchParams({ status: lingkup });
   if (divisiFilter !== '') param.set('divisi', divisiFilter);
   if (q !== '') param.set('q', q);
-  const daftar = useQueryAman([...KUNCI_KARYAWAN.daftar, lingkup, divisiFilter, q], () =>
+  if (saring !== '') param.set('saring', saring);
+  const daftar = useQueryAman([...KUNCI_KARYAWAN.daftar, lingkup, divisiFilter, q, saring], () =>
     klien.get<Karyawan[]>(`/hris/kelola/karyawan?${param.toString()}`),
   );
   const divisi = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
@@ -136,6 +152,12 @@ export function DaftarKaryawan() {
     const p = new URLSearchParams(params);
     if (k === '' || k === cepat) p.delete('cepat');
     else p.set('cepat', k);
+    setParams(p, { replace: true });
+  };
+
+  const hapusSaring = () => {
+    const p = new URLSearchParams(params);
+    p.delete('saring');
     setParams(p, { replace: true });
   };
 
@@ -196,6 +218,13 @@ export function DaftarKaryawan() {
         <Pilih label="Tampilkan" nilai={lingkup} ubah={(v) => setLingkup(v as Lingkup)} opsi={[{ kunci: 'aktif', label: 'Aktif' }, { kunci: 'keluar', label: 'Sudah keluar' }, { kunci: 'semua', label: 'Semua' }]} />
       </div>
 
+      {saring !== '' && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate">
+          <span className="rounded-full bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">Saring: {LABEL_SARING[saring]}</span>
+          <Button variant="link" onClick={hapusSaring} className="min-h-11">Hapus saringan</Button>
+        </p>
+      )}
+
       {cepat !== '' && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate">
           {baris.length} karyawan · {KARTU.find((c) => c.kunci === cepat)?.label}
@@ -238,6 +267,7 @@ export function DaftarKaryawan() {
                     {k.status_kerja && (
                       <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
                     )}
+                    <LencanaKontrak sisa={k.kontrak_sisa_hari} />
                   </span>
                   <span className="grid grid-cols-2 gap-2 border-t border-hairline-soft pt-2 text-sm text-ink">
                     <span>
@@ -287,7 +317,10 @@ export function DaftarKaryawan() {
                     {k.tanggal_keluar ? (
                       <span className="rounded-full bg-coral-light px-2.5 py-1 text-xs font-medium text-coral-dark">Keluar</span>
                     ) : k.status_kerja ? (
-                      <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
+                      <span className="flex flex-col items-start gap-1">
+                        <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
+                        <LencanaKontrak sisa={k.kontrak_sisa_hari} />
+                      </span>
                     ) : (
                       <span className="text-steel">Belum diisi</span>
                     )}

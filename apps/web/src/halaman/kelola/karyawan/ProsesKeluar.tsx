@@ -36,11 +36,13 @@ function tglPanjang(tgl: string): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(t);
 }
 
-export function ProsesKeluar({ karyawan, terbuka, tutup, tersimpan }: PropsProsesKeluar) {
+export function ProsesKeluar({ karyawan, terbuka, tutup, tersimpan, awalan }: PropsProsesKeluar) {
   const qc = useQueryClient();
   const struktur = useQueryAman([...KUNCI.struktur], () => klien.get<NodeStruktur[]>('/hris/kelola/struktur'), { enabled: terbuka });
-  const [tanggal, setTanggal] = useState(hariIniWib);
-  const [alasan, setAlasan] = useState('RESIGN');
+  const tanggalAwal = awalan?.tanggal ?? hariIniWib();
+  const alasanAwal = awalan?.alasan ?? 'RESIGN';
+  const [tanggal, setTanggal] = useState(tanggalAwal);
+  const [alasan, setAlasan] = useState(alasanAwal);
   const [catatan, setCatatan] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -48,15 +50,15 @@ export function ProsesKeluar({ karyawan, terbuka, tutup, tersimpan }: PropsProse
 
   useEffect(() => {
     if (!terbuka) return;
-    setTanggal(hariIniWib());
-    setAlasan('RESIGN');
+    setTanggal(tanggalAwal);
+    setAlasan(alasanAwal);
     setCatatan('');
     setSalah('');
-  }, [terbuka]);
+  }, [terbuka, tanggalAwal, alasanAwal]);
 
   const semua = useMemo(() => struktur.data ?? [], [struktur.data]);
   const bawahan = semua.filter((n) => n.atasan_user_id === karyawan.user_id && !n.atasan_otomatis);
-  const kotor = tanggal !== hariIniWib() || alasan !== 'RESIGN' || catatan.trim() !== '';
+  const kotor = tanggal !== tanggalAwal || alasan !== alasanAwal || catatan.trim() !== '';
   const cegah = useTanyaBuang(terbuka, kotor, sibuk, tutup);
   const siap = !struktur.isPending && !struktur.isError && bawahan.length === 0 && tanggal !== '';
 

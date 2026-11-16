@@ -62,6 +62,11 @@ function jadwalBerbedaDariSnapshot(t: TodayResponse): boolean {
 
 // Pastel icon chips echo the sticky-note palette; the rotation is fixed so
 // each destination keeps one recognizable color.
+// HR Perhatian items about contracts and documents; each links to the filtered employee list.
+const KODE_KARYAWAN = new Set([
+  'kontrak_segera_habis', 'kontrak_lewat', 'kontrak_data_kurang', 'pkwt_batas', 'dokumen_segera_habis',
+]);
+
 const TINTA = ['bg-rose-light', 'bg-teal-light', 'bg-coral-light', 'bg-yellow-light'];
 
 // Tile stagger runs once per app load (module flag); later visits to Beranda
@@ -322,9 +327,9 @@ export function Beranda() {
               // A head can lead several Divisi, so one kode may repeat.
               return (
                 <li key={`${p.kode}-${i}`} className="py-3 first:pt-1 last:pb-0">
-                  {p.kode === 'roster_bulan_depan' || p.kode === 'draf_gaji_menunggu' || p.kode === 'draf_gaji_dikembalikan' ? (
+                  {p.kode === 'roster_bulan_depan' || p.kode === 'draf_gaji_menunggu' || p.kode === 'draf_gaji_dikembalikan' || KODE_KARYAWAN.has(p.kode) ? (
                     <TautanLayar
-                      ke={p.layar || '/kelola/roster'}
+                      ke={p.layar || (KODE_KARYAWAN.has(p.kode) ? '/kelola/karyawan' : '/kelola/roster')}
                       className="block min-h-11 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
                     >
                       {isi}

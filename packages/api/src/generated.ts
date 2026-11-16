@@ -2471,7 +2471,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Karyawan list (HR/Pengelola Roster: all with personal data; Kepala Divisi: their Divisi without it). Query status=aktif|keluar|semua, divisi, q */
+        /** Karyawan list (HR/Pengelola Roster: all with personal data; Kepala Divisi: their Divisi without it). Query status=aktif|keluar|semua, divisi, q, saring=kontrak|dokumen (dokumen: HR only). Each row adds kontrak_sisa_hari (days to the current contract end, null when none) */
         get: operations["getApiV1HrisKelolaKaryawan"];
         put?: never;
         /** Add an employee: Office User + Karyawan record (E3) */
@@ -2513,7 +2513,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change a Karyawan (berubah, berlaku_dari, catatan); history for Divisi/Jabatan/atasan/status */
+        /** Change a Karyawan (berubah, berlaku_dari, catatan); history for Divisi/Jabatan/atasan/status. Once the Karyawan has contract rows, changing status_kerja/akhir_kontrak/akhir_percobaan is 422 kontrak_dikelola (unchanged values pass) */
         patch: operations["patchApiV1HrisKelolaKaryawanUserId"];
         trace?: never;
     };
@@ -2562,6 +2562,162 @@ export interface paths {
         put?: never;
         /** Undo a recorded exit while the User is active */
         post: operations["postApiV1HrisKelolaKaryawanUserIdBatalkeluar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/karyawan/{userId}/kontrak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contract history of a Karyawan, newest first (HR only, incl. notes and cancelled rows). data[] = HrisKontrak, meta = {aktif_id, pkwt_total_hari, pkwt_mendekati_batas, pkwt_lewat_batas}. An employee without rows gets one read-only `sumber: profil` entry */
+        get: operations["getApiV1HrisKelolaKaryawanUserIdKontrak"];
+        put?: never;
+        /** Add a contract (multipart or JSON: jenis, mulai, akhir?, catatan?, berkas?). Syncs status_kerja/akhir_* on the Karyawan; settles the previous contract (DIPERPANJANG/DIANGKAT) when undecided. 422 kontrak_tumpang_tindih on overlap */
+        post: operations["postApiV1HrisKelolaKaryawanUserIdKontrak"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/kontrak/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change mulai/akhir/catatan or replace the file of a contract (multipart uploads go as POST with _method=PATCH). Cancelled rows: 409 kontrak_dibatalkan */
+        patch: operations["patchApiV1HrisKelolaKontrakId"];
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/kontrak/{id}/batal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a contract softly (alasan required); the row stays in the history */
+        post: operations["postApiV1HrisKelolaKontrakIdBatal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/kontrak/{id}/berkas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contract file (Pengelola, or the Kepala Divisi of that Divisi) */
+        get: operations["getApiV1HrisKelolaKontrakIdBerkas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/karyawan/{userId}/dokumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personal documents of a Karyawan, not deleted (HR only, reads included) */
+        get: operations["getApiV1HrisKelolaKaryawanUserIdDokumen"];
+        put?: never;
+        /** Upload a document (multipart: kategori, judul, berlaku_sampai?, catatan?, berkas). HR only */
+        post: operations["postApiV1HrisKelolaKaryawanUserIdDokumen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/dokumen/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete a document (HR only); the file stays on the private disk */
+        delete: operations["deleteApiV1HrisKelolaDokumenId"];
+        options?: never;
+        head?: never;
+        /** Change kategori/judul/berlaku_sampai/catatan of a document (HR only) */
+        patch: operations["patchApiV1HrisKelolaDokumenId"];
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/dokumen/{id}/berkas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document file (HR only; every read is audited) */
+        get: operations["getApiV1HrisKelolaDokumenIdBerkas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/me/kontrak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own non-cancelled contracts, without HR notes (catatan, dibuat_oleh, diputus_oleh, alasan_batal); `sumber: profil` entry when no rows */
+        get: operations["getApiV1HrisMeKontrak"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/me/kontrak/{id}/berkas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File of the caller's own contract; 404 for anyone else's or a cancelled one (owner comes from the token) */
+        get: operations["getApiV1HrisMeKontrakIdBerkas"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5420,6 +5576,74 @@ export interface components {
             jumlah_orang: number;
             /** @description Employer-cost total, whole rupiah. */
             total: number;
+        };
+        HrisKontrak: {
+            /** @description null for the synthesized profil entry. */
+            id: string | null;
+            /** @enum {string} */
+            sumber: "kontrak" | "profil";
+            /** @enum {string} */
+            jenis: "PROBATION" | "PKWT" | "PKWTT" | "MAGANG";
+            /** Format: date */
+            mulai: string | null;
+            /** Format: date */
+            akhir: string | null;
+            /** @description Days from today (WIB) to akhir; negative when passed; null without akhir. */
+            sisa_hari: number | null;
+            /** @enum {string} */
+            status: "AKTIF" | "AKAN_DATANG" | "SELESAI" | "DIBATALKAN";
+            /** @enum {string|null} */
+            keputusan: "DIPERPANJANG" | "DIANGKAT" | "DIAKHIRI" | null;
+            /** Format: date-time */
+            diputus_at: string | null;
+            berkas: null | components["schemas"]["HrisBerkasMeta"];
+            /** Format: date-time */
+            dibatalkan_at: string | null;
+            /** @description HR/Pengelola view only. */
+            catatan?: string | null;
+            /** @description HR/Pengelola view only. */
+            diputus_oleh?: string | null;
+            /** @description HR/Pengelola view only. */
+            dibuat_oleh?: string;
+            /** @description HR/Pengelola view only. */
+            dibatalkan_oleh?: string | null;
+            /** @description HR/Pengelola view only. */
+            alasan_batal?: string | null;
+            /** @description HR/Pengelola view only. */
+            berubah?: number;
+            /** @description Write responses only. */
+            peringatan?: string[];
+        };
+        HrisKontrakMeta: {
+            aktif_id: string | null;
+            pkwt_total_hari: number;
+            /** @description Total >= 5*365-90 days. */
+            pkwt_mendekati_batas: boolean;
+            /** @description Total > 5*365 days. */
+            pkwt_lewat_batas: boolean;
+        };
+        HrisBerkasMeta: {
+            nama: string;
+            /** @enum {string} */
+            mime: "application/pdf" | "image/jpeg" | "image/png";
+            /** @description Bytes. */
+            ukuran: number;
+            url: string;
+        };
+        HrisDokumen: {
+            id: string;
+            user_id: string;
+            /** @enum {string} */
+            kategori: "KTP" | "KK" | "NPWP" | "BPJS" | "IJAZAH" | "SERTIFIKAT" | "LAINNYA";
+            judul: string;
+            /** Format: date */
+            berlaku_sampai: string | null;
+            sisa_hari: number | null;
+            catatan: string | null;
+            berkas: components["schemas"]["HrisBerkasMeta"];
+            diunggah_oleh: string;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description One active employee row for the crew directory (`HrisKaryawanService::bentukDirektori()`, docs/api/hris.md). */
         HrisDirektoriItem: {
@@ -8888,6 +9112,15 @@ export interface operations {
             };
             /** @description Forbidden (module not granted or outside Lingkup) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description belum_pulang (an earlier work date within koreksiMaksHari has a MASUK without PULANG; details = {tanggal_kerja, blok, masuk_jam, masuk_waktu, perlu_koreksi}) or sudah_diputus (the PULANG of that date was already decided by HR) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15765,6 +15998,722 @@ export interface operations {
             };
             /** @description Conflict (stale berubah, or still in use) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaKaryawanUserIdKontrak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisKelolaKaryawanUserIdKontrak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    jenis: "PROBATION" | "PKWT" | "PKWTT" | "MAGANG";
+                    /** Format: date */
+                    mulai: string;
+                    /**
+                     * Format: date
+                     * @description Required except for PKWTT (must be empty).
+                     */
+                    akhir?: string | null;
+                    /** @description HR only. */
+                    catatan?: string;
+                    /**
+                     * Format: binary
+                     * @description PDF/JPEG/PNG, max 10 MB.
+                     */
+                    berkas?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchApiV1HrisKelolaKontrakId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: date */
+                    mulai?: string;
+                    /** Format: date */
+                    akhir?: string | null;
+                    catatan?: string;
+                    /** Format: binary */
+                    berkas?: string;
+                    /**
+                     * @description Needed only for multipart: send POST with _method=PATCH.
+                     * @enum {string}
+                     */
+                    _method?: "PATCH";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cancelled contract is read-only */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisKelolaKontrakIdBatal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    alasan: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaKontrakIdBerkas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file (private, no-store, nosniff) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaKaryawanUserIdDokumen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisKelolaKaryawanUserIdDokumen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    kategori: "KTP" | "KK" | "NPWP" | "BPJS" | "IJAZAH" | "SERTIFIKAT" | "LAINNYA";
+                    judul: string;
+                    /** Format: date */
+                    berlaku_sampai?: string | null;
+                    catatan?: string;
+                    /**
+                     * Format: binary
+                     * @description PDF/JPEG/PNG, max 10 MB.
+                     */
+                    berkas: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteApiV1HrisKelolaDokumenId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchApiV1HrisKelolaDokumenId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kategori?: string;
+                    judul?: string;
+                    /** Format: date */
+                    berlaku_sampai?: string | null;
+                    catatan?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaDokumenIdBerkas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file (private, no-store, nosniff) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisMeKontrak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisMeKontrakIdBerkas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file (private, no-store, nosniff) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
