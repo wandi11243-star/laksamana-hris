@@ -125,7 +125,7 @@ Jawaban ini bisa mengubah banyak pilihan di bawah.
 - Di HRIS lain: Talenta.
 - Di aplikasi kita: tanggal kontrak ada, arsip dan pengingat belum terlihat.
 - Keputusan: [x] Butuh  [ ] Nanti  [ ] Tidak
-- Catatan:
+- Catatan: Sudah dibuat (16 November 2026): kontrak dicatat per periode (Masa percobaan, PKWT, Karyawan tetap, Magang) dengan berkas PDF, tombol Perpanjang, Angkat tetap, dan Akhiri; pengingat hanya untuk HR 30 dan 14 hari sebelum berakhir, kontrak lewat yang belum diputuskan, data kontrak belum lengkap, dan batas PKWT 5 tahun; arsip dokumen (KTP, KK, NPWP, BPJS, Ijazah, Sertifikat, Lainnya) hanya untuk HR dengan pengingat masa berlaku; kru melihat kontraknya sendiri di Profil. Kontrak yang lewat tidak diakhiri otomatis. Tanggal kontrak sebagian besar karyawan masih kosong dan perlu diisi HR.
 
 ### F14. Slip gaji PDF
 - Di HRIS lain: Talenta menyebut slip digital.
