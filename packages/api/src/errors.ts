@@ -38,6 +38,14 @@ const MESSAGES: Record<string, string> = {
   email_taken: 'Email sudah dipakai akun lain.',
   bad_email: 'Format email tidak valid.',
   bad_no_hp: 'No. HP maksimal 32 karakter.',
+  kontrak_dikelola: 'Status kerja dan tanggal akhir diatur lewat tab Kontrak karena karyawan ini sudah punya data kontrak.',
+  kontrak_tumpang_tindih: 'Tanggal kontrak bertumpuk dengan kontrak lain karyawan ini. Ubah tanggal mulai atau akhir.',
+  kontrak_dibatalkan: 'Kontrak ini sudah dibatalkan dan tidak bisa diubah.',
+  berkas_tipe_salah: 'Berkas harus PDF, JPEG, atau PNG.',
+  berkas_terlalu_besar: 'Berkas terlalu besar. Maksimal 10 MB.',
+  berkas_tidak_valid: 'Berkas tidak bisa dibaca. Pilih berkas lain.',
+  berkas_gagal_unggah: 'Berkas gagal diunggah. Coba lagi.',
+  berkas_wajib: 'Pilih berkas yang akan diunggah.',
   forbidden: 'Anda tidak berhak melakukan aksi ini.',
 };
 

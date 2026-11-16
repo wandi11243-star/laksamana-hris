@@ -998,6 +998,8 @@ export interface Karyawan {
   alasan_keluar: AlasanKeluar | string | null;
   catatan_keluar: string | null;
   berubah: number;
+  /** Days to the current contract end (list rows only), null when none. */
+  kontrak_sisa_hari?: number | null;
   // Personal data: Pengelola only, absent for Kepala Divisi reads.
   nik?: string | null;
   jenis_kelamin?: string | null;
@@ -1016,6 +1018,64 @@ export interface RiwayatKaryawan {
   berlaku_dari: string;
   catatan: string | null;
   oleh: string;
+}
+
+/** Contract kinds as the API sends them (F13). */
+export type JenisKontrak = 'PROBATION' | 'PKWT' | 'PKWTT' | 'MAGANG';
+export type StatusKontrak = 'AKTIF' | 'AKAN_DATANG' | 'SELESAI' | 'DIBATALKAN';
+export type KeputusanKontrak = 'DIPERPANJANG' | 'DIANGKAT' | 'DIAKHIRI';
+export type KategoriDokumen = 'KTP' | 'KK' | 'NPWP' | 'BPJS' | 'IJAZAH' | 'SERTIFIKAT' | 'LAINNYA';
+
+/** File metadata; `url` is a protected path, fetch it with the Bearer token. */
+export interface BerkasMeta {
+  nama: string;
+  mime: 'application/pdf' | 'image/jpeg' | 'image/png';
+  ukuran: number;
+  url: string;
+}
+
+export interface Kontrak {
+  /** null for the synthesized read-only `profil` entry. */
+  id: string | null;
+  sumber: 'kontrak' | 'profil';
+  jenis: JenisKontrak;
+  mulai: string | null;
+  akhir: string | null;
+  sisa_hari: number | null;
+  status: StatusKontrak;
+  keputusan: KeputusanKontrak | null;
+  diputus_at: string | null;
+  berkas: BerkasMeta | null;
+  dibatalkan_at: string | null;
+  // HR view only; the crew endpoint omits these.
+  catatan?: string | null;
+  diputus_oleh?: string | null;
+  dibuat_oleh?: string;
+  dibatalkan_oleh?: string | null;
+  alasan_batal?: string | null;
+  berubah?: number;
+  /** Write responses only. */
+  peringatan?: string[];
+}
+
+export interface KontrakMeta {
+  aktif_id: string | null;
+  pkwt_total_hari: number;
+  pkwt_mendekati_batas: boolean;
+  pkwt_lewat_batas: boolean;
+}
+
+export interface DokumenKaryawan {
+  id: string;
+  user_id: string;
+  kategori: KategoriDokumen;
+  judul: string;
+  berlaku_sampai: string | null;
+  sisa_hari: number | null;
+  catatan: string | null;
+  berkas: BerkasMeta;
+  diunggah_oleh: string;
+  created_at: string;
 }
 
 export interface KaryawanDetail extends Karyawan {

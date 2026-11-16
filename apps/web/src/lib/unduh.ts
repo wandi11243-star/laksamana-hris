@@ -54,3 +54,23 @@ export async function pratinjauTerlindungi(path: string): Promise<string> {
   });
   return URL.createObjectURL(blob);
 }
+
+/**
+ * Opens a protected file (PDF or image) in a new tab through a blob URL.
+ * Falls back to a download when the browser blocks the new tab.
+ */
+export async function bukaTerlindungi(path: string, nama: string): Promise<void> {
+  const blob = await ambilBlobTerlindungi(path);
+  const url = URL.createObjectURL(blob);
+  const jendela = window.open(url, '_blank');
+  if (!jendela) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nama;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  // Keep the URL alive long enough for the new tab to load it.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

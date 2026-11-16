@@ -61,10 +61,12 @@ export interface PropsProsesKeluar {
   tutup: () => void;
   /** After a successful exit or an undone exit: the profile reloads. */
   tersimpan: () => void;
+  /** Optional prefill (e.g. "Akhiri" from the Kontrak tab: KONTRAK_HABIS on the contract end date). */
+  awalan?: { tanggal?: string; alasan?: string };
 }
 
 /** Profile route element (Codex): reads :userId and renders the five tabs. */
-export type TabProfil = 'ringkasan' | 'pekerjaan' | 'pribadi' | 'riwayat' | 'gaji';
+export type TabProfil = 'ringkasan' | 'pekerjaan' | 'kontrak' | 'dokumen' | 'pribadi' | 'riwayat' | 'gaji';
 
 /** Employment status codes as HR reads them (list filter, badges, profile). */
 export const LABEL_STATUS_KERJA: Record<string, string> = { PROBATION: 'Percobaan', KONTRAK: 'Kontrak', TETAP: 'Tetap', MAGANG: 'Magang' };

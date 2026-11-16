@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   ArrowLeft, CalendarBlank, CaretRight, PencilSimple, WarningCircle,
 } from '@phosphor-icons/react';
 import {
   pesanError, type Divisi, type JabatanResponse, type Karyawan, type KaryawanDetail,
-  type Pelanggaran, type PunchesResponse, type RosterBulan, type SaldoRow, type Shift
+  type Kontrak, type KontrakMeta, type Pelanggaran, type PunchesResponse, type RosterBulan, type SaldoRow, type Shift
 } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
@@ -25,13 +26,22 @@ import { inisial, tintDivisi } from '../organisasi/warna';
 import { KUNCI_KARYAWAN, hariIniWib, kelengkapan, labelJenisDivisi, labelStatusKerja, sisaHari, teksSisa, type TabProfil } from './kontrak';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { ProsesKeluar, TombolBatalKeluar } from './ProsesKeluar';
+import { KUNCI_KONTRAK, TabKontrak, type AwalanKeluar } from './TabKontrak';
+import { TabDokumen } from './TabDokumen';
 
 type TabProfilLokal = TabProfil;
 type FormProfil = Record<string, string>;
 type FormBagian = 'pekerjaan' | 'pribadi';
-const TAB_DASAR: Array<{ id: TabProfil; label: string }> = [
+const TAB_AWAL: Array<{ id: TabProfil; label: string }> = [
   { id: 'ringkasan', label: 'Ringkasan' },
   { id: 'pekerjaan', label: 'Pekerjaan' },
+];
+// Kontrak and Dokumen are HR only: the API answers 403 to everyone else.
+const TAB_HR: Array<{ id: TabProfil; label: string }> = [
+  { id: 'kontrak', label: 'Kontrak' },
+  { id: 'dokumen', label: 'Dokumen' },
+];
+const TAB_AKHIR: Array<{ id: TabProfil; label: string }> = [
   { id: 'pribadi', label: 'Data pribadi' },
   { id: 'riwayat', label: 'Riwayat' },
 ];
@@ -113,6 +123,7 @@ function LabelKolom(kolom: string): string {
 
 export function ProfilKaryawan() {
   const { userId = '' } = useParams();
+  const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') as TabProfilLokal | null;
   const today = useToday();
@@ -120,7 +131,7 @@ export function ProfilKaryawan() {
   // Tab Gaji memakai gerbang payroll (lingkup 'semua'), bukan bolehTulis
   // daftar: kepala divisi tidak pernah melihat nominal.
   const bolehGaji = bolehPayroll(today.data);
-  const TABS = bolehGaji ? [...TAB_DASAR, TAB_GAJI] : TAB_DASAR;
+  const TABS = [...TAB_AWAL, ...(bolehTulis ? TAB_HR : []), ...TAB_AKHIR, ...(bolehGaji ? [TAB_GAJI] : [])];
   const tab: TabProfil = TABS.some((item) => item.id === tabParam) ? tabParam! : 'ringkasan';
   const [editor, setEditor] = useState<FormBagian | null>(null);
   const [form, setForm] = useState<FormProfil>({});
@@ -131,6 +142,8 @@ export function ProfilKaryawan() {
   const [salah, setSalah] = useState('');
   const [pesan, setPesan] = useState('');
   const [keluarBuka, setKeluarBuka] = useState(false);
+  const [awalanKeluar, setAwalanKeluar] = useState<AwalanKeluar | undefined>(undefined);
+  const [salahKode, setSalahKode] = useState('');
   const karyawan = useQueryAman(
     KUNCI_KARYAWAN.detail(userId),
     () => klien.get<KaryawanDetail>(`/hris/kelola/karyawan/${userId}`),
@@ -141,6 +154,13 @@ export function ProfilKaryawan() {
   const shift = useQueryAman(['kelola-shift'], () => klien.get<Shift[]>('/hris/kelola/shift'), { enabled: bolehTulis });
   const atasan = useQueryAman(['profil-karyawan-aktif'], () => klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'),
     { enabled: bolehTulis && editor === 'pekerjaan' });
+  // Once contract rows exist the API owns status_kerja / akhir_*: read-only here.
+  const kontrakQ = useQueryAman(
+    KUNCI_KONTRAK(userId),
+    () => klien.halaman<Kontrak[], KontrakMeta>(`/hris/kelola/karyawan/${userId}/kontrak`),
+    { enabled: userId !== '' && bolehTulis && (tab === 'pekerjaan' || editor === 'pekerjaan') },
+  );
+  const dikelolaKontrak = Array.isArray(kontrakQ.data?.data) && kontrakQ.data.data.some((k) => k.sumber === 'kontrak');
   const d = karyawan.data;
   const bulan = hariIniWib().slice(0, 7);
   const dariBulan = `${bulan}-01`;
@@ -187,7 +207,7 @@ export function ProfilKaryawan() {
   const kotor = JSON.stringify(form) !== JSON.stringify(awal) || berlakuDari !== (editor === 'pekerjaan' ?
     hariIniWib() : berlakuDari) || catatan !== '';
   const tutupEditor = () => {
-    setEditor(null); setSalah(''); setForm({}); setAwal({});
+    setEditor(null); setSalah(''); setSalahKode(''); setForm({}); setAwal({});
     setCatatan(''); setBerlakuDari(hariIniWib());
   };
   const penjaga = useTanyaBuang(editor !== null, kotor, sibuk, tutupEditor);
@@ -201,6 +221,7 @@ export function ProfilKaryawan() {
     setBerlakuDari(hariIniWib());
     setCatatan('');
     setSalah('');
+    setSalahKode('');
     if (fokus) window.setTimeout(() => document.getElementById(`profil-${fokus}`)?.focus(), 60);
   };
 
@@ -215,7 +236,10 @@ export function ProfilKaryawan() {
     const personal = ['nik', 'jenis_kelamin', 'tanggal_lahir', 'alamat', 'kontak_darurat_nama', 'kontak_darurat_hp', 'no_hp', 'email'];
     const keys = editor === 'pekerjaan' ? pekerjaan : personal;
     const body: Record<string, string | number> = { berubah: d.berubah };
-    keys.forEach((key) => { body[key] = form[key] ?? ''; });
+    // With contract rows the server rejects changes to these three; leave them out.
+    const dikelola = editor === 'pekerjaan' && dikelolaKontrak
+      ? ['status_kerja', 'akhir_percobaan', 'akhir_kontrak'] : [];
+    keys.filter((key) => !dikelola.includes(key)).forEach((key) => { body[key] = form[key] ?? ''; });
     if (editor === 'pekerjaan') {
       body.berlaku_dari = berlakuDari;
       if (catatan.trim()) body.catatan = catatan.trim();
@@ -231,7 +255,10 @@ export function ProfilKaryawan() {
           setSalah(`${e.message} Muat ulang lalu coba lagi.`);
           void karyawan.refetch();
         } else setSalah(pesanError(e.code, e.message));
-      } else setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan perubahan.');
+      } else {
+        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan perubahan.');
+        setSalahKode(e instanceof ApiError ? e.code : '');
+      }
     } finally { setSibuk(false); }
   };
 
@@ -284,7 +311,7 @@ export function ProfilKaryawan() {
       {bolehTulis && <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => bukaEditor(tab === 'pribadi' ? 'pribadi' : 'pekerjaan')}>
           <PencilSimple aria-hidden="true" />Ubah</Button>{d.tanggal_keluar ? <TombolBatalKeluar karyawan={d} tersimpan={() =>
-            void karyawan.refetch()} /> : <Button variant="outline" onClick={() => setKeluarBuka(true)}>Proses keluar</Button>}</div>}
+            void karyawan.refetch()} /> : <Button variant="outline" onClick={() => { setAwalanKeluar(undefined); setKeluarBuka(true); }}>Proses keluar</Button>}</div>}
     </header>
     {pesan && <p role="status" className="text-sm font-medium text-moss-dark">{pesan}</p>}
     <div role="tablist" aria-label="Bagian profil" className="flex overflow-x-auto border-b border-hairline">
@@ -432,9 +459,25 @@ export function ProfilKaryawan() {
             <InfoBaris label="Akhir kontrak" nilai={d.akhir_kontrak ? labelTanggalPanjang(d.akhir_kontrak) : d.akhir_kontrak} />
             {d.divisi?.jenis === 'kantor' && <InfoBaris label="Shift bawaan" nilai={d.shift_bawaan || 'Jadwal kantor'} />}
           </dl>
+          {bolehTulis && dikelolaKontrak && <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-steel">
+            Status kerja dan tanggal akhir diatur dari data kontrak.
+            <button
+              type="button"
+              onClick={() => pindahTab('kontrak')}
+              className="inline-flex min-h-11 items-center font-semibold text-ink underline"
+            >Ubah di tab Kontrak</button>
+          </p>}
         </section>
         <RiwayatDaftar item={riwayatTerbaru.slice(0, 2)} judul="Riwayat terakhir" />
       </>}
+
+      {tab === 'kontrak' && bolehTulis && <TabKontrak
+        userId={userId}
+        nama={d.nama}
+        mulaiKeluar={(awalan) => { setAwalanKeluar(awalan); setKeluarBuka(true); }}
+      />}
+
+      {tab === 'dokumen' && bolehTulis && <TabDokumen userId={userId} nama={d.nama} />}
 
       {tab === 'pribadi' && (bolehTulis ? <section
         aria-label="Data pribadi"
@@ -498,7 +541,18 @@ export function ProfilKaryawan() {
               <option value="">Otomatis dari kepala divisi</option>{(atasan.data ?? []).filter((k) =>
                 k.user_id !== userId).map((k) => <option key={k.user_id} value={k.user_id}>{k.nama}</option>)}</NativeSelect>
             </Label>
-            <Label>Status kerja<NativeSelect id="profil-status_kerja" value={form.status_kerja ?? ''} onChange={(e) => setForm({
+            {dikelolaKontrak && <div className="flex flex-col gap-1 rounded-xl bg-surface px-3 py-3 text-sm text-ink sm:col-span-2">
+              <p><strong>{labelStatusKerja(d.status_kerja) || 'Status kerja belum diisi'}</strong>
+                {d.akhir_kontrak ? ` · berakhir ${labelTanggalPanjang(d.akhir_kontrak)}` : ''}
+                {!d.akhir_kontrak && d.akhir_percobaan ? ` · percobaan sampai ${labelTanggalPanjang(d.akhir_percobaan)}` : ''}</p>
+              <p className="text-steel">Status kerja dan tanggal akhir diatur dari data kontrak.</p>
+              <button
+                type="button"
+                onClick={() => { tutupEditor(); pindahTab('kontrak'); }}
+                className="inline-flex min-h-11 items-center self-start font-semibold underline"
+              >Ubah di tab Kontrak</button>
+            </div>}
+            {!dikelolaKontrak && <Label>Status kerja<NativeSelect id="profil-status_kerja" value={form.status_kerja ?? ''} onChange={(e) => setForm({
               ...form,
               status_kerja: e.target.value
             })}>
@@ -507,14 +561,14 @@ export function ProfilKaryawan() {
               <option value="TETAP">Tetap</option>
               <option value="MAGANG">Magang</option>
             </NativeSelect>
-            </Label>
+            </Label>}
             <Label>Tanggal gabung<Input id="profil-tanggal_gabung" type="date" value={form.tanggal_gabung ?? ''} onChange={(e) =>
               setForm({
                 ...form,
                 tanggal_gabung: e.target.value
               })} />
             </Label>
-            {form.status_kerja === 'PROBATION' && <Label>Akhir percobaan<Input
+            {!dikelolaKontrak && form.status_kerja === 'PROBATION' && <Label>Akhir percobaan<Input
               id="profil-akhir_percobaan"
               type="date"
               value={form.akhir_percobaan ?? ''}
@@ -524,7 +578,7 @@ export function ProfilKaryawan() {
                   akhir_percobaan: e.target.value
                 })} />
             </Label>}
-            {form.status_kerja === 'KONTRAK' && <Label>Akhir kontrak<Input
+            {!dikelolaKontrak && form.status_kerja === 'KONTRAK' && <Label>Akhir kontrak<Input
               id="profil-akhir_kontrak"
               type="date"
               value={form.akhir_kontrak ?? ''}
@@ -606,15 +660,22 @@ export function ProfilKaryawan() {
           <p className="mt-2 text-xs text-steel">Perubahan dicatat di riwayat.</p>
         </section>}
         {salah && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
+        {salahKode === 'kontrak_dikelola' && <button
+          type="button"
+          onClick={() => { tutupEditor(); pindahTab('kontrak'); }}
+          className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-ink underline"
+        >Buka tab Kontrak</button>}
         {penjaga.tanya && <KonfirmasiBuang lanjut={penjaga.lanjut} buang={penjaga.buang} />}
       </div>}
     </LembarBawah>
     {d && <ProsesKeluar
       karyawan={d}
       terbuka={keluarBuka}
+      awalan={awalanKeluar}
       tutup={() => setKeluarBuka(false)}
       tersimpan={() => {
         setKeluarBuka(false);
+        void qc.invalidateQueries({ queryKey: KUNCI_KONTRAK(userId) });
         void karyawan.refetch();
       }}
     />}
