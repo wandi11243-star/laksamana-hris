@@ -35,7 +35,7 @@ function IkonJenis({ baris }: { baris: BarisRiwayat }) {
     ? baris.p.jenis === 'CUTI' ? TreePalm : baris.p.jenis === 'PH' ? Users : FileText
     : baris.macam === 'ubah' ? ArrowsLeftRight : Clock;
   const warna = baris.macam === 'izin'
-    ? baris.p.jenis === 'CUTI' ? 'bg-mint-light text-success-accent' : baris.p.jenis === 'PH' ? 'bg-steel-light text-slate' : 'bg-sky-light text-blue-pressed'
+    ? baris.p.jenis === 'CUTI' ? 'bg-mint-light text-success-accent' : baris.p.jenis === 'PH' ? 'bg-lilac-light text-blue-pressed' : 'bg-sky-light text-blue-pressed'
     : baris.macam === 'ubah' ? 'bg-coral-light text-coral-dark' : 'bg-teal-light text-moss-dark';
   return <span className={`grid size-14 shrink-0 place-items-center rounded-2xl ${warna}`}><Ikon size={28} weight="duotone" aria-hidden /></span>;
 }

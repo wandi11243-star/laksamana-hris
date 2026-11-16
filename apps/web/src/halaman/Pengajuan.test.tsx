@@ -133,12 +133,41 @@ describe('Pengajuan empat jenis', () => {
     expect(screen.getByRole('link', { name: 'Izin tidak masuk' })).toHaveAttribute('href', '/pengajuan/izin');
   });
 
+  it('ubin cuti terkunci saat saldo 0 dan masih probation, tetapi tetap membuka form', async () => {
+    (klien.get as Mock).mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/balances/me')) return Promise.resolve({
+        PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 0 },
+      });
+      if (String(url).startsWith('/hris/me/profile')) return Promise.resolve({ status_kerja: 'probation', divisi: { id: 'd1', kode: 'bar', nama: 'Bar' } });
+      return Promise.resolve([]);
+    });
+    tampil();
+    const cuti = await screen.findByRole('link', { name: 'Cuti' });
+    await waitFor(() => expect(cuti).toHaveAccessibleDescription('Bertambah setelah lulus probation'));
+    expect(cuti).toHaveAttribute('href', '/pengajuan/cuti');
+    expect(screen.getByRole('link', { name: 'Libur pengganti' })).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('ubin cuti tidak terkunci untuk karyawan tetap meski saldo 0', async () => {
+    (klien.get as Mock).mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/balances/me')) return Promise.resolve({
+        PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 0 },
+      });
+      if (String(url).startsWith('/hris/me/profile')) return Promise.resolve({ status_kerja: 'tetap', divisi: { id: 'd1', kode: 'bar', nama: 'Bar' } });
+      return Promise.resolve([]);
+    });
+    tampil();
+    expect(await screen.findByText('0 hari')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Cuti' })).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByText('Saldo cuti')).toBeTruthy();
+  });
+
   it('kartu cuti membuka layar langkah pertama tanpa kartu beranda', async () => {
     tampil();
     fireEvent.click(await screen.findByRole('link', { name: 'Cuti' }));
     expect(await screen.findByRole('region', { name: 'Alur pengajuan' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tanggal' })).toHaveAttribute('aria-current', 'step');
-    expect(screen.queryByRole('region', { name: 'Pilih jenis pengajuan' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Tidak masuk kerja' })).toBeNull();
   });
 
   it('panah kembali dari langkah pertama menuju beranda pengajuan', async () => {
