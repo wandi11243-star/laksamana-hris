@@ -142,12 +142,14 @@ function Grup({
 
 function DaftarMenu({
   bolehPeran,
+  hr,
   financeSaja,
   hrRekrutmenSaja,
   pathname,
   onNavigasi,
 }: {
   bolehPeran: boolean;
+  hr: boolean;
   financeSaja: boolean;
   hrRekrutmenSaja: boolean;
   pathname: string;
@@ -164,7 +166,7 @@ function DaftarMenu({
           grup={g}
           item={g.item.filter((i) => hrRekrutmenSaja
             ? g.id === 'tim' && i.ke === '/kelola/rekrutmen'
-            : (!i.perluPeran || bolehPeran) && (!financeSaja || i.finance === true))}
+            : (!i.perluPeran || bolehPeran) && (!i.hanyaHr || hr) && (!financeSaja || i.finance === true))}
           pathname={pathname}
           jumlahKeputusan={jumlahKeputusan}
           onNavigasi={onNavigasi}
@@ -229,7 +231,7 @@ export function TataLetakKelola() {
   }
   if (hrRekrutmenSaja && !ruteRekrutmen) return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
   const nama = today.data?.siapa?.nama;
-  const menu = { bolehPeran, financeSaja, hrRekrutmenSaja, pathname };
+  const menu = { bolehPeran, hr: today.data?.lingkup === 'semua', financeSaja, hrRekrutmenSaja, pathname };
   return (
     <SidebarProvider>
       <div className="flex min-h-dvh w-full flex-col bg-canvas [--tinggi-nav-kelola:calc(4rem+1px+env(safe-area-inset-bottom))] md:flex-row md:[--tinggi-nav-kelola:0px]">
@@ -294,7 +296,7 @@ function NavigasiKelolaMobile({
       : [
         { ke: '/kelola', label: 'Ringkasan', Ikon: House, akhir: true },
         { ke: '/kelola/keputusan', label: 'Persetujuan', Ikon: Tray, juga: ['/kelola/riwayat'] },
-        ...(bolehPeran ? [{ ke: '/kelola/karyawan', label: 'Tim', Ikon: Users, juga: ['/kelola/organisasi', '/kelola/roster', '/kelola/shift'] }] : []),
+        ...(bolehPeran ? [{ ke: '/kelola/karyawan', label: 'Tim', Ikon: Users, juga: ['/kelola/organisasi', '/kelola/delegasi', '/kelola/roster', '/kelola/shift'] }] : []),
       ];
   const menuAktif = menuBuka || !tab.some((t) => itemAktif(t, pathname));
   const kelas = (aktif: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] leading-none font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${aktif ? 'bg-primary text-on-primary' : 'text-steel hover:bg-surface'}`;

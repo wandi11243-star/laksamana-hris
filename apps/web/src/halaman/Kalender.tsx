@@ -1,6 +1,7 @@
 import { pesanError, type KalenderHari } from '@laksamana/api';
 import { Card } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
+import { labelJenisKalender } from '../lib/delegasi';
 import { useQueryAman } from '../lib/query-aman';
 import { StatusAsync } from '../komponen/StatusAsync';
 
@@ -45,7 +46,7 @@ export function Kalender() {
         {q.data.map((h) => (
           <li key={h.id} className="py-3 first:pt-2 last:pb-2">
             <p className="text-sm font-semibold text-ink">{h.tanggal} · {h.nama}</p>
-            <p className="text-xs text-steel">{h.jenis === 'NASIONAL' ? 'Libur nasional' : 'Libur perusahaan'}</p>
+            <p className="text-xs text-steel">{labelJenisKalender(h.jenis)}</p>
           </li>
         ))}
       </ul>

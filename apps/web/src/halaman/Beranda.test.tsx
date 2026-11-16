@@ -159,4 +159,47 @@ describe('Beranda announcements', () => {
     await tampilkan([]);
     expect(await screen.findByText('Jam blok split belum diatur HR. Absen tetap tercatat.')).toBeTruthy();
   });
+
+  describe('F12 delegation', () => {
+    async function tampilWakil(today: Record<string, unknown>) {
+      localStorage.setItem('hris_token', 'test-token');
+      localStorage.setItem('hris_nama', 'Ayu');
+      global.fetch = vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.endsWith('/hris/me/today')) return json({
+          tgl: '2026-11-18', shift: null, ketukanHariIni: [], masuk: null, pulang: null, wajahTerdaftar: true,
+          wajahJumlah: 3, bolehKelola: false, bolehPengumuman: false, lingkup: 'sendiri', perhatian: [], ...today,
+        });
+        if (u.includes('/hris/me/jadwal')) return json([]);
+        if (u.endsWith('/hris/balances/me')) return json({ PH: { saldo: 0, hangus_dekat: [] }, CUTI: { saldo: 0, jatah_tahunan: 12 } });
+        if (u.endsWith('/hris/pengumuman')) return json([]);
+        return json({ error: { code: 'unknown', message: 'unknown' } });
+      }) as never;
+      render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
+      await screen.findByRole('navigation');
+    }
+
+    it('shows the Persetujuan tile for a wakil but keeps the head-only tiles hidden', async () => {
+      await tampilWakil({ mewakili: [{ divisi: 'bar', divisi_nama: 'Bar', kepala_nama: 'Arif', sampai: '2026-11-20' }] });
+      expect((await screen.findByRole('link', { name: /Persetujuan/ })).getAttribute('href')).toBe('/persetujuan');
+      expect(screen.queryByRole('link', { name: /Permintaan tenaga/ })).toBeNull();
+    });
+
+    it('hides the Persetujuan tile for plain crew', async () => {
+      await tampilWakil({ mewakili: [] });
+      expect(screen.queryByRole('link', { name: /Persetujuan/ })).toBeNull();
+    });
+
+    it('links the two delegation Perhatian codes to their layar', async () => {
+      await tampilWakil({
+        perhatian: [
+          { kode: 'mewakili_kepala', judul: 'Kamu mewakili Arif', pesan: 'Persetujuan divisi ini masuk ke antreanmu.', layar: '/persetujuan', tingkat: 'info' },
+          { kode: 'kepala_cuti_tanpa_wakil', judul: 'Kepala cuti tanpa wakil', pesan: 'Arif (Bar) cuti 18-20 Nov tanpa wakil.', layar: '/kelola/delegasi', tingkat: 'info' },
+        ],
+      });
+      const bagian = await screen.findByRole('region', { name: 'Perlu perhatian' });
+      expect(within(bagian).getByRole('link', { name: /Kamu mewakili Arif/ }).getAttribute('href')).toBe('/persetujuan');
+      expect(within(bagian).getByRole('link', { name: /Kepala cuti tanpa wakil/ }).getAttribute('href')).toBe('/kelola/delegasi');
+    });
+  });
 });

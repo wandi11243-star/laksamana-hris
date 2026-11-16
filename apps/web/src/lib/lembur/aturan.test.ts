@@ -39,14 +39,16 @@ describe('perhitungan', () => {
 });
 
 describe('tanggalMerahDariKalender', () => {
-  it('menandai semua baris kalender, nasional maupun perusahaan', () => {
+  it('menandai baris nasional dan perusahaan, bukan cuti bersama', () => {
     const merah = tanggalMerahDariKalender([
       { tanggal: '2026-11-10', jenis: 'NASIONAL' },
       { tanggal: '2026-11-20', jenis: 'PERUSAHAAN' },
+      { tanggal: '2026-11-23', jenis: 'CUTI_BERSAMA' },
     ]);
     expect(merah.has('2026-11-10')).toBe(true);
     expect(merah.has('2026-11-20')).toBe(true);
     expect(merah.has('2026-11-21')).toBe(false);
+    expect(merah.has('2026-11-23')).toBe(false);
   });
 
   it('tanpa baris kalender tidak ada tanggal merah', () => {

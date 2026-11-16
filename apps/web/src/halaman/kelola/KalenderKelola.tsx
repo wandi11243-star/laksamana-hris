@@ -11,6 +11,7 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { labelJenisKalender } from '../../lib/delegasi';
 import { ImporLibur } from './ImporLibur';
 
 // HR holiday calendar: add/remove days, or import a list (ImporLibur).
@@ -96,7 +97,13 @@ export function KalenderKelola() {
             <NativeSelect value={jenis} onChange={(e) => setJenis(e.target.value)}>
               <option value="NASIONAL">Nasional</option>
               <option value="PERUSAHAAN">Perusahaan</option>
+              <option value="CUTI_BERSAMA">Cuti bersama</option>
             </NativeSelect>
+            {jenis === 'CUTI_BERSAMA' && (
+              <span className="mt-1 block text-xs font-normal text-steel">
+                Staf kantor libur tanpa memotong saldo cuti; kru shift tetap hari kerja biasa, tanpa PH.
+              </span>
+            )}
           </Label>
         </CardContent>
         {salah !== '' && <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">{salah}</p>}
@@ -123,7 +130,7 @@ export function KalenderKelola() {
             <li key={h.id} className={cn(cardVariants(), 'flex items-center justify-between gap-2')}>
               <div>
                 <p className="text-sm font-semibold text-ink">{h.tanggal} · {h.nama}</p>
-                <p className="text-xs text-steel">{h.jenis === 'NASIONAL' ? 'Libur nasional' : 'Libur perusahaan'}</p>
+                <p className="text-xs text-steel">{labelJenisKalender(h.jenis)}</p>
               </div>
               <Button variant="bahaya" onClick={() => void hapus(h.id)} aria-label={`Hapus ${h.nama}`}>
                 Hapus

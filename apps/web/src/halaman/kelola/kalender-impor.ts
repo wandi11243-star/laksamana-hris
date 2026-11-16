@@ -21,7 +21,11 @@ function tanggalNormal(nilai: unknown): string | null {
 }
 
 export function normalisasiJenis(nilai: unknown): JenisLibur {
-  return typeof nilai === 'string' && nilai.trim().toUpperCase() === 'PERUSAHAAN' ? 'PERUSAHAAN' : 'NASIONAL';
+  // Same tolerance as the API: case, spaces, underscores and hyphens are ignored ("cuti bersama", "Cuti-Bersama").
+  const kunci = typeof nilai === 'string' ? nilai.trim().toUpperCase().replace(/[\s_-]+/g, '') : '';
+  if (kunci === 'PERUSAHAAN') return 'PERUSAHAAN';
+  if (kunci === 'CUTIBERSAMA') return 'CUTI_BERSAMA';
+  return 'NASIONAL';
 }
 
 function parseCsv(teks: string): string[][] {
@@ -48,6 +52,11 @@ function parseCsv(teks: string): string[][] {
 
 function namaKolom(nama: string): string {
   return nama.trim().toLowerCase().replace(/[ _-]/g, '');
+}
+
+/** Preview label for a row's jenis. */
+export function labelJenisLibur(jenis: JenisLibur): string {
+  return jenis === 'CUTI_BERSAMA' ? 'Cuti bersama' : jenis === 'PERUSAHAAN' ? 'Perusahaan' : 'Nasional';
 }
 
 export function parseSumber(teks: string, format: 'csv' | 'json', existing: DataLibur[] = []): BarisImpor[] {

@@ -46,6 +46,9 @@ const MESSAGES: Record<string, string> = {
   berkas_tidak_valid: 'Berkas tidak bisa dibaca. Pilih berkas lain.',
   berkas_gagal_unggah: 'Berkas gagal diunggah. Coba lagi.',
   berkas_wajib: 'Pilih berkas yang akan diunggah.',
+  bukan_kepala_divisi: 'Orang ini bukan Kepala Divisi tersebut lagi. Muat ulang daftar kepala.',
+  delegasi_tumpang_tindih: 'Kepala ini sudah punya delegasi yang tumpang tindih dengan periode itu. Batalkan atau ubah tanggalnya.',
+  delegasi_dibatalkan: 'Delegasi ini sudah dibatalkan.',
   forbidden: 'Anda tidak berhak melakukan aksi ini.',
 };
 

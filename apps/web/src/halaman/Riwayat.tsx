@@ -320,7 +320,8 @@ export function Riwayat() {
       if (masuk || pulang) {
         return { tanggal: tgl, jenis: 'kerja' as JenisHari, masuk, pulang, kalender: cal, shift, tanpaMasuk: !masuk && !!pulang };
       }
-      if (cal) return { tanggal: tgl, jenis: 'libur-umum' as JenisHari, masuk, pulang, kalender: cal, shift, tanpaMasuk: false };
+      // CUTI_BERSAMA is a normal working day for shift crew; the server riwayat decides per person, so the 404 fallback never treats it as a day off.
+      if (cal && cal.jenis !== 'CUTI_BERSAMA') return { tanggal: tgl, jenis: 'libur-umum' as JenisHari, masuk, pulang, kalender: cal, shift, tanpaMasuk: false };
       if (shift) {
         const kode = shift.t.toUpperCase();
         if (kode === 'CUTI') return { tanggal: tgl, jenis: 'cuti' as JenisHari, masuk, pulang, kalender: cal, shift, tanpaMasuk: false };
@@ -590,7 +591,11 @@ export function Riwayat() {
         {detail && (
           <div className="flex flex-col gap-3">
             {detail.kalender && (
-              <p className="text-sm text-steel">Libur umum: {detail.kalender.nama} ({detail.kalender.jenis === 'NASIONAL' ? 'nasional' : 'perusahaan'}).</p>
+              <p className="text-sm text-steel">
+                {detail.kalender.jenis === 'CUTI_BERSAMA'
+                  ? `Cuti bersama: ${detail.kalender.nama}.`
+                  : `Libur umum: ${detail.kalender.nama} (${detail.kalender.jenis === 'NASIONAL' ? 'nasional' : 'perusahaan'}).`}
+              </p>
             )}
             {detail.shift && (
               <p className="text-sm text-steel">

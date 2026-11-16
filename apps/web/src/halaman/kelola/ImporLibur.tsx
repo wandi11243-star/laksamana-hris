@@ -8,7 +8,7 @@ import { LembarBawah } from '../../komponen/LembarBawah';
 import { cutiBersama2027, liburNasional2027, type DataLibur } from '../../lib/data/libur-2027';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
-import { buatPratinjau, parseSumber, type BarisImpor } from './kalender-impor';
+import { buatPratinjau, labelJenisLibur, normalisasiJenis, parseSumber, type BarisImpor } from './kalender-impor';
 import './kalender-impor.css';
 
 // Holiday import (Kelola → Kalender libur): a built-in 2027 list, an
@@ -75,7 +75,7 @@ export function ImporLibur({ terbuka, tutup, selesai }: PropsImpor) {
   );
   const baris = useMemo(() => {
     const lama: DataLibur[] = (ada.data ?? []).map((h) => ({
-      tanggal: h.tanggal, nama: h.nama, jenis: h.jenis === 'PERUSAHAAN' ? 'PERUSAHAAN' : 'NASIONAL',
+      tanggal: h.tanggal, nama: h.nama, jenis: normalisasiJenis(h.jenis),
     }));
     return susun(sumber, ikutCuti, masukan, lama)
       .map((r) => ({ ...r, dipilih: r.status !== 'Dilewati' && (pilihan[r.id] ?? r.dipilih) }));
@@ -197,7 +197,7 @@ export function ImporLibur({ terbuka, tutup, selesai }: PropsImpor) {
                 }}
               />
             </Label>
-            <p className="-mt-3 text-xs text-steel">Satu baris per tanggal,nama[,jenis]. Tanggal juga boleh DD/MM/YYYY.</p>
+            <p className="-mt-3 text-xs text-steel">Satu baris per tanggal,nama[,jenis]. Jenis: NASIONAL, PERUSAHAAN, atau CUTI_BERSAMA. Tanggal juga boleh DD/MM/YYYY.</p>
           </>
         )}
 
@@ -223,7 +223,7 @@ export function ImporLibur({ terbuka, tutup, selesai }: PropsImpor) {
                       <td className="p-2">{centang(r)}</td>
                       <td className="p-2">{formatTanggal(r.tanggal)}</td>
                       <td className="p-2">{r.nama || '—'}</td>
-                      <td className="p-2">{r.jenis}</td>
+                      <td className="p-2">{labelJenisLibur(r.jenis)}</td>
                       <td className="p-2">{teksStatus(r)}</td>
                     </tr>
                   ))}
@@ -238,7 +238,7 @@ export function ImporLibur({ terbuka, tutup, selesai }: PropsImpor) {
                     <span>
                       <span className="block font-medium">{formatTanggal(r.tanggal)}</span>
                       <span className="block">{r.nama || '—'}</span>
-                      <span className="block text-xs text-steel">{r.jenis} · {teksStatus(r)}</span>
+                      <span className="block text-xs text-steel">{labelJenisLibur(r.jenis)} · {teksStatus(r)}</span>
                     </span>
                   </label>
                 </li>

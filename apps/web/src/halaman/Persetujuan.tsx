@@ -15,6 +15,7 @@ import { LembarBawah } from '../komponen/LembarBawah';
 import { LembarPutusanKoreksi } from '../komponen/PutuskanKoreksi';
 import { LembarPutusanUbah } from '../komponen/PutuskanUbahShift';
 import { StatusAsync } from '../komponen/StatusAsync';
+import { labelTanggalPanjang } from '../lib/tanggal-wib';
 
 // Persetujuan tim (issue #346): kepala divisi memutus dari area kru.
 // Ubah shift dan koreksi absen diputus final di sini; CUTI/PH/IZIN hanya
@@ -27,6 +28,7 @@ export function Persetujuan() {
   const [idMinta, setIdMinta] = useState<string | null>(null);
 
   const data = daftar.data;
+  const mewakili = today.data?.mewakili ?? [];
   const koreksi = data?.koreksi ?? [];
   const kosong = data != null && data.ubah_shift.length === 0 && koreksi.length === 0 && data.pengajuan.length === 0;
 
@@ -37,7 +39,19 @@ export function Persetujuan() {
         <p className="mt-1 text-sm text-steel">Hanya pengajuan yang boleh kamu putus yang tampil di sini.</p>
       </div>
 
-      {today.data?.lingkup === 'sendiri' && (
+      {mewakili.length > 0 && (
+        <Card asChild>
+          <ul aria-label="Delegasi persetujuan" className="flex flex-col gap-1 text-sm text-ink">
+            {mewakili.map((m) => (
+              <li key={`${m.divisi}-${m.kepala_nama}`}>
+                Kamu mewakili {m.kepala_nama} ({m.divisi_nama}) sampai {labelTanggalPanjang(m.sampai)}.
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {today.data?.lingkup === 'sendiri' && mewakili.length === 0 && (
         <Card asChild>
           <p role="note" className="text-sm text-steel">
             Halaman ini untuk kepala divisi. Pengajuanmu sendiri diputus oleh kepalamu atau HR.

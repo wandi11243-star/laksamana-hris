@@ -24,6 +24,7 @@ import { Skor } from './halaman/Skor';
 import { TiketLayar } from './halaman/Tiket';
 import { AktivitasRoster } from './halaman/kelola/AktivitasRoster';
 import { BerandaKelola } from './halaman/kelola/Beranda';
+import { Delegasi } from './halaman/kelola/Delegasi';
 import { Disiplin } from './halaman/kelola/Disiplin';
 import { KotakKeputusan } from './halaman/kelola/KotakKeputusan';
 import { KoreksiAbsenKelola } from './halaman/kelola/KoreksiAbsenKelola';
@@ -115,6 +116,8 @@ export function App() {
                 <Route path="aturan-izin" element={<Navigate to="/kelola/pengaturan/cuti" replace />} />
                 <Route path="lokasi" element={<Navigate to="/kelola/pengaturan/lokasi" replace />} />
                 <Route path="disiplin" element={<Disiplin />} />
+                {/* HR-only (F12): same full-scope gate as the payroll screens. */}
+                <Route path="delegasi" element={<PenjagaPayroll><Delegasi /></PenjagaPayroll>} />
                 <Route path="kalender" element={<Navigate to="/kelola/pengaturan/libur" replace />} />
                 <Route path="kpi" element={<Kpi />} />
                 <Route path="onboarding" element={<OnboardingKelola />} />

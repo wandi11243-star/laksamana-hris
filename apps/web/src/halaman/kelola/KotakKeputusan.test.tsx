@@ -344,6 +344,19 @@ describe('Kotak keputusan', () => {
     await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(1));
     expect(within(daftar).getByText('Kru A')).toBeTruthy();
   });
+
+  it('panel pengajuan menulis jejak wakil bila tahap Kepala diputus wakil', async () => {
+    pasang();
+    const asli = (klien.halaman as Mock).getMockImplementation()!;
+    (klien.halaman as Mock).mockImplementation(async (url: string) => {
+      const hasil = await asli(url);
+      if (!url.startsWith('/hris/requests')) return hasil;
+      return { ...hasil, data: hasil.data.map((p: object) => ({ ...p, head_oleh: 'Budi', tahapan: [{ id: 't1', urutan: 1, peran: 'KEPALA_DIVISI', status: 'DISETUJUI', oleh_id: 'u-budi', mewakili_id: 'u-arif', mewakili: 'Arif' }] })) };
+    });
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    expect(await within(panel).findByText(/Diputus oleh Budi, mewakili Arif/)).toBeTruthy();
+  });
 });
 
 describe('Beranda Kelola', () => {

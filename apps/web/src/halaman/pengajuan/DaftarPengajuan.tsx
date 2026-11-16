@@ -14,6 +14,7 @@ import { Card } from '@/komponen/ui/card';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
+import { teksMewakili } from '../../lib/delegasi';
 import { useQueryAman } from '../../lib/query-aman';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -63,10 +64,12 @@ function durasi(baris: BarisRiwayat) {
 function pemutus(baris: BarisRiwayat) {
   if (baris.macam === 'izin') {
     const nama = baris.p.hrd_oleh || baris.p.head_oleh;
-    return nama ? { nama, waktu: '' } : null;
+    const wakil = teksMewakili(baris.p);
+    if (wakil) return { nama: nama === baris.p.head_oleh ? '' : nama, waktu: '', wakil };
+    return nama ? { nama, waktu: '', wakil: null } : null;
   }
   return baris.p.diputus_oleh
-    ? { nama: baris.p.diputus_oleh, waktu: waktuKeTanggal(baris.p.diputus_at) }
+    ? { nama: baris.p.diputus_oleh, waktu: waktuKeTanggal(baris.p.diputus_at), wakil: null }
     : null;
 }
 
@@ -176,7 +179,8 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
                       <div className="flex shrink-0 flex-col items-end gap-2">
                         <LencanaStatus status={b.p.status} />
                         {bisaBatal && <Button variant="outline" size="sm" onClick={() => setTanyaBatal(b)} className="border-ink text-ink">Batalkan</Button>}
-                        {putusan && <p className="text-right text-xs text-steel">Diputus {putusan.nama}{putusan.waktu && <><br />{putusan.waktu}</>}</p>}
+                        {putusan?.wakil && <p className="text-right text-xs text-steel">{putusan.wakil}</p>}
+                        {putusan && putusan.nama !== '' && <p className="text-right text-xs text-steel">Diputus {putusan.nama}{putusan.waktu && <><br />{putusan.waktu}</>}</p>}
                       </div>
                       <CaretRight size={20} className="mt-1 shrink-0 text-steel" aria-hidden />
                     </div>

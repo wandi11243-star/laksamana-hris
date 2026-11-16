@@ -214,4 +214,31 @@ describe('Persetujuan tim', () => {
     fireEvent.click(screen.getByRole('button', { name: /^setujui$/i }));
     expect(await screen.findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
+
+  it('wakil melihat banner delegasi tanpa catatan "untuk kepala divisi"', async () => {
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) {
+        return Promise.resolve({
+          lingkup: 'sendiri',
+          mewakili: [{ divisi: 'bar', divisi_nama: 'Bar', kepala_nama: 'Arif', sampai: '2026-11-20' }],
+        });
+      }
+      return Promise.resolve({ ubah_shift: [], koreksi: [], pengajuan: [] });
+    });
+    tampil();
+    expect(await screen.findByText('Kamu mewakili Arif (Bar) sampai 20 November 2026.')).toBeTruthy();
+    expect(screen.queryByText(/Halaman ini untuk kepala divisi/)).toBeNull();
+  });
+
+  it('kru biasa tidak melihat banner dan tetap dapat catatan kepala divisi', async () => {
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ lingkup: 'sendiri', mewakili: [] });
+      return Promise.resolve({ ubah_shift: [], koreksi: [], pengajuan: [] });
+    });
+    tampil();
+    expect(await screen.findByText(/Halaman ini untuk kepala divisi/)).toBeTruthy();
+    expect(screen.queryByText(/Kamu mewakili/)).toBeNull();
+  });
 });

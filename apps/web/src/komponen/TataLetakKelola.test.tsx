@@ -147,4 +147,11 @@ describe('TataLetakKelola menu', () => {
     const tautan = within(nav).getAllByRole('link').map((a) => a.textContent);
     expect(tautan).toEqual(['Gaji bulanan', 'Laporan gaji', 'Kembali ke layar kru']);
   });
+
+  it('HR melihat Delegasi persetujuan di grup Tim', async () => {
+    pasangMock(true);
+    tampil();
+    const menu = await bukaMenu();
+    expect(within(menu).getByRole('link', { name: /^Delegasi persetujuan$/ }).getAttribute('href')).toBe('/kelola/delegasi');
+  });
 });

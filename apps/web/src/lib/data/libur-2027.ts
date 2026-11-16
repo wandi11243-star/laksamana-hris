@@ -1,4 +1,4 @@
-export type JenisLibur = 'NASIONAL' | 'PERUSAHAAN';
+export type JenisLibur = 'NASIONAL' | 'PERUSAHAAN' | 'CUTI_BERSAMA';
 
 export type DataLibur = {
   tanggal: string;
@@ -31,12 +31,12 @@ export const liburNasional2027: DataLibur[] = [
 ];
 
 export const cutiBersama2027: DataLibur[] = [
-  { tanggal: '2027-02-05', nama: 'Cuti bersama Tahun Baru Imlek', jenis: 'PERUSAHAAN' },
-  { tanggal: '2027-03-09', nama: 'Cuti bersama Idulfitri', jenis: 'PERUSAHAAN' },
-  { tanggal: '2027-03-12', nama: 'Cuti bersama Idulfitri', jenis: 'PERUSAHAAN' },
-  { tanggal: '2027-03-15', nama: 'Cuti bersama Idulfitri', jenis: 'PERUSAHAAN' },
-  { tanggal: '2027-03-25', nama: 'Cuti bersama Wafat Yesus Kristus', jenis: 'PERUSAHAAN' },
-  { tanggal: '2027-05-18', nama: 'Cuti bersama Iduladha', jenis: 'PERUSAHAAN' },
-  { tanggal: '2027-05-19', nama: 'Cuti bersama Waisak', jenis: 'PERUSAHAAN' },
-  { tanggal: '2027-12-24', nama: 'Cuti bersama Natal', jenis: 'PERUSAHAAN' },
+  { tanggal: '2027-02-05', nama: 'Cuti bersama Tahun Baru Imlek', jenis: 'CUTI_BERSAMA' },
+  { tanggal: '2027-03-09', nama: 'Cuti bersama Idulfitri', jenis: 'CUTI_BERSAMA' },
+  { tanggal: '2027-03-12', nama: 'Cuti bersama Idulfitri', jenis: 'CUTI_BERSAMA' },
+  { tanggal: '2027-03-15', nama: 'Cuti bersama Idulfitri', jenis: 'CUTI_BERSAMA' },
+  { tanggal: '2027-03-25', nama: 'Cuti bersama Wafat Yesus Kristus', jenis: 'CUTI_BERSAMA' },
+  { tanggal: '2027-05-18', nama: 'Cuti bersama Iduladha', jenis: 'CUTI_BERSAMA' },
+  { tanggal: '2027-05-19', nama: 'Cuti bersama Waisak', jenis: 'CUTI_BERSAMA' },
+  { tanggal: '2027-12-24', nama: 'Cuti bersama Natal', jenis: 'CUTI_BERSAMA' },
 ];
