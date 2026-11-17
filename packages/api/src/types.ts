@@ -1643,6 +1643,21 @@ export interface RiwayatKoreksiResponse {
   meta: MetaHalaman & { menunggu_hr: KoreksiAbsenRingkas[] };
 }
 
+/** GET /hris/kelola/keputusan/jumlah: waiting count per decision kind; null = that source failed. */
+export interface JumlahKeputusanResponse {
+  data: {
+    absen: number | null;
+    koreksi: number | null;
+    pengajuan: number | null;
+    ubah: number | null;
+    profil: number | null;
+    lembur: number | null;
+    klaim: number | null;
+    /** Sum of the non-null kinds. */
+    total: number;
+  };
+}
+
 /** GET /hris/direktori: one active employee row for the crew directory (F17). */
 export interface DirektoriKaryawanItem {
   id: string;

@@ -20,8 +20,9 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
 
-function pasangMock(bolehKelola: boolean, bolehFinance = false) {
+function pasangMock(bolehKelola: boolean, bolehFinance = false, jumlah?: Response) {
   global.fetch = vi.fn(async (url: string) => {
+    if (jumlah && String(url).endsWith('/hris/kelola/keputusan/jumlah')) return jumlah.clone();
     if (String(url).endsWith('/hris/me/today')) {
       return json({ lingkup: bolehKelola ? 'semua' : 'divisi', bolehKelola, bolehFinance, perhatian: [], siapa: { id: 'u1', nama: 'Rina HR' } });
     }
@@ -153,5 +154,36 @@ describe('TataLetakKelola menu', () => {
     tampil();
     const menu = await bukaMenu();
     expect(within(menu).getByRole('link', { name: /^Delegasi persetujuan$/ }).getAttribute('href')).toBe('/kelola/delegasi');
+  });
+
+  const urlDipanggil = () => (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+  const jumlahLengkap = { absen: 1, koreksi: 2, pengajuan: 3, ubah: 0, profil: 0, lembur: 1, klaim: 0, total: 7 };
+
+  it('lencana Kotak keputusan memakai satu request jumlah, tanpa memuat daftar penuh', async () => {
+    pasangMock(true, false, json(jumlahLengkap));
+    tampil();
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    await waitFor(() => expect(within(nav).getByRole('link', { name: /Kotak keputusan/ }).textContent).toContain('7'));
+    const urls = urlDipanggil();
+    expect(urls.filter((u) => u.includes('/hris/kelola/keputusan/jumlah'))).toHaveLength(1);
+    for (const terlarang of ['/hris/queue', '/hris/requests', '/hris/lembur', '/koreksi-absen', '/roster/riwayat', '/perubahan-profil', '/klaim']) {
+      expect(urls.filter((u) => u.includes(terlarang))).toEqual([]);
+    }
+  });
+
+  it('lencana hilang saat endpoint jumlah gagal', async () => {
+    pasangMock(true, false, new Response(JSON.stringify({ error: { code: 'unknown', message: 'x' } }), { status: 500 }));
+    tampil();
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    await waitFor(() => expect(urlDipanggil().some((u) => u.includes('/keputusan/jumlah'))).toBe(true));
+    const tautan = within(nav).getByRole('link', { name: /Kotak keputusan/ });
+    expect(tautan.textContent).toBe('Kotak keputusan');
+  });
+
+  it('pengguna Finance saja tidak memanggil endpoint jumlah', async () => {
+    pasangMock(false, true, json(jumlahLengkap));
+    tampil('/kelola/payroll/run');
+    await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(urlDipanggil().some((u) => u.includes('/keputusan/jumlah'))).toBe(false);
   });
 });
