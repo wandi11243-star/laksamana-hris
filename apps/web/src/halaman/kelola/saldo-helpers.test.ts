@@ -4,6 +4,8 @@ import { hariIniWib } from '../../lib/tanggal-wib';
 import {
   barisRingkasanSaldo,
   barisRiwayatSaldo,
+  filterDivisi,
+  filterHangus,
   filterMutasi,
   filterSaldo,
   hitungHangusDekat,
@@ -14,6 +16,7 @@ import {
   selBersih,
   urutSaldo,
   validasiAdjust,
+  totalSaldo,
   validasiKoreksiKedaluwarsa,
 } from './saldo-helpers';
 
@@ -175,5 +178,30 @@ describe('saldo-helpers', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('saldo-helpers: ringkasan dan filter baru', () => {
+  const kini = '2026-11-17';
+  const a = baris('u-a', 'Ayu', 2, 8);
+  a.PH.hangus_dekat = [{ id: 'h', sisa: 1, kedaluwarsa: '2026-11-20', tanggal: '2026-08-20' }];
+  const b = baris('u-b', 'Bima', 0, 5);
+  b.PH.hangus_dekat = [{ id: 'h2', sisa: 1, kedaluwarsa: '2027-02-01', tanggal: '2026-11-01' }];
+  const c = baris('u-c', 'Citra', 3, 12);
+
+  it('menjumlah orang, sisa cuti, sisa PH, dan orang dengan PH hangus ≤14 hari', () => {
+    expect(totalSaldo([a, b, c], 14, kini)).toEqual({ orang: 3, cuti: 25, ph: 5, hangus: 1 });
+    expect(totalSaldo([], 14, kini)).toEqual({ orang: 0, cuti: 0, ph: 0, hangus: 0 });
+  });
+
+  it('filterHangus hanya meloloskan yang hangus dalam jendela', () => {
+    expect(filterHangus([a, b, c], 14, kini).map((r) => r.user_id)).toEqual(['u-a']);
+  });
+
+  it('filterDivisi memakai peta id ke divisi; kosong berarti semua', () => {
+    const peta = new Map([['u-a', 'Dapur'], ['u-b', 'Bar'], ['u-c', 'Dapur']]);
+    expect(filterDivisi([a, b, c], '', peta)).toHaveLength(3);
+    expect(filterDivisi([a, b, c], 'Dapur', peta).map((r) => r.user_id)).toEqual(['u-a', 'u-c']);
+    expect(filterDivisi([a, b, c], 'Gudang', peta)).toEqual([]);
   });
 });

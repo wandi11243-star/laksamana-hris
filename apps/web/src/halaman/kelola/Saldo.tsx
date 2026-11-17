@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CaretRight, DotsThree } from '@phosphor-icons/react';
+import { Menu, MenuItem, MenuTrigger, Popover, ToggleButton } from 'react-aria-components';
 import { ApiError, pesanError, type ImporMutasiHasil, type MutasiItem, type PenggunaResponse, type SaldoRow } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
@@ -9,9 +11,12 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Textarea } from '@/komponen/ui/textarea';
+import { kelasPil } from '@/komponen/ui/tabs';
 import { klien } from '../../lib/api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
+import { LembarBawah } from '../../komponen/LembarBawah';
 import { Pilih } from '../../komponen/Pilih';
 import { PilihPengguna } from '../../komponen/PilihPengguna';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -19,76 +24,63 @@ import { cn } from '@/lib/utils';
 import {
   barisRiwayatSaldo,
   barisRingkasanSaldo,
+  filterDivisi,
+  filterHangus,
   filterMutasi,
   filterSaldo,
-  hitunganHangus,
-  isEarnPH,
+  kedaluwarsaTerdekat,
+  labelSisaHari,
   parseImporJson,
+  sisaHariHangus,
+  totalSaldo,
   urutSaldo,
   validasiAdjust,
   validasiKoreksiKedaluwarsa,
   type KunciUrutSaldo,
 } from './saldo-helpers';
+import { BATAS_RIWAYAT, labelSumberMutasi, PanelRiwayatSaldo } from './PanelRiwayatSaldo';
 import { labelTanggalPanjang } from '@/lib/tanggal-wib';
 
 const PER_HALAMAN = 20;
-const BATAS_RIWAYAT = 200;
-const JENIS_OPSI = [
-  { kunci: '', label: 'Semua jenis' },
-  { kunci: 'CUTI', label: 'Cuti' },
-  { kunci: 'PH', label: 'PH' },
-];
-
-function labelSumberMutasi(sumber: string): string {
-  if (sumber === 'CUTI_BULANAN') return 'Jatah bulanan';
-  return sumber;
-}
-
-// HR balances overview + per-person ledger, mirroring Talenta's
-// Overview/Log split: the list is the overview, the expanded panel is the log.
-// The backend has no bulk overview endpoint, so HR builds the overview by
-// fetching one balance row per roster member (N+1 by design, documented).
-// Cap: only the first 100 roster members load; `terpotong` tells the UI to
-// say so. Failed per-user fetches land in `gagal` (never zero rows).
-interface HasilDaftarSaldo {
-  baris: SaldoRow[];
-  totalRoster: number;
-  gagal: string[];
-  terpotong: boolean;
-}
 
 type RosterUntukSaldo = PenggunaResponse & { ditolak?: boolean };
 
-async function muatDaftar(pengguna: RosterUntukSaldo | null): Promise<HasilDaftarSaldo> {
-  if (pengguna?.ditolak) return { baris: [], totalRoster: 0, gagal: [], terpotong: false };
-  if (pengguna && pengguna.pengguna.length > 0) {
-    const daftar = pengguna.pengguna.slice(0, 100);
-    const hasil = await Promise.allSettled(
-      daftar.map((p) => klien.get<SaldoRow[]>(`/hris/balances?user=${encodeURIComponent(p.id)}`)),
-    );
-    const baris: SaldoRow[] = [];
-    const gagal: string[] = [];
-    hasil.forEach((h, i) => {
-      if (h.status === 'fulfilled') {
-        for (const r of h.value) baris.push(r);
-      } else {
-        const p = daftar[i];
-        if (p) gagal.push(p.id);
-      }
-    });
-    return { baris, totalRoster: pengguna.pengguna.length, gagal, terpotong: pengguna.pengguna.length > 100 };
-  }
-  const baris = await klien.get<SaldoRow[]>('/hris/balances');
-  return { baris, totalRoster: baris.length, gagal: [], terpotong: false };
+function adalahForbidden(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 403 || e.code === 'forbidden');
 }
 
+function LencanaHangus({ baris }: { baris: SaldoRow }) {
+  const sisa = sisaHariHangus(baris);
+  if (sisa === null) return null;
+  return <Badge variant="tunggu">{labelSisaHari(sisa)}</Badge>;
+}
+
+function KartuStat({ label, nilai, kecil }: { label: string; nilai: string | number; kecil?: string }) {
+  return (
+    <div className={cn(cardVariants({ variant: 'default' }), 'p-3 md:p-6')}>
+      <span className="text-xs font-medium text-steel">{label}</span>
+      <p className="mt-1 text-xl font-semibold tracking-tight text-ink">
+        {nilai}
+        {kecil && <span className="ml-1 text-sm font-normal text-steel">{kecil}</span>}
+      </p>
+    </div>
+  );
+}
+
+// HR balances overview + per-person ledger drawer. The list is one request:
+// `?semua=1` for HR (full scope), no param for a Kepala Divisi (the server
+// already narrows it to their division). The roster directory is only used
+// for division names and never blocks the table. The ledger of one person is
+// fetched when the drawer opens.
 export function Saldo() {
   const [cari, setCari] = useState('');
-  const [cariTunda, setCariTunda] = useState('');
-  const [jenis, setJenis] = useState('');
+  const [divisi, setDivisi] = useState('');
+  const [hanyaHangus, setHanyaHangus] = useState(false);
   const [urut, setUrut] = useState<{ kunci: KunciUrutSaldo; arah: 1 | -1 }>({ kunci: 'nama', arah: 1 });
   const [halaman, setHalaman] = useState(1);
   const [riwayatUser, setRiwayatUser] = useState<string | null>(null);
+  const [panelBuka, setPanelBuka] = useState(false);
+  const [jenis, setJenis] = useState<'' | 'CUTI' | 'PH'>('');
   const [dialog, setDialog] = useState(false);
   const [user, setUser] = useState('');
   const [jenisAdjust, setJenisAdjust] = useState('CUTI');
@@ -113,8 +105,8 @@ export function Saldo() {
 
   // Draft reset on close, mirroring the Kelola decision sheets: reopening
   // starts from a clean form. `ok` is not cleared here — simpan sets it
-  // alongside its own close so the page notice survives; the open button
-  // already clears it on the next open.
+  // alongside its own close so the page notice survives; the open buttons
+  // already clear it on the next open.
   useEffect(() => {
     if (!dialog) {
       setUser('');
@@ -125,8 +117,6 @@ export function Saldo() {
     }
   }, [dialog]);
 
-  // Correction and import drafts reset on close, mirroring the adjust
-  // dialog: reopening starts from a clean form.
   useEffect(() => {
     if (koreksiMutasi === null) {
       setKoreksiKedaluwarsa('');
@@ -143,13 +133,8 @@ export function Saldo() {
     }
   }, [imporBuka]);
 
-  useEffect(() => {
-    const t = window.setTimeout(() => setCariTunda(cari), 300);
-    return () => window.clearTimeout(t);
-  }, [cari]);
-
-  // One responsive list: matchMedia picks the layout (md breakpoint, same as
-  // the old CSS-hidden branches) so each row mounts once instead of twice.
+  // One responsive list: matchMedia picks the layout (md breakpoint) so each
+  // row mounts once instead of twice.
   const [desktop, setDesktop] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -165,26 +150,29 @@ export function Saldo() {
     return () => daftar.removeEventListener('change', ubah);
   }, []);
 
+  // Scope decides the request. `today` is shared and cached by the Kelola
+  // shell, so this normally costs no extra round trip.
+  const today = useToday();
+  const hr = today.data?.lingkup === 'semua';
+
+  const daftarQ = useQueryAman<SaldoRow[]>(
+    ['kelola-saldo', hr ? 'semua' : 'divisi'],
+    () => klien.get<SaldoRow[]>(hr ? '/hris/balances?semua=1' : '/hris/balances'),
+    { enabled: today.isSuccess },
+  );
+
+  // Division names only: the table never waits for this request, and a 403
+  // (head without directory access) just hides the division filter.
   const penggunaQ = useQueryAman<RosterUntukSaldo>(['pengguna'], async () => {
     try {
       return await klien.get<PenggunaResponse>('/hris/pengguna');
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 403 || e.code === 'forbidden')) {
-        return { pengguna: [], ditolak: true };
-      }
+      if (adalahForbidden(e)) return { pengguna: [], ditolak: true };
       throw e;
     }
   });
-  // `ditolak` also covers the shared ['pengguna'] key resolving through
-  // PilihPengguna's throwing fetcher, which surfaces here as a 403 error.
-  const ditolak =
-    penggunaQ.data?.ditolak === true ||
-    (penggunaQ.error instanceof ApiError &&
-      (penggunaQ.error.status === 403 || penggunaQ.error.code === 'forbidden'));
 
-  const daftarQ = useQueryAman(['kelola-saldo', penggunaQ.data ? 'siap' : 'tunggu'], () => muatDaftar(penggunaQ.data ?? null), {
-    enabled: penggunaQ.isSuccess,
-  });
+  const ditolak = adalahForbidden(daftarQ.error);
 
   const riwayatQ = useQueryAman(
     ['kelola-mutasi', riwayatUser ?? ''],
@@ -192,21 +180,36 @@ export function Saldo() {
     { enabled: riwayatUser !== null },
   );
 
+  const semuaBaris = useMemo(() => daftarQ.data ?? [], [daftarQ.data]);
+  const divisiPer = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of penggunaQ.data?.pengguna ?? []) if (p.divisi !== '') m.set(p.id, p.divisi);
+    return m;
+  }, [penggunaQ.data]);
+  const opsiDivisi = useMemo(() => {
+    const ada = new Set<string>();
+    for (const r of semuaBaris) {
+      const d = divisiPer.get(r.user_id);
+      if (d) ada.add(d);
+    }
+    return [...ada].sort((a, b) => a.localeCompare(b, 'id'));
+  }, [semuaBaris, divisiPer]);
+
+  const total = useMemo(() => totalSaldo(semuaBaris), [semuaBaris]);
+
   const disaring = useMemo(() => {
-    const baris = daftarQ.data?.baris ?? [];
-    return penggunaQ.data?.pengguna.some((p) => p.id === cariTunda)
-      ? baris.filter((r) => r.user_id === cariTunda)
-      : filterSaldo(baris, cariTunda);
-  }, [daftarQ.data, penggunaQ.data, cariTunda]);
+    let baris = filterSaldo(semuaBaris, cari);
+    baris = filterDivisi(baris, divisi, divisiPer);
+    if (hanyaHangus) baris = filterHangus(baris);
+    return baris;
+  }, [semuaBaris, cari, divisi, divisiPer, hanyaHangus]);
   const terurut = useMemo(() => urutSaldo(disaring, urut.kunci, urut.arah), [disaring, urut]);
   const totalHalaman = Math.max(1, Math.ceil(terurut.length / PER_HALAMAN));
   const halamanAktif = Math.min(halaman, totalHalaman);
   const tampil = useMemo(() => terurut.slice((halamanAktif - 1) * PER_HALAMAN, halamanAktif * PER_HALAMAN), [terurut, halamanAktif]);
 
-  const mutasiTersaring = useMemo(() => {
-    const semua = riwayatQ.data?.mutasi ?? [];
-    return filterMutasi(semua, jenis === '' ? '' : (jenis as 'CUTI' | 'PH'));
-  }, [riwayatQ.data, jenis]);
+  const barisPanel = useMemo(() => semuaBaris.find((r) => r.user_id === riwayatUser) ?? null, [semuaBaris, riwayatUser]);
+  const mutasiTersaring = useMemo(() => filterMutasi(riwayatQ.data?.mutasi ?? [], jenis), [riwayatQ.data, jenis]);
 
   // Client cap: the ledger stays readable without a backend page (server
   // paging is spike 021). Newest-first so the cap keeps the latest entries;
@@ -218,48 +221,74 @@ export function Saldo() {
         .slice(0, BATAS_RIWAYAT),
     [mutasiTersaring],
   );
-  const riwayatTerpotong = mutasiTersaring.length > BATAS_RIWAYAT;
 
-  const ubahUrut = (kunci: KunciUrutSaldo) =>
+  const ubahUrut = (kunci: KunciUrutSaldo) => {
     setUrut((s) => ({ kunci, arah: s.kunci === kunci ? ((s.arah === 1 ? -1 : 1) as 1 | -1) : 1 }));
+    setHalaman(1);
+  };
 
-  const terpotong = daftarQ.data?.terpotong ?? false;
-  const totalRoster = daftarQ.data?.totalRoster ?? 0;
-  const gagal = daftarQ.data?.gagal ?? [];
+  const bukaPanel = (id: string) => {
+    setRiwayatUser(id);
+    setJenis('');
+    setPanelBuka(true);
+  };
 
-  const ekspor = async () => {
+  const refetchSemua = () => {
+    void daftarQ.refetch();
+    if (riwayatUser !== null) void riwayatQ.refetch();
+  };
+
+  const KETERANGAN = [
+    { kode: 'PH', arti: 'Libur pengganti, +1 per masuk valid di hari libur, kedaluwarsa libur +3 bulan' },
+    { kode: 'CUTI', arti: 'Jatah tahunan 12 hari, tanpa kedaluwarsa di versi ini' },
+    { kode: 'hangus_dekat', arti: 'PH yang kedaluwarsa 0–14 hari dari hari ini WIB; ringkasan, badge, dan label memakai hitungan yang sama (jendela peringatan 14 hari)' },
+    { kode: 'sumber', arti: 'PENGAJUAN / PENGEMBALIAN / KEDALUWARSA / PENYESUAIAN / JADWAL_LAMA / JATAH' },
+  ];
+  const tanggalHariIni = () => {
+    const kini = new Date();
+    return `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
+  };
+
+  // List export: the summary of the rows currently shown (all pages).
+  const eksporDaftar = async () => {
     if (eksporSibuk) return;
     setEksporSibuk(true);
     try {
-      const pemilik =
-      riwayatQ.data != null
-        ? { user_id: riwayatQ.data.user_id, nama: riwayatQ.data.nama }
-        : riwayatUser !== null
-          ? { user_id: riwayatUser, nama: '' }
-          : undefined;
-    const namaSheetRiwayat = pemilik ? `Riwayat-${pemilik.user_id}`.slice(0, 31) : 'Riwayat';
-    const keterangan: { kode: string; arti: string }[] = [
-      { kode: 'PH', arti: 'Libur pengganti, +1 per masuk valid di hari libur, kedaluwarsa libur +3 bulan' },
-      { kode: 'CUTI', arti: 'Jatah tahunan 12 hari, tanpa kedaluwarsa di versi ini' },
-      { kode: 'hangus_dekat', arti: 'PH yang kedaluwarsa 0–14 hari dari hari ini WIB; ringkasan, badge, dan label memakai hitungan yang sama (jendela peringatan 14 hari)' },
-      { kode: 'sumber', arti: 'PENGAJUAN / PENGEMBALIAN / KEDALUWARSA / PENYESUAIAN / JADWAL_LAMA / JATAH' },
-    ];
-    if (terpotong) {
-      keterangan.push({ kode: 'cakupan', arti: `Hanya ${terurut.length} dari ${totalRoster} orang, persempit pencarian untuk sisanya` });
-    }
-    const kini = new Date();
-    const tanggal = `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}-${String(kini.getDate()).padStart(2, '0')}`;
-    const dasar = terpotong ? `saldo-sebagian-${tanggal}` : `saldo-${tanggal}`;
-    const idAman = (pemilik?.user_id ?? '').replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-    const nama = pemilik && idAman !== '' ? `${dasar}-${idAman}.xlsx` : `${dasar}.xlsx`;
-    await eksporXlsx(nama, [
-      ['Ringkasan', barisRingkasanSaldo(terurut)],
-      [namaSheetRiwayat, barisRiwayatSaldo(mutasiTampil, pemilik)],
-      ['Keterangan', keterangan],
-    ]);
+      await eksporXlsx(`saldo-${tanggalHariIni()}.xlsx`, [
+        ['Ringkasan', barisRingkasanSaldo(terurut)],
+        ['Keterangan', KETERANGAN],
+      ]);
     } finally {
       setEksporSibuk(false);
     }
+  };
+
+  // Drawer export: that person's summary row plus their (filtered) ledger.
+  const eksporRiwayat = async () => {
+    if (eksporSibuk || riwayatUser === null) return;
+    setEksporSibuk(true);
+    try {
+      const pemilik = {
+        user_id: riwayatQ.data?.user_id ?? riwayatUser,
+        nama: riwayatQ.data?.nama || barisPanel?.nama || '',
+      };
+      const idAman = pemilik.user_id.replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+      const nama = idAman !== '' ? `saldo-${tanggalHariIni()}-${idAman}.xlsx` : `saldo-${tanggalHariIni()}.xlsx`;
+      await eksporXlsx(nama, [
+        ['Ringkasan', barisRingkasanSaldo(barisPanel ? [barisPanel] : [])],
+        [`Riwayat-${pemilik.user_id}`.slice(0, 31), barisRiwayatSaldo(mutasiTampil, pemilik)],
+        ['Keterangan', KETERANGAN],
+      ]);
+    } finally {
+      setEksporSibuk(false);
+    }
+  };
+
+  const bukaSesuaikan = (idAwal: string) => {
+    setSalah('');
+    setOk('');
+    setUser(idAwal);
+    setDialog(true);
   };
 
   const simpan = async () => {
@@ -283,7 +312,8 @@ export function Saldo() {
       setCatatan('');
       setOk('Saldo disesuaikan.');
       setDialog(false);
-      void daftarQ.refetch();
+      refetchSemua();
+      // The adjusted person may differ from the open drawer; refresh theirs too.
       void riwayatQ.refetch();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'saldo_kurang') {
@@ -322,8 +352,7 @@ export function Saldo() {
       });
       setKoreksiMutasi(null);
       setOk('Kedaluwarsa diperbarui.');
-      void daftarQ.refetch();
-      void riwayatQ.refetch();
+      refetchSemua();
     } catch (e) {
       // FIFO-reorder and other 422s carry the server's exact reason, so the
       // raw message wins over the generic map and the dialog stays open.
@@ -370,8 +399,7 @@ export function Saldo() {
       });
       setImporBuka(false);
       setOk(`Impor saldo selesai: ${hasil.dibuat} dibuat, ${hasil.dilewati} dilewati.`);
-      void daftarQ.refetch();
-      void riwayatQ.refetch();
+      refetchSemua();
     } catch (e) {
       setImporSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengimpor saldo.');
     } finally {
@@ -383,225 +411,218 @@ export function Saldo() {
   // directly. The preview itself always writes nothing (coba: true).
   const perluPratinjau = imporCoba && (imporHasil === null || !imporHasil.coba);
 
-  const lencanaHangus = (r: SaldoRow) => {
-    const { daftar, terdekat } = hitunganHangus(r, 14);
-    if (daftar.length === 0) return null;
-    const t = terdekat ?? '';
-    return <Badge variant={daftar.length > 0 && t !== '' ? 'tunggu' : 'netral'}>{`${daftar.length} hangus ${t}`}</Badge>;
-  };
+  const urutanKolom = (kunci: KunciUrutSaldo) =>
+    urut.kunci === kunci ? (urut.arah === 1 ? 'ascending' : 'descending') : 'none';
+  const tombolUrut = (kunci: KunciUrutSaldo, label: string) => (
+    <Button variant="ghost" size="sm" onClick={() => ubahUrut(kunci)}>{label} ↕</Button>
+  );
+  const divisiDari = (r: SaldoRow) => divisiPer.get(r.user_id) ?? '';
+  const memuat = today.isPending || (today.isSuccess && daftarQ.isPending);
+  const gagalMuat = today.isError || daftarQ.isError;
+  const tanpaFilter = cari.trim() === '' && divisi === '' && !hanyaHangus;
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Saldo cuti dan PH</h1>
-        <p className="mt-1 text-sm text-steel">Ringkasan per orang dan riwayat mutasi. Penyesuaian hanya oleh HR.</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-medium tracking-tight text-ink">Saldo cuti dan PH</h1>
+          <p className="mt-1 text-sm text-steel">Ringkasan per orang dan riwayat mutasi. Penyesuaian hanya oleh HR.</p>
+        </div>
+        <MenuTrigger>
+          <Button variant="outline" size="icon" aria-label="Menu lainnya">
+            <DotsThree size={22} weight="bold" aria-hidden />
+          </Button>
+          <Popover placement="bottom end" className="min-w-44 rounded-xl border border-hairline bg-canvas p-1 shadow-[0_8px_24px_rgb(0_0_0/0.14)]">
+            <Menu
+              aria-label="Menu lainnya"
+              className="outline-none"
+              onAction={(k) => {
+                if (k === 'ekspor') void eksporDaftar();
+                if (k === 'impor') {
+                  setImporSalah('');
+                  setImporHasil(null);
+                  setImporBuka(true);
+                }
+              }}
+            >
+              <MenuItem
+                id="ekspor"
+                isDisabled={semuaBaris.length === 0 || eksporSibuk}
+                className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm text-ink outline-none data-disabled:text-steel data-focused:bg-accent"
+              >
+                {eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}
+              </MenuItem>
+              {hr && (
+                <MenuItem id="impor" className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm text-ink outline-none data-focused:bg-accent">
+                  Impor saldo
+                </MenuItem>
+              )}
+            </Menu>
+          </Popover>
+        </MenuTrigger>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:max-w-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-end">
-        <PilihPengguna
-          nilai={penggunaQ.data?.pengguna.some((p) => p.id === cari) ? cari : ''}
-          ubah={(id) => { setCari(id); setCariTunda(id); setHalaman(1); }}
-          label="Karyawan"
-          semuaLabel="Semua orang"
-        />
-        <Pilih label="Jenis" nilai={jenis} ubah={(v) => { setJenis(v); setHalaman(1); }} opsi={JENIS_OPSI} />
-      </div>
+      {daftarQ.isSuccess && !ditolak && (
+        <section aria-label="Ringkasan saldo" className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+          <KartuStat label="Orang" nilai={total.orang} />
+          <KartuStat label="Sisa cuti" nilai={total.cuti} kecil="hari" />
+          <KartuStat label="Sisa PH" nilai={total.ph} kecil="hari" />
+          <button
+            type="button"
+            aria-pressed={hanyaHangus}
+            onClick={() => { setHanyaHangus((v) => !v); setHalaman(1); }}
+            className={cn(
+              cardVariants({ variant: 'default' }),
+              'p-3 md:p-6 cursor-pointer text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              hanyaHangus && 'border-ink bg-surface-yellow',
+            )}
+          >
+            <span className="text-xs font-medium text-steel">PH hangus ≤14 hari</span>
+            <p className="mt-1 text-xl font-semibold tracking-tight text-ink">
+              {total.hangus}
+              <span className="ml-1 text-sm font-normal text-steel">orang</span>
+            </p>
+          </button>
+        </section>
+      )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => { setSalah(''); setOk(''); setDialog(true); }}>Sesuaikan saldo</Button>
-        <Button variant="outline" onClick={() => void ekspor()} disabled={(daftarQ.data?.baris ?? []).length === 0 || eksporSibuk}>
-          {eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}
-        </Button>
-        <Button variant="outline" onClick={() => { setImporSalah(''); setImporHasil(null); setImporBuka(true); }}>
-          Impor saldo
-        </Button>
+      <div className="grid grid-cols-2 gap-2 md:flex md:items-end md:gap-3">
+        <Label className={cn(opsiDivisi.length === 0 && 'col-span-2', 'md:w-72')}>
+          Cari nama
+          <Input
+            type="search"
+            ukuran="filter"
+            value={cari}
+            onChange={(e) => { setCari(e.target.value); setHalaman(1); }}
+            placeholder="Nama atau ID"
+          />
+        </Label>
+        {opsiDivisi.length > 0 && (
+          <div className="md:w-56">
+            <Pilih
+              label="Divisi"
+              nilai={divisi}
+              ubah={(v) => { setDivisi(v); setHalaman(1); }}
+              opsi={[{ kunci: '', label: 'Semua divisi' }, ...opsiDivisi.map((d) => ({ kunci: d, label: d }))]}
+            />
+          </div>
+        )}
+        <ToggleButton
+          isSelected={hanyaHangus}
+          onChange={(v) => { setHanyaHangus(v); setHalaman(1); }}
+          className={cn(kelasPil, 'data-selected:border-primary data-selected:bg-primary data-selected:text-primary-foreground md:min-h-9')}
+        >
+          PH akan hangus
+        </ToggleButton>
+        {hr && (
+          <Button className="md:ml-auto" onClick={() => bukaSesuaikan('')}>Sesuaikan saldo</Button>
+        )}
       </div>
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
-
-      {daftarQ.isSuccess && !ditolak && terpotong && (
-        <Card asChild>
-          <p role="status" className="text-sm text-steel">Menampilkan 100 dari {totalRoster} orang. Persempit pencarian.</p>
-        </Card>
-      )}
-      {daftarQ.isSuccess && !ditolak && gagal.length > 0 && (
-        <Card role="alert">
-          <p className="text-sm font-medium text-coral-dark">Gagal memuat saldo {gagal.length} orang.</p>
-          <p className="mt-1 text-sm text-steel">Data mereka tidak ditampilkan. Coba lagi untuk memuat ulang.</p>
-          <Button variant="outline" size="sm" onClick={() => void daftarQ.refetch()} className="mt-2">
-            Coba lagi
-          </Button>
-        </Card>
-      )}
 
       {ditolak ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">Tidak punya akses daftar orang.</p>
         </Card>
-      ) : daftarQ.isPending || daftarQ.isError || penggunaQ.isPending || penggunaQ.isError ? (
+      ) : memuat || gagalMuat ? (
         <StatusAsync
-          status={daftarQ.isPending || penggunaQ.isPending ? 'memuat' : 'gagal'}
+          status={memuat ? 'memuat' : 'gagal'}
           kosong={false}
-          salah={daftarQ.error ? pesanError((daftarQ.error as { code?: string }).code ?? '', 'Gagal memuat saldo.') : 'Gagal memuat daftar orang.'}
-          cobaLagi={() => { void penggunaQ.refetch(); void daftarQ.refetch(); }}
+          salah={daftarQ.error ? pesanError((daftarQ.error as { code?: string }).code ?? '', 'Gagal memuat saldo.') : 'Gagal memuat saldo.'}
+          cobaLagi={() => { void today.refetch(); void daftarQ.refetch(); }}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : tampil.length === 0 ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">
-            {cariTunda.trim() === '' ? 'Belum ada saldo yang tercatat.' : 'Tidak ada nama yang cocok dengan pencarian.'}
+            {tanpaFilter ? 'Belum ada saldo yang tercatat.' : 'Tidak ada orang yang cocok dengan filter.'}
           </p>
         </Card>
       ) : (
         <>
           {!desktop && (
-          <ul className="flex flex-col gap-2">
-            {tampil.map((r) => {
-              const aktif = riwayatUser === r.user_id;
-              return (
-                <li key={r.user_id} className={cn(cardVariants(), 'flex flex-col gap-2')}>
-                  <div className="flex flex-col gap-1 rounded-lg">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="text-sm font-semibold text-ink">{r.nama}</p>
-                      <span className="text-base font-bold text-ink">
-                        {r.CUTI.saldo} <span className="text-xs font-normal text-steel">cuti</span>
+            <ul className="flex flex-col overflow-hidden rounded-2xl border border-hairline bg-canvas">
+              {tampil.map((r) => (
+                <li key={r.user_id} className="border-b border-hairline-soft last:border-0">
+                  <button
+                    type="button"
+                    onClick={() => bukaPanel(r.user_id)}
+                    aria-label={`Lihat riwayat ${r.nama}`}
+                    className="flex min-h-14 w-full cursor-pointer items-center gap-2 px-4 py-3 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-ink">{r.nama}</span>
+                        {divisiDari(r) !== '' && <span className="shrink-0 text-xs text-steel">{divisiDari(r)}</span>}
                       </span>
-                    </div>
-                    <div>{lencanaHangus(r)}</div>
-                    <div className="pt-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setRiwayatUser(aktif ? null : r.user_id)}
-                        aria-expanded={aktif}
-                      >
-                        {aktif ? 'Tutup riwayat' : 'Lihat riwayat'}
-                      </Button>
-                    </div>
-                  </div>
-                  {aktif && (
-                    <div className="border-t border-hairline pt-2">
-                      {riwayatQ.isPending || riwayatQ.isError ? (
-                        <StatusAsync
-                          status={riwayatQ.isPending ? 'memuat' : 'gagal'}
-                          kosong={false}
-                          salah={riwayatQ.error ? pesanError((riwayatQ.error as { code?: string }).code ?? '', 'Gagal memuat riwayat.') : ''}
-                          cobaLagi={() => void riwayatQ.refetch()}
-                          offline={!navigator.onLine}
-                        >{() => null}</StatusAsync>
-                      ) : mutasiTampil.length === 0 ? (
-                        <p role="status" className="text-sm text-steel">Belum ada mutasi.</p>
-                      ) : (
-                        <>
-                        {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
-                        <ul className="flex flex-col gap-1">
-                          {mutasiTampil.map((m) => (
-                            <li key={m.id} className="text-xs text-steel">
-                              {labelTanggalPanjang(m.tanggal)} · {m.jenis === 'CUTI' ? 'Cuti' : m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} hari · {labelSumberMutasi(m.sumber)}
-                              {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
-                              {isEarnPH(m) && (
-                                <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
-                                  Ubah kedaluwarsa
-                                </Button>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                        </>
-                      )}
-                    </div>
-                  )}
+                      <span className="text-xs text-steel">cuti {r.CUTI.saldo}/{r.CUTI.jatah_tahunan} · PH {r.PH.saldo}</span>
+                      <LencanaHangus baris={r} />
+                    </span>
+                    <CaretRight size={16} aria-hidden className="shrink-0 text-steel" />
+                  </button>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
           )}
           {desktop && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('nama')}>Nama ↕</Button></TableHead>
-                <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('cuti')}>Saldo cuti ↕</Button></TableHead>
-                <TableHead>Jatah per tahun</TableHead>
-                <TableHead title="Libur pengganti (PH)"><Button variant="ghost" size="sm" onClick={() => ubahUrut('ph')}>PH ↕</Button></TableHead>
-                <TableHead><Button variant="ghost" size="sm" onClick={() => ubahUrut('hangus')}>Hangus dekat ↕</Button></TableHead>
-                <TableHead className="text-right"><span className="sr-only">Aksi</span></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tampil.map((r) => {
-                const aktif = riwayatUser === r.user_id;
-                return (
-                  <TableRow
-                    key={r.user_id}
-                    className={cn(
-                      'transition-colors hover:bg-canvas-subtle',
-                      aktif && 'bg-canvas-subtle font-medium',
-                    )}
-                  >
-                    <TableCell>
-                      <p className="font-semibold text-ink">{r.nama}</p>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-base font-bold text-ink">{r.CUTI.saldo}</span>
-                    </TableCell>
-                    <TableCell className="text-steel">{r.CUTI.jatah_tahunan}</TableCell>
-                    <TableCell className="text-steel">{r.PH.saldo}</TableCell>
-                    <TableCell>{lencanaHangus(r) ?? <span className="text-xs text-steel">—</span>}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setRiwayatUser(aktif ? null : r.user_id)}
-                        aria-expanded={aktif}
-                      >
-                        {aktif ? 'Tutup riwayat' : 'Lihat riwayat'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          )}
-
-          {riwayatUser !== null && (
-            <section aria-label="Riwayat mutasi" className={cardVariants()}>
-              <h2 className="text-base font-medium text-ink">
-                Riwayat {riwayatQ.data?.nama || tampil.find((x) => x.user_id === riwayatUser)?.nama || daftarQ.data?.baris.find((x) => x.user_id === riwayatUser)?.nama || 'karyawan'}
-              </h2>
-              {riwayatQ.isPending || riwayatQ.isError ? (
-                <StatusAsync
-                  status={riwayatQ.isPending ? 'memuat' : 'gagal'}
-                  kosong={false}
-                  salah={riwayatQ.error ? pesanError((riwayatQ.error as { code?: string }).code ?? '', 'Gagal memuat riwayat.') : ''}
-                  cobaLagi={() => void riwayatQ.refetch()}
-                  offline={!navigator.onLine}
-                >{() => null}</StatusAsync>
-              ) : mutasiTampil.length === 0 ? (
-                <p role="status" className="mt-2 text-sm text-steel">Belum ada mutasi.</p>
-              ) : (
-                <>
-                {riwayatTerpotong && <p className="text-xs text-steel">{`Menampilkan ${BATAS_RIWAYAT} terbaru dari ${mutasiTersaring.length} mutasi.`}</p>}
-                <ul className="mt-2 flex flex-col gap-1">
-                  {mutasiTampil.map((m) => (
-                    <li key={m.id} className="text-sm text-steel">
-                      {labelTanggalPanjang(m.tanggal)} · {m.jenis === 'CUTI' ? 'Cuti' : m.jenis} {m.delta > 0 ? '+' : ''}{m.delta} hari · {labelSumberMutasi(m.sumber)}
-                      {m.kedaluwarsa ? ` · hangus ${m.kedaluwarsa}` : ''}{m.catatan !== '' ? ` · ${m.catatan}` : ''}
-                      {isEarnPH(m) && (
-                        <Button size="sm" variant="outline" onClick={() => bukaKoreksi(m)} className="ml-2">
-                          Ubah kedaluwarsa
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                </>
-              )}
-            </section>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead aria-sort={urutanKolom('nama')}>{tombolUrut('nama', 'Nama')}</TableHead>
+                  <TableHead aria-sort={urutanKolom('cuti')}>{tombolUrut('cuti', 'Sisa cuti / jatah')}</TableHead>
+                  <TableHead aria-sort={urutanKolom('ph')} title="Libur pengganti (PH)">{tombolUrut('ph', 'PH')}</TableHead>
+                  <TableHead aria-sort={urutanKolom('hangus')}>{tombolUrut('hangus', 'Hangus terdekat')}</TableHead>
+                  <TableHead className="w-10"><span className="sr-only">Buka</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {tampil.map((r) => {
+                  const aktif = panelBuka && riwayatUser === r.user_id;
+                  const terdekat = kedaluwarsaTerdekat(r);
+                  return (
+                    <TableRow
+                      key={r.user_id}
+                      onClick={() => bukaPanel(r.user_id)}
+                      className={cn('cursor-pointer transition-colors hover:bg-canvas-subtle', aktif && 'bg-canvas-subtle')}
+                    >
+                      <TableCell>
+                        <button
+                          type="button"
+                          aria-label={`Lihat riwayat ${r.nama}`}
+                          onClick={(e) => { e.stopPropagation(); bukaPanel(r.user_id); }}
+                          className="flex flex-col items-start rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <span className="font-semibold text-ink">{r.nama}</span>
+                          {divisiDari(r) !== '' && <span className="text-xs text-steel">{divisiDari(r)}</span>}
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-semibold text-ink">{r.CUTI.saldo}</span>
+                        <span className="text-steel"> / {r.CUTI.jatah_tahunan}</span>
+                      </TableCell>
+                      <TableCell className="text-ink">{r.PH.saldo}</TableCell>
+                      <TableCell>
+                        {terdekat ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-ink">{labelTanggalPanjang(terdekat)}</span>
+                            <LencanaHangus baris={r} />
+                          </div>
+                        ) : (
+                          <span className="text-xs text-steel">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right text-steel">
+                        <CaretRight size={16} aria-hidden />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
 
           <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
-            <p role="status">{terpotong ? `Total ${terurut.length} orang (dari ${totalRoster} roster)` : `Total ${terurut.length} orang`}</p>
+            <p role="status">{`Total ${terurut.length} orang`}</p>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halamanAktif <= 1}>
                 Sebelumnya
@@ -613,6 +634,30 @@ export function Saldo() {
           </nav>
         </>
       )}
+
+      <LembarBawah
+        sisi="kanan"
+        tutupLuar
+        terbuka={panelBuka}
+        tutup={() => setPanelBuka(false)}
+        judul={riwayatQ.data?.nama || barisPanel?.nama || 'Riwayat saldo'}
+      >
+        <PanelRiwayatSaldo
+          baris={barisPanel}
+          mutasi={mutasiTampil}
+          total={mutasiTersaring.length}
+          status={riwayatQ.isPending ? 'memuat' : riwayatQ.isError ? 'gagal' : 'siap'}
+          galat={riwayatQ.error}
+          jenis={jenis}
+          ubahJenis={setJenis}
+          bolehUbah={hr}
+          sibukEkspor={eksporSibuk}
+          sesuaikan={() => bukaSesuaikan(riwayatUser ?? '')}
+          ekspor={() => void eksporRiwayat()}
+          koreksi={bukaKoreksi}
+          muatUlang={() => void riwayatQ.refetch()}
+        />
+      </LembarBawah>
 
       <Dialog
         isOpen={dialog}
@@ -660,7 +705,7 @@ export function Saldo() {
         className="flex w-[min(36rem,calc(100vw-3rem))] flex-col gap-3"
       >
         <DialogHeader className="pr-0">
-          <DialogTitle>Ubah kedaluwarsa</DialogTitle>
+          <DialogTitle>Koreksi kedaluwarsa</DialogTitle>
           <DialogDescription>Koreksi tanggal hangus baris PH. Catatan wajib diisi.</DialogDescription>
         </DialogHeader>
         {koreksiMutasi !== null && (
