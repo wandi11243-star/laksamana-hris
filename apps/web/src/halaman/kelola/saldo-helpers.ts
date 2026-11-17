@@ -47,6 +47,17 @@ export function hitunganHangus(
   return { daftar, terdekat: tanggal[0] ?? null };
 }
 
+// Days until the nearest PH expiry inside the warning window; null when none.
+export function sisaHariHangus(baris: SaldoRow, ambangHari = 14, kini?: string): number | null {
+  const { terdekat } = hitunganHangus(baris, ambangHari, kini);
+  if (terdekat === null) return null;
+  return selisihHariWib(kini ?? hariIniWib(), terdekat);
+}
+
+export function labelSisaHari(sisa: number): string {
+  return sisa === 0 ? 'Hangus hari ini' : `Hangus ${sisa} hari lagi`;
+}
+
 // Awalan kutip satu menonaktifkan rumus spreadsheet (=, +, -, @, tab/CR)
 // tanpa menghapus data asli HR.
 export function selBersih(nilai: string): string {
@@ -60,6 +71,37 @@ export function selBersih(nilai: string): string {
 
 export function filterSaldo(baris: SaldoRow[], q: string): SaldoRow[] {
   return saringTeks(baris, q, (r) => `${r.nama} ${r.user_id}`);
+}
+
+// Keeps only people with at least one PH expiring inside the warning window.
+export function filterHangus(baris: SaldoRow[], ambangHari = 14, kini?: string): SaldoRow[] {
+  return baris.filter((r) => hitungHangusDekat(r, ambangHari, kini).length > 0);
+}
+
+// Keeps rows whose person belongs to `divisi` ('' = no filter). The division
+// comes from the roster directory (id -> divisi), not from the balance row.
+export function filterDivisi(baris: SaldoRow[], divisi: string, divisiPer: ReadonlyMap<string, string>): SaldoRow[] {
+  if (divisi === '') return baris;
+  return baris.filter((r) => divisiPer.get(r.user_id) === divisi);
+}
+
+export interface TotalSaldo {
+  orang: number;
+  cuti: number;
+  ph: number;
+  hangus: number;
+}
+
+export function totalSaldo(baris: SaldoRow[], ambangHari = 14, kini?: string): TotalSaldo {
+  let cuti = 0;
+  let ph = 0;
+  let hangus = 0;
+  for (const r of baris) {
+    cuti += r.CUTI.saldo;
+    ph += r.PH.saldo;
+    if (hitungHangusDekat(r, ambangHari, kini).length > 0) hangus++;
+  }
+  return { orang: baris.length, cuti, ph, hangus };
 }
 
 export function filterMutasi(mutasi: MutasiItem[], jenis: '' | 'CUTI' | 'PH'): MutasiItem[] {
