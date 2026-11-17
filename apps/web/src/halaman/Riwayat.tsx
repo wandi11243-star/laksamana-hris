@@ -18,6 +18,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { cn } from '@/lib/utils';
 import { klien } from '../lib/api';
+import { akhirBulan } from '../lib/tanggal-wib';
 import { pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
@@ -54,10 +55,7 @@ function tanggalKini(): string {
 }
 
 function batasBulan(bulan: string): { dari: string; sampai: string } {
-  const [th, bl] = bulan.split('-').map(Number);
-  const akhir = new Date(th as number, bl as number, 0).getDate();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return { dari: `${bulan}-01`, sampai: `${bulan}-${p(akhir)}` };
+  return { dari: `${bulan}-01`, sampai: akhirBulan(bulan) };
 }
 
 function daftarTanggal(dari: string, sampai: string): string[] {

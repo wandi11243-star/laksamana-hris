@@ -7,6 +7,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { akhirBulan } from '../../lib/tanggal-wib';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { PilihPengguna } from '../../komponen/PilihPengguna';
 
@@ -19,7 +20,7 @@ function bulanIni(): string {
 export function Disiplin() {
   const [bulan, setBulan] = useState(bulanIni());
   const daftar = useQueryAman(['kelola-disiplin', bulan], () =>
-    klien.get<Pelanggaran[]>(`/hris/pelanggaran?dari=${bulan}-01&sampai=${bulan}-31`),
+    klien.get<Pelanggaran[]>(`/hris/pelanggaran?dari=${bulan}-01&sampai=${akhirBulan(bulan)}`),
   );
   const [user, setUser] = useState('');
   const [tanggal, setTanggal] = useState('');

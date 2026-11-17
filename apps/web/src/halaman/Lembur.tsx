@@ -13,6 +13,7 @@ import { bulanRun, overtimeLeave, tarifLemburFlat } from '../lib/payroll/hitung'
 import { kirimLembur, muatPengaturanKru, riwayatLemburSaya } from '../lib/payroll-api';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
+import { akhirBulan } from '../lib/tanggal-wib';
 import {
   hitungJamLembur,
   jamLemburAktif,
@@ -57,15 +58,16 @@ export function Lembur() {
   const pengaturanQ = useQueryAman(['payroll-pengaturan-kru'], muatPengaturanKru);
   const riwayatQ = useQueryAman(['lembur-saya'], riwayatLemburSaya);
   // Calendar rows (national and company) for the red-date gate, so a red date is flagged before
-  // sending. A dead lookup yields an empty set; the server still refuses.
-  const kalenderQ = useQueryAman(['lembur-kalender-kru', tanggal.slice(0, 7)], async (): Promise<KalenderHari[]> => {
-    try {
-      const jawab = await klien.get<KalenderHari[]>(`/hris/calendar?dari=${tanggal.slice(0, 7)}-01&sampai=${tanggal.slice(0, 7)}-31`);
+  // sending. A failed lookup is surfaced as a notice; the server still refuses red dates.
+  const bulanTanggal = tanggal.slice(0, 7);
+  const kalenderQ = useQueryAman(
+    ['lembur-kalender-kru', bulanTanggal],
+    async (): Promise<KalenderHari[]> => {
+      const jawab = await klien.get<KalenderHari[]>(`/hris/calendar?dari=${bulanTanggal}-01&sampai=${akhirBulan(bulanTanggal)}`);
       return Array.isArray(jawab) ? jawab : [];
-    } catch {
-      return [];
-    }
-  });
+    },
+    { enabled: /^\d{4}-\d{2}$/.test(bulanTanggal) },
+  );
 
   const merahKalender = useMemo(() => tanggalMerahDariKalender(kalenderQ.data ?? []), [kalenderQ.data]);
   const tanggalMerah = tanggal !== '' && merahKalender.has(tanggal);
@@ -138,6 +140,11 @@ export function Lembur() {
         <p className="mt-1 max-w-prose text-sm text-steel">
           Tarif flat {rp(pengaturan.tarifLemburJam)}/jam, maks {pengaturan.maksLemburJamHari} jam per hari.
         </p>
+        {kalenderQ.isError && (
+          <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
+            Kalender libur belum bisa dimuat. Bila tanggal ini tanggal merah, pengajuan bisa ditolak.
+          </p>
+        )}
         {info && (
           <p role="status" className="mt-3 text-sm text-steel">
             Perkiraan kamu: <span className="text-[24px] font-semibold tracking-tight text-ink">{info.jam} jam = {rp(info.rupiah)}</span>
