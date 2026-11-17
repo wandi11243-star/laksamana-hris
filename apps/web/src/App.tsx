@@ -37,7 +37,6 @@ import { Rekap } from './halaman/kelola/Rekap';
 import { DetailLamaranHalaman, Rekrutmen } from './halaman/kelola/Rekrutmen';
 import { Saldo } from './halaman/kelola/Saldo';
 import { SkorKelola } from './halaman/kelola/SkorKelola';
-import { UangMakan } from './halaman/kelola/UangMakan';
 import { Lembur } from './halaman/Lembur';
 import { Klaim } from './halaman/Klaim';
 import { SlipGaji } from './halaman/SlipGaji';
@@ -127,7 +126,7 @@ export function App() {
                 <Route path="rekrutmen/lamaran/:id" element={<DetailLamaranHalaman />} />
                 <Route path="saldo" element={<Saldo />} />
                 <Route path="skor" element={<SkorKelola />} />
-                <Route path="uang-makan" element={<UangMakan />} />
+                <Route path="uang-makan" element={<Navigate to="/kelola/rekap" replace />} />
                 <Route path="payroll/pengaturan" element={<Navigate to="/kelola/pengaturan/gaji" replace />} />
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />
                 <Route path="payroll/struktur/massal" element={<PenjagaPayroll><PayrollStrukturMassal /></PenjagaPayroll>} />
