@@ -321,7 +321,9 @@ function FormKontrak({ userId, sheet, sedangProbation, tutup, selesai }: {
             : mulai ? `Berlaku mulai ${labelTanggalPanjang(mulai)}` : 'Isi tanggal mulai untuk melihat tanggal berlaku.'}
         </p>
         {gajiBerubah && mulai && pokokLama !== null && gajiBaru !== null && <p className="break-words text-xs text-ink">
-          {mulai.slice(8, 10) === '01'
+          {pokokLama === 0
+            ? `Belum ada gaji pokok di Struktur gaji. Mulai ${labelTanggalPanjang(mulai)} memakai ${rp(gajiBaru)}.`
+            : mulai.slice(8, 10) === '01'
             ? `Bulan ${labelBulan(mulai)}: seluruhnya memakai ${rp(gajiBaru)}.`
             : `Bulan ${labelBulan(mulai)}: dibagi per hari kerja antara ${rp(pokokLama)} dan ${rp(gajiBaru)}.`}
         </p>}
