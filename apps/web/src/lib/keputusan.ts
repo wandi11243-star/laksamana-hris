@@ -1,9 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { humanAlasan } from '@laksamana/api';
 import type {
   KoreksiAbsenRingkas,
   MetaHalaman,
   Pengajuan,
   PengajuanProfilAktif,
+  JumlahKeputusanResponse,
   QueueItem,
   RiwayatKoreksiResponse,
   RiwayatRosterResponse,
@@ -140,6 +142,7 @@ export function dariKlaim(k: PengajuanKlaim): ItemKeputusan {
  * on its own: one broken source never hides the other.
  */
 export function useKotakKeputusan(aktif = true) {
+  const qc = useQueryClient();
   const opsi = { enabled: aktif };
   const absen = useQueryAman(['keputusan', 'absen'], () => klien.get<QueueItem[]>('/hris/queue'), opsi);
   const pengajuan = useQueryAman(['keputusan', 'pengajuan'], async () => {
@@ -203,14 +206,24 @@ export function useKotakKeputusan(aktif = true) {
   const semua = Object.values(per).flat().sort((a, b) => a.waktu - b.waktu);
   const memuat = Object.values(sumber).some((q) => q.isPending);
   const gagal = (Object.keys(sumber) as JenisKeputusan[]).filter((j) => sumber[j].isError);
+  // Invalidating the whole ['keputusan'] prefix refetches the active lists and
+  // also the sidebar badge count (['keputusan', 'jumlah']).
   const segarkan = () => {
-    for (const q of Object.values(sumber)) void q.refetch();
+    void qc.invalidateQueries({ queryKey: ['keputusan'] });
   };
   return { per, semua, memuat, gagal, segarkan };
 }
 
-/** Waiting count for the Kelola menu badge; undefined until every source answered. */
+/**
+ * Waiting count for the Kelola menu badge: one cheap request instead of
+ * loading every inbox list. undefined while loading or on failure (no badge).
+ * Shares the ['keputusan'] key prefix so decisions refresh it via segarkan().
+ */
 export function useJumlahKeputusan(aktif = true): number | undefined {
-  const k = useKotakKeputusan(aktif);
-  return k.memuat ? undefined : k.semua.length;
+  const q = useQueryAman(
+    ['keputusan', 'jumlah'],
+    () => klien.get<JumlahKeputusanResponse['data']>('/hris/kelola/keputusan/jumlah'),
+    { enabled: aktif, staleTime: 60_000 },
+  );
+  return q.isSuccess ? q.data.total : undefined;
 }
