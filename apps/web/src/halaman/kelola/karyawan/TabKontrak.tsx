@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowsClockwise, CheckCircle, Plus, SignOut, WarningCircle } from '@phosphor-icons/react';
 import {
-  pesanError, type JenisKontrak, type Kontrak, type KontrakMeta,
+  pesanError, type JenisKontrak, type Kontrak, type KontrakBaruBody, type KontrakMeta,
 } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -15,7 +15,9 @@ import { LembarBawah } from '../../../komponen/LembarBawah';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { TombolBerkas } from '../../../komponen/TombolBerkas';
 import { ApiError, klien } from '../../../lib/api';
+import { muatStruktur } from '../../../lib/payroll-api';
 import { useQueryAman } from '../../../lib/query-aman';
+import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { IsianBerkas } from './IsianBerkas';
 import { KUNCI_KARYAWAN } from './kontrak';
 import {
@@ -56,9 +58,18 @@ function SisaWaktu({ k }: { k: Kontrak }) {
   return <Badge variant={k.sisa_hari < 0 ? 'tolak' : dekat ? 'tunggu' : 'netral'}>{teksBerakhir(k.sisa_hari)}</Badge>;
 }
 
-export function TabKontrak({ userId, nama, mulaiKeluar }: {
+const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+
+/** "Desember 2026" from a YYYY-MM-DD date. */
+function labelBulan(tanggal: string): string {
+  return labelTanggalPanjang(tanggal).split(' ').slice(1).join(' ');
+}
+
+export function TabKontrak({ userId, nama, statusKerja, mulaiKeluar }: {
   userId: string;
   nama: string;
+  /** Employee status_kerja from the profile; PROBATION enables the new-pokok field. */
+  statusKerja?: string | null;
   /** Opens the exit flow with this prefill (alasan KONTRAK_HABIS). */
   mulaiKeluar: (awalan: AwalanKeluar) => void;
 }) {
@@ -193,13 +204,15 @@ export function TabKontrak({ userId, nama, mulaiKeluar }: {
       ? <FormBatal key={sheet.kontrak.id} kontrak={sheet.kontrak} tutup={() => setSheet(null)} selesai={selesai} />
       : <FormKontrak
         key={sheet.tipe === 'ubah' ? sheet.kontrak.id : `${sheet.judul}-${sheet.mulai}`}
-        userId={userId} sheet={sheet} tutup={() => setSheet(null)} selesai={selesai}
+        userId={userId} sheet={sheet} sedangProbation={statusKerja === 'PROBATION' || aktif?.jenis === 'PROBATION'}
+        tutup={() => setSheet(null)} selesai={selesai}
       />)}
   </div>;
 }
 
-function FormKontrak({ userId, sheet, tutup, selesai }: {
+function FormKontrak({ userId, sheet, sedangProbation, tutup, selesai }: {
   userId: string;
+  sedangProbation: boolean;
   sheet: Exclude<Sheet, { tipe: 'batal' }>;
   tutup: () => void;
   selesai: (teks: string, peringatan?: string[]) => void;
@@ -215,15 +228,23 @@ function FormKontrak({ userId, sheet, tutup, selesai }: {
   const [berkas, setBerkas] = useState<File | null>(null);
   const [sibuk, setSibuk] = useState(false);
   const [salah, setSalah] = useState('');
+  const [gajiBaru, setGajiBaru] = useState<number | null>(null);
   const tanpaAkhir = jenis === 'PKWTT';
+  // New pokok only when HR moves a probation employee onto PKWT/PKWTT.
+  const tampilGaji = !ubah && sedangProbation && (jenis === 'PKWT' || jenis === 'PKWTT');
+  const pokokSaatIni = useQueryAman(['payroll-struktur', userId], () => muatStruktur(userId), { enabled: tampilGaji });
+  const pokokLama = pokokSaatIni.data?.struktur.pokok ?? null;
+  const nilaiGaji = gajiBaru ?? pokokLama;
+  const gajiBerubah = tampilGaji && gajiBaru !== null && pokokLama !== null && gajiBaru !== pokokLama;
   const kotor = jenis !== awal.jenis || mulai !== awal.mulai || akhir !== awal.akhir
-    || catatan !== awal.catatan || berkas !== null;
+    || catatan !== awal.catatan || berkas !== null || gajiBerubah;
   const penjaga = useTanyaBuang(true, kotor, sibuk, tutup);
 
   const simpan = async () => {
     if (mulai === '') { setSalah('Isi tanggal mulai.'); return; }
     if (!tanpaAkhir && akhir === '') { setSalah('Isi tanggal akhir. Hanya karyawan tetap yang boleh tanpa tanggal akhir.'); return; }
     if (!tanpaAkhir && akhir < mulai) { setSalah('Tanggal akhir tidak boleh sebelum tanggal mulai.'); return; }
+    if (tampilGaji && nilaiGaji !== null && nilaiGaji < 1) { setSalah('Gaji pokok baru minimal Rp1.'); return; }
     setSibuk(true);
     setSalah('');
     try {
@@ -244,14 +265,22 @@ function FormKontrak({ userId, sheet, tutup, selesai }: {
       } else if (berkas) {
         const fd = new FormData();
         Object.entries({ jenis, ...nilai }).forEach(([k, v]) => fd.append(k, v));
+        if (gajiBerubah) fd.append('gaji_baru', String(gajiBaru));
         fd.append('berkas', berkas);
         hasil = await klien.post<Kontrak>(`/hris/kelola/karyawan/${userId}/kontrak`, fd);
       } else {
-        hasil = await klien.post<Kontrak>(`/hris/kelola/karyawan/${userId}/kontrak`, { jenis, ...nilai });
+        const badan: KontrakBaruBody = { jenis, ...nilai } as KontrakBaruBody;
+        if (gajiBerubah && gajiBaru !== null) badan.gaji_baru = gajiBaru;
+        hasil = await klien.post<Kontrak>(`/hris/kelola/karyawan/${userId}/kontrak`, badan);
       }
-      selesai(ubah ? 'Kontrak diperbarui.' : 'Kontrak ditambahkan.', hasil?.peringatan ?? []);
+      const pesan = ubah ? 'Kontrak diperbarui.' : 'Kontrak ditambahkan.';
+      const g = hasil?.gaji_baru;
+      selesai(g ? `${pesan} Gaji baru ${rp(g.pokok)} berlaku mulai ${labelTanggalPanjang(g.berlaku_tanggal ?? mulai)}.` : pesan, hasil?.peringatan ?? []);
     } catch (e) {
-      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Kontrak gagal disimpan. Coba lagi.');
+      // The generic validation_failed text hides why gaji_baru was refused; show the server's own message.
+      setSalah(e instanceof ApiError
+        ? (gajiBerubah && e.code === 'validation_failed' && e.message ? e.message : pesanError(e.code, e.message))
+        : 'Kontrak gagal disimpan. Coba lagi.');
     } finally { setSibuk(false); }
   };
 
@@ -276,6 +305,29 @@ function FormKontrak({ userId, sheet, tutup, selesai }: {
         {!tanpaAkhir && <Label>Akhir<Input type="date" value={akhir} min={mulai || undefined} onChange={(e) => setAkhir(e.target.value)} /></Label>}
       </div>
       {tanpaAkhir && <p className="text-sm text-steel">Karyawan tetap tidak punya tanggal akhir.</p>}
+      {tampilGaji && <div className="flex min-w-0 flex-col gap-1">
+        <Label htmlFor="gaji-baru">Gaji pokok baru</Label>
+        <div className="flex w-full min-w-0 items-center gap-2">
+          <span aria-hidden className="text-sm text-steel">Rp</span>
+          <Input
+            id="gaji-baru" type="text" inputMode="numeric" autoComplete="off" className="w-full min-w-0"
+            disabled={pokokLama === null}
+            value={nilaiGaji === null ? '' : nilaiGaji.toLocaleString('id-ID')}
+            onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); setGajiBaru(d === '' ? 0 : Number(d)); }}
+          />
+        </div>
+        <p className="text-xs text-steel">
+          {pokokSaatIni.isError ? 'Gaji pokok saat ini belum dapat dimuat. Kontrak tetap bisa disimpan tanpa perubahan gaji.'
+            : mulai ? `Berlaku mulai ${labelTanggalPanjang(mulai)}` : 'Isi tanggal mulai untuk melihat tanggal berlaku.'}
+        </p>
+        {gajiBerubah && mulai && pokokLama !== null && gajiBaru !== null && <p className="break-words text-xs text-ink">
+          {pokokLama === 0
+            ? `Belum ada gaji pokok di Struktur gaji. Mulai ${labelTanggalPanjang(mulai)} memakai ${rp(gajiBaru)}.`
+            : mulai.slice(8, 10) === '01'
+            ? `Bulan ${labelBulan(mulai)}: seluruhnya memakai ${rp(gajiBaru)}.`
+            : `Bulan ${labelBulan(mulai)}: dibagi per hari kerja antara ${rp(pokokLama)} dan ${rp(gajiBaru)}.`}
+        </p>}
+      </div>}
       <Label>Catatan (opsional)<Textarea value={catatan} maxLength={500} onChange={(e) => setCatatan(e.target.value)} /></Label>
       <IsianBerkas
         label={ubah && sheet.kontrak.berkas ? 'Ganti berkas (opsional)' : 'Berkas kontrak (opsional)'}

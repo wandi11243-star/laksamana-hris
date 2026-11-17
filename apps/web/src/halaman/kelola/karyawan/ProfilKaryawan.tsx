@@ -474,6 +474,7 @@ export function ProfilKaryawan() {
       {tab === 'kontrak' && bolehTulis && <TabKontrak
         userId={userId}
         nama={d.nama}
+        statusKerja={d.status_kerja}
         mulaiKeluar={(awalan) => { setAwalanKeluar(awalan); setKeluarBuka(true); }}
       />}
 

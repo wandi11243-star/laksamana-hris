@@ -1086,6 +1086,17 @@ export interface Kontrak {
   berubah?: number;
   /** Write responses only. */
   peringatan?: string[];
+  /** POST (create) response only, #416: the salary change scheduled with the contract; null when none. Not yet in the OpenAPI schema. */
+  gaji_baru?: { pokok: number; berlaku_tanggal: string | null } | null;
+}
+
+/** POST /hris/kelola/karyawan/{userId}/kontrak body. `gaji_baru` (#416) only for PROBATION -> PKWT/PKWTT. */
+export interface KontrakBaruBody {
+  jenis: JenisKontrak;
+  mulai: string;
+  akhir?: string;
+  catatan?: string;
+  gaji_baru?: number;
 }
 
 export interface KontrakMeta {
