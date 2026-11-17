@@ -17,6 +17,15 @@ export function selisihHariWib(dari: string, sampai: string): number {
   return Math.round((b - a) / 86_400_000);
 }
 
+/** Last calendar day of a YYYY-MM month as YYYY-MM-DD (28-31, leap years included). Integer math only, no timezone parsing. */
+export function akhirBulan(bulan: string): string {
+  const tahun = Number(bulan.slice(0, 4));
+  const bln = Number(bulan.slice(5, 7));
+  // Day 0 of the next month is the last day of this one.
+  const hari = new Date(Date.UTC(tahun, bln, 0)).getUTCDate();
+  return `${bulan.slice(0, 7)}-${String(hari).padStart(2, '0')}`;
+}
+
 /** Roster target month: next month once `hariMulai` of this month is reached. */
 export function bulanSasaran(tanggal: string, hariMulai: number): string {
   const [tahun, bulan] = tanggal.slice(0, 7).split('-').map(Number);

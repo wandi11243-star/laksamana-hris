@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelTanggalPanjang, mulaiBerlakuPerubahan } from './tanggal-wib';
+import { akhirBulan, labelTanggalPanjang, mulaiBerlakuPerubahan } from './tanggal-wib';
 
 describe('labelTanggalPanjang', () => {
   it('menulis tanggal dengan nama bulan Indonesia tanpa nol di depan', () => {
@@ -27,5 +27,20 @@ describe('mulaiBerlakuPerubahan', () => {
     expect(mulaiBerlakuPerubahan('2026-10', '2026-10-22', 'bulan_berikutnya')).toBe('2026-11-01');
     expect(mulaiBerlakuPerubahan('2026-12', '2026-12-15', 'bulan_berikutnya')).toBe('2027-01-01');
     expect(mulaiBerlakuPerubahan('2026-10', '2026-10-01', 'bulan_berikutnya')).toBe('2026-10-01');
+  });
+});
+
+describe('akhirBulan', () => {
+  it('memberi hari terakhir 28, 29, 30, dan 31 sesuai bulan', () => {
+    expect(akhirBulan('2026-02')).toBe('2026-02-28');
+    expect(akhirBulan('2028-02')).toBe('2028-02-29');
+    expect(akhirBulan('2026-11')).toBe('2026-11-30');
+    expect(akhirBulan('2026-12')).toBe('2026-12-31');
+    expect(akhirBulan('2026-04')).toBe('2026-04-30');
+  });
+
+  it('tahun abad bukan kabisat kecuali habis dibagi 400', () => {
+    expect(akhirBulan('2100-02')).toBe('2100-02-28');
+    expect(akhirBulan('2000-02')).toBe('2000-02-29');
   });
 });
