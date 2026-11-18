@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { CaretLeft, CaretRight, Plus } from '@phosphor-icons/react';
-import { pesanError, type DwAjuan, type DwDadakanBaris, type DwOverview, type DwPermintaan } from '@laksamana/api';
+import { pesanError, type DwAjuan, type DwDadakanBaris, type DwKoreksiBaris, type DwOverview, type DwPermintaan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -15,6 +15,7 @@ import {
   ringkasAjuan, seninWib, useDw, useDwRentang, type ChipDw,
 } from '../../../lib/dw';
 import { tolakDadakan, useDadakan } from '../../../lib/dw-dadakan';
+import { putusKoreksi, useKoreksiHrd } from '../../../lib/dw-riwayat';
 import { hariIniWib, labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { FormAjukan } from './FormAjukan';
 import { FormMinta } from './FormMinta';
@@ -24,6 +25,7 @@ import { SheetShift } from './SheetShift';
 import { SheetTunjuk } from './SheetTunjuk';
 import { TabelPenugasan } from './TabelPenugasan';
 import { TabDadakan } from './TabDadakan';
+import { TabKoreksi } from './TabKoreksi';
 import { TabelPermintaan } from './TabelPermintaan';
 import { TabOrangDw } from './TabOrangDw';
 
@@ -32,8 +34,8 @@ import { TabOrangDw } from './TabOrangDw';
 // granular /dw/* endpoints. A head sees only their own divisions and never
 // sees money; HRD sees everything.
 
-type Tab = 'hari' | 'permintaan' | 'dadakan' | 'penugasan' | 'orang';
-const TAB_URL: Record<string, Tab> = { permintaan: 'permintaan', dadakan: 'dadakan', penugasan: 'penugasan', orang: 'orang' };
+type Tab = 'hari' | 'permintaan' | 'dadakan' | 'koreksi' | 'penugasan' | 'orang';
+const TAB_URL: Record<string, Tab> = { permintaan: 'permintaan', dadakan: 'dadakan', koreksi: 'koreksi', penugasan: 'penugasan', orang: 'orang' };
 
 type Putus =
   | { jenis: 'permintaan'; id: string; status: 'DITOLAK' | 'BATAL' }
@@ -72,8 +74,10 @@ export function PekerjaHarian() {
   const [shift, setShift] = useState<{ mode: 'hadir' | 'ganti'; a: DwAjuan } | null>(null);
   const [sahkan, setSahkan] = useState<DwDadakanBaris | null>(null);
   const [tolakBaris, setTolakBaris] = useState<DwDadakanBaris | null>(null);
+  const [putusBaris, setPutusBaris] = useState<{ baris: DwKoreksiBaris; keputusan: 'SETUJU' | 'TOLAK' } | null>(null);
   // Only HRD reads the dadakan queue; its pending count rides on the tab.
   const dadakan = useDadakan('MENUNGGU', dw.data?.peran.hrd === 1);
+  const koreksi = useKoreksiHrd('MENUNGGU', dw.data?.peran.hrd === 1);
 
   // Tables read the shown week; forms and sheets read the wider shared
   // bootstrap, so their clash checks see neighbouring days too.
@@ -96,6 +100,7 @@ export function PekerjaHarian() {
     setShift(null);
     setSahkan(null);
     setTolakBaris(null);
+    setPutusBaris(null);
     void segarkan();
   };
   const galat = (e: unknown, cadangan: string) => setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : cadangan);
@@ -180,6 +185,7 @@ export function PekerjaHarian() {
   const bisaMinta = hrd && divisiKuasaDw(peran, setting).length > 0;
   const menungguMinta = data.permintaan.filter((x) => x.status === 'MENUNGGU' && barisDivisiku(x.divisi, peran)).length;
   const menungguDadakan = dadakan.data?.length ?? 0;
+  const menungguKoreksi = koreksi.data?.length ?? 0;
   const gantiTab = (t: Tab) => {
     const p = new URLSearchParams(params);
     if (t === 'hari') p.delete('tab');
@@ -192,6 +198,7 @@ export function PekerjaHarian() {
     ['hari', 'Hari ini'],
     ['permintaan', `Permintaan${menungguMinta > 0 ? ` (${menungguMinta})` : ''}`],
     ...(hrd ? [['dadakan', `Perlu disahkan${menungguDadakan > 0 ? ` (${menungguDadakan})` : ''}`] as [Tab, string]] : []),
+    ...(hrd ? [['koreksi', `Koreksi absen${menungguKoreksi > 0 ? ` (${menungguKoreksi})` : ''}`] as [Tab, string]] : []),
     ['penugasan', 'Penugasan'],
     ['orang', `Orang DW (${data.pekerja.filter((p) => p.status === 'AKTIF').length})`],
   ];
@@ -333,6 +340,8 @@ export function PekerjaHarian() {
 
       {tab === 'dadakan' && hrd && <TabDadakan sahkan={setSahkan} tolak={setTolakBaris} />}
 
+      {tab === 'koreksi' && hrd && <TabKoreksi setuju={(b) => setPutusBaris({ baris: b, keputusan: 'SETUJU' })} tolak={(b) => setPutusBaris({ baris: b, keputusan: 'TOLAK' })} />}
+
       {tab === 'orang' && (
         <TabOrangDw data={umum} ajuan={semuaAjuan} senin={senin} tanggalHariIni={hari} segarkan={() => void segarkan()} />
       )}
@@ -353,6 +362,21 @@ export function PekerjaHarian() {
           if (!tolakBaris) return;
           await tolakDadakan({ dw_id: tolakBaris.dw_id, tgl: tolakBaris.tgl, catatan: nota });
           selesai(`${tolakBaris.nama} ditolak untuk ${labelTanggalPanjang(tolakBaris.tgl)}.`);
+        }}
+      />
+      <SheetPutus
+        terbuka={putusBaris !== null}
+        tutup={() => setPutusBaris(null)}
+        judul={putusBaris?.keputusan === 'SETUJU' ? 'Setujui koreksi absen' : 'Tolak koreksi absen'}
+        teksKirim={putusBaris?.keputusan === 'SETUJU' ? 'Setujui' : 'Tolak'}
+        notaWajib={putusBaris?.keputusan === 'TOLAK'}
+        petunjuk={putusBaris?.keputusan === 'SETUJU'
+          ? 'Absen DW diubah sesuai permintaannya dan ikut dihitung di upah.'
+          : 'DW melihat catatanmu di riwayat absennya.'}
+        kirim={async (nota) => {
+          if (!putusBaris) return;
+          await putusKoreksi(putusBaris.baris.id, { keputusan: putusBaris.keputusan, catatan: nota });
+          selesai(`Koreksi ${putusBaris.baris.nama} ${putusBaris.keputusan === 'SETUJU' ? 'disetujui' : 'ditolak'}.`);
         }}
       />
       <SheetPutus

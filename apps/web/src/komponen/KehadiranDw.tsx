@@ -9,7 +9,7 @@ export function LencanaHadirSaya({ hadir }: { hadir: string | undefined }) {
 }
 
 /** Punch times plus the "Lupa absen pulang" flag; nothing when the DW never punched. */
-export function RincianAbsenDw({ absen }: { absen: DwAbsenRingkas | null | undefined }) {
+export function RincianAbsenDw({ absen }: { absen: Pick<DwAbsenRingkas, 'masuk' | 'pulang'> & { lupa_pulang?: boolean } | null | undefined }) {
   const jam = jamAbsenDw(absen);
   if (jam === '') return null;
   return (

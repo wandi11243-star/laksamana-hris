@@ -265,3 +265,9 @@ export function useJumlahDwDadakan(aktif = true): number {
   const q = useJumlahRinci(aktif);
   return q.isSuccess ? (q.data.dw_dadakan ?? 0) : 0;
 }
+
+/** DW attendance corrections waiting for HRD; 0 while loading, failed or on old servers. */
+export function useJumlahDwKoreksi(aktif = true): number {
+  const q = useJumlahRinci(aktif);
+  return q.isSuccess ? (q.data.dw_koreksi ?? 0) : 0;
+}

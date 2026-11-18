@@ -43,11 +43,11 @@ const koreksi = {
   diputus_oleh: null, diputus_at: null, berubah: 1,
 };
 
-function pasang({ absenGagal = false, saya = 'hr1', kosong = false, dw = {} as unknown, dadakan = 0 } = {}) {
+function pasang({ absenGagal = false, saya = 'hr1', kosong = false, dw = {} as unknown, dadakan = 0, koreksiDw = 0 } = {}) {
   (klien.get as Mock).mockImplementation(async (url: string) => {
     // DW is its own module: `{}` stands for an account without DW access.
     if (url.startsWith('/dw/overview')) return dw;
-    if (url === '/hris/kelola/keputusan/jumlah') return { total: dadakan, dw_dadakan: dadakan };
+    if (url === '/hris/kelola/keputusan/jumlah') return { total: dadakan + koreksiDw, dw_dadakan: dadakan, dw_koreksi: koreksiDw };
     if (url === '/hris/queue') {
       if (absenGagal) throw new Error('down');
       return kosong ? [] : [absen];
@@ -414,6 +414,15 @@ describe('Kotak keputusan, Pekerja harian', () => {
     expect(within(pesan).getByRole('link', { name: 'Buka daftar' })).toHaveAttribute('href', '/kelola/dw?tab=dadakan');
     fireEvent.click(screen.getByRole('button', { name: /^Koreksi absen/ }));
     await waitFor(() => expect(screen.queryByText(/DW absen tanpa penugasan/)).toBeNull());
+  });
+
+  it('koreksi absen DW: pesan dengan tautan ke tab Koreksi absen, tidak di tab lain', async () => {
+    pasang({ dw: dwHrd, koreksiDw: 2 });
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=dw');
+    const pesan = await screen.findByText(/2 DW minta koreksi absen dan perlu diputuskan\./);
+    expect(within(pesan).getByRole('link', { name: 'Buka daftar' })).toHaveAttribute('href', '/kelola/dw?tab=koreksi');
+    fireEvent.click(screen.getByRole('button', { name: /^Koreksi absen/ }));
+    await waitFor(() => expect(screen.queryByText(/DW minta koreksi absen/)).toBeNull());
   });
 
   it('tanpa DW dadakan tidak ada pesan', async () => {

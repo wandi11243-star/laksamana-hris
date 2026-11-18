@@ -1,6 +1,6 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef } from 'react';
-import { CalendarBlank, Clock, FileText, House, ListBullets, User } from '@phosphor-icons/react';
+import { CalendarBlank, Clock, FileText, House, ListBullets, User, Wallet } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { adalahDw, ruteBolehDw } from '../lib/akun-dw';
 import { useAuth } from '../lib/auth';
@@ -35,10 +35,13 @@ const TAB = [
   { ke: '/profil', label: 'Akun', ikon: User },
 ];
 
-// A Pekerja Harian login (#427) gets three tabs: no leave, payroll, roster or directory.
+// A Pekerja Harian login (#427) gets five short tabs, the same count as staff
+// so each still fits 390px: no leave, payroll, roster or directory.
 const TAB_DW = [
   { ke: '/absen', label: 'Absen', ikon: Clock },
-  { ke: '/jadwal-saya', label: 'Jadwal shift saya', ikon: CalendarBlank },
+  { ke: '/jadwal-saya', label: 'Jadwal', ikon: CalendarBlank },
+  { ke: '/riwayat', label: 'Riwayat', ikon: ListBullets },
+  { ke: '/upah-saya', label: 'Upah', ikon: Wallet },
   { ke: '/profil', label: 'Profil', ikon: User },
 ];
 
@@ -146,7 +149,7 @@ export function TataLetakKru() {
       </main>
 
       {!fokusAbsen && !formulirPengajuan && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
-        <div className={`tab-bar mx-auto grid max-w-xl px-2 py-2 ${dw ? 'grid-cols-3' : 'grid-cols-5'}`}>
+        <div className="tab-bar mx-auto grid max-w-xl grid-cols-5 px-2 py-2">
           <span
             aria-hidden
             className="pil-tab"

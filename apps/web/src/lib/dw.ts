@@ -186,7 +186,7 @@ export function labelSumberHadir(sumber: string | undefined, absen: DwAbsenRingk
 }
 
 /** "Masuk 08:10 · Pulang 17:02", "Masuk 08:10" or '' when no punch exists. */
-export function jamAbsenDw(absen: DwAbsenRingkas | null | undefined): string {
+export function jamAbsenDw(absen: Pick<DwAbsenRingkas, 'masuk' | 'pulang'> & Partial<DwAbsenRingkas> | null | undefined): string {
   if (!absen?.masuk && !absen?.pulang) return '';
   const bagian: string[] = [];
   if (absen.masuk) bagian.push(`Masuk ${absen.masuk}`);

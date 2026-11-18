@@ -4204,7 +4204,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Kotak keputusan badge counts per kind (absen, koreksi, pengajuan, ubah, profil, lembur, klaim, dw_dadakan) and their total; a kind the caller may not decide is 0, a failing source is null */
+        /** Kotak keputusan badge counts per kind (absen, koreksi, pengajuan, ubah, profil, lembur, klaim, dw_dadakan, dw_koreksi) and their total; a kind the caller may not decide is 0, a failing source is null */
         get: operations["getApiV1HrisKelolaKeputusanJumlah"];
         put?: never;
         post?: never;
@@ -5207,6 +5207,109 @@ export interface paths {
         put?: never;
         /** HRD only: reject a dadakan. Body {dw_id, tgl, catatan (required)}. The waiting punches become DITOLAK; no assignment is created, nothing is paid. Answer {key, dw_id, tgl, status DITOLAK, ketukan[{id, arah, status}]} */
         post: operations["postApiV1HrisDwDadakanTolak"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/me/dw-riwayat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat absen saya (DW login only): ?bulan=YYYY-MM (default this month, WIB). {bulan, ringkasan{shift, hadir, telat, alfa, belum, lupa_pulang, dadakan}, rows[{ajuan_id|null, tgl, mulai, selesai, divisi, posisi, hadir ''|HADIR|TELAT|ALFA, hadir_sumber ABSEN|MANUAL|'', absen{masuk, pulang, lupa_pulang}|null, dadakan, status_dadakan MENUNGGU|DISAHKAN|DITOLAK|null, koreksi{id, jenis, status}|null, boleh_koreksi}]} newest first; an unlinked dadakan day has ajuan_id null and empty mulai/selesai/divisi/posisi. 403 bukan_dw for staff */
+        get: operations["getApiV1HrisMeDwRiwayat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/me/dw-upah": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upah mingguan saya (DW login only): ?minggu=YYYY-MM-DD (any date of the week, Monday..Sunday, default this week). Same numbers as the HR Upah harian screen for this DW. {minggu{dari, sampai}, total, shift_dibayar, rincian[{ajuan_id, tgl, divisi, posisi, mulai, selesai, jam, tarif, tambahan, jumlah, hadir, dibayar}], status_bayar BELUM|LUNAS, catatan_bayar|null}. No bank details, nothing of other DW */
+        get: operations["getApiV1HrisMeDwUpah"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/me/dw-koreksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Koreksi absen saya (DW login only), newest first: [{id, ajuan_id, tgl, jenis HADIR|PULANG, jam_masuk|null, jam_pulang|null, alasan, status MENUNGGU|DISETUJUI|DITOLAK|DIBATALKAN, catatan_hrd|null, dibuat (ms)}] */
+        get: operations["getApiV1HrisMeDwKoreksi"];
+        put?: never;
+        /** File a koreksi for an own shift (DW login only). Body {ajuan_id, jenis HADIR|PULANG, jam_masuk (HADIR) | jam_pulang (PULANG) HH:MM, alasan}. HADIR only while hadir is ALFA or empty; PULANG only when the shift has a MASUK. Work date within koreksiMaksHari (default 7) days back, not today+. 404 not_found (also another DW's shift), 409 koreksi_sudah_ada, 422 minggu_lunas|terlalu_lama|tanggal_masa_depan|tidak_perlu_koreksi|belum_masuk|validation_failed */
+        post: operations["postApiV1HrisMeDwKoreksi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/me/dw-koreksi/{id}/batal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an own koreksi while MENUNGGU (DW login only). 422 sudah_final otherwise */
+        post: operations["postApiV1HrisMeDwKoreksiIdBatal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/dw/koreksi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** HRD only: the DW koreksi queue (status MENUNGGU default, or SEMUA = last 62 days): [{id, dw_id, nama, hp, ajuan_id, tgl, ajuan{mulai, selesai, divisi, posisi, hadir, hadir_nota, hadir_sumber, absen{masuk, pulang, lupa_pulang}|null}|null, jenis, jam_masuk, jam_pulang, alasan, status, catatan_hrd, diputus_oleh, dibuat}]. Never shown in the staff koreksi queues */
+        get: operations["getApiV1HrisDwKoreksi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/dw/koreksi/{id}/putus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** HRD only: decide a DW koreksi. Body {keputusan SETUJU|TOLAK, catatan (required on TOLAK)}. SETUJU HADIR sets hadir HADIR (hadir_oleh = HRD, hadir_nota 'Koreksi: masuk HH:MM', so MANUAL) and writes a VALID MASUK punch; SETUJU PULANG writes/replaces the PULANG punch and clears lupa_pulang. Answers the row like the queue. 409 already_decided, 422 minggu_lunas */
+        post: operations["postApiV1HrisDwKoreksiIdPutus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24012,6 +24115,404 @@ export interface operations {
                 };
             };
             /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisMeDwRiwayat: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM, default current month */
+                bulan?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not a DW login) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisMeDwUpah: {
+        parameters: {
+            query?: {
+                /** @description Any date of the week */
+                minggu?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not a DW login) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisMeDwKoreksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not a DW login) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisMeDwKoreksi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ajuan_id: string;
+                    /** @enum {string} */
+                    jenis: "HADIR" | "PULANG";
+                    /** @example 08:05 */
+                    jam_masuk?: string;
+                    /** @example 17:00 */
+                    jam_pulang?: string;
+                    alasan: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not a DW login) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description koreksi_sudah_ada */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed or minggu_lunas */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisMeDwKoreksiIdBatal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not a DW login) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sudah_final */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisDwKoreksi: {
+        parameters: {
+            query?: {
+                status?: "MENUNGGU" | "SEMUA";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not HRD, or a DW login) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisDwKoreksiIdPutus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    keputusan: "SETUJU" | "TOLAK";
+                    catatan?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not HRD, or a DW login) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description already_decided */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed or minggu_lunas */
             422: {
                 headers: {
                     [name: string]: unknown;
