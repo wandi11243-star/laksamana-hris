@@ -12,6 +12,7 @@ import { ApiError, klien } from '../../../lib/api';
 import { KUNCI_DW, badanDw, daftarCsv, hrdDw, isianDariPekerja, labelDivisiDw, useDw } from '../../../lib/dw';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { FormDw } from './FormDw';
+import { KartuAkunDw } from './KartuAkunDw';
 
 // DW profile: the DW module's own data, nothing from HRIS (no salary,
 // contract or leave). Bank/rekening and every write are HRD only; a
@@ -179,6 +180,8 @@ export function ProfilDw() {
           {peran?.lihat === 1 && <Baris label="Catatan HR">{p.catatan || kosong}</Baris>}
         </dl>
       </Card>
+
+      {hrd && <KartuAkunDw p={p} />}
 
       {hrd && (
         <Card>

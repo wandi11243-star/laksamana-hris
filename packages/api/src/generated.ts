@@ -1032,7 +1032,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Balances scoped by Lingkup (user?) */
+        /** Balances scoped by Lingkup (user?, semua?) */
         get: operations["getApiV1HrisBalances"];
         put?: never;
         post?: never;
@@ -2578,7 +2578,7 @@ export interface paths {
         /** Contract history of a Karyawan, newest first (HR only, incl. notes and cancelled rows). data[] = HrisKontrak, meta = {aktif_id, pkwt_total_hari, pkwt_mendekati_batas, pkwt_lewat_batas}. An employee without rows gets one read-only `sumber: profil` entry */
         get: operations["getApiV1HrisKelolaKaryawanUserIdKontrak"];
         put?: never;
-        /** Add a contract (multipart or JSON: jenis, mulai, akhir?, catatan?, berkas?). Syncs status_kerja/akhir_* on the Karyawan; settles the previous contract (DIPERPANJANG/DIANGKAT) when undecided. 422 kontrak_tumpang_tindih on overlap */
+        /** Add a contract (multipart or JSON: jenis, mulai, akhir?, catatan?, gaji_baru?, berkas?). Optional gaji_baru schedules the salary change from mulai (probation to PKWT/PKWTT). Syncs status_kerja/akhir_* on the Karyawan; settles the previous contract (DIPERPANJANG/DIANGKAT) when undecided. 422 kontrak_tumpang_tindih on overlap */
         post: operations["postApiV1HrisKelolaKaryawanUserIdKontrak"];
         delete?: never;
         options?: never;
@@ -4197,6 +4197,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/kelola/keputusan/jumlah": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kotak keputusan badge counts per kind (absen, koreksi, pengajuan, ubah, profil, lembur, klaim) and their total; a kind the caller may not decide is 0, a failing source is null */
+        get: operations["getApiV1HrisKelolaKeputusanJumlah"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/tim/persetujuan/ubah-shift/{id}": {
         parameters: {
             query?: never;
@@ -5104,6 +5121,41 @@ export interface paths {
         put?: never;
         /** F12: end a delegation softly (HR only); the row stays with status DIBATALKAN. 409 delegasi_dibatalkan when already cancelled */
         post: operations["postApiV1HrisKelolaDelegasiIdBatal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/me/dw-jadwal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jadwal shift saya (DW login only): own DISETUJUI assignments from 7 days ago to 30 days ahead; {dw_id, hari_ini, dari, sampai, rows[{id, tgl, mulai, selesai, divisi, posisi, status, catatan}]}. 403 bukan_dw for staff */
+        get: operations["getApiV1HrisMeDwJadwal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/dw/{dwId}/akun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** HRD only: HRIS login state of one Pekerja Harian {ada, status BELUM_ADA|AKTIF|NONAKTIF, principal_id, login, aktif, wajah_terdaftar}; never the PIN */
+        get: operations["getApiV1HrisDwAkun"];
+        put?: never;
+        /** HRD only: create the HRIS login of one Pekerja Harian, or reset its PIN (tokens revoked) when it exists. Answer {baru, principal_id, login, pin, aktif, status}: the PIN is in this answer only (201 created, 200 reset) */
+        post: operations["postApiV1HrisDwAkun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10271,7 +10323,12 @@ export interface operations {
     };
     getApiV1HrisBalances: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Restrict to one person (HR: anyone; Kepala Divisi: own divisions). Wins over `semua`. */
+                user?: string;
+                /** @description HR only: return every person of GET /hris/pengguna (same set and order) in one call. Ignored for non-HR and when `user` is given. */
+                semua?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -16163,6 +16220,8 @@ export interface operations {
                     akhir?: string | null;
                     /** @description HR only. */
                     catatan?: string;
+                    /** @description New base pay in rupiah (multipart: numeric string). Only for jenis PKWT/PKWTT when the Karyawan is on probation just before `mulai`, else 422 validation_failed. Schedules a salary change from `mulai` in the same transaction (berlaku_tanggal = mulai, null when mulai is the 1st; allowances unchanged); a locked run from that month on is 409 run_terkunci and no contract is created. The 201 answer then carries gaji_baru {pokok, berlaku_tanggal}. */
+                    gaji_baru?: number;
                     /**
                      * Format: binary
                      * @description PDF/JPEG/PNG, max 10 MB.
@@ -19832,6 +19891,44 @@ export interface operations {
             };
             /** @description Validation failed (note required on reject, punch rules) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaKeputusanJumlah: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (no HRIS module access) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23519,6 +23616,138 @@ export interface operations {
             };
             /** @description Already cancelled */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisMeDwJadwal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not HRD, not a DW login, or a DW login on a non-DW route) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisDwAkun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not HRD, not a DW login, or a DW login on a non-DW route) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisDwAkun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not HRD, not a DW login, or a DW login on a non-DW route) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

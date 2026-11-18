@@ -16,4 +16,15 @@ describe('Masuk', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Masuk' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/nama dan PIN/i);
   });
+
+  it('tells DW workers to sign in with their phone number', () => {
+    render(
+      <MemoryRouter>
+        <PenyediaAuth>
+          <Masuk />
+        </PenyediaAuth>
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText('Nama pengguna')).toHaveAccessibleDescription('Pekerja harian (DW): masuk dengan nomor HP.');
+  });
 });

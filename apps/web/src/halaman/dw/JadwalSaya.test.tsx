@@ -1,0 +1,59 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PenyediaAuth } from '../../lib/auth';
+import { JadwalSaya } from './JadwalSaya';
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify({ data }), { status });
+}
+
+const baris = (id: string, tgl: string, mulai: string, divisi = 'floor') => ({
+  id, tgl, mulai, selesai: '23:00', divisi, posisi: 'Waiter/Waitress', status: 'DISETUJUI', catatan: '',
+});
+
+function tampil(balas: Response) {
+  global.fetch = vi.fn(async () => balas) as never;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth><JadwalSaya /></PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Jadwal shift saya', () => {
+  it('mengelompokkan per tanggal, menandai hari ini, memberi chip divisi dan posisi', async () => {
+    tampil(json({
+      dw_id: 'DW1', hari_ini: '2026-11-19', dari: '2026-11-12', sampai: '2026-12-19',
+      rows: [baris('a', '2026-11-18', '18:00'), baris('b', '2026-11-19', '18:00'), baris('c', '2026-11-19', '10:00', 'bar')],
+    }));
+    expect(await screen.findByRole('heading', { name: 'Jadwal shift saya' })).toBeTruthy();
+    const hariIni = await screen.findByRole('region', { name: /19 November 2026/ });
+    expect(hariIni).toHaveAttribute('aria-current', 'date');
+    expect(hariIni.textContent).toContain('Hari ini');
+    expect(hariIni.textContent).toContain('10:00–23:00');
+    expect(hariIni.textContent).toContain('Bar');
+    expect(hariIni.textContent).toContain('Waiter/Waitress');
+    expect(screen.getByRole('region', { name: /18 November 2026/ })).not.toHaveAttribute('aria-current');
+    expect(screen.getAllByText('Disetujui')).toHaveLength(3);
+  });
+
+  it('keadaan kosong menjelaskan apa yang akan muncul', async () => {
+    tampil(json({ dw_id: 'DW1', hari_ini: '2026-11-19', dari: '', sampai: '', rows: [] }));
+    expect(await screen.findByText('Belum ada shift.')).toBeTruthy();
+  });
+
+  it('galat server tampil dengan tombol coba lagi', async () => {
+    tampil(new Response(JSON.stringify({ error: { code: 'bukan_dw', message: 'x' } }), { status: 403 }));
+    expect(await screen.findByRole('button', { name: /Coba lagi/ })).toBeTruthy();
+  });
+});

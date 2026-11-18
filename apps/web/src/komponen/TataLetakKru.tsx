@@ -1,12 +1,14 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useEffect, useMemo, useRef } from 'react';
-import { Clock, FileText, House, ListBullets, User } from '@phosphor-icons/react';
+import { CalendarBlank, Clock, FileText, House, ListBullets, User } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
+import { adalahDw, ruteBolehDw } from '../lib/akun-dw';
 import { useAuth } from '../lib/auth';
 import { cekFitur, pesanFitur } from '../lib/fitur';
 import { arahAntarTab, navigasiPandangan } from '../lib/gerak';
 import { usePasang } from '../lib/pasang';
 import { perambanAplikasi } from '../lib/peramban';
+import { useToday } from '../lib/today';
 import { useVersiBaru } from '../lib/versi';
 
 // Time-based greeting mirrors the crew's previous attendance app, so the
@@ -33,8 +35,18 @@ const TAB = [
   { ke: '/profil', label: 'Akun', ikon: User },
 ];
 
+// A Pekerja Harian login (#427) gets three tabs: no leave, payroll, roster or directory.
+const TAB_DW = [
+  { ke: '/absen', label: 'Absen', ikon: Clock },
+  { ke: '/jadwal-saya', label: 'Jadwal shift saya', ikon: CalendarBlank },
+  { ke: '/profil', label: 'Profil', ikon: User },
+];
+
 export function TataLetakKru() {
   const { sesi } = useAuth();
+  const today = useToday();
+  const dw = adalahDw(today.data);
+  const TAB_AKTIF = dw ? TAB_DW : TAB;
   const { standalone, bisaPasang, pasang } = usePasang();
   const { ada, muat } = useVersiBaru();
   const masalahFitur = useMemo(() => pesanFitur(cekFitur()), []);
@@ -46,12 +58,13 @@ export function TataLetakKru() {
   const formulirPengajuan = /^\/pengajuan\/(izin|cuti|ph|ubah-shift|koreksi)$/.test(lokasi.pathname);
   // Active tab by path: the sliding pill follows this index, and the
   // transition direction comes from index order (right = from the right).
-  const indeksAktif = TAB.findIndex((t) =>
+  const indeksAktif = TAB_AKTIF.findIndex((t) =>
     t.ke === '/' ? lokasi.pathname === '/' : lokasi.pathname === t.ke || lokasi.pathname.startsWith(`${t.ke}/`),
   );
   // Docked sheets (Clock In card) sit on top of the bottom nav, never over
   // it: publish the nav's live height, safe area included, as a CSS var.
   const navRef = useRef<HTMLElement | null>(null);
+  const dilarang = dw && !ruteBolehDw(lokasi.pathname);
   useEffect(() => {
     const nav = navRef.current;
     const akar = document.documentElement;
@@ -68,6 +81,9 @@ export function TataLetakKru() {
       akar.style.removeProperty('--tinggi-nav');
     };
   }, [fokusAbsen]);
+
+  // Any other crew URL sends a DW home (the server refuses those calls too).
+  if (dilarang) return <Navigate to="/" replace />;
 
   return (
     <div className={`mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-canvas${fokusAbsen ? ' h-dvh' : ''}`}>
@@ -130,16 +146,17 @@ export function TataLetakKru() {
       </main>
 
       {!fokusAbsen && !formulirPengajuan && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
-        <div className="tab-bar mx-auto grid max-w-xl grid-cols-5 px-2 py-2">
+        <div className={`tab-bar mx-auto grid max-w-xl px-2 py-2 ${dw ? 'grid-cols-3' : 'grid-cols-5'}`}>
           <span
             aria-hidden
             className="pil-tab"
             style={{
+              width: `calc((100% - 16px) / ${TAB_AKTIF.length})`,
               transform: `translateX(${Math.max(indeksAktif, 0) * 100}%)`,
               opacity: indeksAktif < 0 ? 0 : 1,
             }}
           />
-          {TAB.map((t, i) => (
+          {TAB_AKTIF.map((t, i) => (
             <NavLink
               key={t.ke}
               to={t.ke}

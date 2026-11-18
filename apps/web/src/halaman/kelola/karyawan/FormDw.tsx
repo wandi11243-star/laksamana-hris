@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { pesanError, type DwOverview, type DwPekerja } from '@laksamana/api';
+import { pesanError, type DwOverview, type DwPekerja, type DwSimpanHasil } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
@@ -8,6 +8,7 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { Textarea } from '@/komponen/ui/textarea';
 import { KonfirmasiBuang, useTanyaBuang } from '../../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../../komponen/LembarBawah';
+import { PinDwSekali } from '../../../komponen/PinDwSekali';
 import { ApiError, klien } from '../../../lib/api';
 import {
   ISIAN_DW_KOSONG, badanDw, isianDariPekerja, labelDivisiDw, pilihanDivisiDw, pilihanPosisiDw, type IsianDw,
@@ -58,11 +59,14 @@ export function FormDw({
   const [isian, setIsian] = useState<IsianDw>(ISIAN_DW_KOSONG);
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  // A worker just added: the sheet then shows their new login and PIN (once) instead of the form.
+  const [baru, setBaru] = useState<{ id: string; hasil: DwSimpanHasil; nama: string; hp: string } | null>(null);
 
   useEffect(() => {
     if (terbuka) {
       setIsian(awal ? isianDariPekerja(awal) : ISIAN_DW_KOSONG);
       setSalah('');
+      setBaru(null);
     }
   }, [terbuka, awal]);
 
@@ -84,8 +88,12 @@ export function FormDw({
     try {
       const badan = badanDw(isian, awal?.bank ?? '');
       const hasil = awal
-        ? await klien.put<{ saved: boolean; id: string }>(`/dw/workers/${encodeURIComponent(awal.id)}`, badan)
-        : await klien.post<{ saved: boolean; id: string }>('/dw/workers', badan);
+        ? await klien.put<DwSimpanHasil>(`/dw/workers/${encodeURIComponent(awal.id)}`, badan)
+        : await klien.post<DwSimpanHasil>('/dw/workers', badan);
+      if (!awal && (hasil.akun || hasil.akun_galat)) {
+        setBaru({ id: hasil.id, hasil, nama: badan.nama, hp: badan.hp });
+        return;
+      }
       selesai(hasil.id ?? awal?.id ?? '');
     } catch (e) {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan data DW.');
@@ -101,9 +109,11 @@ export function FormDw({
       terbuka={terbuka}
       tutup={penjaga.mintaTutup}
       sibuk={sibuk}
-      judul={awal ? 'Ubah data DW' : 'Tambah DW'}
+      judul={baru ? 'DW ditambahkan' : awal ? 'Ubah data DW' : 'Tambah DW'}
       kaki={
-        penjaga.tanya ? undefined : (
+        baru ? (
+          <Button onClick={() => selesai(baru.id)}>Selesai</Button>
+        ) : penjaga.tanya ? undefined : (
           <>
             <Button variant="outline" onClick={penjaga.mintaTutup} disabled={sibuk}>Batal</Button>
             <Button onClick={() => void simpan()} disabled={sibuk}>{sibuk ? 'Menyimpan…' : awal ? 'Simpan' : 'Daftarkan'}</Button>
@@ -111,6 +121,17 @@ export function FormDw({
         )
       }
     >
+      {baru ? (
+        <div className="flex flex-col gap-3">
+          {baru.hasil.akun ? (
+            <PinDwSekali nama={baru.nama} hp={baru.hp} login={baru.hasil.akun.login} pin={baru.hasil.akun.pin} />
+          ) : (
+            <p role="alert" className="text-sm font-medium text-coral-dark">
+              DW tersimpan, tetapi akunnya belum bisa dibuat{baru.hasil.akun_galat ? `: ${baru.hasil.akun_galat}` : ''}. Buat dari profil DW lewat tombol Buat akun.
+            </p>
+          )}
+        </div>
+      ) : (
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Label>
@@ -187,6 +208,7 @@ export function FormDw({
         {salah && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
         {penjaga.tanya && <KonfirmasiBuang lanjut={penjaga.lanjut} buang={penjaga.buang} />}
       </div>
+      )}
     </LembarBawah>
   );
 }

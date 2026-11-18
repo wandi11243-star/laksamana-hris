@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { klien } from '../../../lib/api';
+import { labelAkunDw } from '../../../lib/akun-dw';
 import { daftarCsv, hrdDw, labelDivisiDw, saringDw, useDw } from '../../../lib/dw';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
@@ -105,6 +106,13 @@ function ChipDw({ p }: { p: DwPekerja }) {
       {divisi.map((d) => <ChipDivisi key={d} nama={labelDivisiDw(d)} />)}
     </span>
   );
+}
+
+// HRIS login indicator of a DW (#427). Only HRD gets `akun`, so heads see nothing.
+function LencanaAkunDw({ p }: { p: DwPekerja }) {
+  if (!p.akun) return null;
+  const varian = p.akun.status === 'AKTIF' ? 'sukses' : p.akun.status === 'NONAKTIF' ? 'tolak' : 'netral';
+  return <Badge variant={varian}>{labelAkunDw(p.akun.status)}</Badge>;
 }
 
 export function DaftarKaryawan() {
@@ -359,6 +367,7 @@ export function DaftarKaryawan() {
                   <span className="flex flex-wrap items-center gap-2">
                     <ChipDw p={p} />
                     <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
+                    <LencanaAkunDw p={p} />
                   </span>
                 </Link>
               </li>
@@ -421,7 +430,10 @@ export function DaftarKaryawan() {
                   <TableCell><ChipDw p={p} /></TableCell>
                   <TableCell>{daftarCsv(p.posisi).join(', ') || <span className="text-steel">Belum diisi</span>}</TableCell>
                   <TableCell>
-                    <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
+                    <span className="flex flex-col items-start gap-1">
+                      <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
+                      <LencanaAkunDw p={p} />
+                    </span>
                   </TableCell>
                   <TableCell><span className="text-steel">–</span></TableCell>
                   <TableCell><span className="text-steel">–</span></TableCell>

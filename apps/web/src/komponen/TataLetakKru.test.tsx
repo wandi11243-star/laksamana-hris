@@ -3,6 +3,8 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TataLetakKru } from './TataLetakKru';
 
+let dataToday: { jenis?: string } | undefined;
+vi.mock('../lib/today', () => ({ useToday: () => ({ data: dataToday, isPending: false }) }));
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ sesi: { nama: 'Kru Uji' } }) }));
 vi.mock('../lib/pasang', () => ({ usePasang: () => ({ standalone: true, bisaPasang: false }) }));
 vi.mock('../lib/versi', () => ({ useVersiBaru: () => ({ ada: false }) }));
@@ -15,7 +17,38 @@ function tampil(path: string) {
 }
 
 describe('TataLetakKru', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    dataToday = undefined;
+  });
+
+  it('login DW: tiga tab saja (Absen, Jadwal shift saya, Profil)', () => {
+    dataToday = { jenis: 'DW' };
+    tampil('/jadwal-saya');
+    const nav = screen.getByRole('navigation', { name: 'Utama' });
+    const tautan = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent);
+    expect(tautan).toEqual(['Absen', 'Jadwal shift saya', 'Profil']);
+    expect(screen.getByRole('link', { name: 'Jadwal shift saya' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Pengajuan' })).toBeNull();
+  });
+
+  it('login DW membuka URL kru lain: dialihkan ke beranda', () => {
+    dataToday = { jenis: 'DW' };
+    render(<MemoryRouter initialEntries={['/pengajuan/cuti']}><Routes>
+      <Route element={<TataLetakKru />}>
+        <Route path="/" element={<p>Halaman awal DW</p>} />
+        <Route path="*" element={<p>Halaman kru</p>} />
+      </Route>
+    </Routes></MemoryRouter>);
+    expect(screen.getByText('Halaman awal DW')).toBeTruthy();
+    expect(screen.queryByText('Halaman kru')).toBeNull();
+  });
+
+  it('karyawan tetap melihat lima tab', () => {
+    dataToday = { jenis: 'KARYAWAN' };
+    tampil('/riwayat');
+    expect(screen.getByRole('link', { name: 'Pengajuan' })).toBeTruthy();
+  });
 
   it('sapaan ringkas hanya di beranda dan hilang ketika pindah tab', () => {
     tampil('/');
