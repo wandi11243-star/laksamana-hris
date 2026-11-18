@@ -97,6 +97,35 @@ describe('RosterTim', () => {
     expect(screen.getAllByText(/08:00–17:00/).length).toBeGreaterThan(0);
   });
 
+  it('menampilkan DW yang disetujui di divisi itu pada hari terpilih, tanpa yang tidak hadir atau divisi lain', async () => {
+    const ambil = klien.get as Mock;
+    const baris = (id: string, nama: string, div: string, hadir = '') => ({ id, dwId: `D${id}`, nama, divisi: div, posisi: 'Bar Helper', tgl: HARI, m: '16:00', s: '23:00', hadir });
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/tim/divisi')) return Promise.resolve(divisi);
+      if (String(url).startsWith('/dw/schedule')) return Promise.resolve({ rows: [baris('1', 'Rina DW', 'bar'), baris('2', 'Sari DW', 'kitchen'), baris('3', 'Alfa DW', 'bar', 'ALFA')] });
+      return Promise.resolve(roster);
+    });
+    tampil();
+    const bagian = await screen.findByRole('region', { name: 'Pekerja harian' });
+    expect(bagian.textContent).toContain('Rina DW');
+    expect(bagian.textContent).toContain('16:00–23:00');
+    expect(screen.queryByText('Sari DW')).toBeNull();
+    expect(screen.queryByText('Alfa DW')).toBeNull();
+  });
+
+  it('tanpa akses DW (403) tidak ada bagian Pekerja harian dan tidak ada galat', async () => {
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (String(url).startsWith('/hris/tim/divisi')) return Promise.resolve(divisi);
+      if (String(url).startsWith('/dw/schedule')) return Promise.reject(new Error('403'));
+      return Promise.resolve(roster);
+    });
+    tampil();
+    await screen.findByRole('group', { name: /^1 dijadwalkan, 1 tidak masuk$/i });
+    expect(screen.queryByRole('region', { name: 'Pekerja harian' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('kosong menampilkan pesan yang benar, bukan nol masuk', async () => {
     const ambil = klien.get as Mock;
     ambil.mockImplementation((url: string) => {

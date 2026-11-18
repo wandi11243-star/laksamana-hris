@@ -43,6 +43,7 @@ import { AktivitasTerkini } from './roster/AktivitasTerkini';
 import { TabRekap } from './roster/TabRekap';
 import { TabRingkasan } from './roster/TabRingkasan';
 import { GridRoster } from './roster/GridRoster';
+import { barisDwDivisi, useDwJadwal } from '../../lib/dw';
 import { EditorSelRoster } from './roster/EditorSelRoster';
 import { rencanakanPindah, type SelPindah } from './roster/pindah-tukar';
 import { warnaShift } from './roster/warna-shift';
@@ -173,6 +174,14 @@ export function Roster() {
   { enabled: hr && divisi !== '' });
 
   const data = grid.data;
+  // Approved DW shifts of this division, read-only in the grid. No access or
+  // a failed read simply leaves them out.
+  const dwSemua = useDwJadwal(data?.hari[0] ?? '', data?.hari[data.hari.length - 1] ?? '');
+  const divisiRoster = (divisiSemua.data ?? []).find((d) => d.kode === data?.divisi || d.nama === data?.divisi || String(d.id) === data?.divisi);
+  const dwBaris = useMemo(
+    () => barisDwDivisi(dwSemua, [data?.divisi, divisiRoster?.kode, divisiRoster?.nama]),
+    [dwSemua, data?.divisi, divisiRoster?.kode, divisiRoster?.nama],
+  );
   const ringkasanTerpilih = ringkasan.data?.divisi.find((d) => d.kode === divisi);
   const HR = today.data?.lingkup === 'semua';
   // HR plans every shift Divisi; a head only the ones the response allows.
@@ -823,6 +832,7 @@ export function Roster() {
             {sedangCat && jejakIsi.size > 0 && <p role="status" className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary md:bottom-6">{jejakIsi.size} sel dipilih · {isiCepat === KOSONGKAN_ROSTER ? 'Lepaskan untuk mengosongkan' : `Lepaskan untuk mengisi ${isiCepat}`}</p>}
             <GridRoster
               data={data}
+              dw={dwBaris}
               today={today.data?.tgl}
               visibleDays={mingguAktif}
               editable={bolehTulis}

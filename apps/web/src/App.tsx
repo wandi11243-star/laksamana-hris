@@ -49,6 +49,8 @@ import { PayrollStrukturMassal } from './halaman/kelola/PayrollStrukturMassal';
 import { UpahHarian } from './halaman/kelola/UpahHarian';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
 import { DaftarKaryawan } from './halaman/kelola/karyawan/DaftarKaryawan';
+import { PekerjaHarian } from './halaman/kelola/dw/PekerjaHarian';
+import { ProfilDw } from './halaman/kelola/karyawan/ProfilDw';
 import { ProfilKaryawan } from './halaman/kelola/karyawan/ProfilKaryawan';
 import { TambahKaryawan } from './halaman/kelola/karyawan/TambahKaryawan';
 import { Organisasi } from './halaman/kelola/Organisasi';
@@ -140,8 +142,10 @@ export function App() {
                     #24–#28 with the real screens. */}
                 <Route path="karyawan" element={<DaftarKaryawan />} />
                 <Route path="karyawan/baru" element={<TambahKaryawan />} />
+                <Route path="karyawan/dw/:dwId" element={<ProfilDw />} />
                 <Route path="karyawan/:userId" element={<ProfilKaryawan />} />
                 <Route path="perubahan-profil" element={<Navigate to="/kelola/keputusan?jenis=profil" replace />} />
+                <Route path="dw" element={<PekerjaHarian />} />
                 <Route path="organisasi" element={<Organisasi />} />
                 <Route path="struktur" element={<Navigate to="/kelola/organisasi" replace />} />
                 <Route path="divisi" element={<Navigate to="/kelola/organisasi" replace />} />

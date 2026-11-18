@@ -18,6 +18,7 @@ import {
   Ticket,
   Tray,
   Users,
+  UsersThree,
   Warning,
 } from '@phosphor-icons/react';
 import { DAFTAR_TOPIK } from '../halaman/kelola/pengaturan/topik';
@@ -32,6 +33,8 @@ export type MenuItem = {
   perluPeran?: boolean;
   /** Hanya HR penuh (lingkup 'semua'); kepala divisi tidak melihat item ini. */
   hanyaHr?: boolean;
+  /** Hanya untuk akun dengan akses modul DW (kunci `dw`): disaring TataLetakKelola. */
+  perluDw?: boolean;
   /** Rute yang juga terbuka untuk pengguna Finance-saja. */
   finance?: boolean;
   /** Rute lain yang termasuk item ini (tab satu layar), untuk status aktif. */
@@ -71,6 +74,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     item: [
       { ke: '/kelola/karyawan', label: 'Karyawan', Ikon: IdentificationCard, perluPeran: true },
       { ke: '/kelola/organisasi', label: 'Organisasi', Ikon: Buildings, perluPeran: true },
+      { ke: '/kelola/dw', label: 'Pekerja harian', Ikon: UsersThree, perluDw: true },
       { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
       { ke: '/kelola/delegasi', label: 'Delegasi persetujuan', Ikon: Handshake, perluPeran: true, hanyaHr: true },
     ],

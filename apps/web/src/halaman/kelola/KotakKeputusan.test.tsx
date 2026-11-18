@@ -43,8 +43,10 @@ const koreksi = {
   diputus_oleh: null, diputus_at: null, berubah: 1,
 };
 
-function pasang({ absenGagal = false, saya = 'hr1', kosong = false } = {}) {
+function pasang({ absenGagal = false, saya = 'hr1', kosong = false, dw = {} as unknown } = {}) {
   (klien.get as Mock).mockImplementation(async (url: string) => {
+    // DW is its own module: `{}` stands for an account without DW access.
+    if (url.startsWith('/dw/overview')) return dw;
     if (url === '/hris/queue') {
       if (absenGagal) throw new Error('down');
       return kosong ? [] : [absen];
@@ -330,6 +332,7 @@ describe('Kotak keputusan', () => {
 
   it('galat 403 lembur atau klaim tidak merusak antrean lainnya', async () => {
     (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/dw/overview')) return {};
       if (url === '/hris/queue') return [absen];
       if (url.startsWith('/hris/lembur')) throw new ApiError(403, { code: 'forbidden', message: 'Akses lembur dilarang' });
       if (url.startsWith('/hris/klaim')) throw new ApiError(403, { code: 'forbidden', message: 'Akses klaim dilarang' });
@@ -356,6 +359,58 @@ describe('Kotak keputusan', () => {
     tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
     const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
     expect(await within(panel).findByText(/Diputus oleh Budi, mewakili Arif/)).toBeTruthy();
+  });
+});
+
+const dwHrd = {
+  setting: { tarif: { 'Bar Helper': 100000 }, jamDasar: 6, tambahanPanjang: 20000 },
+  pekerja: [{ id: 'DW1', nama: 'Rina', divisi: 'bar', posisi: 'Bar Helper', status: 'AKTIF', hp: '0812', terakhirKerja: '', kerjaBulanIni: 0 }],
+  permintaan: [{ id: 'PM1', divisi: 'bar', tgl: '2099-01-02', m: '16:00', s: '23:00', posisi: 'Bar Helper', jumlah: 2, catatan: 'event', status: 'MENUNGGU', dibuatAt: 1, dibuatOleh: 'Kepala Bar', usulan: [] }],
+  ajuan: [{ id: 'AJ1', dwId: 'DW1', tgl: '2099-01-03', m: '10:00', s: '18:00', divisi: 'bar', posisi: 'Bar Helper', catatan: '', status: 'MENUNGGU', dibuatAt: 2, dibuatOleh: 'Kepala Bar', hadir: '', permintaanId: '' }],
+  peran: { hrd: 1, head: 0, lihat: 1, admin: 0, nama: 'HR', divisi: [] },
+};
+
+describe('Kotak keputusan, Pekerja harian', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => cleanup());
+
+  it('tanpa akses DW tab Pekerja harian tidak ada', async () => {
+    pasang();
+    tampil(<KotakKeputusan />);
+    await screen.findByRole('region', { name: 'Daftar menunggu' });
+    expect(screen.queryByRole('button', { name: /Pekerja harian/ })).toBeNull();
+  });
+
+  it('HRD melihat permintaan dan ajuan DW yang menunggu, lalu menyetujui ajuan dan menolak dengan catatan', async () => {
+    pasang({ dw: dwHrd });
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=dw');
+    const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
+    await waitFor(() => expect(within(daftar).getAllByRole('listitem')).toHaveLength(2));
+    expect(within(daftar).getByText(/Minta 2 orang/)).toBeTruthy();
+    fireEvent.click(within(daftar).getByText('Rina'));
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Tolak' }));
+    expect(await within(panel).findByText('Penolakan wajib disertai catatan.')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Setujui penugasan' }));
+    await waitFor(() => expect(klien.post).toHaveBeenCalledWith('/dw/assignments/AJ1/decision', { status: 'DISETUJUI', nota: '' }));
+  });
+
+  it('permintaan DW disetujui dengan menunjuk orang, bukan setuju polos', async () => {
+    pasang({ dw: dwHrd });
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=dw');
+    const daftar = await screen.findByRole('region', { name: 'Daftar menunggu' });
+    fireEvent.click(await within(daftar).findByText(/Minta 2 orang/));
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Tunjuk orang' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(klien.post).not.toHaveBeenCalled();
+  });
+
+  it('kepala divisi tidak melihat antrean DW (hanya HRD yang memutus)', async () => {
+    pasang({ dw: { ...dwHrd, peran: { ...dwHrd.peran, hrd: 0, head: 1, divisi: ['bar'] } } });
+    tampil(<KotakKeputusan />);
+    await screen.findByRole('region', { name: 'Daftar menunggu' }).catch(() => null);
+    expect(screen.queryByText(/Minta 2 orang/)).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { ArrowLeft, CaretDown, ClipboardText, FileText, House, List, Money, Tray, Users } from '@phosphor-icons/react';
+import { menungguDw, useDw } from '../lib/dw';
 import { useJumlahKeputusan } from '../lib/keputusan';
 import { useToday } from '../lib/today';
 import { GRUP_KELOLA, itemAktif, type GrupMenu, type MenuItem } from './hubKelola';
@@ -158,6 +159,13 @@ function DaftarMenu({
   // Finance-only users never see the decision inbox, so its HR-only count
   // requests must not fire for them either.
   const jumlahKeputusan = useJumlahKeputusan(!financeSaja && !hrRekrutmenSaja);
+  // DW waiting for HRD is counted from the DW data this menu already loads
+  // (one cached read shared with the DW pages), so the count API stays as is.
+  const dw = useDw(!financeSaja && !hrRekrutmenSaja);
+  const dwAda = dw.data != null;
+  const m = menungguDw(dw.data);
+  const dwMenunggu = m.permintaan.length + m.ajuan.length;
+  const jumlahBadge = jumlahKeputusan === undefined && dwMenunggu === 0 ? undefined : (jumlahKeputusan ?? 0) + dwMenunggu;
   return (
     <>
       {GRUP_KELOLA.map((g) => (
@@ -166,9 +174,9 @@ function DaftarMenu({
           grup={g}
           item={g.item.filter((i) => hrRekrutmenSaja
             ? g.id === 'tim' && i.ke === '/kelola/rekrutmen'
-            : (!i.perluPeran || bolehPeran) && (!i.hanyaHr || hr) && (!financeSaja || i.finance === true))}
+            : (!i.perluPeran || bolehPeran) && (!i.hanyaHr || hr) && (!i.perluDw || dwAda) && (!financeSaja || i.finance === true))}
           pathname={pathname}
-          jumlahKeputusan={jumlahKeputusan}
+          jumlahKeputusan={jumlahBadge}
           onNavigasi={onNavigasi}
         />
       ))}
@@ -296,7 +304,7 @@ function NavigasiKelolaMobile({
       : [
         { ke: '/kelola', label: 'Ringkasan', Ikon: House, akhir: true },
         { ke: '/kelola/keputusan', label: 'Persetujuan', Ikon: Tray, juga: ['/kelola/riwayat'] },
-        ...(bolehPeran ? [{ ke: '/kelola/karyawan', label: 'Tim', Ikon: Users, juga: ['/kelola/organisasi', '/kelola/delegasi', '/kelola/roster', '/kelola/shift'] }] : []),
+        ...(bolehPeran ? [{ ke: '/kelola/karyawan', label: 'Tim', Ikon: Users, juga: ['/kelola/organisasi', '/kelola/delegasi', '/kelola/dw', '/kelola/roster', '/kelola/shift'] }] : []),
       ];
   const menuAktif = menuBuka || !tab.some((t) => itemAktif(t, pathname));
   const kelas = (aktif: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] leading-none font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${aktif ? 'bg-primary text-on-primary' : 'text-steel hover:bg-surface'}`;
