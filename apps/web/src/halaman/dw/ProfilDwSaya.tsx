@@ -1,0 +1,47 @@
+import { Link } from 'react-router';
+import { Camera, SignOut } from '@phosphor-icons/react';
+import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
+import { Card } from '@/komponen/ui/card';
+import { useAuth } from '../../lib/auth';
+import { useToday } from '../../lib/today';
+
+// Profile of a Pekerja Harian login: who they are, whether the face is
+// enrolled (with the way to do it) and sign-out. No HR data lives here.
+export function ProfilDwSaya() {
+  const { sesi, keluar } = useAuth();
+  const today = useToday();
+  const wajah = today.data?.wajahTerdaftar;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-[22px] font-medium tracking-tight text-ink">Profil</h1>
+      <Card>
+        <p className="font-semibold text-ink">{sesi?.nama ?? 'Pekerja harian'}</p>
+        <p className="mt-1 text-sm text-steel">Pekerja Harian</p>
+      </Card>
+      <Card className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-medium tracking-tight text-ink">Wajah</h2>
+          {today.isSuccess && <Badge variant={wajah ? 'sukses' : 'tunggu'}>{wajah ? 'Sudah terdaftar' : 'Belum terdaftar'}</Badge>}
+        </div>
+        {today.isSuccess && !wajah && (
+          <>
+            <p className="text-sm text-steel">Wajah dipakai untuk absen. Daftar sekali sekarang, tiga foto dari kamera depan.</p>
+            <Button asChild className="self-start">
+              <Link to="/daftar-wajah"><Camera aria-hidden="true" />Daftar wajah</Link>
+            </Button>
+          </>
+        )}
+        {today.isSuccess && wajah && (
+          <p className="text-sm text-steel">Untuk mengganti wajah, minta HR mereset pendaftaranmu.</p>
+        )}
+      </Card>
+      <p className="text-sm text-steel">Sesi tersimpan di perangkat ini. Jangan bagikan PIN ke siapa pun.</p>
+      <Button variant="bahaya" onClick={() => void keluar()} className="self-start">
+        <SignOut size={18} aria-hidden />
+        Keluar
+      </Button>
+    </div>
+  );
+}

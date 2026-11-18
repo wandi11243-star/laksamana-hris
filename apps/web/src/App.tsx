@@ -3,6 +3,10 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
 import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda } from './halaman/Beranda';
+import { AbsenDw } from './halaman/dw/AbsenDw';
+import { JadwalSaya } from './halaman/dw/JadwalSaya';
+import { PilihBeranda, PilihLayar } from './halaman/dw/PilihLayar';
+import { ProfilDwSaya } from './halaman/dw/ProfilDwSaya';
 import { PermintaanTenaga } from './halaman/PermintaanTenaga';
 import { TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
@@ -77,8 +81,9 @@ export function App() {
             <Route element={<Penjaga />}>
               <Route path="siapkan" element={<Siapkan />} />
               <Route element={<TataLetakKru />}>
-                <Route index element={<Beranda />} />
-                <Route path="absen" element={<Absen />} />
+                <Route index element={<PilihBeranda kru={<Beranda />} />} />
+                <Route path="absen" element={<PilihLayar kru={<Absen />} dw={<AbsenDw />} />} />
+                <Route path="jadwal-saya" element={<JadwalSaya />} />
                 <Route path="daftar-wajah" element={<DaftarWajah />} />
                 <Route path="lengkapi-wajah" element={<LengkapiWajah />} />
                 <Route path="riwayat" element={<Riwayat />} />
@@ -91,7 +96,7 @@ export function App() {
                 <Route path="permintaan-tenaga" element={<PermintaanTenaga />} />
                 <Route path="skor" element={<Skor />} />
                 <Route path="tiket" element={<TiketLayar />} />
-                <Route path="profil" element={<Profil />} />
+                <Route path="profil" element={<PilihLayar kru={<Profil />} dw={<ProfilDwSaya />} />} />
                 <Route path="onboarding" element={<Onboarding />} />
                 <Route path="pengumuman" element={<Pengumuman />} />
                 <Route path="lembur" element={<Lembur />} />

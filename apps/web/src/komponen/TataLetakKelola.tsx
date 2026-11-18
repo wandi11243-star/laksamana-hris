@@ -230,7 +230,7 @@ export function TataLetakKelola() {
   const tutupMenu = () => setMenuBuka(false);
   const ruteRekrutmen = pathname.startsWith('/kelola/rekrutmen');
   if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true && !(hrRekrutmenSaja && ruteRekrutmen)) return <Navigate to={hrRekrutmenSaja ? '/kelola/rekrutmen/kebutuhan' : '/'} replace />;
-  if (today.isError) return <Navigate to="/" replace />;
+  if (today.isError || today.data?.jenis === 'DW') return <Navigate to="/" replace />;
   if (!today.isSuccess) return <p role="status" className="p-6 text-sm text-steel">Memeriksa akses…</p>;
   if (financeSaja) {
     const ruteFinance = ['/kelola/payroll/run', '/kelola/payroll/laporan', '/kelola/payroll/slip'];

@@ -141,6 +141,9 @@ export interface TodayResponse {
   sisaKemarin?: SisaKemarin | null;
   /** F12: Kepala this user stands in for today (empty when nobody's wakil). `lingkup` stays `sendiri`. */
   mewakili?: Mewakili[];
+  /** #427: `DW` for a Pekerja Harian login (reduced crew app); absent on old servers, read as KARYAWAN. */
+  jenis?: 'KARYAWAN' | 'DW';
+  dw_id?: string | null;
 }
 
 /** One active approval delegation seen from the wakil's side (me/today). */
@@ -677,6 +680,9 @@ export interface KonversiHasil {
   user_id: string | null;
   onboarding_id: string | null;
   dw_pekerja_id: string | null;
+  /** #427: the DW's new HRIS login, only in the call that creates it (PIN shown once); else null. */
+  akun?: DwAkunSiapBaru | null;
+  akun_galat?: string;
 }
 
 export interface Wawancara {
@@ -1780,6 +1786,68 @@ export interface DwPekerja {
   bayarNomor?: string;
   bayarNama?: string;
   catatan?: string;
+  /** #427: HRIS login of this worker; sent to HRD only. */
+  akun?: DwAkunRingkas;
+}
+
+/** HRIS login state of a Pekerja Harian (#427). */
+export type StatusAkunDw = 'BELUM_ADA' | 'AKTIF' | 'NONAKTIF';
+
+export interface DwAkunRingkas {
+  ada: boolean;
+  status: StatusAkunDw;
+}
+
+/** GET /hris/dw/{dwId}/akun (HRD): never carries the PIN. */
+export interface DwAkunStatus extends DwAkunRingkas {
+  /** `dw:<dwId>`: the DW is not an Office User. */
+  principal_id: string | null;
+  login: string | null;
+  aktif: boolean;
+  wajah_terdaftar: boolean;
+}
+
+/** A login just created or reset: the PIN is in this answer only. */
+export interface DwAkunSiapBaru {
+  baru: boolean;
+  principal_id: string;
+  login: string;
+  pin: string;
+  aktif: boolean;
+}
+
+/** POST /hris/dw/{dwId}/akun */
+export interface DwAkunSiap extends DwAkunSiapBaru {
+  status: DwAkunStatus;
+}
+
+/** POST /dw/workers answer: `akun` is the new login, or null with `akun_galat`. */
+export interface DwSimpanHasil {
+  saved: boolean;
+  id: string;
+  baru: boolean;
+  akun?: DwAkunSiapBaru | null;
+  akun_galat?: string;
+}
+
+/** One approved shift of the caller (GET /hris/me/dw-jadwal). */
+export interface DwJadwalSayaBaris {
+  id: string;
+  tgl: string;
+  mulai: string;
+  selesai: string;
+  divisi: string;
+  posisi: string;
+  status: string;
+  catatan: string;
+}
+
+export interface DwJadwalSaya {
+  dw_id: string;
+  hari_ini: string;
+  dari: string;
+  sampai: string;
+  rows: DwJadwalSayaBaris[];
 }
 
 export interface DwPeran {

@@ -82,7 +82,9 @@ export function Masuk() {
                   autoCapitalize="none"
                   spellCheck={false}
                   className="min-h-12 rounded-xl"
+                  aria-describedby="masuk-petunjuk"
                 />
+                <p id="masuk-petunjuk" className="text-sm text-steel">Pekerja harian (DW): masuk dengan nomor HP.</p>
               </div>
 
               <div className="flex flex-col gap-2">
