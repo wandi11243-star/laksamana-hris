@@ -179,7 +179,7 @@ export function TabelPenugasan({
                               <div className="flex gap-2"><dt className="text-steel">Status</dt><dd><StatusDw status={a.status} /></dd></div>
                               <div className="flex gap-2"><dt className="text-steel">Posisi</dt><dd>{a.posisi || '–'}</dd></div>
                               {a.status === 'DISETUJUI' && <div className="flex gap-2"><dt className="text-steel">Kehadiran</dt><dd className="flex flex-col gap-1"><HadirDwLencana hadir={a.hadir} /><SumberHadirDw a={a} /></dd></div>}
-                              {hrd && <div className="flex gap-2 md:hidden"><dt className="text-steel">Biaya</dt><dd>{rupiahDw(biayaSatuOrangDw(setting, a.posisi, a.m, a.s))}</dd></div>}
+                              {hrd && <div className="flex gap-2 md:hidden"><dt className="text-steel">Biaya</dt><dd>{a.status === 'DITOLAK' || a.status === 'BATAL' || a.hadir === 'ALFA' ? <span className="text-steel">–</span> : rupiahDw(biayaSatuOrangDw(setting, a.posisi, a.m, a.s))}</dd></div>}
                               <div className="flex gap-2"><dt className="text-steel">Diajukan oleh</dt><dd>{a.dibuatOleh}</dd></div>
                               {a.catatan !== '' && <div className="flex gap-2"><dt className="text-steel">Keterangan</dt><dd>{a.catatan}</dd></div>}
                               {a.putusNota !== '' && <div className="flex gap-2"><dt className="text-steel">Catatan HRD</dt><dd>{a.putusNota}</dd></div>}

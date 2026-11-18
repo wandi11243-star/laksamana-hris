@@ -48,7 +48,8 @@ function RingkasanAbsenDw() {
   const ajuan = t?.ajuan_hari_ini ?? [];
   // A MASUK without PULANG means the next punch is the clock-out.
   // No assignment today: a punch becomes a "dadakan" day that HRD validates later.
-  const dadakan = ajuan.length === 0 ? (t?.dadakan ?? []).find((d) => d.tgl === hariIniWib()) : undefined;
+  // Match on the server's work date: after midnight a night shift still belongs to yesterday.
+  const dadakan = ajuan.length === 0 ? (t?.dadakan ?? []).find((d) => d.tgl === (t?.tgl || hariIniWib())) : undefined;
   const bukaPulang = dadakan ? !!dadakan.masuk && !dadakan.pulang : ajuan.some((a) => keadaanAbsenDw(a.absen) === 'sudah_masuk');
   const semuaSelesai = dadakan ? !!dadakan.pulang : ajuan.length > 0 && ajuan.every((a) => keadaanAbsenDw(a.absen) === 'sudah_pulang');
 
