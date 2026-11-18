@@ -1,4 +1,4 @@
-import type { RosterRingkasan } from '@laksamana/api';
+import type { DwOverview, RosterRingkasan } from '@laksamana/api';
 import { ArrowRight, CheckCircle, Clock, WarningCircle } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
@@ -7,13 +7,14 @@ import { Label } from '@/komponen/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
+import { ringkasDwDivisi } from '../../../lib/dw';
 import { inisial, tintDivisi } from '../organisasi/warna';
 
 type DivisiRingkasan = RosterRingkasan['divisi'][number];
 
 // Tab Ringkasan: kelengkapan per divisi + tenggat + tanda selesai.
 // Murni tampil; query dan aksi tulis milik Roster.
-export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUlang, tglHariIni, bukaDivisi, ubahSelesai, mintaKonfirmasi }: {
+export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUlang, tglHariIni, dw, bukaDivisi, ubahSelesai, mintaKonfirmasi }: {
   bulan: string;
   gantiBulan: (bulan: string) => void;
   menunggu: boolean;
@@ -21,6 +22,8 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
   data: RosterRingkasan | undefined;
   muatUlang: () => void;
   tglHariIni?: string;
+  /** DW of the month; absent without DW access, which hides the DW column. */
+  dw?: DwOverview | null;
   bukaDivisi: (kode: string) => void;
   ubahSelesai: (selesai: boolean, target?: DivisiRingkasan) => void;
   mintaKonfirmasi: (d: DivisiRingkasan) => void;
@@ -70,11 +73,11 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
         <Card asChild><p role="status" className="text-sm text-steel">Belum ada Divisi roster.</p></Card>
       ) : (
         <div className="w-full max-w-full overflow-x-auto rounded-xl border border-hairline bg-canvas">
-          <Table className="min-w-[58rem]">
+          <Table className={dw ? 'min-w-[66rem]' : 'min-w-[58rem]'}>
             <TableHeader>
               <TableRow>
                 <TableHead>Divisi</TableHead><TableHead>Terisi</TableHead><TableHead>Kosong</TableHead>
-                <TableHead>Peringatan</TableHead><TableHead>Simpan terakhir</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead>
+                <TableHead>Peringatan</TableHead>{dw && <TableHead>Pekerja harian</TableHead>}<TableHead>Simpan terakhir</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>{data.divisi.map((d) => {
@@ -119,6 +122,19 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
                         ? `${d.peringatan} peringatan.`
                         : 'Semua posisi terisi.'}
                 </TableCell>
+                {dw && (() => {
+                  const r = ringkasDwDivisi(dw.ajuan, [d.kode, d.divisi], bulan);
+                  return (
+                    <TableCell>
+                      {r.shift === 0 && r.menunggu === 0 ? <span className="text-steel">–</span> : (
+                        <span className="flex flex-col gap-1">
+                          <span className="inline-flex w-fit rounded-full bg-surface-pricing px-2.5 py-0.5 text-xs font-medium text-blue-pressed">{r.shift} shift DW</span>
+                          {r.menunggu > 0 && <span className="inline-flex w-fit rounded-full bg-surface-yellow px-2.5 py-0.5 text-xs font-medium text-yellow-dark">{r.menunggu} menunggu</span>}
+                        </span>
+                      )}
+                    </TableCell>
+                  );
+                })()}
                 <TableCell>
                   {d.simpan_terakhir ? <>
                     <time dateTime={new Date(d.simpan_terakhir.at).toISOString()}>

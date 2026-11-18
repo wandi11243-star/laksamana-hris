@@ -1,5 +1,6 @@
 import type { DwJadwalRow, RosterBulan } from '@laksamana/api';
 import { Link } from 'react-router';
+import { Button as TombolRac, Dialog, DialogTrigger, Popover } from 'react-aria-components';
 import type { KeyboardEvent } from 'react';
 import { Check, Eraser, Lock } from '@phosphor-icons/react';
 import {
@@ -16,13 +17,13 @@ import {
 } from '@dnd-kit/core';
 import type { PointerEvent } from 'react';
 import { BingkaiGeser } from '@/komponen/BingkaiGeser';
-import { Badge } from '@/komponen/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { cn } from '@/lib/utils';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { hitungCakupan } from './cakupan';
 import { isSelCutiTerlindungi } from './kode-terkunci';
 import { warnaShift } from './warna-shift';
+import { HADIR_DW, kodeShiftDw, labelDivisiDw } from '../../../lib/dw';
 import type { SelRoster, StagedRoster } from '../roster-batch';
 
 interface GridRosterProps {
@@ -85,7 +86,7 @@ export function GridRoster(props: GridRosterProps) {
       <Table className="min-w-[76rem] border-separate border-spacing-0">
         <TableHeader>
           <TableRow>
-            <TableHead rowSpan={3} className={cn('sticky left-0 z-20 min-w-48 bg-surface', !diAwal && 'drop-shadow-sm')}>Kru</TableHead>
+            <TableHead rowSpan={props.dw !== undefined ? 4 : 3} className={cn('sticky left-0 z-20 min-w-48 bg-surface', !diAwal && 'drop-shadow-sm')}>Kru</TableHead>
             {kelompokMinggu.map((week, index) => <TableHead
               key={`minggu-${index}`}
               colSpan={week.length}
@@ -123,6 +124,16 @@ export function GridRoster(props: GridRosterProps) {
               {jumlah.filter((j) => j.jumlah > 0).map((j, index) => <span key={j.kode}>{index > 0 ? ' · ' : ''}{j.kode.slice(0, 1)} {j.jumlah}</span>)}
             </TableHead>)}
           </TableRow>
+          {props.dw !== undefined && (
+            <TableRow aria-label="Total per hari">
+              {cakupan.map(({ hari, jumlah }) => <TableHead
+                key={hari}
+                className={cn('min-w-20 px-1 pb-2 text-center text-[11px] font-semibold text-ink', !props.visibleDays.includes(hari) && 'hidden md:table-cell')}
+              >
+                Kru {jumlah.reduce((n, j) => n + j.jumlah, 0)} + DW {(props.dw ?? []).filter((r) => r.tgl === hari).length}
+              </TableHead>)}
+            </TableRow>
+          )}
         </TableHeader>
         <TableBody>
           {props.data.kru.map((crew) => <TableRow key={crew.user_id}>
@@ -247,15 +258,15 @@ export function GridRoster(props: GridRosterProps) {
             <>
               <TableRow>
                 <TableHead colSpan={props.data.hari.length + 1} className="bg-surface text-left text-xs font-semibold">
-                  Pekerja harian (DW) · hanya dibaca, kelola di Pekerja harian
+                  Pekerja harian · hanya dibaca, kelola di Pekerja harian
                 </TableHead>
               </TableRow>
               {dwPerOrang.map((o) => <TableRow key={o.dwId}>
                 <TableHead scope="row" className={cn('sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink', !diAwal && 'drop-shadow-sm')}>
                   <Link to={`/kelola/karyawan/dw/${o.dwId}`} className="flex items-center gap-2">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-pricing text-xs font-semibold text-ink">{inisial(o.nama)}</span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-ink bg-surface text-[10px] font-semibold text-ink">DW</span>
                     <span>
-                      {o.nama} <Badge variant="info">DW</Badge>
+                      {o.nama}
                       <span className="block text-xs font-normal text-steel">{o.posisi}</span>
                     </span>
                   </Link>
@@ -263,16 +274,28 @@ export function GridRoster(props: GridRosterProps) {
                 {props.data.hari.map((day) => {
                   const shiftHari = o.baris.filter((r) => r.tgl === day);
                   return <TableCell key={day} className={cn('p-1 text-center align-middle', !props.visibleDays.includes(day) && 'hidden md:table-cell')}>
-                    {shiftHari.length > 0 ? (
-                      <Link
-                        to={`/kelola/karyawan/dw/${o.dwId}`}
-                        aria-label={`${o.nama}, DW, ${shiftHari.map((r) => `${r.m} sampai ${r.s}`).join(' dan ')}`}
-                        className="grid h-14 min-w-16 place-content-center rounded-lg border border-dashed border-blue-pressed bg-surface-pricing px-1 text-[10px] leading-tight text-ink"
-                      >
-                        <span className="text-xs font-bold">DW</span>
-                        {shiftHari.map((r) => <span key={r.id} className="max-w-20 truncate">{r.m}–{r.s}</span>)}
-                      </Link>
-                    ) : null}
+                    {shiftHari.map((r) => {
+                      const tint = warnaShift(kodeShiftDw(r.m));
+                      return (
+                        <DialogTrigger key={r.id}>
+                          <TombolRac
+                            aria-label={`${o.nama}, DW, ${r.m} sampai ${r.s}`}
+                            className={cn('relative mb-0.5 grid h-14 w-full min-w-16 place-content-center rounded-lg border border-dashed border-ink px-1 text-[10px] leading-tight outline-none focus-visible:outline-2 focus-visible:outline-ring', tint.latar, tint.teks)}
+                          >
+                            <span className="absolute right-0.5 top-0.5 rounded bg-primary px-1 text-[9px] font-bold text-on-primary">DW</span>
+                            <span className="max-w-20 truncate font-semibold">{r.m}–{r.s}</span>
+                          </TombolRac>
+                          <Popover placement="bottom" className="w-60 rounded-xl border border-hairline bg-canvas p-3 shadow-md">
+                            <Dialog aria-label={`Shift DW ${o.nama}`} className="flex flex-col gap-1 text-sm outline-none">
+                              <p className="font-semibold text-ink">{o.nama}</p>
+                              <p className="text-steel">{r.m}–{r.s} · {labelDivisiDw(r.divisi)}{r.posisi ? ` · ${r.posisi}` : ''}</p>
+                              <p className="text-ink">Disetujui · {r.hadir ? HADIR_DW[r.hadir] ?? r.hadir : 'Belum dikonfirmasi'}</p>
+                              <Link to={`/kelola/dw?tgl=${r.tgl}`} className="mt-1 text-brand-blue underline">Buka di Pekerja harian</Link>
+                            </Dialog>
+                          </Popover>
+                        </DialogTrigger>
+                      );
+                    })}
                   </TableCell>;
                 })}
               </TableRow>)}

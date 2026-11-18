@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DwJadwalRow, RosterBulan } from '@laksamana/api';
@@ -43,19 +43,39 @@ function tampil(dw?: DwJadwalRow[]) {
 describe('GridRoster dengan DW', () => {
   afterEach(cleanup);
 
-  it('DW ditampilkan di bawah kru dengan lencana DW, hanya dibaca, dan menaut ke profil DW', () => {
-    const diam = tampil([baris('1', '2099-01-02', '16:00', '23:00'), baris('2', '2099-01-02', '08:00', '10:00')]);
-    expect(screen.getByText(/Pekerja harian \(DW\)/)).toBeInTheDocument();
-    const tautan = screen.getAllByRole('link', { name: /Rina, DW, 16:00 sampai 23:00 dan 08:00 sampai 10:00/ });
-    expect(tautan[0]!.getAttribute('href')).toBe('/kelola/karyawan/dw/DW1');
-    expect(within(screen.getAllByRole('row').find((r) => r.textContent?.includes('Rina'))!).getAllByText('DW').length).toBeGreaterThan(0);
+  it('DW di bawah kru dengan tanda DW dan sel garis putus; klik membuka popover, bukan mengubah roster', async () => {
+    const diam = tampil([{ ...baris('1', '2099-01-02', '16:00', '23:00'), hadir: 'TELAT' }, baris('2', '2099-01-02', '08:00', '10:00')]);
+    expect(screen.getByText(/Pekerja harian · hanya dibaca/)).toBeInTheDocument();
+    const sel = screen.getByRole('button', { name: 'Rina, DW, 16:00 sampai 23:00' });
+    expect(sel.className).toContain('border-dashed');
+    expect(within(sel).getByText('DW')).toBeInTheDocument();
+    // Same palette as crew shifts: a 16:00 start takes the siang tint.
+    expect(sel.className).toContain('bg-teal-light');
+    expect(screen.getAllByRole('link', { name: /Rina/ })[0]!.getAttribute('href')).toBe('/kelola/karyawan/dw/DW1');
+    fireEvent.click(sel);
+    const popover = await screen.findByRole('dialog', { name: 'Shift DW Rina' });
+    expect(within(popover).getByText(/16:00–23:00/)).toBeInTheDocument();
+    expect(within(popover).getByText(/Disetujui · Telat/)).toBeInTheDocument();
+    expect(within(popover).getByRole('link', { name: 'Buka di Pekerja harian' }).getAttribute('href')).toBe('/kelola/dw?tgl=2099-01-02');
     expect(diam).not.toHaveBeenCalled();
   });
 
-  it('tanpa DW tidak ada bagian tambahan', () => {
-    tampil([]);
-    expect(screen.queryByText(/Pekerja harian/)).toBeNull();
+  it('baris total per hari: Kru n + DW m', () => {
+    tampil([baris('1', '2099-01-02', '16:00', '23:00'), baris('2', '2099-01-02', '08:00', '10:00')]);
+    const total = screen.getByRole('row', { name: 'Total per hari' });
+    expect(within(total).getByText('Kru 0 + DW 2')).toBeInTheDocument();
+    expect(within(total).getAllByText('Kru 0 + DW 0')).toHaveLength(2);
+  });
+
+  it('tanpa akses DW (prop kosong) tidak ada baris total maupun bagian DW', () => {
     tampil(undefined);
     expect(screen.queryByText(/Pekerja harian/)).toBeNull();
+    expect(screen.queryByRole('row', { name: 'Total per hari' })).toBeNull();
+  });
+
+  it('akses DW tanpa shift: total tetap tampil, bagian DW tidak', () => {
+    tampil([]);
+    expect(screen.queryByText(/Pekerja harian/)).toBeNull();
+    expect(screen.getAllByText('Kru 0 + DW 0')).toHaveLength(3);
   });
 });

@@ -19,6 +19,17 @@ export function geserHariWib(tgl: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+async function ambilOverview(dari: string, sampai: string): Promise<DwOverview | null> {
+  try {
+    const data = await klien.get<DwOverview>(`/dw/overview?from=${dari}&to=${sampai}`);
+    if (!Array.isArray(data?.pekerja)) return null;
+    return { ...data, ajuan: data.ajuan ?? [], permintaan: data.permintaan ?? [] };
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403) return null;
+    throw e;
+  }
+}
+
 /**
  * null = the caller has no DW access (403): DW parts stay hidden, no error.
  * One bootstrap shared by every DW screen: a week back (attendance catch-up)
@@ -28,17 +39,21 @@ export function useDw(aktif = true) {
   const hari = hariIniWib();
   return useQueryAman<DwOverview | null>(
     KUNCI_DW,
-    async () => {
-      try {
-        const data = await klien.get<DwOverview>(`/dw/overview?from=${geserHariWib(hari, -7)}&to=${geserHariWib(hari, 60)}`);
-        if (!Array.isArray(data?.pekerja)) return null;
-        return { ...data, ajuan: data.ajuan ?? [], permintaan: data.permintaan ?? [] };
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 403) return null;
-        throw e;
-      }
-    },
+    () => ambilOverview(geserHariWib(hari, -7), geserHariWib(hari, 60)),
     { enabled: aktif, staleTime: 60_000 },
+  );
+}
+
+/**
+ * The same bootstrap for any date range (a week on the Pekerja harian page,
+ * a month in Roster). Its key sits under KUNCI_DW, so every DW write that
+ * refreshes the shared bootstrap refreshes this too.
+ */
+export function useDwRentang(dari: string, sampai: string, aktif = true) {
+  return useQueryAman<DwOverview | null>(
+    [...KUNCI_DW, 'rentang', dari, sampai],
+    () => ambilOverview(dari, sampai),
+    { enabled: aktif && dari !== '' && sampai !== '', staleTime: 30_000 },
   );
 }
 
@@ -291,3 +306,113 @@ export function barisDwDivisi(rows: DwJadwalRow[], kunci: (string | undefined)[]
 }
 
 export type { DwAjuan, DwPermintaan };
+
+// ---------------------------------------------------------------- week, summary, grouping
+
+export const NAMA_HARI_DW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+/** Monday of the week that holds `tgl`. */
+export function seninWib(tgl: string): string {
+  const hari = new Date(`${tgl}T00:00:00Z`).getUTCDay();
+  return geserHariWib(tgl, hari === 0 ? -6 : 1 - hari);
+}
+
+export const hariMingguDw = (senin: string) => Array.from({ length: 7 }, (_, i) => geserHariWib(senin, i));
+
+export type ChipDw = 'MENUNGGU' | 'DISETUJUI' | 'HADIR' | 'ALFA';
+
+export interface RingkasDw {
+  menunggu: number;
+  disetujui: number;
+  hadir: number;
+  alfa: number;
+  biaya: number;
+}
+
+/** HADIR means "came": Hadir or Telat on an approved shift. */
+export function cocokChip(a: DwAjuan, chip: ChipDw): boolean {
+  if (chip === 'MENUNGGU') return a.status === 'MENUNGGU';
+  if (chip === 'DISETUJUI') return a.status === 'DISETUJUI';
+  if (chip === 'HADIR') return a.status === 'DISETUJUI' && (a.hadir === 'HADIR' || a.hadir === 'TELAT');
+  return a.status === 'DISETUJUI' && a.hadir === 'ALFA';
+}
+
+export function ringkasAjuan(rows: DwAjuan[], setting: DwSetting | null): RingkasDw {
+  const n = (c: ChipDw) => rows.filter((a) => cocokChip(a, c)).length;
+  return {
+    menunggu: n('MENUNGGU'), disetujui: n('DISETUJUI'), hadir: n('HADIR'), alfa: n('ALFA'),
+    biaya: biayaListDw(setting, rows.filter((a) => a.status === 'DISETUJUI')),
+  };
+}
+
+export interface KelompokDw {
+  kunci: string;
+  judul: string;
+  rows: DwAjuan[];
+}
+export interface HariDw {
+  tgl: string;
+  kelompok: KelompokDw[];
+}
+
+/** Rows by date, and inside a date by the request they fill ("Floor 18:30 · 4/4 terisi"). */
+export function kelompokkanAjuan(rows: DwAjuan[], permintaan: DwPermintaan[], semua: DwAjuan[]): HariDw[] {
+  const hari = new Map<string, Map<string, KelompokDw>>();
+  for (const a of [...rows].sort((x, y) => x.tgl.localeCompare(y.tgl) || x.m.localeCompare(y.m))) {
+    const peta = hari.get(a.tgl) ?? new Map<string, KelompokDw>();
+    const pm = a.permintaanId ? permintaan.find((x) => x.id === a.permintaanId) : undefined;
+    const kunci = pm ? pm.id : `langsung|${a.divisi}`;
+    const k = peta.get(kunci) ?? {
+      kunci,
+      judul: pm
+        ? `${labelDivisiDw(pm.divisi)} ${pm.m} · ${terpenuhiDw(semua, pm.id)}/${pm.jumlah} terisi`
+        : `${labelDivisiDw(a.divisi)} · diajukan langsung`,
+      rows: [],
+    };
+    k.rows.push(a);
+    peta.set(kunci, k);
+    hari.set(a.tgl, peta);
+  }
+  return [...hari.entries()].map(([tgl, peta]) => ({ tgl, kelompok: [...peta.values()] }));
+}
+
+/** Month figures of one division from the DW assignments: approved shifts, waiting, paid hours. */
+export function ringkasDwDivisi(rows: DwAjuan[], kunci: (string | undefined)[], bulan?: string) {
+  const sah = kunci.filter((k): k is string => !!k).map((k) => k.toLowerCase());
+  // The overview also carries waiting rows of other months; the month figure counts only its own.
+  const milik = sah.length === 0 ? [] : rows.filter((a) => sah.includes(a.divisi.toLowerCase()) && (bulan === undefined || a.tgl.startsWith(bulan)));
+  const setuju = milik.filter((a) => a.status === 'DISETUJUI');
+  const dibayar = setuju.filter((a) => a.hadir !== 'ALFA');
+  return {
+    shift: setuju.length,
+    menunggu: milik.filter((a) => a.status === 'MENUNGGU').length,
+    jam: Math.round(dibayar.reduce((n, a) => n + durasiJamDw(a.m, a.s), 0) * 10) / 10,
+    perOrang: [...dibayar.reduce((peta, a) => {
+      const o = peta.get(a.dwId) ?? { dwId: a.dwId, shift: 0, jam: 0 };
+      o.shift += 1;
+      o.jam = Math.round((o.jam + durasiJamDw(a.m, a.s)) * 10) / 10;
+      return peta.set(a.dwId, o);
+    }, new Map<string, { dwId: string; shift: number; jam: number }>()).values()],
+  };
+}
+
+/** Month bounds (first and last day) of a YYYY-MM string. */
+export function batasBulanDw(bulan: string): { dari: string; sampai: string } {
+  const [t, b] = bulan.split('-').map(Number);
+  const akhir = new Date(Date.UTC(t ?? 2000, b ?? 1, 0)).getUTCDate();
+  return { dari: `${bulan}-01`, sampai: `${bulan}-${String(akhir).padStart(2, '0')}` };
+}
+
+/** Approved, not-absent shifts of an overview as schedule rows (what the roster grid draws). */
+export function jadwalDariOverview(data: DwOverview | null | undefined): DwJadwalRow[] {
+  if (!data) return [];
+  return data.ajuan
+    .filter((a) => a.status === 'DISETUJUI' && a.hadir !== 'ALFA')
+    .map((a) => ({ id: a.id, dwId: a.dwId, nama: namaDw(data.pekerja, a.dwId), divisi: a.divisi, posisi: a.posisi, tgl: a.tgl, m: a.m, s: a.s, hadir: a.hadir }));
+}
+
+/** Shift tint of a DW shift by its start hour, so it sits in the roster's pagi/siang/malam palette. */
+export function kodeShiftDw(m: string): 'pagi' | 'siang' | 'malam' {
+  const jam = Number(m.slice(0, 2));
+  return jam < 11 ? 'pagi' : jam < 17 ? 'siang' : 'malam';
+}
