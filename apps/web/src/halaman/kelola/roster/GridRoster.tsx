@@ -1,4 +1,5 @@
-import type { RosterBulan } from '@laksamana/api';
+import type { DwJadwalRow, RosterBulan } from '@laksamana/api';
+import { Link } from 'react-router';
 import type { KeyboardEvent } from 'react';
 import { Check, Eraser, Lock } from '@phosphor-icons/react';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@dnd-kit/core';
 import type { PointerEvent } from 'react';
 import { BingkaiGeser } from '@/komponen/BingkaiGeser';
+import { Badge } from '@/komponen/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { cn } from '@/lib/utils';
 import { inisial, tintDivisi } from '../organisasi/warna';
@@ -25,6 +27,8 @@ import type { SelRoster, StagedRoster } from '../roster-batch';
 
 interface GridRosterProps {
   data: RosterBulan;
+  /** Approved DW shifts of this division: shown below the crew, read-only. */
+  dw?: DwJadwalRow[];
   today?: string;
   visibleDays: string[];
   editable: boolean;
@@ -52,6 +56,11 @@ const HARI_NAMA = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export function GridRoster(props: GridRosterProps) {
   const shifts = new Map(props.data.shift.map((shift) => [shift.kode, shift]));
+  const dwPerOrang = [...(props.dw ?? []).reduce((peta, r) => {
+    const o = peta.get(r.dwId) ?? { dwId: r.dwId, nama: r.nama, posisi: r.posisi, baris: [] as DwJadwalRow[] };
+    o.baris.push(r);
+    return peta.set(r.dwId, o);
+  }, new Map<string, { dwId: string; nama: string; posisi: string; baris: DwJadwalRow[] }>()).values()];
   const kruIds = props.data.kru.map((crew) => crew.user_id);
   const cakupan = hitungCakupan(props.data.hari, kruIds, props.data.shift, props.effective);
   const kelompokMinggu = props.data.hari.reduce<string[][]>((kelompok, hari, indeks) => {
@@ -234,6 +243,41 @@ export function GridRoster(props: GridRosterProps) {
               </TableCell>;
             })}
           </TableRow>)}
+          {dwPerOrang.length > 0 && (
+            <>
+              <TableRow>
+                <TableHead colSpan={props.data.hari.length + 1} className="bg-surface text-left text-xs font-semibold">
+                  Pekerja harian (DW) · hanya dibaca, kelola di Pekerja harian
+                </TableHead>
+              </TableRow>
+              {dwPerOrang.map((o) => <TableRow key={o.dwId}>
+                <TableHead scope="row" className={cn('sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink', !diAwal && 'drop-shadow-sm')}>
+                  <Link to={`/kelola/karyawan/dw/${o.dwId}`} className="flex items-center gap-2">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-pricing text-xs font-semibold text-ink">{inisial(o.nama)}</span>
+                    <span>
+                      {o.nama} <Badge variant="info">DW</Badge>
+                      <span className="block text-xs font-normal text-steel">{o.posisi}</span>
+                    </span>
+                  </Link>
+                </TableHead>
+                {props.data.hari.map((day) => {
+                  const shiftHari = o.baris.filter((r) => r.tgl === day);
+                  return <TableCell key={day} className={cn('p-1 text-center align-middle', !props.visibleDays.includes(day) && 'hidden md:table-cell')}>
+                    {shiftHari.length > 0 ? (
+                      <Link
+                        to={`/kelola/karyawan/dw/${o.dwId}`}
+                        aria-label={`${o.nama}, DW, ${shiftHari.map((r) => `${r.m} sampai ${r.s}`).join(' dan ')}`}
+                        className="grid h-14 min-w-16 place-content-center rounded-lg border border-dashed border-blue-pressed bg-surface-pricing px-1 text-[10px] leading-tight text-ink"
+                      >
+                        <span className="text-xs font-bold">DW</span>
+                        {shiftHari.map((r) => <span key={r.id} className="max-w-20 truncate">{r.m}–{r.s}</span>)}
+                      </Link>
+                    ) : null}
+                  </TableCell>;
+                })}
+              </TableRow>)}
+            </>
+          )}
         </TableBody>
       </Table>
       )}

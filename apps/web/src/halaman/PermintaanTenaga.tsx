@@ -8,7 +8,7 @@ import {
   UsersThree,
 } from '@phosphor-icons/react';
 import { Navigate } from 'react-router';
-import type { PermintaanTenaga as Permintaan } from '@laksamana/api';
+import type { DwPermintaan, PermintaanTenaga as Permintaan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -19,7 +19,13 @@ import { Textarea } from '@/komponen/ui/textarea';
 import { Badge } from '@/komponen/ui/badge';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../lib/api';
+import { divisiKuasaDw, labelDivisiDw, namaDw, useDw } from '../lib/dw';
 import { useQueryAman } from '../lib/query-aman';
+import { labelTanggalPanjang } from '../lib/tanggal-wib';
+import { DwHariIni } from './kelola/dw/DwHariIni';
+import { FormMinta } from './kelola/dw/FormMinta';
+import { StatusDw } from './kelola/dw/lencana';
+import { SheetPutus } from './kelola/dw/SheetPutus';
 import { useToday } from '../lib/today';
 import {
   IkonStatusRekrutmen,
@@ -77,6 +83,55 @@ export function StatusPemenuhan({
   );
 }
 
+/** One DW request in "Permintaan saya": who HRD picked, or why it was refused. */
+function KartuDw({ x, data, ubah, batalkan }: { x: DwPermintaan; data: NonNullable<ReturnType<typeof useDw>['data']>; ubah: () => void; batalkan: () => void }) {
+  const ditunjuk = data.ajuan
+    .filter((a) => a.permintaanId === x.id && (a.status === 'MENUNGGU' || a.status === 'DISETUJUI'))
+    .map((a) => namaDw(data.pekerja, a.dwId));
+  const milikku = data.peran.divisi.includes(x.divisi) || data.peran.hrd === 1;
+  return (
+    <li className={`${cardVariants()} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+            {x.posisi || 'Posisi bebas'}
+            <Badge variant="info">DW</Badge>
+          </h2>
+          <p className="flex items-center gap-1 text-sm text-steel">
+            <Briefcase aria-hidden size={14} />
+            {labelDivisiDw(x.divisi)} · Diminta {x.jumlah} orang · {labelTanggalPanjang(x.tgl)} · {x.m}–{x.s}
+          </p>
+        </div>
+        <StatusDw status={x.status} />
+      </div>
+      {x.catatan !== '' && <p className="text-sm text-slate">Keterangan: {x.catatan}</p>}
+      {x.status === 'DISETUJUI' && (
+        <p className="rounded-lg bg-surface p-3 text-sm text-ink">
+          {ditunjuk.length > 0 ? `Ditunjuk: ${ditunjuk.join(', ')}` : 'Disetujui, orangnya belum ditunjuk.'}
+        </p>
+      )}
+      {x.status === 'MENUNGGU' && (
+        <p className="flex items-center gap-2 text-sm text-steel">
+          <Clock aria-hidden size={16} />
+          Menunggu HRD menunjuk orang.
+          {x.usulan.length > 0 && ` Usulan Anda: ${x.usulan.map((u) => namaDw(data.pekerja, u)).join(', ')}.`}
+        </p>
+      )}
+      {x.status === 'DITOLAK' && (
+        <p className="rounded-lg bg-surface p-3 text-sm text-ink">
+          <strong>Ditolak:</strong> {x.putusNota || 'Tanpa alasan tertulis.'}
+        </p>
+      )}
+      {x.status === 'MENUNGGU' && milikku && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={ubah}>Ubah</Button>
+          <Button size="sm" variant="bahaya" onClick={batalkan}>Batalkan</Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
 export function PermintaanTenaga() {
   const today = useToday();
   const bolehKepala = today.data?.lingkup === 'divisi';
@@ -96,12 +151,29 @@ export function PermintaanTenaga() {
     () => klien.get<Permintaan[]>('/hris/permintaan?sebagai=penyetuju'),
     { enabled: bolehSetuju },
   );
+  // DW (Pekerja Harian per shift) lives in its own module: no access means
+  // none of the DW parts render, and no error shows.
+  const dw = useDw();
+  const dwData = dw.data ?? null;
+  const dwBisaMinta = dwData !== null && divisiKuasaDw(dwData.peran, dwData.setting).length > 0;
+  const dwKepala = dwData !== null && dwData.peran.head === 1;
+  const tampilSaya = bolehKepala || dwBisaMinta;
+  const dwSaya = useMemo(() => {
+    if (!dwData) return [];
+    const { peran, permintaan } = dwData;
+    return permintaan
+      .filter((x) => peran.divisi.includes(x.divisi) || x.dibuatOleh === peran.nama)
+      .sort((a, b) => b.tgl.localeCompare(a.tgl) || b.m.localeCompare(a.m));
+  }, [dwData]);
   const sayaId = today.data?.siapa.id;
   const milikSaya = useMemo(
     () => (milik.data ?? []).filter((m) => m.pemohon_id === sayaId),
     [milik.data, sayaId],
   );
   const [formTerbuka, setFormTerbuka] = useState(false);
+  const [pilihJenis, setPilihJenis] = useState(false);
+  const [formDw, setFormDw] = useState<{ awal?: DwPermintaan } | null>(null);
+  const [batalDw, setBatalDw] = useState<DwPermintaan | null>(null);
   const [fokus, setFokus] = useState<Permintaan | null>(null);
   const [posisi, setPosisi] = useState('');
   const [divisiId, setDivisiId] = useState('');
@@ -124,8 +196,29 @@ export function PermintaanTenaga() {
     if (satu) setDivisiId(satu.id);
   }, [pilihanDivisi.data]);
 
-  if (today.isSuccess && !bolehKepala && !bolehSetuju)
+  // A head that DW knows but HRIS does not scope as 'divisi' (a delegate, say)
+  // still gets the page, with only the DW parts.
+  if (today.isSuccess && !bolehKepala && !bolehSetuju && !dw.isPending && !dwKepala)
     return <Navigate to="/" replace />;
+
+  const mulaiMinta = () => {
+    if (bolehKepala && dwBisaMinta) {
+      setPilihJenis(true);
+      return;
+    }
+    if (dwBisaMinta) {
+      setFormDw({});
+      return;
+    }
+    reset();
+    setFormTerbuka(true);
+  };
+  const selesaiDw = (teks: string) => {
+    setPesan(teks);
+    setFormDw(null);
+    setBatalDw(null);
+    void dw.refetch();
+  };
 
   const reset = () => {
     setPosisi('');
@@ -344,8 +437,9 @@ export function PermintaanTenaga() {
       {jenisKerja === 'PEKERJA_HARIAN' && (
         <p className="rounded-xl bg-sky-light p-3 text-sm text-ink">
           Permintaan ini untuk menambah orang baru ke pool Pekerja Harian.
-          Kebutuhan orang untuk shift tertentu tetap diajukan lewat modul Daily
-          Worker.
+          {dwBisaMinta
+            ? ' Kalau yang dibutuhkan orang untuk shift tertentu, tutup form ini dan pilih "DW untuk shift".'
+            : ' Kebutuhan orang untuk shift tertentu tidak diajukan lewat form ini.'}
         </p>
       )}
       <fieldset>
@@ -425,7 +519,17 @@ export function PermintaanTenaga() {
         </p>
       )}
 
-      {bolehKepala && (
+      {dwData && (
+        <DwHariIni
+          data={dwData}
+          selesai={(teks) => {
+            setPesan(teks);
+            void dw.refetch();
+          }}
+        />
+      )}
+
+      {tampilSaya && (
         <section className={cardVariants()}>
           <CardTitle>Permintaan saya</CardTitle>
           <p className="mt-1 text-sm text-steel">
@@ -433,24 +537,21 @@ export function PermintaanTenaga() {
             permintaan.
           </p>
           <Button
-            onClick={() => {
-              reset();
-              setFormTerbuka(true);
-            }}
+            onClick={mulaiMinta}
             className="mt-4 w-full"
           >
             <UserPlus aria-hidden size={18} />
             Minta tambahan orang
           </Button>
-          {milik.isPending ? (
+          {bolehKepala && milik.isPending ? (
             <p role="status" className="mt-4 text-sm text-steel">
               Memuat permintaan…
             </p>
-          ) : milik.isError ? (
+          ) : bolehKepala && milik.isError ? (
             <p role="alert" className="mt-4 text-sm text-coral-dark">
               Permintaan belum bisa dimuat.
             </p>
-          ) : milikSaya.length === 0 ? (
+          ) : milikSaya.length === 0 && dwSaya.length === 0 ? (
             <p className="mt-4 rounded-xl bg-surface p-3 text-sm text-steel">
               Belum ada permintaan dari Anda.
             </p>
@@ -463,7 +564,10 @@ export function PermintaanTenaga() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h2 className="font-semibold text-ink">{m.posisi}</h2>
+                      <h2 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                        {m.posisi}
+                        <Badge variant="netral">Rekrutmen</Badge>
+                      </h2>
                       <p className="flex items-center gap-1 text-sm text-steel">
                         <Briefcase aria-hidden size={14} />
                         {m.divisi_nama ?? m.divisi} · Diminta {m.jumlah} orang ·{' '}
@@ -523,6 +627,15 @@ export function PermintaanTenaga() {
                     </p>
                   )}
                 </li>
+              ))}
+              {dwData && dwSaya.map((x) => (
+                <KartuDw
+                  key={x.id}
+                  x={x}
+                  data={dwData}
+                  ubah={() => setFormDw({ awal: x })}
+                  batalkan={() => setBatalDw(x)}
+                />
               ))}
             </ul>
           )}
@@ -636,6 +749,50 @@ export function PermintaanTenaga() {
         </section>
       )}
 
+      <LembarBawah pusat ukuran="ringkas" terbuka={pilihJenis} tutup={() => setPilihJenis(false)} judul="Butuh untuk apa?">
+        <div className="flex flex-col gap-3">
+          <Button
+            variant="outline"
+            className="h-auto w-full flex-col items-start gap-1 whitespace-normal rounded-2xl p-4 text-left"
+            onClick={() => {
+              setPilihJenis(false);
+              setFormDw({});
+            }}
+          >
+            <span className="text-base font-semibold text-ink">DW untuk shift</span>
+            <span className="text-sm font-normal text-steel">Pekerja harian untuk tanggal dan jam tertentu. HRD menunjuk orangnya.</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="h-auto w-full flex-col items-start gap-1 whitespace-normal rounded-2xl p-4 text-left"
+            onClick={() => {
+              setPilihJenis(false);
+              reset();
+              setFormTerbuka(true);
+            }}
+          >
+            <span className="text-base font-semibold text-ink">Orang baru (rekrutmen)</span>
+            <span className="text-sm font-normal text-steel">Menambah karyawan atau orang baru ke pool Pekerja Harian lewat HR.</span>
+          </Button>
+        </div>
+      </LembarBawah>
+      {dwData && (
+        <>
+          <FormMinta terbuka={formDw !== null} tutup={() => setFormDw(null)} data={dwData} awal={formDw?.awal} selesai={selesaiDw} />
+          <SheetPutus
+            terbuka={batalDw !== null}
+            tutup={() => setBatalDw(null)}
+            judul="Batalkan permintaan DW"
+            teksKirim="Batalkan permintaan"
+            notaWajib={false}
+            kirim={async (nota) => {
+              if (!batalDw) return;
+              await klien.post(`/dw/requests/${encodeURIComponent(batalDw.id)}/decision`, { status: 'BATAL', nota });
+              selesaiDw('Permintaan DW dibatalkan.');
+            }}
+          />
+        </>
+      )}
       <LembarBawah
         pusat
         ukuran="lebar"

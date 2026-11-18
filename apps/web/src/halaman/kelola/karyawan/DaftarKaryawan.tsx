@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CaretRight, ClockCountdown, FileText, Plus, ScanSmiley, UserCheck } from '@phosphor-icons/react';
-import { pesanError, type Divisi, type FaceRow, type Karyawan } from '@laksamana/api';
+import { pesanError, type Divisi, type DwPekerja, type FaceRow, type Karyawan } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -11,9 +12,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { klien } from '../../../lib/api';
+import { daftarCsv, hrdDw, labelDivisiDw, saringDw, useDw } from '../../../lib/dw';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { inisial, tintDivisi } from '../organisasi/warna';
+import { FormDw } from './FormDw';
 import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } from './kontrak';
 
 // Daftar karyawan (mockups 01 and 06): the list reads as HR's to-do list.
@@ -23,6 +26,7 @@ import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } f
 
 type Cepat = 'lengkapi' | 'kontrak' | 'percobaan' | 'wajah';
 type Lingkup = 'aktif' | 'keluar' | 'semua';
+type Jenis = 'semua' | 'karyawan' | 'dw';
 
 const STATUS_KERJA = ['PROBATION', 'KONTRAK', 'TETAP', 'MAGANG'];
 const LABEL_STATUS = LABEL_STATUS_KERJA;
@@ -91,6 +95,18 @@ function ChipDivisi({ nama, id }: { nama: string | null | undefined; id?: number
   return <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(nama, id))}>{nama}</span>;
 }
 
+// DW (Pekerja Harian) rows live in the DW module, not in HRIS. They share
+// the list but have no contract, completeness or status kerja.
+function ChipDw({ p }: { p: DwPekerja }) {
+  const divisi = daftarCsv(p.divisi);
+  if (divisi.length === 0) return <span className="text-sm text-steel">Belum dipetakan</span>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {divisi.map((d) => <ChipDivisi key={d} nama={labelDivisiDw(d)} />)}
+    </span>
+  );
+}
+
 export function DaftarKaryawan() {
   const navigasi = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -102,6 +118,8 @@ export function DaftarKaryawan() {
   const [statusKerja, setStatusKerja] = useState('');
   const [cari, setCari] = useState('');
   const [q, setQ] = useState('');
+  const [jenis, setJenis] = useState<Jenis>('semua');
+  const [tambahDw, setTambahDw] = useState(false);
 
   // Search hits the server; one request per pause, not per letter.
   useEffect(() => {
@@ -121,6 +139,10 @@ export function DaftarKaryawan() {
   const divisi = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
   const wajah = useQueryAman(['kelola-wajah'], () => klien.get<FaceRow[]>('/hris/faces'), { enabled: bolehTulis });
 
+  const dw = useDw();
+  const dwData = dw.data ?? null;
+  const bolehTulisDw = hrdDw(dwData?.peran);
+
   const punyaWajah = useMemo(() => new Set((wajah.data ?? []).map((w) => w.user_id)), [wajah.data]);
   const semua = useMemo(
     () => (daftar.data ?? []).filter((k) => statusKerja === '' || k.status_kerja === statusKerja),
@@ -139,7 +161,21 @@ export function DaftarKaryawan() {
     }),
     wajah: wajah.data ? aktif.filter((k) => !punyaWajah.has(k.user_id)) : [],
   };
-  const baris = cepat === '' ? semua : per[cepat];
+  const barisKaryawan = cepat === '' ? semua : per[cepat];
+  // The quick cards, the Saring param and the status kerja filter are about
+  // employees only, so DW rows step aside while one of them is on.
+  const dwTampil = dwData !== null && jenis !== 'karyawan' && cepat === '' && saring === '' && statusKerja === '';
+  const divisiDipilih = (divisi.data ?? []).find((d) => String(d.id) === divisiFilter) ?? null;
+  const barisDw = useMemo(
+    () => (dwTampil && dwData ? saringDw(dwData.pekerja, { lingkup, divisi: divisiDipilih, q }) : []),
+    [dwTampil, dwData, lingkup, divisiDipilih, q],
+  );
+  const baris = jenis === 'dw' ? [] : barisKaryawan;
+  const nBaris = baris.length + barisDw.length;
+  const hanyaDw = jenis === 'dw';
+  const memuat = hanyaDw ? dw.isPending : daftar.isPending;
+  const gagal = hanyaDw ? dw.isError : daftar.isError;
+  const galatMuat = (hanyaDw ? dw.error : daftar.error) as { code?: string } | null;
 
   const KARTU: { kunci: Cepat; label: string; Ikon: typeof FileText; bantu: string }[] = [
     { kunci: 'lengkapi', label: 'Perlu dilengkapi', Ikon: FileText, bantu: 'Data pribadi atau pemetaan kosong' },
@@ -170,14 +206,22 @@ export function DaftarKaryawan() {
           <h1 className="text-[28px] font-medium tracking-tight text-ink">Karyawan</h1>
           <p className="mt-1 text-sm text-steel">Kelola data dan tindak lanjut karyawan.</p>
         </div>
-        {bolehTulis && (
-          <Button asChild>
-            <Link to="/kelola/karyawan/baru">
+        <div className="flex flex-wrap gap-2">
+          {bolehTulisDw && (
+            <Button variant="outline" onClick={() => setTambahDw(true)}>
               <Plus size={18} weight="bold" aria-hidden />
-              Tambah karyawan
-            </Link>
-          </Button>
-        )}
+              Tambah DW
+            </Button>
+          )}
+          {bolehTulis && (
+            <Button asChild>
+              <Link to="/kelola/karyawan/baru">
+                <Plus size={18} weight="bold" aria-hidden />
+                Tambah karyawan
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       <div role="group" aria-label="Filter cepat" className="flex gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-4 md:overflow-visible">
@@ -208,13 +252,16 @@ export function DaftarKaryawan() {
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr] md:items-end">
+      <div className={`grid grid-cols-2 gap-2 md:items-end ${dwData ? 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr]' : 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]'}`}>
         <Label className="col-span-2 md:col-span-1">
           Cari
           <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, HP, atau email" />
         </Label>
         <Pilih label="Divisi" nilai={divisiFilter} ubah={setDivisiFilter} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisi.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />
         <Pilih label="Status kerja" nilai={statusKerja} ubah={setStatusKerja} opsi={[{ kunci: '', label: 'Semua status kerja' }, ...STATUS_KERJA.map((s) => ({ kunci: s, label: LABEL_STATUS[s] ?? s }))]} />
+        {dwData && (
+          <Pilih label="Jenis" nilai={jenis} ubah={(v) => setJenis(v as Jenis)} opsi={[{ kunci: 'semua', label: 'Semua' }, { kunci: 'karyawan', label: 'Karyawan' }, { kunci: 'dw', label: 'DW' }]} />
+        )}
         <Pilih label="Tampilkan" nilai={lingkup} ubah={(v) => setLingkup(v as Lingkup)} opsi={[{ kunci: 'aktif', label: 'Aktif' }, { kunci: 'keluar', label: 'Sudah keluar' }, { kunci: 'semua', label: 'Semua' }]} />
       </div>
 
@@ -227,23 +274,30 @@ export function DaftarKaryawan() {
 
       {cepat !== '' && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate">
-          {baris.length} karyawan · {KARTU.find((c) => c.kunci === cepat)?.label}
+          {barisKaryawan.length} karyawan · {KARTU.find((c) => c.kunci === cepat)?.label}
           <Button variant="link" onClick={() => gantiCepat('')} className="min-h-11">Hapus filter cepat</Button>
         </p>
       )}
 
-      {daftar.isPending || daftar.isError ? (
+      {!hanyaDw && dw.isError && (
+        <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-steel">
+          Data DW belum dapat dimuat.
+          <Button variant="link" onClick={() => void dw.refetch()} className="min-h-11">Coba lagi</Button>
+        </p>
+      )}
+
+      {memuat || gagal ? (
         <StatusAsync
-          status={daftar.isPending ? 'memuat' : 'gagal'}
+          status={memuat ? 'memuat' : 'gagal'}
           kosong={false}
-          salah={daftar.error ? pesanError((daftar.error as { code?: string }).code ?? '', 'Daftar karyawan belum dapat dimuat.') : ''}
-          cobaLagi={() => void daftar.refetch()}
+          salah={galatMuat ? pesanError(galatMuat.code ?? '', hanyaDw ? 'Data DW belum dapat dimuat.' : 'Daftar karyawan belum dapat dimuat.') : ''}
+          cobaLagi={() => void (hanyaDw ? dw.refetch() : daftar.refetch())}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
-      ) : baris.length === 0 ? (
+      ) : nBaris === 0 ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">
-            {cepat !== '' ? 'Tidak ada karyawan yang perlu ditindaklanjuti di sini.' : 'Tidak ada karyawan yang cocok. Kosongkan pencarian atau ubah filter divisi dan status kerja.'}
+            {cepat !== '' ? 'Tidak ada karyawan yang perlu ditindaklanjuti di sini.' : hanyaDw ? 'Tidak ada DW yang cocok. Kosongkan pencarian atau ubah filter divisi.' : 'Tidak ada karyawan yang cocok. Kosongkan pencarian atau ubah filter divisi dan status kerja.'}
           </p>
         </Card>
       ) : (
@@ -282,6 +336,29 @@ export function DaftarKaryawan() {
                   <span className="flex items-center justify-between border-t border-hairline-soft pt-2 text-sm text-slate">
                     Kelengkapan data
                     <Kelengkapan k={k} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+            {barisDw.map((p) => (
+              <li key={`dw-${p.id}`}>
+                <Link to={`/kelola/karyawan/dw/${p.id}`} className={cn(cardVariants(), 'baris-tekan flex flex-col gap-3')}>
+                  <span className="flex items-center gap-3">
+                    <span aria-hidden className={cn('grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', tintDivisi(daftarCsv(p.divisi)[0] ?? null))}>
+                      {inisial(p.nama)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-base font-semibold text-ink">{p.nama}</span>
+                        <Badge variant="info">DW</Badge>
+                      </span>
+                      <span className="block truncate text-sm text-slate">{daftarCsv(p.posisi).join(', ') || 'Posisi belum diisi'}</span>
+                    </span>
+                    <CaretRight size={18} aria-hidden className="shrink-0 text-steel" />
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <ChipDw p={p} />
+                    <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
                   </span>
                 </Link>
               </li>
@@ -330,10 +407,46 @@ export function DaftarKaryawan() {
                   <TableCell><Kelengkapan k={k} /></TableCell>
                 </TableRow>
               ))}
+              {barisDw.map((p) => (
+                <TableRow key={`dw-${p.id}`} onClick={() => navigasi(`/kelola/karyawan/dw/${p.id}`)} className="cursor-pointer hover:bg-surface">
+                  <TableCell>
+                    <Link to={`/kelola/karyawan/dw/${p.id}`} className="flex min-h-11 items-center gap-3 font-semibold text-ink">
+                      <span aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink', tintDivisi(daftarCsv(p.divisi)[0] ?? null))}>
+                        {inisial(p.nama)}
+                      </span>
+                      {p.nama}
+                      <Badge variant="info">DW</Badge>
+                    </Link>
+                  </TableCell>
+                  <TableCell><ChipDw p={p} /></TableCell>
+                  <TableCell>{daftarCsv(p.posisi).join(', ') || <span className="text-steel">Belum diisi</span>}</TableCell>
+                  <TableCell>
+                    <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
+                  </TableCell>
+                  <TableCell><span className="text-steel">–</span></TableCell>
+                  <TableCell><span className="text-steel">–</span></TableCell>
+                  <TableCell><span className="text-steel">–</span></TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
-          <p className="text-sm text-steel">Menampilkan {baris.length} karyawan. Pilih nama untuk membuka profil.</p>
+          <p className="text-sm text-steel">
+            Menampilkan {baris.length} karyawan{barisDw.length > 0 ? ` dan ${barisDw.length} DW` : ''}. Pilih nama untuk membuka profil.
+          </p>
         </>
+      )}
+
+      {dwData && (
+        <FormDw
+          terbuka={tambahDw}
+          tutup={() => setTambahDw(false)}
+          setting={dwData.setting}
+          selesai={(id) => {
+            setTambahDw(false);
+            void dw.refetch();
+            navigasi(`/kelola/karyawan/dw/${id}`);
+          }}
+        />
       )}
     </div>
   );

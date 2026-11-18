@@ -20,8 +20,11 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
 
-function pasangMock(bolehKelola: boolean, bolehFinance = false, jumlah?: Response) {
+function pasangMock(bolehKelola: boolean, bolehFinance = false, jumlah?: Response, dw?: unknown) {
   global.fetch = vi.fn(async (url: string) => {
+    if (String(url).includes('/dw/overview')) {
+      return dw ? json(dw) : new Response(JSON.stringify({ error: { code: 'module_not_granted', message: 'x' } }), { status: 403 });
+    }
     if (jumlah && String(url).endsWith('/hris/kelola/keputusan/jumlah')) return jumlah.clone();
     if (String(url).endsWith('/hris/me/today')) {
       return json({ lingkup: bolehKelola ? 'semua' : 'divisi', bolehKelola, bolehFinance, perhatian: [], siapa: { id: 'u1', nama: 'Rina HR' } });
@@ -185,5 +188,40 @@ describe('TataLetakKelola menu', () => {
     tampil('/kelola/payroll/run');
     await screen.findByRole('navigation', { name: 'Kelola' });
     expect(urlDipanggil().some((u) => u.includes('/keputusan/jumlah'))).toBe(false);
+  });
+
+  const dwHrd = {
+    setting: {}, pekerja: [],
+    permintaan: [{ id: 'PM1', status: 'MENUNGGU' }, { id: 'PM2', status: 'DISETUJUI' }],
+    ajuan: [{ id: 'AJ1', status: 'MENUNGGU' }],
+    peran: { hrd: 1, head: 0, lihat: 1, admin: 0, nama: 'HR', divisi: [] },
+  };
+
+  it('Pekerja harian hanya ada di menu Tim untuk akun dengan akses DW', async () => {
+    pasangMock(true);
+    tampil();
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    await waitFor(() => expect(urlDipanggil().some((u) => u.includes('/dw/overview'))).toBe(true));
+    expect(within(nav).queryByRole('link', { name: 'Pekerja harian' })).toBeNull();
+    cleanup();
+    pasangMock(true, false, undefined, dwHrd);
+    tampil();
+    const nav2 = await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(await within(nav2).findByRole('link', { name: 'Pekerja harian' })).toBeTruthy();
+  });
+
+  it('lencana Kotak keputusan menambah DW yang menunggu HRD dari data DW yang sama', async () => {
+    pasangMock(true, false, json(jumlahLengkap), dwHrd);
+    tampil();
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    await waitFor(() => expect(within(nav).getByRole('link', { name: /Kotak keputusan/ }).textContent).toContain('9'));
+    expect(urlDipanggil().filter((u) => u.includes('/keputusan/jumlah'))).toHaveLength(1);
+  });
+
+  it('pengguna Finance saja tidak memuat data DW', async () => {
+    pasangMock(false, true, undefined, dwHrd);
+    tampil('/kelola/payroll/run');
+    await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(urlDipanggil().some((u) => u.includes('/dw/'))).toBe(false);
   });
 });

@@ -105,8 +105,8 @@ export function BerandaKelola() {
   const kotak = useKotakKeputusan();
   const teratas = kotak.semua.slice(0, 5);
   const n = kotak.semua.length;
-  const menungguKepala = kotak.per.pengajuan.filter((p) => p.asli.status === 'MENUNGGU').length;
-  const menungguHr = kotak.per.pengajuan.filter((p) => p.asli.status === 'MENUNGGU_HRD').length;
+  const menungguKepala = kotak.per.pengajuan.filter((p) => p.jenis === 'pengajuan' && p.asli.status === 'MENUNGGU').length;
+  const menungguHr = kotak.per.pengajuan.filter((p) => p.jenis === 'pengajuan' && p.asli.status === 'MENUNGGU_HRD').length;
   const rincianTahap = [
     menungguKepala > 0 ? `${menungguKepala} pengajuan menunggu Kepala Divisi` : '',
     menungguHr > 0 ? `${menungguHr} pengajuan menunggu HR` : '',
@@ -258,9 +258,9 @@ export function BerandaKelola() {
         {/* Tampilan Tenang Keputusan: Angka 0 redup, warna hanya untuk yang butuh tindakan */}
         <ul
           aria-label="Antrean keputusan per jenis"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
         >
-          {JENIS_KEPUTUSAN.map((j) => {
+          {JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => {
             const jumlah = kotak.per[j.jenis]?.length ?? 0;
             const adaTindakan = !kotak.memuat && !kotak.gagal.includes(j.jenis) && jumlah > 0;
             return (

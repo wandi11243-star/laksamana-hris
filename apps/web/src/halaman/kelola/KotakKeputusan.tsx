@@ -22,13 +22,16 @@ import {
   labelJenis,
   tintJenis,
   useKotakKeputusan,
+  type AsliDw,
   type ItemKeputusan,
   type JenisKeputusan,
 } from '../../lib/keputusan';
 import { teksMewakili } from '../../lib/delegasi';
+import { biayaSatuOrangDw, labelDivisiDw, namaDw, rupiahDw, useDw } from '../../lib/dw';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
+import { SheetTunjuk } from './dw/SheetTunjuk';
 import { jalankanMassal, kunciItem, type HasilMassal } from './putusan-massal';
 import { LembarPutusanProfil } from './PerubahanProfilKelola';
 import { putuskanLembur, putuskanKlaim, type TahapPutus } from '../../lib/payroll-api';
@@ -45,7 +48,7 @@ import { labelTanggalPanjang } from '@/lib/tanggal-wib';
 
 const JENIS_URL: Record<string, JenisKeputusan> = {
   absen: 'absen', koreksi: 'koreksi', pengajuan: 'pengajuan', ubah: 'ubah', profil: 'profil',
-  lembur: 'lembur', klaim: 'klaim',
+  lembur: 'lembur', klaim: 'klaim', dw: 'dw',
 };
 
 function inisial(nama: string): string {
@@ -462,6 +465,86 @@ function PanelKlaim({ item, selesai }: { item: PengajuanKlaim; selesai: (pesan: 
   );
 }
 
+/** Pekerja harian: a request is answered by naming people, a named assignment by approving it. */
+function PanelDw({ item, selesai }: { item: AsliDw; selesai: (pesan: string) => void }) {
+  const dw = useDw();
+  const data = dw.data;
+  const [nota, setNota] = useState('');
+  const [salah, setSalah] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [tunjuk, setTunjuk] = useState(false);
+  if (!data) return null;
+  const { setting, pekerja } = data;
+  const jalur = item.tipe === 'permintaan' ? 'requests' : 'assignments';
+  const id = item.tipe === 'permintaan' ? item.x.id : item.a.id;
+  const r = item.tipe === 'permintaan' ? item.x : item.a;
+
+  const putuskan = async (setuju: boolean) => {
+    if (setuju && item.tipe === 'permintaan') {
+      setTunjuk(true);
+      return;
+    }
+    if (!setuju && nota.trim() === '') {
+      setSalah('Penolakan wajib disertai catatan.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      await klien.post(`/dw/${jalur}/${encodeURIComponent(id)}/decision`, { status: setuju ? 'DISETUJUI' : 'DITOLAK', nota: nota.trim() });
+      selesai(`${item.tipe === 'permintaan' ? 'Permintaan' : 'Penugasan'} DW ${setuju ? 'disetujui' : 'ditolak'}.`);
+    } catch (e) {
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal menyimpan keputusan.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
+        <Fakta label="Tanggal kerja" nilai={labelTanggalPanjang(r.tgl)} />
+        <Fakta label="Jam" nilai={`${r.m}–${r.s}`} />
+        <Fakta label="Divisi" nilai={`${labelDivisiDw(r.divisi)}${r.posisi ? ` · ${r.posisi}` : ''}`} />
+        {item.tipe === 'permintaan' ? <Fakta label="Butuh" nilai={`${item.x.jumlah} orang`} /> : <Fakta label="Pekerja" nilai={namaDw(pekerja, item.a.dwId)} />}
+        <Fakta label={item.tipe === 'permintaan' ? 'Diminta oleh' : 'Diajukan oleh'} nilai={r.dibuatOleh} />
+        {r.posisi !== '' && (
+          <Fakta
+            label="Perkiraan biaya"
+            nilai={rupiahDw(biayaSatuOrangDw(setting, r.posisi, r.m, r.s) * (item.tipe === 'permintaan' ? Math.max(1, item.x.jumlah) : 1))}
+          />
+        )}
+      </dl>
+      {r.catatan !== '' && (
+        <div>
+          <p className="text-xs font-medium text-steel">Keterangan</p>
+          <p className="mt-1 rounded-xl bg-surface p-3 text-sm text-ink">{r.catatan}</p>
+        </div>
+      )}
+      {item.tipe === 'permintaan' && item.x.usulan.length > 0 && (
+        <p className="text-sm text-slate">Usulan kepala divisi: {item.x.usulan.map((u) => namaDw(pekerja, u)).join(', ')}. HRD tetap yang menentukan.</p>
+      )}
+      <FormPutusan
+        labelSetuju={item.tipe === 'permintaan' ? 'Tunjuk orang' : 'Setujui penugasan'}
+        sibuk={sibuk}
+        salah={salah}
+        nota={nota}
+        ubahNota={setNota}
+        putuskan={(s) => void putuskan(s)}
+      />
+      <SheetTunjuk
+        permintaan={tunjuk && item.tipe === 'permintaan' ? item.x : null}
+        data={data}
+        tutup={() => setTunjuk(false)}
+        selesai={(pesan) => {
+          setTunjuk(false);
+          selesai(pesan);
+        }}
+      />
+    </div>
+  );
+}
+
 /** Corrections, shift changes and profile changes keep their own sheet. */
 function PanelLembar({ item, buka }: { item: ItemKeputusan; buka: () => void }) {
   const penjelasan: Record<string, string> = {
@@ -566,6 +649,16 @@ export function KotakKeputusan() {
       await putuskanKlaim(item.id, setuju, tahap, catatan === '' ? undefined : catatan);
       return;
     }
+    if (item.jenis === 'dw') {
+      // A request is approved by naming the people, one request at a time.
+      if (setuju && item.asli.tipe === 'permintaan') throw new Error('Permintaan DW disetujui dengan menunjuk orangnya, satu per satu.');
+      const jalur = item.asli.tipe === 'permintaan' ? 'requests' : 'assignments';
+      await klien.post(`/dw/${jalur}/${encodeURIComponent(item.id)}/decision`, {
+        status: setuju ? 'DISETUJUI' : 'DITOLAK',
+        nota: catatan,
+      });
+      return;
+    }
     const url = item.jenis === 'koreksi'
       ? `/hris/kelola/koreksi-absen/${item.id}/putuskan`
       : item.jenis === 'ubah'
@@ -630,10 +723,10 @@ export function KotakKeputusan() {
 
   const tabs: { kunci: JenisKeputusan | 'semua'; label: string; n: number }[] = [
     { kunci: 'semua', label: 'Semua', n: kotak.semua.length },
-    ...JENIS_KEPUTUSAN.map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length })),
+    ...JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length })),
   ];
-  const menungguKepala = kotak.per.pengajuan.filter((i) => i.asli.status === 'MENUNGGU').length;
-  const menungguHr = kotak.per.pengajuan.filter((i) => i.asli.status === 'MENUNGGU_HRD').length;
+  const menungguKepala = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU').length;
+  const menungguHr = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU_HRD').length;
   const rincianTahap = [
     menungguKepala > 0 ? `${menungguKepala} pengajuan di tahap Kepala Divisi` : '',
     menungguHr > 0 ? `${menungguHr} pengajuan di tahap HR` : '',
@@ -846,6 +939,7 @@ export function KotakKeputusan() {
               {panel.jenis === 'pengajuan' && <PanelPengajuan key={panel.id} item={panel.asli} selesai={selesai} />}
               {panel.jenis === 'lembur' && <PanelLembur key={panel.id} item={panel.asli} selesai={selesai} />}
               {panel.jenis === 'klaim' && <PanelKlaim key={panel.id} item={panel.asli} selesai={selesai} />}
+              {panel.jenis === 'dw' && <PanelDw key={panel.id} item={panel.asli} selesai={selesai} />}
               {(panel.jenis === 'koreksi' || panel.jenis === 'ubah' || panel.jenis === 'profil') && (
                 <PanelLembar item={panel} buka={() => setLembar(panel)} />
               )}

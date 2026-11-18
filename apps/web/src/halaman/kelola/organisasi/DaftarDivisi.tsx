@@ -6,6 +6,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien } from '../../../lib/api';
+import { hitungDwPerDivisi, useDw } from '../../../lib/dw';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { KonfirmasiBuang, useTanyaBuang } from '../../../komponen/KonfirmasiBuang';
@@ -19,6 +20,10 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
   const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
   const daftar = useQueryAman(['kelola-divisi-ringkas'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
+  // DW are not part of the chart; they only add a count beside the members.
+  // No DW access (or a failed DW read) leaves the list exactly as before.
+  const dw = useDw();
+  const dwPerDivisi = hitungDwPerDivisi(dw.data?.pekerja ?? [], daftar.data ?? []);
   const [nonaktifTerbuka, setNonaktifTerbuka] = useState(false);
   const [terbuka, setTerbuka] = useState(false);
   const [nama, setNama] = useState('');
@@ -120,7 +125,10 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
                       {d.kepala.length > 1 ? `${d.kepala[0]?.nama} +${d.kepala.length - 1}` : d.kepala[0]?.nama || 'Belum ada kepala'}
                     </span>
                   </span>
-                  <span className="text-sm font-semibold text-ink">{d.anggota}</span>
+                  <span className="text-sm font-semibold text-ink">
+                    {d.anggota}
+                    {dwPerDivisi.has(d.id) && <span className="font-normal text-steel"> + {dwPerDivisi.get(d.id)} DW</span>}
+                  </span>
                 </button>
               </li>
             ))}
@@ -138,7 +146,7 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
                       className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-steel hover:bg-surface"
                     >
                       <span>{d.nama}</span>
-                      <span>0</span>
+                      <span>0{dwPerDivisi.has(d.id) && ` + ${dwPerDivisi.get(d.id)} DW`}</span>
                     </button>
                   </li>
                 ))}

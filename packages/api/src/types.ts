@@ -1756,3 +1756,142 @@ export interface DelegasiBody {
   sampai: string;
   alasan: string;
 }
+
+// Pekerja Harian (DW), GET /dw/overview and /dw/workers. Field names are the
+// DW module's own (docs/api/dw.md in laksamana-api). `divisi` and `posisi`
+// are CSV strings; the first value is the primary one. Phone, bank and
+// payment fields are absent when the caller is neither HRD nor a division head.
+export interface DwPekerja {
+  id: string;
+  nama: string;
+  gender: string;
+  area: string;
+  divisi: string;
+  posisi: string;
+  skill: string;
+  status: string;
+  dibuatAt: number;
+  terakhirKerja: string;
+  kerjaBulanIni: number;
+  hp?: string;
+  bank?: string;
+  bayarJenis?: string;
+  bayarBank?: string;
+  bayarNomor?: string;
+  bayarNama?: string;
+  catatan?: string;
+}
+
+export interface DwPeran {
+  hrd: number;
+  head: number;
+  lihat: number;
+  admin: number;
+  nama: string;
+  divisi: string[];
+}
+
+/** The DW setting blob (GET /dw/settings); only the parts HRIS reads. */
+export interface DwSetting {
+  tarif?: Record<string, number>;
+  jam?: { n: string; m: string; s: string }[];
+  posisiDivisi?: Record<string, string[]>;
+  jamDasar?: number;
+  jamBatas?: number;
+  tambahanPanjang?: number;
+}
+
+/** One assignment (ajuan): one worker, one shift, one division. */
+export interface DwAjuan {
+  id: string;
+  dwId: string;
+  tgl: string;
+  m: string;
+  s: string;
+  divisi: string;
+  posisi: string;
+  catatan: string;
+  status: string;
+  dibuatAt: number;
+  dibuatOleh: string;
+  hadir: string;
+  hadirNota: string;
+  hadirOleh: string;
+  hadirAt: number;
+  putusAt: number;
+  putusOleh: string;
+  putusNota: string;
+  permintaanId: string;
+}
+
+/** One request (permintaan): a head asks for `jumlah` people, HRD picks who. */
+export interface DwPermintaan {
+  id: string;
+  divisi: string;
+  tgl: string;
+  m: string;
+  s: string;
+  posisi: string;
+  jumlah: number;
+  catatan: string;
+  status: string;
+  dibuatAt: number;
+  dibuatOleh: string;
+  diubahAt: number;
+  diubahOleh: string;
+  putusAt: number;
+  putusOleh: string;
+  putusNota: string;
+  usulan: string[];
+}
+
+/** GET /dw/schedule row: an approved shift. */
+export interface DwJadwalRow {
+  id: string;
+  dwId: string;
+  nama: string;
+  divisi: string;
+  posisi: string;
+  tgl: string;
+  m: string;
+  s: string;
+  hadir?: string;
+}
+
+/** `error.details.bentrok` of a 409 `overlap` on POST /dw/assignments. */
+export interface DwBentrok {
+  nama?: string;
+  tgl?: string;
+  divisi?: string;
+  posisi?: string;
+  m?: string;
+  s?: string;
+  status?: string;
+  lintasHari?: boolean;
+}
+
+export interface DwOverview {
+  setting: DwSetting | null;
+  pekerja: DwPekerja[];
+  ajuan: DwAjuan[];
+  permintaan: DwPermintaan[];
+  peran: DwPeran;
+}
+
+/** Body of POST /dw/workers and PUT /dw/workers/{id} (PUT replaces the whole worker). */
+export interface DwPekerjaBody {
+  nama: string;
+  hp: string;
+  gender: string;
+  area: string;
+  bank: string;
+  bayarJenis: string;
+  bayarBank: string;
+  bayarNomor: string;
+  bayarNama: string;
+  divisi: string[];
+  posisi: string[];
+  skill: string;
+  status: string;
+  catatan: string;
+}

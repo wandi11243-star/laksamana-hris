@@ -28,8 +28,12 @@ function renderPanel(pilih = vi.fn()) {
   );
   return { pilih, view, qc };
 }
-function mock(scope = 'semua') {
+function mock(scope = 'semua', dwAktif = 0) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url).includes('/dw/overview')) {
+      const pekerja = Array.from({ length: dwAktif }, (_, i) => ({ id: `DW${i}`, nama: `DW ${i}`, status: 'AKTIF', divisi: 'dapur' }));
+      return dwAktif > 0 ? json({ setting: {}, pekerja, peran: { hrd: 1, head: 0, lihat: 1, admin: 0, nama: '', divisi: [] } }) : new Response('{"error":{"code":"module_not_granted","message":"x"}}', { status: 403 });
+    }
     if (String(url).endsWith('/hris/me/today')) return json({ lingkup: scope, perhatian: [] });
     if (String(url).includes('/hris/kelola/divisi') && init?.method === 'POST') return json(divisi);
     if (String(url).includes('/hris/kelola/divisi')) return json([divisi]);
@@ -64,6 +68,18 @@ describe('DaftarDivisi', () => {
     await screen.findByText('Dapur');
     expect(screen.getByText('DA')).toBeInTheDocument();
     expect(screen.getByText('Andi +1')).toBeInTheDocument();
+  });
+  it('menulis hitungan DW terpisah di samping anggota, bukan bagian dari anggota', async () => {
+    mock('semua', 3);
+    renderPanel();
+    expect(await screen.findByText('+ 3 DW')).toBeInTheDocument();
+    expect(screen.getByText('Dapur').closest('button')).toHaveTextContent('2 + 3 DW');
+  });
+  it('tanpa akses DW hitungannya tetap anggota saja', async () => {
+    mock();
+    renderPanel();
+    await screen.findByText('Dapur');
+    expect(screen.queryByText(/DW/)).toBeNull();
   });
   it('menambah divisi dengan nama dan jenis', async () => {
     mock();

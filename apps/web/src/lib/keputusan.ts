@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { humanAlasan } from '@laksamana/api';
 import type {
+  DwAjuan,
+  DwPermintaan,
   KoreksiAbsenRingkas,
   MetaHalaman,
   Pengajuan,
@@ -12,6 +14,7 @@ import type {
   UbahShiftRingkas,
 } from '@laksamana/api';
 import { ApiError, klien } from './api';
+import { KUNCI_DW, labelDivisiDw, menungguDw, namaDw, useDw } from './dw';
 import { useQueryAman } from './query-aman';
 import { ambilSemuaPengajuan } from './pengajuan';
 import { daftarLembur, daftarKlaim } from './payroll-api';
@@ -22,7 +25,10 @@ import { LABEL_KATEGORI, type PengajuanKlaim } from './klaim/aturan';
 // separate screens. Each source keeps its own endpoint and decision flow; this
 // file only reads what waits for decisions and flattens it into one sorted list.
 
-export type JenisKeputusan = 'absen' | 'koreksi' | 'pengajuan' | 'ubah' | 'profil' | 'lembur' | 'klaim';
+export type JenisKeputusan = 'absen' | 'koreksi' | 'pengajuan' | 'ubah' | 'profil' | 'lembur' | 'klaim' | 'dw';
+
+/** A DW item is either a head's request (count only, HRD names the people) or one named assignment. */
+export type AsliDw = { tipe: 'permintaan'; x: DwPermintaan } | { tipe: 'ajuan'; a: DwAjuan };
 
 export type ItemKeputusan =
   | { jenis: 'absen'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: QueueItem }
@@ -31,7 +37,8 @@ export type ItemKeputusan =
   | { jenis: 'ubah'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: UbahShiftRingkas }
   | { jenis: 'profil'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanProfilAktif }
   | { jenis: 'lembur'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanLembur }
-  | { jenis: 'klaim'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanKlaim };
+  | { jenis: 'klaim'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: PengajuanKlaim }
+  | { jenis: 'dw'; id: string; nama: string; divisi: string; tanggal: string; waktu: number; ringkas: string; asli: AsliDw };
 
 /** Order and labels of the tabs; the tint marks the kind everywhere (list chip, Beranda tile). */
 export const JENIS_KEPUTUSAN: { jenis: JenisKeputusan; label: string; tint: string }[] = [
@@ -42,6 +49,7 @@ export const JENIS_KEPUTUSAN: { jenis: JenisKeputusan; label: string; tint: stri
   { jenis: 'profil', label: 'Perubahan profil', tint: 'bg-hairline-soft' },
   { jenis: 'lembur', label: 'Lembur', tint: 'bg-brand-orange-light' },
   { jenis: 'klaim', label: 'Klaim', tint: 'bg-lilac-light' },
+  { jenis: 'dw', label: 'Pekerja harian', tint: 'bg-mint-light' },
 ];
 
 export const labelJenis = (j: JenisKeputusan) => JENIS_KEPUTUSAN.find((x) => x.jenis === j)!.label;
@@ -137,6 +145,22 @@ export function dariKlaim(k: PengajuanKlaim): ItemKeputusan {
   };
 }
 
+/** What waits for HRD in the DW module: pending requests and pending named assignments. */
+export function itemDw(data: Parameters<typeof menungguDw>[0]): ItemKeputusan[] {
+  if (!data) return [];
+  const { permintaan, ajuan } = menungguDw(data);
+  return [
+    ...permintaan.map((x): ItemKeputusan => ({
+      jenis: 'dw', id: x.id, nama: `Permintaan ${labelDivisiDw(x.divisi)}`, divisi: labelDivisiDw(x.divisi), tanggal: x.tgl, waktu: x.dibuatAt,
+      ringkas: `Minta ${x.jumlah} orang · ${x.m}–${x.s}${x.posisi ? ` · ${x.posisi}` : ''}`, asli: { tipe: 'permintaan', x },
+    })),
+    ...ajuan.map((a): ItemKeputusan => ({
+      jenis: 'dw', id: a.id, nama: namaDw(data.pekerja, a.dwId), divisi: labelDivisiDw(a.divisi), tanggal: a.tgl, waktu: a.dibuatAt,
+      ringkas: `Ajuan DW · ${a.m}–${a.s}${a.posisi ? ` · ${a.posisi}` : ''}`, asli: { tipe: 'ajuan', a },
+    })),
+  ];
+}
+
 /**
  * Items waiting at either pending decision stage, per kind. Each query fails
  * on its own: one broken source never hides the other.
@@ -190,7 +214,9 @@ export function useKotakKeputusan(aktif = true) {
     }
   }, opsi);
 
-  const sumber = { absen, koreksi, pengajuan, ubah, profil, lembur, klaim } as const;
+  // No DW access (403) arrives as null data: an empty tab, never an error.
+  const dw = useDw(aktif);
+  const sumber = { absen, koreksi, pengajuan, ubah, profil, lembur, klaim, dw } as const;
   const per: Record<JenisKeputusan, ItemKeputusan[]> = {
     absen: (absen.data ?? []).map(dariAbsen),
     koreksi: (koreksi.data?.meta?.menunggu_hr ?? []).map(dariKoreksi),
@@ -199,6 +225,7 @@ export function useKotakKeputusan(aktif = true) {
     profil: (profil.data?.data ?? []).map(dariProfil),
     lembur: (lembur.data ?? []).map(dariLembur),
     klaim: (klaim.data ?? []).map(dariKlaim),
+    dw: itemDw(dw.data),
   };
   // Oldest by each queue's own submit time first. Leave rows with a null
   // diajukan_at (stale data) fall back to the leave start date. Never sort
@@ -210,8 +237,9 @@ export function useKotakKeputusan(aktif = true) {
   // also the sidebar badge count (['keputusan', 'jumlah']).
   const segarkan = () => {
     void qc.invalidateQueries({ queryKey: ['keputusan'] });
+    void qc.invalidateQueries({ queryKey: KUNCI_DW });
   };
-  return { per, semua, memuat, gagal, segarkan };
+  return { per, semua, memuat, gagal, segarkan, dwAda: dw.data != null };
 }
 
 /**

@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarDots, CalendarX, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
-import { pesanError, type DivisiTim, type HariTim, type KruTim, type RosterTimResponse } from '@laksamana/api';
+import { pesanError, type DwJadwalRow, type DivisiTim, type HariTim, type KruTim, type RosterTimResponse } from '@laksamana/api';
+import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Pilih } from '@/komponen/Pilih';
 import { Tabs, TabsList, TabsTrigger } from '@/komponen/ui/tabs';
 import { klien } from '../lib/api';
+import { barisDwDivisi, useDwJadwal } from '../lib/dw';
 import { useQueryAman } from '../lib/query-aman';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
@@ -82,6 +84,10 @@ export function RosterTim() {
     if (divisi !== '') q.set('divisi', divisi);
     return klien.get<RosterTimResponse>(`/hris/tim/roster?${q}`);
   });
+
+  // Approved DW shifts of the shown division, silent without DW access.
+  const dwSemua = useDwJadwal(mulai, akhir);
+  const dwHariAktif = barisDwDivisi(dwSemua, [roster.data?.divisi]).filter((r) => r.tgl === (mode === 'hari' ? tanggal : hariMinggu));
 
   const divisiTampil = (daftarDivisi.data ?? []).find((d) => d.kode === (roster.data?.divisi ?? ''))?.nama
     ?? roster.data?.divisi
@@ -173,7 +179,7 @@ export function RosterTim() {
           {hariAktif != null ? (
             <>
               <RingkasanHari hari={hariAktif} kini={kini} />
-              <DaftarHari hari={hariAktif} buka={(k) => setFokus(k)} />
+              <DaftarHari hari={hariAktif} buka={(k) => setFokus(k)} dw={dwHariAktif} />
             </>
           ) : (
             <Card asChild>
@@ -294,11 +300,11 @@ function RingkasanMinggu({ hari, pilih, ubah }: { hari: HariTim[]; pilih: string
   );
 }
 
-function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }) {
+function DaftarHari({ hari, buka, dw }: { hari: HariTim; buka: (k: KruTim) => void; dw: DwJadwalRow[] }) {
   const grup = kelompokShift(hari.kru);
   const tidakMasuk = hari.kru.filter((k) => k.status === 'Tidak masuk');
   const total = hari.jumlah.dijadwalkan + hari.jumlah.tidak_masuk;
-  if (total === 0) {
+  if (total === 0 && dw.length === 0) {
     return (
       <Card asChild>
         <p role="status" className="text-sm text-steel">Belum ada jadwal kerja yang terisi.</p>
@@ -336,6 +342,22 @@ function DaftarHari({ hari, buka }: { hari: HariTim; buka: (k: KruTim) => void }
           </ul>
         </section>
       ))}
+      {dw.length > 0 && (
+        <section aria-label="Pekerja harian" className={cn(cardVariants(), 'p-4')}>
+          <h2 className="text-base font-medium text-ink">Pekerja harian</h2>
+          <ul className="mt-1 divide-y divide-hairline-soft">
+            {dw.map((r) => (
+              <li key={r.id} className="flex min-h-11 items-center justify-between gap-2 py-2">
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 text-sm font-medium text-ink"><span className="truncate">{r.nama}</span><Badge variant="info">DW</Badge></span>
+                  {r.posisi && <span className="block truncate text-xs text-steel">{r.posisi}</span>}
+                </span>
+                <span className="shrink-0 text-xs text-steel">{r.m}–{r.s}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {tidakMasuk.length > 0 && (
         <section aria-label="Tidak masuk" className={cn(cardVariants(), 'bg-surface p-4')}>
           <h2 className="text-base font-medium text-ink">Tidak masuk</h2>
