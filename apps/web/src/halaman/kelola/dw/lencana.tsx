@@ -1,12 +1,13 @@
 import { Badge } from '@/komponen/ui/badge';
 import { HADIR_DW, STATUS_DW } from '../../../lib/dw';
 
-const WARNA: Record<string, 'sukses' | 'tunggu' | 'tolak' | 'netral'> = {
-  MENUNGGU: 'tunggu', DISETUJUI: 'sukses', DITOLAK: 'tolak', BATAL: 'netral', KEDALUWARSA: 'netral',
+const WARNA: Record<string, 'sukses' | 'tunggu' | 'tolak' | 'info' | 'netral'> = {
+  MENUNGGU: 'tunggu', DISETUJUI: 'info', DITOLAK: 'tolak', BATAL: 'netral', KEDALUWARSA: 'netral',
 };
 
 export function StatusDw({ status }: { status: string }) {
-  return <Badge variant={WARNA[status] ?? 'netral'}>{STATUS_DW[status] ?? status}</Badge>;
+  // "Lewat tanggal" gets its own tint so it never reads like a plain cancel.
+  return <Badge variant={WARNA[status] ?? 'netral'} className={status === 'KEDALUWARSA' ? 'bg-sand-light text-ink' : undefined}>{STATUS_DW[status] ?? status}</Badge>;
 }
 
 /** Empty = not confirmed yet; it still counts as paid, so it never reads as absent. */

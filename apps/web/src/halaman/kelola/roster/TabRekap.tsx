@@ -1,15 +1,21 @@
-import type { RekapRoster } from '@laksamana/api';
+import { Link } from 'react-router';
+import type { DwOverview, RekapRoster } from '@laksamana/api';
 import { Card } from '@/komponen/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { StatusAsync } from '../../../komponen/StatusAsync';
+import { namaDw, ringkasDwDivisi } from '../../../lib/dw';
 
 // Tab Rekap: hitungan per shift per kru. Murni tampil; query milik Roster.
-export function TabRekap({ menunggu, gagal, salah, data, muatUlang }: {
+export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKunci, bulan }: {
   menunggu: boolean;
   gagal: boolean;
   salah: string;
   data: RekapRoster | undefined;
   muatUlang: () => void;
+  /** DW of the month and the names this division goes by; DW hours stay apart from crew. */
+  dw?: DwOverview | null;
+  divisiKunci?: (string | undefined)[];
+  bulan?: string;
 }) {
   if (menunggu || gagal || !data) {
     return (
@@ -22,14 +28,41 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang }: {
       >{() => null}</StatusAsync>
     );
   }
+  const r = dw ? ringkasDwDivisi(dw.ajuan, divisiKunci ?? [], bulan) : null;
+  const bagianDw = dw && r && r.perOrang.length > 0 ? (
+    <section aria-label="Jam DW" className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold text-ink">Pekerja harian (DW) · {r.jam} jam · {r.perOrang.reduce((n, o) => n + o.shift, 0)} shift</h2>
+      <div className="w-full max-w-full overflow-x-auto rounded-xl border border-hairline bg-canvas">
+        <Table className="min-w-[24rem]">
+          <TableHeader>
+            <TableRow><TableHead>Daily Worker</TableHead><TableHead className="text-right">Shift</TableHead><TableHead className="text-right">Jam</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
+            {r.perOrang.map((o) => (
+              <TableRow key={o.dwId}>
+                <TableCell className="font-medium"><Link to={`/kelola/karyawan/dw/${o.dwId}`} className="hover:underline">{namaDw(dw.pekerja, o.dwId)}</Link></TableCell>
+                <TableCell className="text-right">{o.shift}</TableCell>
+                <TableCell className="text-right">{o.jam}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <p className="text-xs text-steel">Jam shift DW yang disetujui, tanpa yang tidak hadir. Tidak dihitung ke jam kru di atas.</p>
+    </section>
+  ) : null;
   if (data.kru.length === 0) {
     return (
-      <Card asChild>
-        <p role="status" className="text-sm text-steel">Belum ada rekap bulan ini.</p>
-      </Card>
+      <div className="flex flex-col gap-4">
+        <Card asChild>
+          <p role="status" className="text-sm text-steel">Belum ada rekap bulan ini.</p>
+        </Card>
+        {bagianDw}
+      </div>
     );
   }
   return (
+    <div className="flex flex-col gap-4">
     <div className="w-full max-w-full overflow-x-auto rounded-xl border border-hairline bg-canvas">
       <Table className="min-w-[40rem]">
         <TableHeader>
@@ -57,6 +90,8 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang }: {
           ))}
         </TableBody>
       </Table>
+    </div>
+    {bagianDw}
     </div>
   );
 }

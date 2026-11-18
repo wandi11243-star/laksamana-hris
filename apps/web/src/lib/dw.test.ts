@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DwAjuan, DwOverview, DwPekerja, DwPeran } from '@laksamana/api';
 import { ApiError } from './api';
 import {
-  badanDw, barisDwDivisi, bentrokDari, bentrokOrangJam, biayaListDw, biayaSatuOrangDw, bolehKonfirmasiDw, catatanWajibDw, hitungDwPerDivisi,
+  badanDw, barisDwDivisi, batasBulanDw, cocokChip, hariMingguDw, kelompokkanAjuan, kodeShiftDw, ringkasAjuan, seninWib, bentrokDari, bentrokOrangJam, biayaListDw, biayaSatuOrangDw, bolehKonfirmasiDw, catatanWajibDw, hitungDwPerDivisi,
   isianDariPekerja, kandidatDw, menungguDw, pilihanPosisiDw, saringDw, tautanWa,
 } from './dw';
 
@@ -117,5 +117,35 @@ describe('aturan DW', () => {
     expect(barisDwDivisi(baris, [undefined, 'BAR'])).toHaveLength(1);
     expect(barisDwDivisi(baris, ['Kitchen'])).toHaveLength(0);
     expect(barisDwDivisi(baris, [undefined])).toHaveLength(0);
+  });
+});
+
+describe('minggu, ringkasan, pengelompokan', () => {
+  it('Senin dan tujuh hari minggunya, Minggu masuk minggu sebelumnya', () => {
+    expect(seninWib('2099-01-07')).toBe('2099-01-05');
+    expect(seninWib('2099-01-11')).toBe('2099-01-05');
+    expect(seninWib('2099-01-05')).toBe('2099-01-05');
+    expect(hariMingguDw('2099-01-05')).toHaveLength(7);
+    expect(hariMingguDw('2099-01-05')[6]).toBe('2099-01-11');
+    expect(batasBulanDw('2099-02')).toEqual({ dari: '2099-02-01', sampai: '2099-02-28' });
+  });
+  it('chip: Hadir berarti Hadir atau Telat pada shift disetujui, Alfa hanya yang tidak hadir', () => {
+    expect(cocokChip(aj({ hadir: 'TELAT' }), 'HADIR')).toBe(true);
+    expect(cocokChip(aj({ hadir: '' }), 'HADIR')).toBe(false);
+    expect(cocokChip(aj({ hadir: 'ALFA' }), 'ALFA')).toBe(true);
+    expect(cocokChip(aj({ status: 'MENUNGGU', hadir: 'ALFA' }), 'ALFA')).toBe(false);
+    const r = ringkasAjuan([aj({ hadir: 'HADIR' }), aj({ hadir: 'ALFA' }), aj({ status: 'MENUNGGU' })], { tarif: { 'Bar Helper': 100000 }, jamDasar: 6, tambahanPanjang: 20000 });
+    expect(r).toEqual({ menunggu: 1, disetujui: 2, hadir: 1, alfa: 1, biaya: 120000 });
+  });
+  it('pengelompokan per tanggal lalu per permintaan, dengan hitungan terisi', () => {
+    const pm = { id: 'PM1', divisi: 'bar', tgl: '2099-01-03', m: '18:30', s: '23:00', posisi: 'Bar Helper', jumlah: 4, catatan: '', status: 'DISETUJUI', dibuatAt: 1, dibuatOleh: '', diubahAt: 0, diubahOleh: '', putusAt: 0, putusOleh: '', putusNota: '', usulan: [] };
+    const rows = [aj({ id: 'a', permintaanId: 'PM1' }), aj({ id: 'b', permintaanId: 'PM1', dwId: 'DW2' }), aj({ id: 'c', tgl: '2099-01-04' }), aj({ id: 'd', dwId: 'DW3' })];
+    const hari = kelompokkanAjuan(rows, [pm], rows);
+    expect(hari.map((h) => h.tgl)).toEqual(['2099-01-03', '2099-01-04']);
+    expect(hari[0]!.kelompok.map((k) => k.judul)).toEqual(['Bar 18:30 · 2/4 terisi', 'Bar · diajukan langsung']);
+    expect(hari[0]!.kelompok[0]!.rows.map((r) => r.id)).toEqual(['a', 'b']);
+  });
+  it('shift DW memakai palet pagi, siang, malam menurut jam mulai', () => {
+    expect([kodeShiftDw('08:00'), kodeShiftDw('13:00'), kodeShiftDw('18:30')]).toEqual(['pagi', 'siang', 'malam']);
   });
 });
