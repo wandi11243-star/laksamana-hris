@@ -2,6 +2,7 @@ import { CalendarBlank } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Card } from '@/komponen/ui/card';
+import { DadakanSaya } from '../../komponen/DadakanSaya';
 import { LencanaHadirSaya, RincianAbsenDw } from '../../komponen/KehadiranDw';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -24,6 +25,7 @@ export function JadwalSaya() {
   const hari = q.data ? kelompokkanJadwal(q.data.rows) : [];
   const hariIni = q.data?.hari_ini ?? '';
   const pesanAbsen = pesanAbsenDw(q.data?.absen_dw);
+  const dadakan = q.data?.dadakan ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -36,12 +38,13 @@ export function JadwalSaya() {
         cobaLagi={() => void q.refetch()}
         offline={!navigator.onLine}
       >
-        {() => hari.length === 0 ? (
+        {() => hari.length === 0 && dadakan.length === 0 ? (
           <Card role="status" className="flex flex-col gap-1">
             <p className="font-medium text-ink">Belum ada shift.</p>
             <p className="text-sm text-steel">Shift yang disetujui HR untuk seminggu terakhir dan sebulan ke depan akan muncul di sini.</p>
           </Card>
         ) : (
+          <>
           <ol className="flex flex-col gap-3">
             {hari.map((h) => {
               const ini = h.tgl === hariIni;
@@ -79,6 +82,8 @@ export function JadwalSaya() {
               );
             })}
           </ol>
+          <DadakanSaya baris={dadakan} />
+          </>
         )}
       </StatusAsync>
     </div>

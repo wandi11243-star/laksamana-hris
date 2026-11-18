@@ -154,6 +154,8 @@ export interface TodayResponse {
   absen_dw?: DwAbsenStatus;
   /** #427 phase 2, DW only: today's approved assignments with their absen result. */
   ajuan_hari_ini?: DwAjuanHariIni[];
+  /** #427 phase 3, DW only: recent dadakan days with HRD's verdict. */
+  dadakan?: DwDadakanSaya[];
 }
 
 /** One active approval delegation seen from the wakil's side (me/today). */
@@ -1669,6 +1671,8 @@ export interface JumlahKeputusanResponse {
     profil: number | null;
     lembur: number | null;
     klaim: number | null;
+    /** #427 phase 3: DW punches on a day without an assignment, waiting for HRD. Absent on old servers. */
+    dw_dadakan?: number | null;
     /** Sum of the non-null kinds. */
     total: number;
   };
@@ -1891,6 +1895,69 @@ export interface DwJadwalSaya {
   shift?: ShiftHari | null;
   absen_dw?: DwAbsenStatus;
   rows: DwJadwalSayaBaris[];
+  /** #427 phase 3: recent punches on days without an assignment. Absent on old servers. */
+  dadakan?: DwDadakanSaya[];
+}
+
+export type DwDadakanStatus = 'MENUNGGU' | 'DISAHKAN' | 'DITOLAK';
+
+/** A DW's own "dadakan" day: punched without an approved assignment (me/dw-jadwal, me/today). */
+export interface DwDadakanSaya {
+  tgl: string;
+  masuk: string | null;
+  pulang: string | null;
+  status: DwDadakanStatus;
+  catatan: string;
+}
+
+/** One punch of a dadakan row (GET /hris/dw/dadakan). */
+export interface DwDadakanPunch {
+  id: string;
+  jam: string;
+  status: string;
+  dalam_area: boolean | null;
+  jarak_m: number | null;
+  wajah_cocok: boolean | null;
+}
+
+/** A shift the DW already holds on the dadakan day, a candidate to link. */
+export interface DwDadakanAjuanHariItu {
+  id: string;
+  mulai: string;
+  selesai: string;
+  divisi: string;
+  posisi: string;
+  status: string;
+  hadir: string;
+}
+
+/** One row of GET /hris/dw/dadakan. */
+export interface DwDadakanBaris {
+  key: string;
+  dw_id: string;
+  nama: string;
+  hp: string | null;
+  tgl: string;
+  alasan: string;
+  masuk: DwDadakanPunch | null;
+  pulang: DwDadakanPunch | null;
+  lupa_pulang: boolean;
+  status: DwDadakanStatus;
+  ajuan_id: string | null;
+  ajuan_hari_itu: DwDadakanAjuanHariItu[];
+  usulan: { mulai: string; selesai: string };
+}
+
+/** POST /hris/dw/dadakan/sahkan: link an existing assignment, or create an approved one. */
+export type DwDadakanSahkanBody =
+  | { dw_id: string; tgl: string; ajuan_id: string }
+  | { dw_id: string; tgl: string; divisi: string; posisi: string; mulai: string; selesai: string; catatan?: string };
+
+/** POST /hris/dw/dadakan/tolak. */
+export interface DwDadakanTolakBody {
+  dw_id: string;
+  tgl: string;
+  catatan: string;
 }
 
 export interface DwPeran {

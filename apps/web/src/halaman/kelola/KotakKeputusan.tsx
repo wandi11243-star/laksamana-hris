@@ -21,6 +21,7 @@ import {
   catatanUrut,
   labelJenis,
   tintJenis,
+  useJumlahDwDadakan,
   useKotakKeputusan,
   type AsliDw,
   type ItemKeputusan,
@@ -567,6 +568,7 @@ function PanelLembar({ item, buka }: { item: ItemKeputusan; buka: () => void }) 
 export function KotakKeputusan() {
   const [params, setParams] = useSearchParams();
   const kotak = useKotakKeputusan();
+  const dadakan = useJumlahDwDadakan();
   const saya = useToday();
   const tab = JENIS_URL[params.get('jenis') ?? ''] ?? 'semua';
   const [cari, setCari] = useState('');
@@ -780,6 +782,13 @@ export function KotakKeputusan() {
           </button>
         ))}
       </div>
+
+      {dadakan > 0 && (tab === 'dw' || tab === 'semua') && (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">
+          {dadakan} DW absen tanpa penugasan dan perlu disahkan.
+          <Link to="/kelola/dw?tab=dadakan" className="inline-flex min-h-11 items-center text-brand-blue underline underline-offset-2">Buka daftar</Link>
+        </p>
+      )}
 
       <nav aria-label="Pengajuan dan riwayat keputusan" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-steel">
         <span>Pengajuan dan riwayat:</span>

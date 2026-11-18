@@ -8,7 +8,7 @@ import { ApiError } from '../../../lib/api';
 
 // One note sheet for the DW decisions that carry a nota: reject, cancel.
 export function SheetPutus({
-  judul, teksKirim, notaWajib, terbuka, tutup, kirim,
+  judul, teksKirim, notaWajib, terbuka, tutup, kirim, petunjuk,
 }: {
   judul: string;
   teksKirim: string;
@@ -16,6 +16,8 @@ export function SheetPutus({
   terbuka: boolean;
   tutup: () => void;
   kirim: (nota: string) => Promise<void>;
+  /** Short line above the field, e.g. what the decision means for pay. */
+  petunjuk?: string;
 }) {
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
@@ -53,6 +55,7 @@ export function SheetPutus({
       }
     >
       <div className="flex flex-col gap-3">
+        {petunjuk && <p className="text-sm text-slate">{petunjuk}</p>}
         <Label>
           Catatan{notaWajib ? '' : ' (opsional)'}
           <Textarea value={nota} maxLength={255} onChange={(e) => setNota(e.target.value)} rows={3} />

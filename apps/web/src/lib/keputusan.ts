@@ -248,10 +248,20 @@ export function useKotakKeputusan(aktif = true) {
  * Shares the ['keputusan'] key prefix so decisions refresh it via segarkan().
  */
 export function useJumlahKeputusan(aktif = true): number | undefined {
-  const q = useQueryAman(
+  const q = useJumlahRinci(aktif);
+  return q.isSuccess ? q.data.total : undefined;
+}
+
+function useJumlahRinci(aktif: boolean) {
+  return useQueryAman(
     ['keputusan', 'jumlah'],
     () => klien.get<JumlahKeputusanResponse['data']>('/hris/kelola/keputusan/jumlah'),
     { enabled: aktif, staleTime: 60_000 },
   );
-  return q.isSuccess ? q.data.total : undefined;
+}
+
+/** DW who punched on a day without an assignment, waiting for HRD; 0 while loading, failed or on old servers. */
+export function useJumlahDwDadakan(aktif = true): number {
+  const q = useJumlahRinci(aktif);
+  return q.isSuccess ? (q.data.dw_dadakan ?? 0) : 0;
 }
