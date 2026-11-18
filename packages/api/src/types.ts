@@ -1673,6 +1673,8 @@ export interface JumlahKeputusanResponse {
     klaim: number | null;
     /** #427 phase 3: DW punches on a day without an assignment, waiting for HRD. Absent on old servers. */
     dw_dadakan?: number | null;
+    /** #427 phase 4: DW attendance corrections waiting for HRD. Absent on old servers. */
+    dw_koreksi?: number | null;
     /** Sum of the non-null kinds. */
     total: number;
   };
@@ -2074,5 +2076,118 @@ export interface DwPekerjaBody {
   posisi: string[];
   skill: string;
   status: string;
+  catatan: string;
+}
+
+// ---- #427 phase 4: DW riwayat absen, upah mingguan, koreksi absen ----
+
+export type DwHadirNilai = '' | 'HADIR' | 'TELAT' | 'ALFA';
+export type DwKoreksiJenis = 'HADIR' | 'PULANG';
+export type DwKoreksiStatus = 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK' | 'DIBATALKAN';
+
+/** The DW's own correction on one riwayat row. */
+export interface DwRiwayatKoreksi {
+  id: string;
+  jenis: DwKoreksiJenis;
+  status: DwKoreksiStatus;
+}
+
+/** One assignment day in GET /hris/me/dw-riwayat. `ajuan_id` is null on a dadakan-only day. */
+export interface DwRiwayatBaris {
+  ajuan_id: string | null;
+  tgl: string;
+  mulai: string;
+  selesai: string;
+  divisi: string;
+  posisi: string;
+  hadir: DwHadirNilai;
+  hadir_sumber: DwHadirSumber;
+  absen: { masuk: string | null; pulang: string | null; lupa_pulang: boolean } | null;
+  dadakan: boolean;
+  status_dadakan: DwDadakanStatus | null;
+  koreksi: DwRiwayatKoreksi | null;
+  boleh_koreksi: boolean;
+}
+
+export interface DwRiwayatRingkasan {
+  shift: number;
+  hadir: number;
+  telat: number;
+  alfa: number;
+  belum: number;
+  lupa_pulang: number;
+  dadakan: number;
+}
+
+/** GET /hris/me/dw-riwayat?bulan=YYYY-MM */
+export interface DwRiwayat {
+  bulan: string;
+  ringkasan: DwRiwayatRingkasan;
+  rows: DwRiwayatBaris[];
+}
+
+export interface DwUpahRincian {
+  ajuan_id: string;
+  tgl: string;
+  divisi: string;
+  posisi: string;
+  mulai: string;
+  selesai: string;
+  jam: number;
+  tarif: number;
+  tambahan: number;
+  jumlah: number;
+  hadir: DwHadirNilai;
+  dibayar: boolean;
+}
+
+/** GET /hris/me/dw-upah?minggu=YYYY-MM-DD (any day of the week; Monday to Sunday). */
+export interface DwUpah {
+  minggu: { dari: string; sampai: string };
+  total: number;
+  shift_dibayar: number;
+  rincian: DwUpahRincian[];
+  status_bayar: 'BELUM' | 'LUNAS';
+  catatan_bayar: string | null;
+}
+
+/** POST /hris/me/dw-koreksi */
+export interface DwKoreksiBody {
+  ajuan_id: string;
+  jenis: DwKoreksiJenis;
+  jam_masuk?: string;
+  jam_pulang?: string;
+  alasan: string;
+}
+
+/** One row of GET /hris/me/dw-koreksi. */
+export interface DwKoreksiSaya {
+  id: string;
+  ajuan_id: string;
+  tgl: string;
+  jenis: DwKoreksiJenis;
+  jam_masuk: string | null;
+  jam_pulang: string | null;
+  alasan: string;
+  status: DwKoreksiStatus;
+  catatan_hrd: string | null;
+  dibuat: string;
+}
+
+/** One row of GET /hris/dw/koreksi (HRD): the request plus the assignment it is about. */
+export interface DwKoreksiBaris extends DwKoreksiSaya {
+  nama: string;
+  dw_id?: string;
+  mulai: string;
+  selesai: string;
+  divisi: string;
+  posisi: string;
+  hadir: DwHadirNilai;
+  absen: { masuk: string | null; pulang: string | null; lupa_pulang?: boolean } | null;
+}
+
+/** POST /hris/dw/koreksi/{id}/putus */
+export interface DwKoreksiPutusBody {
+  keputusan: 'SETUJU' | 'TOLAK';
   catatan: string;
 }

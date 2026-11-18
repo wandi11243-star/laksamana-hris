@@ -22,13 +22,13 @@ describe('TataLetakKru', () => {
     dataToday = undefined;
   });
 
-  it('login DW: tiga tab saja (Absen, Jadwal shift saya, Profil)', () => {
+  it('login DW: lima tab pendek (Absen, Jadwal, Riwayat, Upah, Profil)', () => {
     dataToday = { jenis: 'DW' };
     tampil('/jadwal-saya');
     const nav = screen.getByRole('navigation', { name: 'Utama' });
     const tautan = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent);
-    expect(tautan).toEqual(['Absen', 'Jadwal shift saya', 'Profil']);
-    expect(screen.getByRole('link', { name: 'Jadwal shift saya' })).toHaveAttribute('aria-current', 'page');
+    expect(tautan).toEqual(['Absen', 'Jadwal', 'Riwayat', 'Upah', 'Profil']);
+    expect(screen.getByRole('link', { name: 'Jadwal' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('link', { name: 'Pengajuan' })).toBeNull();
   });
 

@@ -45,7 +45,7 @@ export function labelAkunDw(status: string): string {
 export const adalahDw = (today: Pick<TodayResponse, 'jenis'> | undefined): boolean => today?.jenis === 'DW';
 
 /** Routes a DW login may open; every other crew URL goes home. */
-const RUTE_DW = ['/', '/absen', '/jadwal-saya', '/profil', '/daftar-wajah', '/lengkapi-wajah'];
+const RUTE_DW = ['/', '/absen', '/jadwal-saya', '/riwayat', '/upah-saya', '/profil', '/daftar-wajah', '/lengkapi-wajah'];
 export function ruteBolehDw(path: string): boolean {
   return RUTE_DW.includes(path.length > 1 ? path.replace(/\/+$/, '') : path);
 }
