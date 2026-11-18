@@ -5,11 +5,11 @@ import type { DwAjuan, DwOverview } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cn } from '@/lib/utils';
 import {
-  biayaSatuOrangDw, bolehKonfirmasiDw, durasiJamDw, labelDivisiDw, namaDw, pesanWaDw, rupiahDw, tautanWa, type HariDw,
+  biayaSatuOrangDw, bolehKonfirmasiDw, durasiJamDw, labelDivisiDw, labelSumberHadir, namaDw, pesanWaDw, rupiahDw, tautanWa, type HariDw,
 } from '../../../lib/dw';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { tintDivisi } from '../organisasi/warna';
-import { HadirDwLencana, StatusDw } from './lencana';
+import { HadirDwLencana, StatusDw, SumberHadirDw } from './lencana';
 import { MenuAksi, type AksiMenu } from './MenuAksi';
 
 // Dense assignment table, grouped by date and then by the request each row
@@ -140,7 +140,13 @@ export function TabelPenugasan({
                         <td className="px-3 py-1.5 max-md:col-span-2 max-md:col-start-3 max-md:row-start-1 max-md:justify-self-end max-md:p-0"><StatusDw status={a.status} /></td>
                         <td className="px-2 py-1.5 max-md:col-start-2 max-md:row-start-2 max-md:p-0">
                           {a.status === 'DISETUJUI' ? (
-                            <PilHadir a={a} nama={nama} aktif={boleh && sibuk !== a.id} kirim={(v) => setHadir(a, v)} />
+                            <span className="inline-flex items-center gap-2">
+                              <PilHadir a={a} nama={nama} aktif={boleh && sibuk !== a.id} kirim={(v) => setHadir(a, v)} />
+                              <span className="hidden whitespace-nowrap text-[11px] text-steel md:inline">
+                                {labelSumberHadir(a.hadir_sumber, a.absen)}
+                                {a.absen?.lupa_pulang ? ' · lupa pulang' : ''}
+                              </span>
+                            </span>
                           ) : a.status === 'MENUNGGU' && hrd ? (
                             <span className="inline-flex gap-1">
                               <Button size="sm" className="min-h-10 px-3 md:min-h-9" disabled={sibuk === a.id} onClick={() => putus(a, 'DISETUJUI')}>Setujui</Button>
@@ -172,7 +178,7 @@ export function TabelPenugasan({
                             <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
                               <div className="flex gap-2"><dt className="text-steel">Status</dt><dd><StatusDw status={a.status} /></dd></div>
                               <div className="flex gap-2"><dt className="text-steel">Posisi</dt><dd>{a.posisi || '–'}</dd></div>
-                              {a.status === 'DISETUJUI' && <div className="flex gap-2"><dt className="text-steel">Kehadiran</dt><dd><HadirDwLencana hadir={a.hadir} /></dd></div>}
+                              {a.status === 'DISETUJUI' && <div className="flex gap-2"><dt className="text-steel">Kehadiran</dt><dd className="flex flex-col gap-1"><HadirDwLencana hadir={a.hadir} /><SumberHadirDw a={a} /></dd></div>}
                               {hrd && <div className="flex gap-2 md:hidden"><dt className="text-steel">Biaya</dt><dd>{rupiahDw(biayaSatuOrangDw(setting, a.posisi, a.m, a.s))}</dd></div>}
                               <div className="flex gap-2"><dt className="text-steel">Diajukan oleh</dt><dd>{a.dibuatOleh}</dd></div>
                               {a.catatan !== '' && <div className="flex gap-2"><dt className="text-steel">Keterangan</dt><dd>{a.catatan}</dd></div>}

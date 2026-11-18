@@ -4,6 +4,7 @@ import { ApiError } from './api';
 import {
   badanDw, barisDwDivisi, batasBulanDw, cocokChip, hariMingguDw, kelompokkanAjuan, kodeShiftDw, ringkasAjuan, seninWib, bentrokDari, bentrokOrangJam, biayaListDw, biayaSatuOrangDw, bolehKonfirmasiDw, catatanWajibDw, hitungDwPerDivisi,
   isianDariPekerja, kandidatDw, menungguDw, pilihanPosisiDw, saringDw, tautanWa,
+  jamAbsenDw, keadaanAbsenDw, labelHadirDw, labelSumberHadir, pesanAbsenDw,
 } from './dw';
 
 const dasar: DwPekerja = {
@@ -147,5 +148,41 @@ describe('minggu, ringkasan, pengelompokan', () => {
   });
   it('shift DW memakai palet pagi, siang, malam menurut jam mulai', () => {
     expect([kodeShiftDw('08:00'), kodeShiftDw('13:00'), kodeShiftDw('18:30')]).toEqual(['pagi', 'siang', 'malam']);
+  });
+});
+
+describe('absen DW', () => {
+  it('labelHadirDw: kosong dibaca Belum', () => {
+    expect(labelHadirDw('HADIR')).toBe('Hadir');
+    expect(labelHadirDw('TELAT')).toBe('Telat');
+    expect(labelHadirDw('ALFA')).toBe('Tidak hadir');
+    expect(labelHadirDw('')).toBe('Belum');
+    expect(labelHadirDw(undefined)).toBe('Belum');
+  });
+
+  it('labelSumberHadir membedakan absen, diubah manual dan diisi manual', () => {
+    const absen = { masuk: '08:00', pulang: null, lupa_pulang: false, masuk_status: 'VALID' };
+    expect(labelSumberHadir('ABSEN', absen)).toBe('dari absen');
+    expect(labelSumberHadir('MANUAL', absen)).toBe('diubah manual');
+    expect(labelSumberHadir('MANUAL', null)).toBe('diisi manual');
+    expect(labelSumberHadir('', null)).toBe('');
+    expect(labelSumberHadir(undefined, undefined)).toBe('');
+  });
+
+  it('jamAbsenDw dan keadaanAbsenDw', () => {
+    expect(jamAbsenDw(null)).toBe('');
+    expect(jamAbsenDw({ masuk: '08:10', pulang: null, lupa_pulang: false, masuk_status: 'VALID' })).toBe('Masuk 08:10');
+    expect(jamAbsenDw({ masuk: '08:10', pulang: '17:00', lupa_pulang: false, masuk_status: 'VALID' })).toBe('Masuk 08:10 · Pulang 17:00');
+    expect(keadaanAbsenDw(null)).toBe('belum_masuk');
+    expect(keadaanAbsenDw({ masuk: '08:10', pulang: null, lupa_pulang: true, masuk_status: 'VALID' })).toBe('sudah_masuk');
+    expect(keadaanAbsenDw({ masuk: '08:10', pulang: '17:00', lupa_pulang: false, masuk_status: 'VALID' })).toBe('sudah_pulang');
+  });
+
+  it('pesanAbsenDw: kosong saat aktif, pesan sesuai alasan saat tertutup', () => {
+    expect(pesanAbsenDw({ aktif: true, alasan: '', mulai: '2026-12-01' })).toBe('');
+    expect(pesanAbsenDw(undefined)).toBe('');
+    expect(pesanAbsenDw({ aktif: false, alasan: 'divisi', mulai: '2026-12-01' })).toBe('Absen DW belum dibuka untuk divisimu.');
+    expect(pesanAbsenDw({ aktif: false, alasan: 'belum_aktif', mulai: '2026-12-01' })).toBe('Absen DW mulai 1 Desember 2026.');
+    expect(pesanAbsenDw({ aktif: false, alasan: 'belum_aktif', mulai: '' })).toBe('Absen DW belum dibuka.');
   });
 });

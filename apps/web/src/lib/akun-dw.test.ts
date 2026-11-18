@@ -23,8 +23,8 @@ describe('akun DW', () => {
   });
 
   it('DW hanya boleh membuka rute DW dan pendaftaran wajah', () => {
-    for (const r of ['/', '/absen', '/jadwal-saya', '/profil', '/daftar-wajah', '/lengkapi-wajah', '/profil/']) expect(ruteBolehDw(r)).toBe(true);
-    for (const r of ['/pengajuan/cuti', '/slip', '/direktori', '/roster', '/riwayat', '/kelola']) expect(ruteBolehDw(r)).toBe(false);
+    for (const r of ['/', '/absen', '/jadwal-saya', '/riwayat', '/upah-saya', '/profil', '/daftar-wajah', '/lengkapi-wajah', '/profil/']) expect(ruteBolehDw(r)).toBe(true);
+    for (const r of ['/pengajuan/cuti', '/slip', '/direktori', '/roster', '/kelola']) expect(ruteBolehDw(r)).toBe(false);
   });
 
   it('jadwal dikelompokkan per tanggal naik, shift sehari urut jam mulai', () => {

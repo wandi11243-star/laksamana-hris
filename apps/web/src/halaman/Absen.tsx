@@ -38,6 +38,7 @@ import { GalatSidik } from '../lib/sidik';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
 import { getar } from '../lib/gerak';
 import { KUNCI_TODAY, useToday } from '../lib/today';
+import { adalahDw } from '../lib/akun-dw';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { LembarHasilAbsen } from '../komponen/LembarHasilAbsen';
 import { Peta } from '../komponen/Peta';
@@ -232,6 +233,9 @@ export function Absen() {
   const judul = arah === 'MASUK' ? 'Absen Masuk' : 'Absen Pulang';
 
   const q = useToday();
+  // A DW has no Beranda: "/" bounces it to the schedule, so it returns to its own Absen summary.
+  const rumah = adalahDw(q.data) ? '/absen' : '/';
+  const labelRumah = adalahDw(q.data) ? 'Kembali ke absen' : 'Kembali ke beranda';
 
   const pindah = (baru: 1 | 2) => {
     if (baru === langkah) return;
@@ -472,7 +476,7 @@ export function Absen() {
 
   const kembaliBeranda = (
     <Button asChild variant="ghost" className="self-start">
-      <TautanLayar ke="/" arah="kiri"><ArrowLeft size={18} aria-hidden />Kembali ke beranda</TautanLayar>
+      <TautanLayar ke={rumah} arah="kiri"><ArrowLeft size={18} aria-hidden />{labelRumah}</TautanLayar>
     </Button>
   );
 
@@ -797,7 +801,7 @@ export function Absen() {
         gagal={gagalKirim}
         shift={labelShift(t.shift, hasil?.punch.blok ?? labelBlok)}
         lokasi={hasil ? labelLokasiHasil(hasil.punch, t.lokasi) : ''}
-        selesai={() => navigate('/', { replace: true })}
+        selesai={() => navigate(rumah, { replace: true })}
         cobaLagi={() => setGagalKirim('')}
         bisaKirimUlang={payload !== null && !hasil}
         kirimUlangSibuk={sibuk}
@@ -816,7 +820,7 @@ export function Absen() {
             </Button>
           ) : (
             <Button asChild variant="ghost" size="icon" className="text-xl">
-              <TautanLayar ke="/" arah="kiri" label="Kembali ke beranda">
+              <TautanLayar ke={rumah} arah="kiri" label={labelRumah}>
                 <span aria-hidden>‹</span>
               </TautanLayar>
             </Button>
