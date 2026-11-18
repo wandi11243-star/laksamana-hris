@@ -667,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[], mewakili[{divisi, divisi_nama, kepala_nama, sampai}] (F12, empty when the user is nobody's wakil today; lingkup stays `sendiri`) */
+        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[], mewakili[{divisi, divisi_nama, kepala_nama, sampai}] (F12, empty when the user is nobody's wakil today; lingkup stays `sendiri`). For a DW login also absen_dw{aktif, alasan, mulai} and ajuan_hari_ini[{id, tgl, mulai, selesai, divisi, posisi, status, catatan, hadir, hadir_nota, hadir_sumber, absen}]; shift then has sumber DW */
         get: operations["getApiV1HrisMeToday"];
         put?: never;
         post?: never;
@@ -704,7 +704,7 @@ export interface paths {
         /** Punch history, scoped by Lingkup (from, to, user?) */
         get: operations["getApiV1HrisPunches"];
         put?: never;
-        /** Punch in/out (subject = token holder, time = server) */
+        /** Punch in/out (subject = token holder, time = server). A DW login (dw:<id>) may punch once absenDw is on (else 403 absen_dw_belum_aktif); a valid MASUK sets the assignment's hadir (hadir_oleh ABSEN) */
         post: operations["postApiV1HrisPunches"];
         delete?: never;
         options?: never;
@@ -5134,7 +5134,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Jadwal shift saya (DW login only): own DISETUJUI assignments from 7 days ago to 30 days ahead; {dw_id, hari_ini, dari, sampai, rows[{id, tgl, mulai, selesai, divisi, posisi, status, catatan}]}. 403 bukan_dw for staff */
+        /** Jadwal shift saya (DW login only): own DISETUJUI assignments from 7 days ago to 30 days ahead; {dw_id, hari_ini, dari, sampai, shift (today's assignment shaped like a roster shift, sumber DW, ajuan_id) | null, absen_dw{aktif, alasan, mulai}, rows[{id, tgl, mulai, selesai, divisi, posisi, status, catatan, hadir, hadir_nota, hadir_sumber ABSEN|MANUAL|'', absen{masuk, pulang, lupa_pulang, masuk_status}|null}]}. 403 bukan_dw for staff */
         get: operations["getApiV1HrisMeDwJadwal"];
         put?: never;
         post?: never;
@@ -5490,6 +5490,12 @@ export interface components {
             rosterHariMulai?: number;
             cutiBulananAktif?: boolean;
             cutiBulananMulai?: string;
+            /** @description Pekerja Harian punching switch. Empty mulai = off (absen_dw_belum_aktif). From mulai (WIB date) a DW may punch and the hris:dw-kehadiran job counts; divisi limits it to those divisions of the assignment (empty = all). Only HRIS module admins may change it. */
+            absenDw?: {
+                /** @description YYYY-MM-DD or empty */
+                mulai?: string;
+                divisi?: string[];
+            };
             cutiHariPerBulan?: number;
             cutiPencairanAktif?: boolean;
             cutiBatasTerbawa?: number | null;

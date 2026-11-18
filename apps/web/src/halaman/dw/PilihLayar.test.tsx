@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AbsenDw } from './AbsenDw';
 import { PilihBeranda, PilihLayar } from './PilihLayar';
 
-let hasil: { isPending: boolean; data?: { jenis?: string } } = { isPending: false, data: { jenis: 'DW' } };
+let hasil: { isPending: boolean; data?: Record<string, unknown> } = { isPending: false, data: { jenis: 'DW' } };
 vi.mock('../../lib/today', () => ({ useToday: () => hasil }));
 
 function tampil() {
@@ -41,8 +41,10 @@ describe('PilihLayar', () => {
     expect(screen.queryByText('Jadwal DW')).toBeNull();
   });
 
-  it('absen DW memberi pesan segera aktif', () => {
-    render(<AbsenDw />);
-    expect(screen.getByText('Absen DW segera aktif')).toBeTruthy();
+  it('absen DW yang belum dibuka memberi pesan tenang tanpa tombol absen', () => {
+    hasil = { isPending: false, data: { jenis: 'DW', absen_dw: { aktif: false, alasan: 'divisi', mulai: '2026-12-01' }, ajuan_hari_ini: [] } as never };
+    render(<MemoryRouter><AbsenDw /></MemoryRouter>);
+    expect(screen.getByText('Absen DW belum dibuka untuk divisimu.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Absen masuk/ })).toBeNull();
   });
 });

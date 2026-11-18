@@ -24,7 +24,7 @@ export function SeksiWajah({ userId, nama }: { userId: string; nama: string }) {
   const [salah, setSalah] = useState('');
   const [foto, setFoto] = useState<{ url: string; nama: string } | null>(null);
   const [logBuka, setLogBuka] = useState(false);
-  const log = useQueryAman(['kelola-wajah-log', userId], () => klien.get<CekLogItem[]>(`/hris/faces/${userId}/cek?limit=10`), {
+  const log = useQueryAman(['kelola-wajah-log', userId], () => klien.get<CekLogItem[]>(`/hris/faces/${encodeURIComponent(userId)}/cek?limit=10`), {
     enabled: logBuka,
   });
 
@@ -36,7 +36,7 @@ export function SeksiWajah({ userId, nama }: { userId: string; nama: string }) {
     if (!w) return;
     setSalah('');
     try {
-      const url = await pratinjauTerlindungi(`/hris/faces/${w.user_id}/photo`);
+      const url = await pratinjauTerlindungi(`/hris/faces/${encodeURIComponent(w.user_id)}/photo`);
       setFoto({ url, nama: w.nama });
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Foto gagal dimuat.');
@@ -47,7 +47,7 @@ export function SeksiWajah({ userId, nama }: { userId: string; nama: string }) {
     if (!w) return;
     setSalah('');
     try {
-      await klien.del(`/hris/faces/${w.user_id}`);
+      await klien.del(`/hris/faces/${encodeURIComponent(w.user_id)}`);
       setLogBuka(false);
       void daftar.refetch();
     } catch (e) {

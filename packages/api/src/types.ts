@@ -23,6 +23,12 @@ export interface ShiftHari {
   libur: number;
   // Block shift hours (J4). Absent on old servers and on plain shifts.
   blok?: BlokShift[];
+  // Only on a DW's shift (sumber 'DW'): the assignment it comes from.
+  ajuan_id?: string;
+  divisi?: string;
+  posisi?: string;
+  urutan?: number;
+  jumlah?: number;
 }
 
 export interface LokasiAbsen {
@@ -144,6 +150,10 @@ export interface TodayResponse {
   /** #427: `DW` for a Pekerja Harian login (reduced crew app); absent on old servers, read as KARYAWAN. */
   jenis?: 'KARYAWAN' | 'DW';
   dw_id?: string | null;
+  /** #427 phase 2, DW only: whether punching is open for this DW. */
+  absen_dw?: DwAbsenStatus;
+  /** #427 phase 2, DW only: today's approved assignments with their absen result. */
+  ajuan_hari_ini?: DwAjuanHariIni[];
 }
 
 /** One active approval delegation seen from the wakil's side (me/today). */
@@ -1830,6 +1840,30 @@ export interface DwSimpanHasil {
   akun_galat?: string;
 }
 
+/** Punch summary of one DW assignment; null on the assignment when no punch exists. */
+export interface DwAbsenRingkas {
+  masuk: string | null;
+  pulang: string | null;
+  lupa_pulang: boolean;
+  masuk_status: string | null;
+}
+
+/** Who set `hadir`: the DW's own punch, a person, or nobody yet. */
+export type DwHadirSumber = 'ABSEN' | 'MANUAL' | '';
+
+/** Whether a DW may punch: `alasan` says why not. */
+export interface DwAbsenStatus {
+  aktif: boolean;
+  alasan: '' | 'belum_aktif' | 'divisi';
+  mulai: string;
+}
+
+/** The `absenDw` HRIS setting; empty `mulai` = off, empty `divisi` = every division. */
+export interface AbsenDwSetting {
+  mulai: '' | string;
+  divisi: string[];
+}
+
 /** One approved shift of the caller (GET /hris/me/dw-jadwal). */
 export interface DwJadwalSayaBaris {
   id: string;
@@ -1840,13 +1874,22 @@ export interface DwJadwalSayaBaris {
   posisi: string;
   status: string;
   catatan: string;
+  hadir?: string;
+  hadir_nota?: string;
+  hadir_sumber?: DwHadirSumber;
+  absen?: DwAbsenRingkas | null;
 }
+
+/** One of today's assignments in GET /hris/me/today for a DW. */
+export type DwAjuanHariIni = DwJadwalSayaBaris;
 
 export interface DwJadwalSaya {
   dw_id: string;
   hari_ini: string;
   dari: string;
   sampai: string;
+  shift?: ShiftHari | null;
+  absen_dw?: DwAbsenStatus;
   rows: DwJadwalSayaBaris[];
 }
 
@@ -1890,6 +1933,9 @@ export interface DwAjuan {
   putusOleh: string;
   putusNota: string;
   permintaanId: string;
+  /** Phase 2: who set `hadir`, and the punch summary. Absent on servers before PR #430. */
+  hadir_sumber?: DwHadirSumber;
+  absen?: DwAbsenRingkas | null;
 }
 
 /** One request (permintaan): a head asks for `jumlah` people, HRD picks who. */

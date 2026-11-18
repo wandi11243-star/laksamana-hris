@@ -12,6 +12,8 @@ import { ApiError, klien } from '../../../lib/api';
 import { KUNCI_DW, badanDw, daftarCsv, hrdDw, isianDariPekerja, labelDivisiDw, useDw } from '../../../lib/dw';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { FormDw } from './FormDw';
+import { SeksiWajah } from '../../../komponen/SeksiWajah';
+import { useToday } from '../../../lib/today';
 import { KartuAkunDw } from './KartuAkunDw';
 
 // DW profile: the DW module's own data, nothing from HRIS (no salary,
@@ -42,6 +44,7 @@ export function ProfilDw() {
   const navigasi = useNavigate();
   const qc = useQueryClient();
   const dw = useDw();
+  const bolehWajah = useToday().data?.lingkup === 'semua';
   const [ubah, setUbah] = useState(false);
   const [yakinHapus, setYakinHapus] = useState(false);
   const [sibuk, setSibuk] = useState(false);
@@ -182,6 +185,7 @@ export function ProfilDw() {
       </Card>
 
       {hrd && <KartuAkunDw p={p} />}
+      {hrd && bolehWajah && <SeksiWajah userId={`dw:${p.id}`} nama={p.nama} />}
 
       {hrd && (
         <Card>

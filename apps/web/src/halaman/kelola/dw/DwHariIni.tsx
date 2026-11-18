@@ -5,7 +5,7 @@ import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { barisDivisiku, bolehKonfirmasiDw, labelDivisiDw, namaDw, pesanWaDw, tautanWa } from '../../../lib/dw';
 import { hariIniWib } from '../../../lib/tanggal-wib';
-import { HadirDwLencana } from './lencana';
+import { HadirDwLencana, SumberHadirDw } from './lencana';
 import { SheetShift } from './SheetShift';
 
 // Today's approved DW shifts of the head's divisions, on the crew screen:
@@ -39,6 +39,7 @@ export function DwHariIni({ data, selesai }: { data: DwOverview; selesai: (pesan
                 </div>
                 <HadirDwLencana hadir={a.hadir} />
               </div>
+              <SumberHadirDw a={a} />
               {a.hadirNota !== '' && <p className="text-sm text-slate">Catatan: {a.hadirNota}</p>}
               {boleh && (
                 <div className="flex flex-wrap gap-2">

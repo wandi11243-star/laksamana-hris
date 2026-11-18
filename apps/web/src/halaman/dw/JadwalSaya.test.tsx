@@ -44,7 +44,23 @@ describe('Jadwal shift saya', () => {
     expect(hariIni.textContent).toContain('Bar');
     expect(hariIni.textContent).toContain('Waiter/Waitress');
     expect(screen.getByRole('region', { name: /18 November 2026/ })).not.toHaveAttribute('aria-current');
-    expect(screen.getAllByText('Disetujui')).toHaveLength(3);
+    expect(screen.getAllByText('Belum')).toHaveLength(3);
+  });
+
+  it('menampilkan hasil hadir, jam absen dan tanda lupa absen pulang', async () => {
+    tampil(json({
+      dw_id: 'DW1', hari_ini: '2026-11-19', dari: '', sampai: '',
+      absen_dw: { aktif: false, alasan: 'belum_aktif', mulai: '2026-12-01' },
+      rows: [
+        { ...baris('a', '2026-11-18', '10:00'), hadir: 'TELAT', hadir_sumber: 'ABSEN', absen: { masuk: '10:12', pulang: null, lupa_pulang: true, masuk_status: 'VALID' } },
+        { ...baris('b', '2026-11-17', '10:00'), hadir: 'ALFA', hadir_sumber: 'ABSEN', absen: null },
+      ],
+    }));
+    expect(await screen.findByText('Telat')).toBeTruthy();
+    expect(screen.getByText('Masuk 10:12')).toBeTruthy();
+    expect(screen.getByText('Lupa absen pulang')).toBeTruthy();
+    expect(screen.getByText('Tidak hadir')).toBeTruthy();
+    expect(screen.getByText('Absen DW mulai 1 Desember 2026.')).toBeTruthy();
   });
 
   it('keadaan kosong menjelaskan apa yang akan muncul', async () => {

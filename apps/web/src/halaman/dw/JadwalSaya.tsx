@@ -2,10 +2,11 @@ import { CalendarBlank } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Card } from '@/komponen/ui/card';
+import { LencanaHadirSaya, RincianAbsenDw } from '../../komponen/KehadiranDw';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { kelompokkanJadwal, useJadwalSaya } from '../../lib/akun-dw';
-import { labelDivisiDw } from '../../lib/dw';
+import { labelDivisiDw, pesanAbsenDw } from '../../lib/dw';
 import { labelTanggalPanjang } from '../../lib/tanggal-wib';
 import { tintDivisi } from '../kelola/organisasi/warna';
 
@@ -22,10 +23,12 @@ export function JadwalSaya() {
   const q = useJadwalSaya(true);
   const hari = q.data ? kelompokkanJadwal(q.data.rows) : [];
   const hariIni = q.data?.hari_ini ?? '';
+  const pesanAbsen = pesanAbsenDw(q.data?.absen_dw);
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Jadwal shift saya</h1>
+      {pesanAbsen !== '' && <p role="status" className="text-sm text-steel">{pesanAbsen}</p>}
       <StatusAsync
         status={q.isPending ? 'memuat' : q.isError ? 'gagal' : 'siap'}
         kosong={false}
@@ -57,13 +60,16 @@ export function JadwalSaya() {
                       </h2>
                       <ul className="flex flex-col gap-2">
                         {h.baris.map((b) => (
-                          <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                            <span className="font-semibold tabular-nums text-ink">{b.mulai}–{b.selesai}</span>
-                            <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(b.divisi))}>
-                              {labelDivisiDw(b.divisi)}
-                            </span>
-                            {b.posisi && <span className="text-slate">{b.posisi}</span>}
-                            <Badge variant="sukses" className="ml-auto">Disetujui</Badge>
+                          <li key={b.id} className="flex flex-col gap-1.5">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                              <span className="font-semibold tabular-nums text-ink">{b.mulai}–{b.selesai}</span>
+                              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(b.divisi))}>
+                                {labelDivisiDw(b.divisi)}
+                              </span>
+                              {b.posisi && <span className="text-slate">{b.posisi}</span>}
+                              <span className="ml-auto"><LencanaHadirSaya hadir={b.hadir} /></span>
+                            </div>
+                            <RincianAbsenDw absen={b.absen} />
                           </li>
                         ))}
                       </ul>

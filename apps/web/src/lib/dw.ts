@@ -1,4 +1,4 @@
-import type { DwAjuan, DwBentrok, DwJadwalRow, DwOverview, DwPekerja, DwPekerjaBody, DwPeran, DwPermintaan, DwSetting } from '@laksamana/api';
+import type { DwAbsenRingkas, DwAbsenStatus, DwAjuan, DwBentrok, DwJadwalRow, DwOverview, DwPekerja, DwPekerjaBody, DwPeran, DwPermintaan, DwSetting } from '@laksamana/api';
 import { ApiError, klien } from './api';
 import { useQueryAman } from './query-aman';
 import { hariIniWib, labelTanggalPanjang } from './tanggal-wib';
@@ -172,6 +172,42 @@ export const STATUS_DW: Record<string, string> = {
   MENUNGGU: 'Menunggu HR', DISETUJUI: 'Disetujui', DITOLAK: 'Ditolak', BATAL: 'Dibatalkan', KEDALUWARSA: 'Lewat tanggal',
 };
 export const HADIR_DW: Record<string, string> = { HADIR: 'Hadir', TELAT: 'Telat', ALFA: 'Tidak hadir' };
+
+/** The DW's own view of `hadir`: an empty value reads "Belum". */
+export function labelHadirDw(hadir: string | undefined): string {
+  return HADIR_DW[hadir ?? ''] ?? 'Belum';
+}
+
+/** Where the attendance value came from: the DW's punch, or a person who overrode it. */
+export function labelSumberHadir(sumber: string | undefined, absen: DwAbsenRingkas | null | undefined): string {
+  if (sumber === 'ABSEN') return 'dari absen';
+  if (sumber === 'MANUAL') return absen?.masuk ? 'diubah manual' : 'diisi manual';
+  return '';
+}
+
+/** "Masuk 08:10 · Pulang 17:02", "Masuk 08:10" or '' when no punch exists. */
+export function jamAbsenDw(absen: DwAbsenRingkas | null | undefined): string {
+  if (!absen?.masuk && !absen?.pulang) return '';
+  const bagian: string[] = [];
+  if (absen.masuk) bagian.push(`Masuk ${absen.masuk}`);
+  if (absen.pulang) bagian.push(`Pulang ${absen.pulang}`);
+  return bagian.join(' · ');
+}
+
+export type KeadaanAbsenDw = 'belum_masuk' | 'sudah_masuk' | 'sudah_pulang';
+
+export function keadaanAbsenDw(absen: DwAbsenRingkas | null | undefined): KeadaanAbsenDw {
+  if (absen?.pulang) return 'sudah_pulang';
+  if (absen?.masuk) return 'sudah_masuk';
+  return 'belum_masuk';
+}
+
+/** Calm message when a DW may not punch yet; '' when punching is open (or unknown on old servers). */
+export function pesanAbsenDw(status: DwAbsenStatus | undefined): string {
+  if (!status || status.aktif) return '';
+  if (status.alasan === 'divisi') return 'Absen DW belum dibuka untuk divisimu.';
+  return status.mulai !== '' ? `Absen DW mulai ${labelTanggalPanjang(status.mulai)}.` : 'Absen DW belum dibuka.';
+}
 
 /** Divisions this person may ask DW for: HRD any, a head only their own. */
 export function divisiKuasaDw(peran: DwPeran, setting: DwSetting | null): string[] {

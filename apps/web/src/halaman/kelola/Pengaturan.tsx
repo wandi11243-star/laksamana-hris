@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { PenjagaPayroll } from './PenjagaPayroll';
 import { Lokasi } from './Lokasi';
 import { KalenderKelola } from './KalenderKelola';
+import { PengaturanAbsenDw } from './pengaturan/PengaturanAbsenDw';
 import { PengaturanAbsensi } from './pengaturan/PengaturanAbsensi';
 import { PengaturanCuti } from './pengaturan/PengaturanCuti';
 import { PengaturanGaji } from './pengaturan/PengaturanGaji';
@@ -58,7 +59,12 @@ export function Pengaturan() {
       </nav>
 
       <div className="min-w-0">
-        {topikAktif === 'absensi' && <PengaturanAbsensi />}
+        {topikAktif === 'absensi' && (
+          <div className="flex flex-col gap-4">
+            <PengaturanAbsensi />
+            <PengaturanAbsenDw />
+          </div>
+        )}
         {topikAktif === 'cuti' && <PengaturanCuti />}
         {topikAktif === 'gaji' && (
           <PenjagaPayroll>

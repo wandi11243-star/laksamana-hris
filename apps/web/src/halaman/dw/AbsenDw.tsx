@@ -1,19 +1,115 @@
-import { Clock } from '@phosphor-icons/react';
+import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
+import { Clock, SignIn, SignOut } from '@phosphor-icons/react';
+import { pesanError } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
+import { cn } from '@/lib/utils';
+import { StatusAsync } from '../../komponen/StatusAsync';
+import { LencanaHadirSaya, RincianAbsenDw } from '../../komponen/KehadiranDw';
+import { TautanLayar } from '../../komponen/TautanLayar';
+import { KUNCI_JADWAL_SAYA } from '../../lib/akun-dw';
+import { keadaanAbsenDw, labelDivisiDw, pesanAbsenDw } from '../../lib/dw';
+import { useToday } from '../../lib/today';
+import { Absen } from '../Absen';
+import { tintDivisi } from '../kelola/organisasi/warna';
 
-// Phase 1 of DW attendance: the screen exists, punching does not. The server
-// refuses a DW punch with "Absen DW belum aktif" until phase 2.
+const KETERANGAN = {
+  belum_masuk: 'Belum masuk',
+  sudah_masuk: 'Sudah masuk',
+  sudah_pulang: 'Sudah pulang',
+} as const;
+
+// The punch screen itself is the crew's: face, GPS and the reason sheet are
+// not forked. A DW lands on this summary first, then `?arah=` opens the flow.
+function AlurAbsen() {
+  const qc = useQueryClient();
+  // The schedule screen shows the result of the punch, so it must refetch.
+  useEffect(() => () => void qc.invalidateQueries({ queryKey: KUNCI_JADWAL_SAYA }), [qc]);
+  return <Absen />;
+}
+
 export function AbsenDw() {
+  const [cari] = useSearchParams();
+  if (cari.get('arah') !== null) return <AlurAbsen />;
+  return <RingkasanAbsenDw />;
+}
+
+function RingkasanAbsenDw() {
+  const q = useToday();
+  const t = q.data;
+  const aktif = t?.absen_dw?.aktif === true;
+  // An old server sends no absen_dw at all: punching is closed there.
+  const pesan = !t ? '' : t.absen_dw ? pesanAbsenDw(t.absen_dw) : 'Absen DW belum dibuka.';
+  const ajuan = t?.ajuan_hari_ini ?? [];
+  // A MASUK without PULANG means the next punch is the clock-out.
+  const bukaPulang = ajuan.some((a) => keadaanAbsenDw(a.absen) === 'sudah_masuk');
+  const semuaSelesai = ajuan.length > 0 && ajuan.every((a) => keadaanAbsenDw(a.absen) === 'sudah_pulang');
+
+  // The /absen route is full-bleed (the crew punch screen paints its own edges), so pad here.
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 p-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Absen</h1>
-      <Card role="status" variant="kuning" className="flex flex-col gap-2">
-        <Clock size={28} weight="duotone" aria-hidden />
-        <p className="text-lg font-semibold text-ink">Absen DW segera aktif</p>
-        <p className="text-sm text-ink">
-          Untuk sementara belum perlu absen lewat aplikasi. Cek jadwal shiftmu di tab Jadwal shift saya, dan lengkapi pendaftaran wajah di tab Profil.
-        </p>
-      </Card>
+      <StatusAsync
+        status={q.isPending ? 'memuat' : q.isError ? 'gagal' : 'siap'}
+        kosong={false}
+        salah={q.error ? pesanError((q.error as { code?: string }).code ?? '', 'Absen belum dapat dimuat.') : ''}
+        cobaLagi={() => void q.refetch()}
+        offline={!navigator.onLine}
+      >
+        {() => (
+          <>
+            {pesan !== '' && (
+              <Card role="status" variant="kuning" className="flex flex-col gap-2">
+                <Clock size={28} weight="duotone" aria-hidden />
+                <p className="text-lg font-semibold text-ink">{pesan}</p>
+                <p className="text-sm text-ink">Kamu belum perlu absen lewat aplikasi. Cek shiftmu di tab Jadwal shift saya.</p>
+              </Card>
+            )}
+
+            <section aria-label="Shift hari ini" className="flex flex-col gap-3">
+              <h2 className="text-base font-semibold text-ink">Shift hari ini</h2>
+              {ajuan.length === 0 ? (
+                <Card className="flex flex-col gap-1">
+                  <p className="font-medium text-ink">Tidak ada shift hari ini.</p>
+                  {aktif && <p className="text-sm text-steel">Kalau tetap absen, catatanmu dikirim ke HRD untuk dicek. Alasan wajib diisi.</p>}
+                </Card>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {ajuan.map((a) => {
+                    const keadaan = keadaanAbsenDw(a.absen);
+                    return (
+                      <li key={a.id}>
+                        <Card className="flex flex-col gap-2 p-4">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                            <span className="font-semibold tabular-nums text-ink">{a.mulai}–{a.selesai}</span>
+                            <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(a.divisi))}>{labelDivisiDw(a.divisi)}</span>
+                            {a.posisi && <span className="text-slate">{a.posisi}</span>}
+                            <span className="ml-auto"><LencanaHadirSaya hadir={a.hadir} /></span>
+                          </div>
+                          <p className="text-sm font-medium text-ink">{KETERANGAN[keadaan]}</p>
+                          <RincianAbsenDw absen={a.absen} />
+                        </Card>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {aktif && !semuaSelesai && (
+              <Button asChild className="w-full">
+                <TautanLayar ke={`/absen?arah=${bukaPulang ? 'pulang' : 'masuk'}`}>
+                  {bukaPulang ? <SignOut size={18} aria-hidden /> : <SignIn size={18} aria-hidden />}
+                  {bukaPulang ? 'Absen pulang' : 'Absen masuk'}
+                </TautanLayar>
+              </Button>
+            )}
+            {aktif && semuaSelesai && <p role="status" className="text-sm text-steel">Absen hari ini sudah selesai.</p>}
+          </>
+        )}
+      </StatusAsync>
     </div>
   );
 }
