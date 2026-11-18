@@ -72,4 +72,23 @@ describe('Jadwal shift saya', () => {
     tampil(new Response(JSON.stringify({ error: { code: 'bukan_dw', message: 'x' } }), { status: 403 }));
     expect(await screen.findByRole('button', { name: /Coba lagi/ })).toBeTruthy();
   });
+
+  it('mendaftar DW dadakan dengan lencana status dan catatan penolakan', async () => {
+    tampil(json({
+      dw_id: 'DW1', hari_ini: '2026-11-19', dari: '2026-11-12', sampai: '2026-12-19',
+      rows: [],
+      dadakan: [
+        { tgl: '2026-11-18', masuk: '09:00', pulang: '15:00', status: 'MENUNGGU', catatan: '' },
+        { tgl: '2026-11-17', masuk: '09:00', pulang: null, status: 'DISAHKAN', catatan: '' },
+        { tgl: '2026-11-16', masuk: '10:00', pulang: '16:00', status: 'DITOLAK', catatan: 'Tidak ada permintaan' },
+      ],
+    }));
+    const kotak = await screen.findByRole('region', { name: 'Absen tanpa penugasan' });
+    expect(kotak.textContent).toContain('Menunggu disahkan');
+    expect(kotak.textContent).toContain('Disahkan');
+    expect(kotak.textContent).toContain('Ditolak');
+    expect(kotak.textContent).toContain('Tidak dibayar. Tidak ada permintaan');
+    expect(kotak.textContent).toContain('Masuk 09:00 · Pulang 15:00');
+    expect(screen.queryByText('Belum ada shift.')).toBeNull();
+  });
 });

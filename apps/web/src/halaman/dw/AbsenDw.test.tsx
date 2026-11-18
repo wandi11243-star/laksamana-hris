@@ -2,6 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hariIniWib } from '../../lib/tanggal-wib';
 import { AbsenDw } from './AbsenDw';
 
 let today: { isPending: boolean; isError?: boolean; data?: Record<string, unknown> } = { isPending: false };
@@ -65,5 +66,35 @@ describe('Absen DW', () => {
     today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [] } };
     tampil('/absen?arah=masuk');
     expect(screen.getByText('Alur absen kru')).toBeTruthy();
+  });
+
+  it('tanpa shift tapi sudah absen masuk: menunggu disahkan HRD dan tombol pulang', () => {
+    today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [], dadakan: [{ tgl: hariIniWib(), masuk: '09:10', pulang: null, status: 'MENUNGGU', catatan: '' }] } };
+    tampil();
+    expect(screen.getByText('Menunggu disahkan HRD')).toBeTruthy();
+    expect(screen.getByText('Masuk 09:10')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Absen pulang/ })).toHaveAttribute('href', '/absen?arah=pulang');
+  });
+
+  it('tanpa shift dan sudah pulang: selesai, tanpa tombol', () => {
+    today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [], dadakan: [{ tgl: hariIniWib(), masuk: '09:10', pulang: '15:00', status: 'MENUNGGU', catatan: '' }] } };
+    tampil();
+    expect(screen.getByText('Menunggu disahkan HRD')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Absen/ })).toBeNull();
+    expect(screen.getByText('Absen hari ini sudah selesai.')).toBeTruthy();
+  });
+
+  it('ditolak: tidak dibayar dan catatan HRD tampil', () => {
+    today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [], dadakan: [{ tgl: hariIniWib(), masuk: '09:10', pulang: '15:00', status: 'DITOLAK', catatan: 'Tidak ada permintaan' }] } };
+    tampil();
+    expect(screen.getByText('Ditolak')).toBeTruthy();
+    expect(screen.getByText(/Tidak dibayar\. Tidak ada permintaan/)).toBeTruthy();
+  });
+
+  it('dadakan hari lain tidak dianggap absen hari ini', () => {
+    today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [], dadakan: [{ tgl: '2020-01-01', masuk: '09:10', pulang: null, status: 'MENUNGGU', catatan: '' }] } };
+    tampil();
+    expect(screen.queryByText('Menunggu disahkan HRD')).toBeNull();
+    expect(screen.getByRole('link', { name: /Absen masuk/ })).toBeTruthy();
   });
 });

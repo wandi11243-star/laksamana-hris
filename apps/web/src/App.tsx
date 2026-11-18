@@ -5,6 +5,8 @@ import { TataLetakKru } from './komponen/TataLetakKru';
 import { Beranda } from './halaman/Beranda';
 import { AbsenDw } from './halaman/dw/AbsenDw';
 import { JadwalSaya } from './halaman/dw/JadwalSaya';
+import { RiwayatDw } from './halaman/dw/RiwayatDw';
+import { UpahDw } from './halaman/dw/UpahDw';
 import { PilihBeranda, PilihLayar } from './halaman/dw/PilihLayar';
 import { ProfilDwSaya } from './halaman/dw/ProfilDwSaya';
 import { PermintaanTenaga } from './halaman/PermintaanTenaga';
@@ -86,7 +88,8 @@ export function App() {
                 <Route path="jadwal-saya" element={<JadwalSaya />} />
                 <Route path="daftar-wajah" element={<DaftarWajah />} />
                 <Route path="lengkapi-wajah" element={<LengkapiWajah />} />
-                <Route path="riwayat" element={<Riwayat />} />
+                <Route path="riwayat" element={<PilihLayar kru={<Riwayat />} dw={<RiwayatDw />} />} />
+                <Route path="upah-saya" element={<PilihLayar kru={<Navigate to="/" replace />} dw={<UpahDw />} />} />
                 <Route path="jadwal" element={<Jadwal />} />
                 <Route path="kalender" element={<Kalender />} />
                 <Route path="pengajuan/*" element={<Pengajuan />} />

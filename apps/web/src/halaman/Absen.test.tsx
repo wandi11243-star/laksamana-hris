@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
@@ -560,6 +560,36 @@ describe('Absen', () => {
     expect(await screen.findByRole('heading', { name: 'Absen Masuk berhasil' })).toBeTruthy();
     expect(screen.getByTestId('hasil-absen').textContent).toMatch(/08:05 WIB/);
     expect(screen.getByRole('button', { name: 'Selesai' })).toBeTruthy();
+  });
+
+  it('DW: Selesai dan tombol kembali menuju ringkasan Absen, bukan beranda', async () => {
+    pasangMock({ today: { jenis: 'DW', dw_id: 'DW1' } });
+    const Lokasi = () => <p data-testid="lokasi">{useLocation().pathname}{useLocation().search}</p>;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter initialEntries={['/absen?arah=masuk']}>
+        <QueryClientProvider client={qc}>
+          <PenyediaAuth>
+            <Routes>
+              <Route path="/absen" element={<><Absen /><Lokasi /></>} />
+              <Route path="*" element={<Lokasi />} />
+            </Routes>
+          </PenyediaAuth>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('link', { name: 'Kembali ke absen' })).toHaveAttribute('href', '/absen');
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
+    await screen.findByRole('heading', { name: 'Absen Masuk berhasil' });
+    fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
+    await waitFor(() => expect(screen.getByTestId('lokasi').textContent).toBe('/absen'));
+  });
+
+  it('staf: tombol kembali tetap ke beranda', async () => {
+    pasangMock();
+    tampil();
+    expect(await screen.findByRole('link', { name: 'Kembali ke beranda' })).toHaveAttribute('href', '/');
   });
 
   it('kirim gagal di server: drawer gagal, kembali ke kamera', async () => {
