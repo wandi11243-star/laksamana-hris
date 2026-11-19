@@ -54,7 +54,7 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
                     sub[subIndex] = event.target.value;
                     ubahButir(index, { sub });
                   }}
-                  className="min-h-10 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3"
+                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3"
                 />
                 <button
                   type="button"
@@ -63,7 +63,7 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
                   onClick={() => ubahButir(index, {
                     sub: butir.sub.filter((_, i) => i !== subIndex),
                   })}
-                  className="min-h-10 px-2 text-sm underline"
+                  className="min-h-11 px-2 text-sm underline"
                 >Hapus</button>
               </li>
             ))}
@@ -73,27 +73,27 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
               type="button"
               disabled={sibuk}
               onClick={() => ubahButir(index, { sub: [...butir.sub, ''] })}
-              className="min-h-10 text-sm underline"
+              className="min-h-11 text-sm underline"
             >+ Sub-butir</button>
             <button
               type="button"
               aria-label={`Naikkan ${label} butir ${index + 1}`}
               disabled={sibuk || index === 0}
               onClick={() => pindah(index, -1)}
-              className="min-h-10 px-2 text-sm underline"
+              className="min-h-11 px-2 text-sm underline"
             >Naik</button>
             <button
               type="button"
               aria-label={`Turunkan ${label} butir ${index + 1}`}
               disabled={sibuk || index === nilai.length - 1}
               onClick={() => pindah(index, 1)}
-              className="min-h-10 px-2 text-sm underline"
+              className="min-h-11 px-2 text-sm underline"
             >Turun</button>
             <button
               type="button"
               disabled={sibuk}
               onClick={() => ubah(nilai.filter((_, i) => i !== index))}
-              className="min-h-10 px-2 text-sm text-coral-dark underline"
+              className="min-h-11 px-2 text-sm text-coral-dark underline"
             >Hapus butir</button>
           </div>
         </div>
@@ -102,7 +102,7 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
         type="button"
         disabled={sibuk}
         onClick={() => ubah([...nilai, { teks: '', sub: [] }])}
-        className="min-h-10 self-start text-sm underline"
+        className="min-h-11 self-start text-sm underline"
       >+ Butir</button>
     </fieldset>
   );

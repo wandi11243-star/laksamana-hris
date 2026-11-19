@@ -16,6 +16,8 @@ export interface KartuPertanyaanProps {
   ekstra?: ReactNode;
   efek?: string;
   className?: string;
+  // "tumpuk" puts the heading above tall content instead of beside it, so editors get the full measure.
+  tata?: 'baris' | 'tumpuk';
 }
 
 // Consistent question card pattern (used across attendance, leave, and payroll settings).
@@ -33,7 +35,51 @@ export function KartuPertanyaan({
   ekstra,
   efek = 'Berlaku mulai disimpan; tidak mengubah catatan yang sudah ada.',
   className,
+  tata = 'baris',
 }: KartuPertanyaanProps) {
+  const kepala = (
+    <div>
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden
+          className={cn('grid size-9 shrink-0 place-items-center rounded-full text-ink', tint)}
+        >
+          {ikon}
+        </span>
+        <h2 className="text-lg font-semibold tracking-tight text-ink">{judul}</h2>
+      </div>
+      <div className="mt-1 text-sm text-steel">{jawab}</div>
+      {efek !== '' && <p className="mt-1 text-xs text-steel">{efek}</p>}
+      {ekstra}
+    </div>
+  );
+
+  const aksi = (
+    <div className="flex flex-col items-start gap-1">
+      {onUbah && (
+        <Button
+          variant="outline"
+          onClick={onUbah}
+          disabled={!bisaUbah}
+          className="min-h-[44px]"
+        >
+          {teksUbah}
+        </Button>
+      )}
+      {!bisaUbah && <span className="text-xs text-steel">{alasanTerkunci}</span>}
+    </div>
+  );
+
+  if (tata === 'tumpuk') {
+    return (
+      <section className={cn(cardVariants(), 'flex flex-col gap-4', className)}>
+        {kepala}
+        <div className="min-w-0">{isi}</div>
+        {(onUbah || !bisaUbah) && aksi}
+      </section>
+    );
+  }
+
   return (
     <section
       className={cn(
@@ -42,34 +88,9 @@ export function KartuPertanyaan({
         className,
       )}
     >
-      <div>
-        <div className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className={cn('grid size-9 shrink-0 place-items-center rounded-full text-ink', tint)}
-          >
-            {ikon}
-          </span>
-          <h2 className="text-lg font-semibold tracking-tight text-ink">{judul}</h2>
-        </div>
-        <div className="mt-1 text-sm text-steel">{jawab}</div>
-        {efek !== '' && <p className="mt-1 text-xs text-steel">{efek}</p>}
-        {ekstra}
-      </div>
+      {kepala}
       <div className="min-w-0">{isi}</div>
-      <div className="flex flex-col items-start gap-1">
-        {onUbah && (
-          <Button
-            variant="outline"
-            onClick={onUbah}
-            disabled={!bisaUbah}
-            className="min-h-[44px]"
-          >
-            {teksUbah}
-          </Button>
-        )}
-        {!bisaUbah && <span className="text-xs text-steel">{alasanTerkunci}</span>}
-      </div>
+      {aksi}
     </section>
   );
 }
