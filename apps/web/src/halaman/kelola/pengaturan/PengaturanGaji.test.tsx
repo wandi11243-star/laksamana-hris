@@ -45,9 +45,10 @@ function tampil() {
 async function bukaHariKerja() {
   tampil();
   await screen.findByText(/Berapa hari kerja sebulan/);
-  const tombol = await screen.findAllByRole('button', { name: 'Ubah' });
-  await waitFor(() => expect((tombol[0] as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(tombol[0]);
+  const [ubahHariKerja] = await screen.findAllByRole('button', { name: 'Ubah' });
+  if (!ubahHariKerja) throw new Error('Tombol Ubah tidak ditemukan');
+  await waitFor(() => expect((ubahHariKerja as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(ubahHariKerja);
   await screen.findByText('Ubah Hari Kerja & Pembulatan');
 }
 
