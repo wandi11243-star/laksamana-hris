@@ -50,7 +50,7 @@ export function FormKoreksi() {
     if (awal && langkah === 1) navigasi({ search: '?langkah=2' }, { replace: true });
   }, []);
   useEffect(() => {
-    const kotor = Boolean(tanggal || arah || jam || alasan || blok != null);
+    const kotor = Boolean(tanggal !== (awal?.tanggal ?? "") || arah !== (awal?.arah ?? "") || jam || alasan || blok !== awal?.blok);
     const cegahMuatUlang = (event: BeforeUnloadEvent) => {
       if (!terkirim && kotor) event.preventDefault();
     };
@@ -117,8 +117,8 @@ export function FormKoreksi() {
   const arahTeks = arah === 'MASUK' ? 'Masuk' : 'Pulang';
   // Discard guard for the back button: clean drafts leave at once, dirty
   // drafts ask inside LembarBawah instead of the browser dialog.
-  const kotor = Boolean(tanggal || arah || jam || alasan || blok != null);
-  const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
+  const kotor = Boolean(tanggal !== (awal?.tanggal ?? "") || arah !== (awal?.arah ?? "") || jam || alasan || blok !== awal?.blok);
+  const cegah = useTanyaBuang(true, kotor, sibuk, () => navigasi('/pengajuan'));
   if (terkirim) return <Terkirim ringkasan={`Koreksi absen · ${tanggalRingkas} · ${arahTeks} ${jam}`} />;
 
   return (

@@ -71,7 +71,7 @@ export function FormDw({
   }, [terbuka, awal]);
 
   const dasar = awal ? isianDariPekerja(awal) : ISIAN_DW_KOSONG;
-  const kotor = JSON.stringify(isian) !== JSON.stringify(dasar);
+  const kotor = baru === null && JSON.stringify(isian) !== JSON.stringify(dasar);
   const penjaga = useTanyaBuang(terbuka, kotor, sibuk, tutup);
   const ubah = <K extends keyof IsianDw>(k: K, v: IsianDw[K]) => setIsian((s) => ({ ...s, [k]: v }));
 
