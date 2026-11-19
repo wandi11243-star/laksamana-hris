@@ -1,6 +1,8 @@
-import { CalendarBlank } from '@phosphor-icons/react';
+import { Link } from 'react-router';
+import { CalendarBlank, Camera } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
+import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { DadakanSaya } from '../../komponen/DadakanSaya';
 import { LencanaHadirSaya, RincianAbsenDw } from '../../komponen/KehadiranDw';
@@ -9,6 +11,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { kelompokkanJadwal, useJadwalSaya } from '../../lib/akun-dw';
 import { labelDivisiDw, pesanAbsenDw } from '../../lib/dw';
 import { labelTanggalPanjang } from '../../lib/tanggal-wib';
+import { useToday } from '../../lib/today';
 import { tintDivisi } from '../kelola/organisasi/warna';
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -26,10 +29,22 @@ export function JadwalSaya() {
   const hariIni = q.data?.hari_ini ?? '';
   const pesanAbsen = pesanAbsenDw(q.data?.absen_dw);
   const dadakan = q.data?.dadakan ?? [];
+  // This is the first screen after login, so an unenrolled face is raised here, not only on Absen.
+  const today = useToday();
+  const perluWajah = today.isSuccess && today.data?.wajahTerdaftar === false;
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[22px] font-medium tracking-tight text-ink">Jadwal shift saya</h1>
+      {perluWajah && (
+        <Card variant="kuning" role="status" className="flex flex-col gap-2">
+          <p className="font-semibold text-ink">Daftarkan wajahmu dulu</p>
+          <p className="text-sm text-ink">Wajah dipakai untuk absen. Cukup sekali: tiga foto dari kamera depan.</p>
+          <Button asChild className="self-start">
+            <Link to="/daftar-wajah"><Camera aria-hidden="true" />Daftar wajah</Link>
+          </Button>
+        </Card>
+      )}
       {pesanAbsen !== '' && <p role="status" className="text-sm text-steel">{pesanAbsen}</p>}
       <StatusAsync
         status={q.isPending ? 'memuat' : q.isError ? 'gagal' : 'siap'}

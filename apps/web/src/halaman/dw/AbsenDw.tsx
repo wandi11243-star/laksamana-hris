@@ -70,7 +70,7 @@ function RingkasanAbsenDw() {
               <Card role="status" variant="kuning" className="flex flex-col gap-2">
                 <Clock size={28} weight="duotone" aria-hidden />
                 <p className="text-lg font-semibold text-ink">{pesan}</p>
-                <p className="text-sm text-ink">Kamu belum perlu absen lewat aplikasi. Cek shiftmu di tab Jadwal shift saya.</p>
+                <p className="text-sm text-ink">Kamu belum perlu absen lewat aplikasi. Cek shiftmu di tab Jadwal.</p>
               </Card>
             )}
 

@@ -9,14 +9,17 @@ import { pesanWaAkunDw, tautanWaAkunDw } from '../lib/akun-dw';
 // button is the way to hand it over.
 export function PinDwSekali({ nama, hp, login, pin }: { nama: string; hp?: string; login: string; pin: string }) {
   const [tersalin, setTersalin] = useState(false);
+  const [gagalSalin, setGagalSalin] = useState(false);
   const wa = tautanWaAkunDw(hp, nama, login, pin);
 
   const salin = async () => {
     try {
       await navigator.clipboard.writeText(pesanWaAkunDw(nama, login, pin));
       setTersalin(true);
+      setGagalSalin(false);
     } catch {
       setTersalin(false);
+      setGagalSalin(true);
     }
   };
 
@@ -44,6 +47,7 @@ export function PinDwSekali({ nama, hp, login, pin }: { nama: string; hp?: strin
           <Copy aria-hidden="true" />{tersalin ? 'Tersalin' : 'Salin pesan'}
         </Button>
       </div>
+      {gagalSalin && <p role="alert" className="text-sm font-medium text-ink">Browser menolak menyalin. Tulis login dan PIN di atas secara manual.</p>}
     </Card>
   );
 }

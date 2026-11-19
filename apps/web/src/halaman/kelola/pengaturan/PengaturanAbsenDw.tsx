@@ -8,6 +8,7 @@ import { Label } from '@/komponen/ui/label';
 import { ApiError, klien } from '../../../lib/api';
 import { DIVISI_DW_BAWAAN, labelDivisiDw } from '../../../lib/dw';
 import { useQueryAman } from '../../../lib/query-aman';
+import { hariIniWib, labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { useToday } from '../../../lib/today';
 
 /** Reads the `absenDw` blob defensively: an old server sends none. */
@@ -40,8 +41,17 @@ export function PengaturanAbsenDw() {
   }, [kunci]);
 
   const opsi = [...new Set([...DIVISI_DW_BAWAAN, ...divisi])];
+  // The ALFA job looks back to `mulai`, so a past date marks shifts that already
+  // happened as Tidak hadir. A new past date needs a second, explicit press.
+  const mundur = mulai !== '' && mulai < hariIniWib() && mulai !== tersimpan.mulai;
+  const [yakinMundur, setYakinMundur] = useState(false);
+  useEffect(() => setYakinMundur(false), [mulai]);
 
   const simpan = async () => {
+    if (mundur && !yakinMundur) {
+      setYakinMundur(true);
+      return;
+    }
     setSibuk(true);
     setPesan('');
     try {
@@ -65,7 +75,7 @@ export function PengaturanAbsenDw() {
         <Label className="max-w-56">
           Mulai tanggal
           <Input aria-label="Mulai Absen DW" type="date" value={mulai} onChange={(e) => setMulai(e.target.value)} disabled={!bolehTulis} />
-          <span className="text-xs font-normal text-steel">Kosongkan untuk mematikan.</span>
+          <span className="text-xs font-normal text-steel">Tanpa tanggal, Absen DW mati.</span>
         </Label>
         <fieldset className="flex flex-col gap-1">
           <legend className="text-sm font-medium text-ink">Divisi</legend>
@@ -81,10 +91,18 @@ export function PengaturanAbsenDw() {
               </Checkbox>
             ))}
           </div>
-          <p className="text-xs text-steel">Tidak ada yang dipilih berarti semua divisi.</p>
+          <p className="text-xs text-steel">Tidak ada yang dicentang: semua divisi ikut.</p>
         </fieldset>
+        {mundur && (
+          <p role="alert" className="rounded-xl bg-yellow-light p-3 text-sm text-ink">
+            Tanggal ini sudah lewat. Shift DW sejak {labelTanggalPanjang(mulai)} yang tidak punya absen masuk akan ditandai Tidak hadir dan tidak dibayar.
+            {yakinMundur && ' Tekan sekali lagi untuk menyimpan.'}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => void simpan()} disabled={!bolehTulis || sibuk}>{sibuk ? 'Menyimpan…' : 'Simpan'}</Button>
+          <Button onClick={() => void simpan()} disabled={!bolehTulis || sibuk}>
+            {sibuk ? 'Menyimpan…' : yakinMundur ? 'Ya, simpan tanggal lewat' : 'Simpan'}
+          </Button>
           {!bolehTulis && <span className="text-xs text-steel">Khusus Admin HRIS</span>}
         </div>
         {pesan !== '' && <p role={pesan.includes('Gagal') ? 'alert' : 'status'} className="text-sm text-steel">{pesan}</p>}
