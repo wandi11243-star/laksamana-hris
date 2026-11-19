@@ -20,7 +20,7 @@ export function HadirDwLencana({ hadir }: { hadir: string }) {
 
 /** Source of the attendance value, punch times and the forgotten clock-out flag. Silent for rows nobody touched. */
 export function SumberHadirDw({ a }: { a: Pick<DwAjuan, 'hadir_sumber' | 'absen'> }) {
-  const sumber = labelSumberHadir(a.hadir_sumber, a.absen);
+  const sumber = labelSumberHadir(a.hadir_sumber);
   if (sumber === '' && !a.absen) return null;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-steel">

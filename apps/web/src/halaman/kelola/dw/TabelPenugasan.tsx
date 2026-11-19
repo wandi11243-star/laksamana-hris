@@ -143,7 +143,7 @@ export function TabelPenugasan({
                             <span className="inline-flex items-center gap-2">
                               <PilHadir a={a} nama={nama} aktif={boleh && sibuk !== a.id} kirim={(v) => setHadir(a, v)} />
                               <span className="hidden whitespace-nowrap text-[11px] text-steel md:inline">
-                                {labelSumberHadir(a.hadir_sumber, a.absen)}
+                                {labelSumberHadir(a.hadir_sumber)}
                                 {a.absen?.lupa_pulang ? ' · lupa pulang' : ''}
                               </span>
                             </span>

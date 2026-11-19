@@ -179,9 +179,10 @@ export function labelHadirDw(hadir: string | undefined): string {
 }
 
 /** Where the attendance value came from: the DW's punch, or a person who overrode it. */
-export function labelSumberHadir(sumber: string | undefined, absen: DwAbsenRingkas | null | undefined): string {
+export function labelSumberHadir(sumber: string | undefined): string {
   if (sumber === 'ABSEN') return 'dari absen';
-  if (sumber === 'MANUAL') return absen?.masuk ? 'diubah manual' : 'diisi manual';
+  // One label either way: HRD who turns "Tidak hadir" into Hadir reads it as a change, punch or not.
+  if (sumber === 'MANUAL') return 'diubah manual';
   return '';
 }
 

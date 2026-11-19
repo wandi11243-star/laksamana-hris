@@ -725,9 +725,12 @@ export function KotakKeputusan() {
     kotak.segarkan();
   };
 
+  // Dadakan and DW koreksi live on the DW page, not in this list, but they wait
+  // here too: count them in the chips so "Pekerja harian (0)" never sits above their banners.
+  const menungguDwLain = dadakan + koreksiDw;
   const tabs: { kunci: JenisKeputusan | 'semua'; label: string; n: number }[] = [
-    { kunci: 'semua', label: 'Semua', n: kotak.semua.length },
-    ...JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length })),
+    { kunci: 'semua', label: 'Semua', n: kotak.semua.length + menungguDwLain },
+    ...JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length + (j.jenis === 'dw' ? menungguDwLain : 0) })),
   ];
   const menungguKepala = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU').length;
   const menungguHr = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU_HRD').length;
