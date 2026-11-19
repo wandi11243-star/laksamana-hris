@@ -690,7 +690,7 @@ describe('Pengajuan empat jenis', () => {
     expect(await screen.findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
 
-  it('jenis izin Sakit menampilkan catatan bukti rahasia, langsung HR, dan mengizinkan galeri sesuai aturan', async () => {
+  it('jenis izin Sakit menampilkan catatan bukti rahasia, langsung HR, dan batas tanggal lewat', async () => {
     const aturanIzin = [
       {
         id: 'j-sakit',
@@ -739,19 +739,16 @@ describe('Pengajuan empat jenis', () => {
     pilihTanggalKalender(18);
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
 
-    // Kind with bukti_galeri: false hides gallery picker and forces camera capture
+    // Every kind keeps the gallery picker; only the secret-proof note depends on the kind
     fireEvent.click(await screen.findByRole('button', { name: 'Dinas luar' }));
-    expect(screen.queryByRole('button', { name: 'Pilih dari galeri' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pilih dari galeri' })).toBeTruthy();
     expect(screen.queryByText('Bukti hanya dilihat HR.')).toBeNull();
-    const inputBerkas = document.getElementById('bukti-izin') as HTMLInputElement;
-    expect(inputBerkas.getAttribute('capture')).toBe('environment');
 
-    // Switch to Sakit: gallery allowed (no capture), secret proof note, pay cap note
+    // Switch to Sakit: secret proof note, pay cap note
     fireEvent.click(screen.getByRole('button', { name: 'Sakit' }));
     expect(screen.getByText('Izin ini dibayar sampai 3 hari per bulan.')).toBeTruthy();
     expect(screen.getByText('Bukti hanya dilihat HR.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Pilih dari galeri' })).toBeTruthy();
-    expect(inputBerkas.hasAttribute('capture')).toBe(false);
 
     // Going back to Step 1 enforces min = today - koreksiMaksHari (Oct 13 enabled, Oct 12 disabled)
     fireEvent.click(screen.getByRole('button', { name: 'Tanggal' }));

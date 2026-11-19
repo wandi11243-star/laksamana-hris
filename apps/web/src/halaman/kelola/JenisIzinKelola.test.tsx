@@ -75,7 +75,7 @@ describe('JenisIzinKelola', () => {
     tampil();
     expect(await screen.findByText('Sakit')).toBeTruthy();
     expect(
-      screen.getByText('Dibayar s.d. 3 hari/bulan · Langsung ke HR · Bukti rahasia · Bukti dari galeri · Boleh tanggal lewat · Wajib bukti'),
+      screen.getByText('Dibayar s.d. 3 hari/bulan · Langsung ke HR · Bukti rahasia · Boleh tanggal lewat · Wajib bukti'),
     ).toBeTruthy();
     expect(screen.getByText('Urusan pribadi')).toBeTruthy();
     expect(screen.getByText('Tidak dibayar · Nonaktif')).toBeTruthy();
@@ -115,7 +115,6 @@ describe('JenisIzinKelola', () => {
     fireEvent.click(within(baris).getByRole('button', { name: 'Ubah' }));
     fireEvent.click(within(baris).getByRole('radio', { name: /Dibayar sampai/ }));
     fireEvent.change(within(baris).getByLabelText(/Batas hari dibayar per bulan/), { target: { value: '5' } });
-    fireEvent.click(within(baris).getByRole('checkbox', { name: 'Bukti boleh dari galeri' }));
     fireEvent.click(within(baris).getByRole('checkbox', { name: 'Boleh diajukan untuk tanggal lewat' }));
     fireEvent.click(within(baris).getByRole('checkbox', { name: 'Aktif' }));
     fireEvent.click(within(baris).getByRole('button', { name: 'Simpan' }));
@@ -129,7 +128,7 @@ describe('JenisIzinKelola', () => {
         batas_dibayar_hari: 5,
         tanpa_kepala: true,
         bukti_rahasia: true,
-        bukti_galeri: false,
+        bukti_galeri: true,
         mundur_koreksi: false,
         wajib_bukti: true,
         aktif: false,
@@ -179,7 +178,6 @@ describe('JenisIzinKelola', () => {
     fireEvent.change(batasInput, { target: { value: '2' } });
     fireEvent.click(within(tambah).getByRole('checkbox', { name: 'Langsung ke HR (tanpa Kepala Divisi)' }));
     fireEvent.click(within(tambah).getByRole('checkbox', { name: 'Bukti hanya untuk HR dan pemohon' }));
-    fireEvent.click(within(tambah).getByRole('checkbox', { name: 'Bukti boleh dari galeri' }));
     fireEvent.click(within(tambah).getByRole('checkbox', { name: 'Boleh diajukan untuk tanggal lewat' }));
     fireEvent.click(within(tambah).getByRole('button', { name: 'Tambah' }));
 
@@ -192,7 +190,7 @@ describe('JenisIzinKelola', () => {
         batas_dibayar_hari: 2,
         tanpa_kepala: true,
         bukti_rahasia: true,
-        bukti_galeri: true,
+        bukti_galeri: false,
         mundur_koreksi: true,
         wajib_bukti: true,
         aktif: true,

@@ -89,7 +89,6 @@ export function ringkasAturanJenis(j: JenisIzin): string {
   }
   if (j.tanpa_kepala) bagian.push('Langsung ke HR');
   if (j.bukti_rahasia) bagian.push('Bukti rahasia');
-  if (j.bukti_galeri) bagian.push('Bukti dari galeri');
   if (j.mundur_koreksi) bagian.push('Boleh tanggal lewat');
   if (j.wajib_bukti) bagian.push('Wajib bukti');
   if (!j.aktif) bagian.push('Nonaktif');
@@ -206,12 +205,6 @@ function BidangAturan({
           onChange={(v) => ubah({ bukti_rahasia: v })}
           label="Bukti hanya untuk HR dan pemohon"
           petunjuk="Lampiran disembunyikan dari Kepala Divisi dan peran lain."
-        />
-        <OpsiCentang
-          checked={isi.bukti_galeri}
-          onChange={(v) => ubah({ bukti_galeri: v })}
-          label="Bukti boleh dari galeri"
-          petunjuk="Kru dapat memilih foto yang tersimpan di ponsel, tidak harus kamera."
         />
         <OpsiCentang
           checked={isi.mundur_koreksi}

@@ -42,9 +42,6 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
   const today = useToday({ enabled: jenis === 'IZIN' });
   const izinTerpilih = (jenisIzinQ.data ?? []).find((j) => j.id === izinJenisId) ?? null;
   const wajibBukti = jenis === 'IZIN' && (izinTerpilih?.wajib_bukti ?? true);
-  // Allow gallery selection when bukti_galeri is true (or absent on old servers);
-  // explicit false restricts proof upload to live camera capture.
-  const bolehGaleri = izinTerpilih ? izinTerpilih.bukti_galeri !== false : true;
   const koreksiMaksHari = today.data?.aturan?.koreksiMaksHari;
   const minTanggalMundur = jenis === 'IZIN' && izinTerpilih?.mundur_koreksi && typeof koreksiMaksHari === 'number'
     ? tanggalLokalMundur(koreksiMaksHari)
@@ -409,7 +406,6 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
               id="bukti-izin"
               type="file"
               accept="image/*"
-              capture={bolehGaleri ? undefined : 'environment'}
               className="sr-only"
               onChange={(e) => {
                 const berkas = e.target.files?.[0];
@@ -438,11 +434,9 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
                   <Button variant="outline" onClick={() => void moto()}>
                     Jepret bukti
                   </Button>
-                  {bolehGaleri && (
-                    <Button variant="outline" onClick={() => berkasRef.current?.click()}>
-                      Pilih dari galeri
-                    </Button>
-                  )}
+                  <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                    Pilih dari galeri
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -450,11 +444,9 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
                 <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
                   Ambil foto
                 </Button>
-                {bolehGaleri && (
-                  <Button variant="outline" onClick={() => berkasRef.current?.click()}>
-                    Pilih dari galeri
-                  </Button>
-                )}
+                <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                  Pilih dari galeri
+                </Button>
               </div>
             )}
           </div>
