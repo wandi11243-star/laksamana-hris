@@ -71,6 +71,22 @@ export function PengaturanGaji() {
   const [dTerPerTahun, setDTerPerTahun] = useState<PengaturanPayroll['terPerTahun']>([]);
   const [dBpjsPerTahun, setDBpjsPerTahun] = useState<PengaturanPayroll['bpjsPerTahun']>([]);
 
+  const [snapshotModal, setSnapshotModal] = useState<string | null>(null);
+
+  const draftSekarang = () => ({
+    dHariKerja, dPembulatan, dPembagiJam, dThrHMinus, dDaftarBank, dBankUtama, bankBaru,
+    dDendaAktif, dTelatRupiah, dAlpaRupiah, dPajakAktif, dBpjsAktif, dTerPerTahun, dBpjsPerTahun,
+  });
+
+  // Snapshot only when a modal opens; subsequent draft edits must not reset it.
+  useEffect(() => {
+    if (modal === null) {
+      setSnapshotModal(null);
+      return;
+    }
+    setSnapshotModal(JSON.stringify(draftSekarang()));
+  }, [modal]);
+
   useEffect(() => {
     if (salahModal !== '') galatRef.current?.focus();
   }, [salahModal]);
@@ -80,7 +96,8 @@ export function PengaturanGaji() {
     setSalahModal('');
   };
 
-  const cegah = useTanyaBuang(modal !== null, true, sibuk, tutupModal);
+  const kotorModal = modal !== null && snapshotModal !== null && JSON.stringify(draftSekarang()) !== snapshotModal;
+  const cegah = useTanyaBuang(modal !== null, kotorModal, sibuk, tutupModal);
   const konfirmasiBuang = cegah.mintaTutup;
 
   if (q.isPending || q.isError) {

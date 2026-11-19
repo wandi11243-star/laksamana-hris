@@ -220,7 +220,7 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
   // Discard guard for the back button: clean drafts leave at once, dirty
   // drafts ask inside LembarBawah instead of the browser dialog.
   const kotor = Boolean(dari || sampai || alasan || lampiran);
-  const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
+  const cegah = useTanyaBuang(true, kotor, sibuk, () => navigasi('/pengajuan'));
   if (terkirim) return <Terkirim ringkasan={`${judul} · ${ringkasanTanggal} · ${alasan.trim()}`} />;
 
   // Backend contract: lampiran base64 must stay within the server limit.

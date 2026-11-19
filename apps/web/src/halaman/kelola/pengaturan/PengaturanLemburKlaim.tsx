@@ -70,6 +70,22 @@ export function PengaturanLemburKlaim() {
     dinas: 0,
   });
 
+  const [snapshotModal, setSnapshotModal] = useState<string | null>(null);
+
+  const draftSekarang = () => ({
+    dTarifLemburJam, dMaksLemburJamHari, dOvertimeLeaveJam, dOvertimeLeaveBerlakuBulan,
+    dJabatanEligible, pilihJabatan, dPlafonKlaim,
+  });
+
+  // Snapshot only when a modal opens; subsequent draft edits must not reset it.
+  useEffect(() => {
+    if (modal === null) {
+      setSnapshotModal(null);
+      return;
+    }
+    setSnapshotModal(JSON.stringify(draftSekarang()));
+  }, [modal]);
+
   useEffect(() => {
     if (salahModal !== '') galatRef.current?.focus();
   }, [salahModal]);
@@ -79,7 +95,8 @@ export function PengaturanLemburKlaim() {
     setSalahModal('');
   };
 
-  const cegah = useTanyaBuang(modal !== null, true, sibuk, tutupModal);
+  const kotorModal = modal !== null && snapshotModal !== null && JSON.stringify(draftSekarang()) !== snapshotModal;
+  const cegah = useTanyaBuang(modal !== null, kotorModal, sibuk, tutupModal);
   const konfirmasiBuang = cegah.mintaTutup;
 
   if (q.isPending || q.isError) {

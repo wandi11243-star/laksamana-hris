@@ -64,8 +64,8 @@ export function useTanyaBuang(
   const [tanya, setTanya] = useState(false);
 
   useEffect(() => {
-    if (!terbuka) setTanya(false);
-  }, [terbuka]);
+    if (!terbuka || !kotor) setTanya(false);
+  }, [terbuka, kotor]);
 
   const mintaTutup = () => {
     if (sibuk) return;

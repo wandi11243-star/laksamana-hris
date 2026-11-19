@@ -114,7 +114,7 @@ export function FormUbahShift() {
   // Discard guard for the back button: clean drafts leave at once, dirty
   // drafts ask inside LembarBawah instead of the browser dialog.
   const kotor = Boolean(tanggal || tujuan || alasan);
-  const cegah = useTanyaBuang(true, kotor, false, () => navigasi('/pengajuan'));
+  const cegah = useTanyaBuang(true, kotor, sibuk, () => navigasi('/pengajuan'));
   if (terkirim) return <Terkirim ringkasan={`Ubah shift · ${tanggalRingkas} · ${shiftBaru?.nama ?? tujuan}`} />;
 
   return (
