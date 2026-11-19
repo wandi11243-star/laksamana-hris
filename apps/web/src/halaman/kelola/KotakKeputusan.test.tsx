@@ -361,6 +361,136 @@ describe('Kotak keputusan', () => {
     const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
     expect(await within(panel).findByText(/Diputus oleh Budi, mewakili Arif/)).toBeTruthy();
   });
+
+  it('kepala divisi tidak melihat tombol putus untuk izin tanpa_kepala dan melihat catatan bukti rahasia', async () => {
+    const izinSakit = {
+      ...cuti,
+      id: 'r-sakit',
+      jenis: 'IZIN',
+      izin_jenis_id: 'j-sakit',
+      izin_jenis_nama: 'Sakit',
+      alasan: 'Demam tinggi',
+      status: 'MENUNGGU',
+      head_oleh: '',
+      ada_lampiran: false,
+      lampiran_nama: null,
+      lampiran_url: null,
+    };
+    const jenisSakit = {
+      id: 'j-sakit',
+      nama: 'Sakit',
+      dibayar: true,
+      batas_dibayar_hari: 3,
+      tanpa_kepala: true,
+      bukti_rahasia: true,
+      bukti_galeri: true,
+      mundur_koreksi: true,
+      wajib_bukti: true,
+      aktif: true,
+      urutan: 1,
+      berubah: 1,
+    };
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/dw/overview')) return {};
+      if (url === '/hris/kelola/keputusan/jumlah') return { total: 0, dw_dadakan: 0, dw_koreksi: 0 };
+      if (url === '/hris/queue') return [];
+      if (url.startsWith('/hris/lembur')) return [];
+      if (url.startsWith('/hris/klaim')) return [];
+      if (url === '/hris/locations') return [];
+      if (url === '/hris/izin-jenis') return [jenisSakit];
+      if (url === '/hris/me/today') return { siapa: { id: 'kepala1', nama: 'Kepala Bar' }, lingkup: 'divisi' };
+      throw new Error(`unexpected ${url}`);
+    });
+    (klien.halaman as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/hris/kelola/koreksi-absen')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } };
+      }
+      if (url.startsWith('/hris/kelola/roster/riwayat')) {
+        return { data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } };
+      }
+      if (url.startsWith('/hris/kelola/perubahan-profil')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 100 } };
+      }
+      if (url.startsWith('/hris/requests')) {
+        const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+        return { data: q.get('status') === 'MENUNGGU' ? [izinSakit] : [], meta: undefined };
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    expect(await within(panel).findByText('Menunggu keputusan HRD.')).toBeTruthy();
+    expect(within(panel).getByText('Bukti hanya bisa dibuka HR.')).toBeTruthy();
+    expect(within(panel).queryByRole('button', { name: 'Setujui pengajuan' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Tolak' })).toBeNull();
+    const daftar = screen.getByRole('region', { name: 'Daftar menunggu' });
+    expect(within(daftar).getByText('Tahap HR')).toBeTruthy();
+  });
+
+  it('HR tetap bisa memutus izin tanpa_kepala dan mengunduh bukti rahasia', async () => {
+    const izinSakit = {
+      ...cuti,
+      id: 'r-sakit',
+      jenis: 'IZIN',
+      izin_jenis_id: 'j-sakit',
+      izin_jenis_nama: 'Sakit',
+      alasan: 'Demam tinggi',
+      status: 'MENUNGGU',
+      head_oleh: '',
+      ada_lampiran: true,
+      lampiran_nama: 'surat-dokter.jpg',
+      lampiran_url: '/hris/requests/r-sakit/lampiran',
+    };
+    const jenisSakit = {
+      id: 'j-sakit',
+      nama: 'Sakit',
+      dibayar: true,
+      batas_dibayar_hari: 3,
+      tanpa_kepala: true,
+      bukti_rahasia: true,
+      bukti_galeri: true,
+      mundur_koreksi: true,
+      wajib_bukti: true,
+      aktif: true,
+      urutan: 1,
+      berubah: 1,
+    };
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/dw/overview')) return {};
+      if (url === '/hris/kelola/keputusan/jumlah') return { total: 0, dw_dadakan: 0, dw_koreksi: 0 };
+      if (url === '/hris/queue') return [];
+      if (url.startsWith('/hris/lembur')) return [];
+      if (url.startsWith('/hris/klaim')) return [];
+      if (url === '/hris/locations') return [];
+      if (url === '/hris/izin-jenis') return [jenisSakit];
+      if (url === '/hris/me/today') return { siapa: { id: 'hr1', nama: 'HR' }, lingkup: 'semua' };
+      throw new Error(`unexpected ${url}`);
+    });
+    (klien.halaman as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/hris/kelola/koreksi-absen')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } };
+      }
+      if (url.startsWith('/hris/kelola/roster/riwayat')) {
+        return { data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } };
+      }
+      if (url.startsWith('/hris/kelola/perubahan-profil')) {
+        return { data: [], meta: { total: 0, page: 1, per_page: 100 } };
+      }
+      if (url.startsWith('/hris/requests')) {
+        const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+        return { data: q.get('status') === 'MENUNGGU' ? [izinSakit] : [], meta: undefined };
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    expect(await within(panel).findByRole('button', { name: 'Unduh bukti' })).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Setujui pengajuan' })).toBeEnabled();
+    expect(within(panel).queryByText('Menunggu keputusan HRD.')).toBeNull();
+    expect(within(panel).queryByText('Bukti hanya bisa dibuka HR.')).toBeNull();
+  });
 });
 
 const dwHrd = {

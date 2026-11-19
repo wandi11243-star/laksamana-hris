@@ -5,6 +5,8 @@ import { teksPemutus } from './bersama';
 export function Tinjau({
   baris,
   pemutus,
+  pemutusTeks,
+  catatanKirim,
   kirim,
   sibuk,
   salah,
@@ -12,6 +14,8 @@ export function Tinjau({
 }: {
   baris: { label: string; nilai: ReactNode }[];
   pemutus: Pemutus;
+  pemutusTeks?: string;
+  catatanKirim?: string;
   kirim: () => Promise<void>;
   sibuk: boolean;
   salah: string;
@@ -33,8 +37,9 @@ export function Tinjau({
       </dl>
       <div className="rounded-2xl border border-hairline p-4">
         <p className="text-sm text-steel">Diajukan ke</p>
-        <p className="mt-2 font-semibold text-ink">{teksPemutus(pemutus)}</p>
+        <p className="mt-2 font-semibold text-ink">{pemutusTeks ?? teksPemutus(pemutus)}</p>
       </div>
+      {catatanKirim && <p className="text-sm text-steel">{catatanKirim}</p>}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       <button
         type="button"

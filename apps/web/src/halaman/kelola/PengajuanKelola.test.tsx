@@ -277,4 +277,50 @@ describe('PengajuanKelola', () => {
     const dialog = await bukaDialog();
     expect(await within(dialog as HTMLElement).findByText('Diputus oleh Budi, mewakili Arif')).toBeTruthy();
   });
+
+  it('kepala divisi melihat Menunggu keputusan HRD dan catatan bukti rahasia untuk izin tanpa_kepala', async () => {
+    const izinSakit = {
+      ...item,
+      id: 'r-sakit',
+      jenis: 'IZIN',
+      izin_jenis_id: 'j-sakit',
+      izin_jenis_nama: 'Sakit',
+      alasan: 'Demam',
+      status: 'MENUNGGU',
+      head_oleh: '',
+      head_nota: '',
+      ada_lampiran: false,
+      lampiran_nama: null,
+      lampiran_url: null,
+    };
+    (klien.get as Mock).mockImplementation(async (url: string) => {
+      if (url === '/hris/me/today') return { siapa: { id: 'kepala1', nama: 'Kepala Bar' }, lingkup: 'divisi' };
+      if (url === '/hris/izin-jenis') {
+        return [{
+          id: 'j-sakit',
+          nama: 'Sakit',
+          dibayar: true,
+          batas_dibayar_hari: 3,
+          tanpa_kepala: true,
+          bukti_rahasia: true,
+          bukti_galeri: true,
+          mundur_koreksi: true,
+          wajib_bukti: true,
+          aktif: true,
+          urutan: 1,
+          berubah: 1,
+        }];
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    (klien.halaman as Mock).mockResolvedValue({ data: [izinSakit], meta: { total: 1, page: 1, per_page: 20 } });
+
+    tampil();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat detail' }))[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog', { name: 'Detail pengajuan' });
+    expect(await within(dialog as HTMLElement).findByText('Menunggu keputusan HRD.')).toBeTruthy();
+    expect(within(dialog as HTMLElement).getByText('Bukti hanya bisa dibuka HR.')).toBeTruthy();
+    expect(within(dialog as HTMLElement).queryByRole('button', { name: 'Setujui' })).toBeNull();
+    expect(within(dialog as HTMLElement).queryByRole('button', { name: 'Tolak' })).toBeNull();
+  });
 });

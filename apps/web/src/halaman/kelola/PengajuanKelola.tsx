@@ -17,7 +17,7 @@ import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { ambilSemuaPengajuan } from '../../lib/pengajuan';
+import { ambilSemuaPengajuan, cariJenisIzin, useJenisIzin } from '../../lib/pengajuan';
 
 // Batal hanya masuk akal sebelum vonis akhir, atau sesudah disetujui (HR
 // mengembalikan saldo). DITOLAK dan DIBATALKAN sudah final tanpa refund.
@@ -52,6 +52,8 @@ export function PengajuanKelola() {
   // Siapa yang membuka layar ini: putus-sendiri dicegah di UI bila tahu,
   // server tetap menolak dengan 403 bila lolos.
   const today = useToday();
+  const adaIzin = baris.some((p) => p.jenis === 'IZIN');
+  const jenisIzinQ = useJenisIzin(adaIzin);
   const [dipilih, setDipilih] = useState<Pengajuan | null>(null);
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
@@ -88,8 +90,20 @@ export function PengajuanKelola() {
     ? halaman * (meta?.per_page ?? 20) < (meta?.total ?? baris.length)
     : halaman * 20 < (cariAktif ? hasilCari.length : baris.length);
 
+  const adalahHr = today.data?.lingkup === 'semua';
+  const bukanHr = today.data?.lingkup != null && today.data.lingkup !== 'semua';
+  const jenisIzinDipilih = dipilih ? cariJenisIzin(dipilih, jenisIzinQ.data) : null;
+  const tanpaKepala = Boolean(jenisIzinDipilih?.tanpa_kepala);
   const milikSendiri = today.data != null && dipilih != null && dipilih.user_id === today.data.siapa.id;
-  const bisaPutuskan = dipilih != null && (dipilih.status === 'MENUNGGU' || dipilih.status === 'MENUNGGU_HRD');
+  const menungguDipilih = dipilih != null && (dipilih.status === 'MENUNGGU' || dipilih.status === 'MENUNGGU_HRD');
+  const hanyaHrd = menungguDipilih && tanpaKepala && bukanHr;
+  const bisaPutuskan = menungguDipilih && !hanyaHrd;
+  const buktiRahasiaTersembunyi = dipilih != null
+    && dipilih.jenis === 'IZIN'
+    && !dipilih.ada_lampiran
+    && Boolean(jenisIzinDipilih?.bukti_rahasia)
+    && !adalahHr
+    && !milikSendiri;
 
   const pilih = (p: Pengajuan) => {
     setSalah('');
@@ -158,27 +172,36 @@ export function PengajuanKelola() {
     }
   };
 
-  const kartu = (p: Pengajuan) => (
-    <li key={p.id} className={cardVariants()}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink">{p.nama}</p>
-          <p className="mt-0.5 truncate text-xs text-steel">{p.jenis}</p>
+  const kartu = (p: Pengajuan) => {
+    const jenisKartu = cariJenisIzin(p, jenisIzinQ.data);
+    const rahasiaKartu = p.jenis === 'IZIN'
+      && !p.ada_lampiran
+      && Boolean(jenisKartu?.bukti_rahasia)
+      && !adalahHr
+      && !(today.data != null && p.user_id === today.data.siapa.id);
+    return (
+      <li key={p.id} className={cardVariants()}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-ink">{p.nama}</p>
+            <p className="mt-0.5 truncate text-xs text-steel">{p.jenis === 'IZIN' && p.izin_jenis_nama ? `${p.jenis} · ${p.izin_jenis_nama}` : p.jenis}</p>
+          </div>
+          <LencanaStatus status={p.status} konteks="pengajuan" />
         </div>
-        <LencanaStatus status={p.status} konteks="pengajuan" />
-      </div>
-      <p className="mt-2 text-xs text-steel">{p.tgl_mulai}–{p.tgl_selesai}</p>
-      {p.alasan !== '' && <p className="mt-1 text-sm text-ink">{p.alasan}</p>}
-      <div className="mt-3 flex gap-2">
-        {p.ada_lampiran && (
-          <Button variant="outline" onClick={() => void unduh(p)} className="flex-1">
-            Unduh bukti
-          </Button>
-        )}
-        <Button onClick={() => pilih(p)} className="flex-1">Lihat detail</Button>
-      </div>
-    </li>
-  );
+        <p className="mt-2 text-xs text-steel">{p.tgl_mulai}–{p.tgl_selesai}</p>
+        {p.alasan !== '' && <p className="mt-1 text-sm text-ink">{p.alasan}</p>}
+        {rahasiaKartu && <p className="mt-1 text-xs text-steel">Bukti hanya bisa dibuka HR.</p>}
+        <div className="mt-3 flex gap-2">
+          {p.ada_lampiran && (
+            <Button variant="outline" onClick={() => void unduh(p)} className="flex-1">
+              Unduh bukti
+            </Button>
+          )}
+          <Button onClick={() => pilih(p)} className="flex-1">Lihat detail</Button>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -254,7 +277,7 @@ export function PengajuanKelola() {
               {disaring.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>{p.nama}</TableCell>
-                  <TableCell>{p.jenis}</TableCell>
+                  <TableCell>{p.jenis === 'IZIN' && p.izin_jenis_nama ? `${p.jenis} · ${p.izin_jenis_nama}` : p.jenis}</TableCell>
                   <TableCell>{p.tgl_mulai}</TableCell>
                   <TableCell>{p.tgl_selesai}</TableCell>
                   <TableCell><LencanaStatus status={p.status} konteks="pengajuan" /></TableCell>
@@ -310,7 +333,7 @@ export function PengajuanKelola() {
             <LencanaStatus status={dipilih.status} konteks="pengajuan" />
             {(dipilih.status === 'MENUNGGU' || dipilih.status === 'MENUNGGU_HRD') && (
               <p className="text-sm text-slate">
-                {dipilih.status === 'MENUNGGU'
+                {dipilih.status === 'MENUNGGU' && !tanpaKepala
                   ? 'Persetujuan tahap Kepala Divisi meneruskan pengajuan ke HR. Jadwal dan saldo diperbarui setelah HR menyetujui.'
                   : 'Persetujuan HR adalah keputusan akhir; jadwal ditulis dan saldo dipotong bila berlaku.'}
               </p>
@@ -337,7 +360,17 @@ export function PengajuanKelola() {
                 Unduh bukti
               </Button>
             )}
+            {buktiRahasiaTersembunyi && (
+              <p role="note" className="text-sm text-steel">
+                Bukti hanya bisa dibuka HR.
+              </p>
+            )}
           </>
+        )}
+        {hanyaHrd && (
+          <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">
+            Menunggu keputusan HRD.
+          </p>
         )}
         {milikSendiri && bisaPutuskan && (
           <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">

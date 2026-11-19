@@ -689,4 +689,124 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Batalkan' }));
     expect(await screen.findByText(/pengajuan ini sudah final/i)).toBeTruthy();
   });
+
+  it('jenis izin Sakit menampilkan catatan bukti rahasia, langsung HR, dan mengizinkan galeri sesuai aturan', async () => {
+    const aturanIzin = [
+      {
+        id: 'j-sakit',
+        nama: 'Sakit',
+        dibayar: true,
+        batas_dibayar_hari: 3,
+        tanpa_kepala: true,
+        bukti_rahasia: true,
+        bukti_galeri: true,
+        mundur_koreksi: true,
+        wajib_bukti: true,
+        aktif: true,
+        urutan: 1,
+        berubah: 1,
+      },
+      {
+        id: 'j-kamera',
+        nama: 'Dinas luar',
+        dibayar: true,
+        batas_dibayar_hari: null,
+        tanpa_kepala: false,
+        bukti_rahasia: false,
+        bukti_galeri: false,
+        mundur_koreksi: false,
+        wajib_bukti: true,
+        aktif: true,
+        urutan: 2,
+        berubah: 1,
+      },
+    ];
+    const ambil = klien.get as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (url.includes('/hris/izin-jenis')) return Promise.resolve(aturanIzin);
+      if (String(url).startsWith('/hris/me/today')) return Promise.resolve({ aturan: { koreksiMaksHari: 7 } });
+      if (String(url).startsWith('/hris/me/profile')) return Promise.resolve({
+        pemutus: { divisi: { id: 'd1', nama: 'Bar' }, kepala: [{ user_id: 'u1', nama: 'Rina' }], hr_pengganti: false },
+      });
+      if (String(url).startsWith('/hris/balances')) {
+        return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
+      }
+      return Promise.resolve([]);
+    });
+
+    tampil('/pengajuan/izin');
+    // Pick a past date within koreksiMaksHari (today is 2026-10-20; 18 Okt is 2 days ago).
+    pilihTanggalKalender(18);
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+
+    // Kind with bukti_galeri: false hides gallery picker and forces camera capture
+    fireEvent.click(await screen.findByRole('button', { name: 'Dinas luar' }));
+    expect(screen.queryByRole('button', { name: 'Pilih dari galeri' })).toBeNull();
+    expect(screen.queryByText('Bukti hanya dilihat HR.')).toBeNull();
+    const inputBerkas = document.getElementById('bukti-izin') as HTMLInputElement;
+    expect(inputBerkas.getAttribute('capture')).toBe('environment');
+
+    // Switch to Sakit: gallery allowed (no capture), secret proof note, pay cap note
+    fireEvent.click(screen.getByRole('button', { name: 'Sakit' }));
+    expect(screen.getByText('Izin ini dibayar sampai 3 hari per bulan.')).toBeTruthy();
+    expect(screen.getByText('Bukti hanya dilihat HR.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pilih dari galeri' })).toBeTruthy();
+    expect(inputBerkas.hasAttribute('capture')).toBe(false);
+
+    // Going back to Step 1 enforces min = today - koreksiMaksHari (Oct 13 enabled, Oct 12 disabled)
+    fireEvent.click(screen.getByRole('button', { name: 'Tanggal' }));
+    expect(await screen.findByText('Tanggal lewat maksimal 7 hari ke belakang.')).toBeTruthy();
+    const kalender = within(screen.getByRole('region', { name: 'Kalender tanggal pengajuan' }));
+    expect(kalender.getByRole('button', { name: /12 oktober 2026/i })).toBeDisabled();
+    expect(kalender.getByRole('button', { name: /13 oktober 2026/i })).toBeEnabled();
+
+    // Forward to Step 2, attach proof, and check Step 3 direct-to-HR note
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ambil foto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Jepret bukti' }));
+    await screen.findByText(/Bukti terpasang/);
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    expect(await screen.findByText('Pengajuan ini langsung diputus HR.')).toBeTruthy();
+    expect(screen.getByText('Diputus oleh HR')).toBeTruthy();
+  });
+
+  it('galat 422 terlalu_lama saat kirim izin mundur menampilkan pesan server secara jelas', async () => {
+    const ambil = klien.get as Mock;
+    const kirim = klien.post as Mock;
+    ambil.mockImplementation((url: string) => {
+      if (url.includes('/hris/izin-jenis')) {
+        return Promise.resolve([
+          {
+            id: 'j-sakit',
+            nama: 'Sakit',
+            dibayar: true,
+            batas_dibayar_hari: null,
+            tanpa_kepala: false,
+            bukti_rahasia: false,
+            bukti_galeri: true,
+            mundur_koreksi: true,
+            wajib_bukti: false,
+            aktif: true,
+            urutan: 1,
+            berubah: 1,
+          },
+        ]);
+      }
+      if (String(url).startsWith('/hris/balances')) {
+        return Promise.resolve({ PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 12, jatah_tahunan: 12 } });
+      }
+      return Promise.resolve([]);
+    });
+    kirim.mockRejectedValueOnce(
+      galat('terlalu_lama', 'Pengajuan izin maksimal 7 hari ke belakang. Hubungi HR untuk tanggal yang lebih lama.', 422),
+    );
+
+    tampil('/pengajuan/izin');
+    pilihTanggalKalender(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sakit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
+    expect(await screen.findByText(/Pengajuan izin maksimal 7 hari ke belakang/)).toBeTruthy();
+  });
 });

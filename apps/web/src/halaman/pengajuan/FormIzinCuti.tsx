@@ -10,11 +10,13 @@ import { ApiError, klien } from '../../lib/api';
 import { AlurSaya } from '../../komponen/AlurSaya';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { pratinjauLokal, rentangHari, queryPratinjau, type PratinjauJawab, type TahapIzin } from '../kelola/aturan-izin';
+import { useJenisIzin } from '../../lib/pengajuan';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
 import { jepret, Kamera } from '../../lib/wajah/Kamera';
 import { useSaldo } from '../../komponen/StripSaldo';
 import { kekurangan, sisaJadi } from './ringkas-hari';
-import { kunciBaru, pratinjauHariPengajuan, segarkanRiwayat, useTunda } from './bersama';
+import { kunciBaru, pratinjauHariPengajuan, segarkanRiwayat, tanggalLokalMundur, useTunda } from './bersama';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Tinjau } from './Tinjau';
 import { Terkirim } from './Terkirim';
@@ -36,9 +38,19 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
   const [sibuk, setSibuk] = useState(false);
   const [motoTerbuka, setMotoTerbuka] = useState(false);
   const validTanggal = Boolean(dari) && (sampai === '' || sampai >= dari);
-  const jenisIzinQ = useQueryAman(['izin-jenis'], () => klien.get<JenisIzin[]>('/hris/izin-jenis'), { enabled: jenis === 'IZIN' });
+  const jenisIzinQ = useJenisIzin(jenis === 'IZIN');
+  const today = useToday({ enabled: jenis === 'IZIN' });
   const izinTerpilih = (jenisIzinQ.data ?? []).find((j) => j.id === izinJenisId) ?? null;
   const wajibBukti = jenis === 'IZIN' && (izinTerpilih?.wajib_bukti ?? true);
+  // Allow gallery selection when bukti_galeri is true (or absent on old servers);
+  // explicit false restricts proof upload to live camera capture.
+  const bolehGaleri = izinTerpilih ? izinTerpilih.bukti_galeri !== false : true;
+  const koreksiMaksHari = today.data?.aturan?.koreksiMaksHari;
+  const minTanggalMundur = jenis === 'IZIN' && izinTerpilih?.mundur_koreksi && typeof koreksiMaksHari === 'number'
+    ? tanggalLokalMundur(koreksiMaksHari)
+    : null;
+  const tanpaKepala = jenis === 'IZIN' && Boolean(izinTerpilih?.tanpa_kepala);
+  const buktiRahasia = jenis === 'IZIN' && Boolean(izinTerpilih?.bukti_rahasia);
   const validDetail = Boolean(alasan.trim()) && (jenis !== 'IZIN' || izinTerpilih !== null) && (!wajibBukti || lampiran !== null);
   // One tap fills the reason with the kind's name, without overwriting a typed one.
   const pilihJenisIzin = (j: JenisIzin) => {
@@ -114,6 +126,13 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
     }
     return pratinjauLokal(jenis, hariKira);
   }, { enabled: dari !== '' });
+  const tahapanTampil: TahapIzin[] = (() => {
+    const asal = pratinjau.data ?? [];
+    if (!tanpaKepala) return asal;
+    const tanpaAtasan = asal.filter((t) => t.peran !== 'KEPALA_DIVISI' && t.peran !== 'ATASAN_LANGSUNG');
+    if (tanpaAtasan.length > 0) return tanpaAtasan.map((t, i) => ({ ...t, urutan: i + 1 }));
+    return [{ urutan: 1, peran: 'HR', aturan: 'SATU_CUKUP', min_hari: null }];
+  })();
   const offsetAwal = (new Date(bulan.getFullYear(), bulan.getMonth(), 1).getDay() + 6) % 7;
   const gridBulan = Array.from({ length: 42 }, (_, indeks) => new Date(bulan.getFullYear(), bulan.getMonth(), indeks - offsetAwal + 1));
   const namaBulan = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(bulan);
@@ -150,7 +169,18 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
       segarkanRiwayat();
       void saldo.refetch();
     } catch (e) {
-      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengirim pengajuan.');
+      if (e instanceof ApiError && e.code === 'terlalu_lama') {
+        const maks = typeof e.details?.maks_hari === 'number' ? e.details.maks_hari : null;
+        setSalah(
+          e.message !== ''
+            ? e.message
+            : maks !== null
+              ? `Pengajuan izin maksimal ${maks} hari ke belakang. Hubungi HR untuk tanggal yang lebih lama.`
+              : pesanError(e.code, e.message),
+        );
+      } else {
+        setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengirim pengajuan.');
+      }
     } finally {
       setSibuk(false);
     }
@@ -286,15 +316,16 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
               {gridBulan.map((hari) => {
                 const tanggal = `${hari.getFullYear()}-${String(hari.getMonth() + 1).padStart(2, '0')}-${String(hari.getDate()).padStart(2, '0')}`;
                 const dalamBulan = hari.getMonth() === bulan.getMonth();
+                const diLuarBatasMundur = minTanggalMundur !== null && tanggal < minTanggalMundur;
                 const dalamRentang = dari !== '' && tanggal >= dari && (sampai === '' ? tanggal === dari : tanggal <= sampai);
                 const nasional = liburNasional.some((item) => item.tanggal === tanggal);
                 const libur = (jadwal.data ?? []).some((item) => item.tanggal === tanggal && item.libur);
                 const nonKerja = libur || nasional;
                 return (
-                  <button key={tanggal} type="button" disabled={!dalamBulan} aria-pressed={dalamRentang}
+                  <button key={tanggal} type="button" disabled={!dalamBulan || diLuarBatasMundur} aria-pressed={dalamRentang}
                     aria-label={`${hari.getDate()} ${namaBulan}${nasional ? ', libur nasional' : ''}${libur ? ', hari libur' : ''}`}
                     onClick={() => pilihTanggal(tanggal)}
-                    className={`relative grid min-h-10 place-items-center rounded-full text-sm ${dalamRentang ? 'bg-brand-yellow font-semibold text-ink' : nonKerja ? 'text-muted' : 'text-ink'} ${!dalamBulan ? 'text-muted' : ''}`}
+                    className={`relative grid min-h-10 place-items-center rounded-full text-sm ${dalamRentang ? 'bg-brand-yellow font-semibold text-ink' : nonKerja ? 'text-muted' : 'text-ink'} ${!dalamBulan || diLuarBatasMundur ? 'text-muted opacity-50' : ''}`}
                   >
                     {hari.getDate()}
                     {(nasional || libur) && <span aria-hidden className={`absolute bottom-1 size-1.5 rounded-full ${nasional ? 'bg-coral-dark' : 'bg-steel'}`} />}
@@ -306,6 +337,9 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
               <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-coral-dark" />Libur nasional</span>
               <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-steel" />Hari libur</span>
             </div>
+            {minTanggalMundur !== null && koreksiMaksHari != null && (
+              <p className="mt-2 text-xs text-steel">Tanggal lewat maksimal {koreksiMaksHari} hari ke belakang.</p>
+            )}
           </section>
         )}
         {(jenis === 'IZIN' || jenis === 'CUTI' || jenis === 'PH') && dari !== '' && (
@@ -348,7 +382,13 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
                   ))}
                 </div>
                 {izinTerpilih && (
-                  <p className="text-sm text-steel">{izinTerpilih.dibayar ? 'Izin ini tetap dibayar.' : 'Izin ini tidak dibayar, gaji hari itu dipotong.'}</p>
+                  <p className="text-sm text-steel">
+                    {izinTerpilih.dibayar
+                      ? izinTerpilih.batas_dibayar_hari != null && izinTerpilih.batas_dibayar_hari > 0
+                        ? `Izin ini dibayar sampai ${izinTerpilih.batas_dibayar_hari} hari per bulan.`
+                        : 'Izin ini tetap dibayar.'
+                      : 'Izin ini tidak dibayar, gaji hari itu dipotong.'}
+                  </p>
                 )}
               </div>
             )}
@@ -361,11 +401,15 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
         {jenis === 'IZIN' && (
           <div className="flex flex-col gap-2">
             <Label htmlFor="bukti-izin">Bukti foto ({wajibBukti ? 'wajib' : 'opsional'})</Label>
+            {buktiRahasia && (
+              <p className="text-xs text-steel">Bukti hanya dilihat HR.</p>
+            )}
             <input
               ref={berkasRef}
               id="bukti-izin"
               type="file"
               accept="image/*"
+              capture={bolehGaleri ? undefined : 'environment'}
               className="sr-only"
               onChange={(e) => {
                 const berkas = e.target.files?.[0];
@@ -394,9 +438,11 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
                   <Button variant="outline" onClick={() => void moto()}>
                     Jepret bukti
                   </Button>
-                  <Button variant="outline" onClick={() => berkasRef.current?.click()}>
-                    Pilih dari galeri
-                  </Button>
+                  {bolehGaleri && (
+                    <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                      Pilih dari galeri
+                    </Button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -404,9 +450,11 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
                 <Button variant="outline" onClick={() => setMotoTerbuka(true)}>
                   Ambil foto
                 </Button>
-                <Button variant="outline" onClick={() => berkasRef.current?.click()}>
-                  Pilih dari galeri
-                </Button>
+                {bolehGaleri && (
+                  <Button variant="outline" onClick={() => berkasRef.current?.click()}>
+                    Pilih dari galeri
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -446,6 +494,8 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
           }] : []),
         ]}
         pemutus={profil.data?.pemutus}
+        pemutusTeks={tanpaKepala ? 'Diputus oleh HR' : undefined}
+        catatanKirim={tanpaKepala ? 'Pengajuan ini langsung diputus HR.' : undefined}
         kirim={kirim}
         sibuk={sibuk}
         salah={salah || pesanKurang}
@@ -459,7 +509,7 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
               {() => null}
             </StatusAsync>
           ) : (
-            <AlurSaya tahapan={pratinjau.data ?? []} ringkas />
+            <AlurSaya tahapan={tahapanTampil} ringkas />
           )}
         </CardContent>
       </section>
