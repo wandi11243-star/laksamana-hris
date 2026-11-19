@@ -143,7 +143,8 @@ export function GridRoster(props: GridRosterProps) {
                   const cell = props.effective(crew.user_id, day);
                   return cell ? [cell] : [];
                 });
-                const hours = assignments.reduce((total, cell) => {
+                // Sum whole minutes, then convert once: adding span / 60 per block piles up float error (59.9333…).
+                const minutes = assignments.reduce((total, cell) => {
                   const shift = shifts.get(cell.t);
                   if (!shift || shift.libur) return total;
                   const toMinutes = (value: string) => { const [h = 0, m = 0] = value.split(':').map(Number); return h * 60 + m; };
@@ -152,9 +153,10 @@ export function GridRoster(props: GridRosterProps) {
                     if (!block.mulai || !block.selesai) return sum;
                     let span = toMinutes(block.selesai) - toMinutes(block.mulai);
                     if (span < 0) span += 1440;
-                    return sum + span / 60;
+                    return sum + span;
                   }, 0);
                 }, 0);
+                const hours = (minutes / 60).toLocaleString('id-ID', { maximumFractionDigits: 1 });
                 const days = assignments.filter((cell) => !shifts.get(cell.t)?.libur).length;
                 return <span className="block pl-11 text-[10px] font-normal text-steel">{hours} jam · {days} hari</span>;
               })()}

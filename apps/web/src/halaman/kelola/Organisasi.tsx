@@ -111,7 +111,12 @@ export function Organisasi() {
       </div>
 
       <div className={`hidden gap-4 lg:grid ${fokus !== null ? 'lg:grid-cols-[17rem_minmax(0,1fr)_21rem]' : 'lg:grid-cols-[17rem_minmax(0,1fr)]'}`}>
-        <aside aria-label="Divisi dan jabatan" className="flex max-h-[calc(100dvh-12rem)] flex-col gap-4 overflow-y-auto">
+        {/* The border lives on the wrapper so the bottom fade (a hint that the list scrolls) never erases it. */}
+        <div className="h-[calc(100dvh-12rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-hairline bg-canvas">
+        <aside
+          aria-label="Divisi dan jabatan"
+          className="flex h-full flex-col gap-4 overflow-y-auto overscroll-contain pb-8 pt-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] [scrollbar-gutter:stable]"
+        >
           <DaftarDivisi
             terpilih={fokus?.jenis === 'divisi' ? fokus.divisiId : null}
             pilih={(id) => setFokus(id === null ? null : { jenis: 'divisi', divisiId: id })}
@@ -123,6 +128,7 @@ export function Organisasi() {
             berubah={berubah}
           />
         </aside>
+        </div>
 
         {struktur.isPending || struktur.isError ? (
           <StatusAsync
@@ -151,7 +157,7 @@ export function Organisasi() {
         )}
 
         {fokus !== null && (
-          <aside aria-label="Detail" className="flex max-h-[calc(100dvh-12rem)] flex-col gap-4 overflow-y-auto">
+          <aside aria-label="Detail" className="flex max-h-[max(32rem,calc(100dvh-12rem))] flex-col gap-4 overflow-y-auto overscroll-contain">
             {fokus.jenis === 'orang' && (
               <DetailOrang
                 userId={fokus.userId}
