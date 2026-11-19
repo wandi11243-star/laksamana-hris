@@ -130,7 +130,7 @@ export function PengaturanRekrutmen() {
   ) => void simpanNilai({ [kunci]: daftar });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex max-w-3xl flex-col gap-4">
       {query.isPending ? (
         <p role="status" className="text-sm text-steel">
           Memuat pengaturan…
@@ -141,6 +141,7 @@ export function PengaturanRekrutmen() {
         </p>
       ) : (
         <KartuPertanyaan
+          tata="tumpuk"
           tint="bg-lilac-light"
           ikon={<UsersThree size={20} weight="bold" />}
           judul="Siapa yang menyetujui lowongan baru?"
@@ -188,7 +189,7 @@ export function PengaturanRekrutmen() {
                           aria-label={`Hapus penyetuju ${nama}`}
                           onClick={() => hapus(uid)}
                           disabled={!bolehUbah || sibuk}
-                          className="grid size-8 place-items-center rounded-full hover:bg-hairline-soft disabled:opacity-50"
+                          className="grid size-11 place-items-center rounded-full hover:bg-hairline-soft disabled:opacity-50"
                         >
                           <X aria-hidden size={16} />
                         </button>
@@ -232,6 +233,7 @@ export function PengaturanRekrutmen() {
       {query.data && (
         <>
           <KartuPertanyaan
+            tata="tumpuk"
             tint="bg-mint-light"
             ikon={<TagIcon size={20} weight="bold" />}
             judul="Pesan WhatsApp"
@@ -245,6 +247,7 @@ export function PengaturanRekrutmen() {
             />}
           />
           <KartuPertanyaan
+            tata="tumpuk"
             tint="bg-lilac-light"
             ikon={<Clock size={20} weight="bold" />}
             judul="Surat penawaran"
@@ -258,6 +261,7 @@ export function PengaturanRekrutmen() {
             />}
           />
           <KartuPertanyaan
+            tata="tumpuk"
             tint="bg-lilac-light"
             ikon={<Check size={20} weight="bold" />}
             judul="Kriteria nilai wawancara"
@@ -271,6 +275,7 @@ export function PengaturanRekrutmen() {
             />}
           />
           <KartuPertanyaan
+            tata="tumpuk"
             tint="bg-yellow-light"
             ikon={<Clock size={20} weight="bold" />}
             judul="Lokasi wawancara bawaan"
@@ -284,6 +289,7 @@ export function PengaturanRekrutmen() {
             />}
           />
           <KartuPertanyaan
+            tata="tumpuk"
             tint="bg-yellow-light"
             ikon={<Clock size={20} weight="bold" />}
             judul="Simpan data kandidat selama"
@@ -328,6 +334,7 @@ export function PengaturanRekrutmen() {
             efek="Dihitung dari tanggal lamaran terakhir kandidat selesai."
           />
           <KartuPertanyaan
+            tata="tumpuk"
             tint="bg-coral-light"
             ikon={<X size={20} weight="bold" />}
             judul="Alasan tolak"
@@ -438,6 +445,7 @@ export function PengaturanRekrutmen() {
             efek="Lainnya tetap tersedia sebagai pilihan terakhir."
           />
           <KartuPertanyaan
+            tata="tumpuk"
             tint="bg-mint-light"
             ikon={<TagIcon size={20} weight="bold" />}
             judul="Tag kandidat"
@@ -448,7 +456,7 @@ export function PengaturanRekrutmen() {
                   {tags.map((item) => (
                     <li
                       key={item}
-                      className="flex min-h-10 items-center gap-2 rounded-full bg-surface px-3 text-sm"
+                      className="flex min-h-11 items-center gap-2 rounded-full bg-surface px-3 text-sm"
                     >
                       {item}
                       <button
@@ -461,7 +469,7 @@ export function PengaturanRekrutmen() {
                             tags.filter((tag) => tag !== item),
                           )
                         }
-                        className="grid size-7 place-items-center rounded-full hover:bg-hairline-soft disabled:opacity-50"
+                        className="grid size-11 place-items-center rounded-full hover:bg-hairline-soft disabled:opacity-50"
                       >
                         <X aria-hidden size={14} />
                       </button>
@@ -540,7 +548,7 @@ function EditorTemplatePesan({
   ] as const;
   return <div className="flex flex-col gap-3">{fields.map(([key, label]) => (
     <label key={key} className="grid gap-1 text-sm">{label}<textarea rows={4} value={nilai[key] ?? ''} onFocus={() => setAktif(key)} onChange={(event) => setNilai((old) => ({ ...old, [key]: event.target.value }))} className="rounded-xl border border-hairline bg-canvas p-3" /></label>
-  ))}<div aria-label="Placeholder tersedia" className="flex flex-wrap gap-2">{PLACEHOLDER_PESAN.map((item) => <button key={item} type="button" className="min-h-9 rounded-full bg-surface px-3 text-xs" onClick={() => setNilai((old) => ({ ...old, [aktif]: `${old[aktif] ?? ''}${item}` }))}>{item}</button>)}</div><Button disabled={sibuk} onClick={() => void simpan({ rekrutmenTemplatePesan: nilai })}>Simpan pesan</Button></div>;
+  ))}<div aria-label="Placeholder tersedia" className="flex flex-wrap gap-2">{PLACEHOLDER_PESAN.map((item) => <button key={item} type="button" className="min-h-11 rounded-full bg-surface px-3 text-xs" onClick={() => setNilai((old) => ({ ...old, [aktif]: `${old[aktif] ?? ''}${item}` }))}>{item}</button>)}</div><Button disabled={sibuk} onClick={() => void simpan({ rekrutmenTemplatePesan: nilai })}>Simpan pesan</Button></div>;
 }
 
 function EditorKriteria({
@@ -618,7 +626,7 @@ function EditorSuratPenawaran({
         <input aria-label={`Nama komponen training ${index + 1}`} value={nama} onChange={(event) => ubah('komponen_training', draft.komponen_training.map((item, i) => i === index ? event.target.value : item))} className="min-h-11 min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-3" />
         <button type="button" disabled={sibuk} onClick={() => ubah('komponen_training', draft.komponen_training.filter((_, i) => i !== index))} className="min-h-11 px-2 text-sm underline">Hapus</button>
       </div>)}
-      <button type="button" disabled={sibuk} onClick={() => ubah('komponen_training', [...draft.komponen_training, ''])} className="min-h-10 self-start text-sm underline">+ Komponen</button>
+      <button type="button" disabled={sibuk} onClick={() => ubah('komponen_training', [...draft.komponen_training, ''])} className="min-h-11 self-start text-sm underline">+ Komponen</button>
     </fieldset>
     <fieldset className="grid gap-3">
       <legend className="text-sm font-medium">Komponen kontrak bawaan</legend>
@@ -629,9 +637,9 @@ function EditorSuratPenawaran({
         <label className="grid gap-1 text-sm">Keterangan (boleh kosong, mis. Sesuai ketentuan perusahaan)
           <input value={item.teks ?? ''} onChange={(event) => ubahKomponenKontrak(index, { teks: event.target.value })} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" />
         </label>
-        <button type="button" disabled={sibuk} onClick={() => ubah('komponen_kontrak', draft.komponen_kontrak.filter((_, i) => i !== index))} className="min-h-10 self-start text-sm underline">Hapus</button>
+        <button type="button" disabled={sibuk} onClick={() => ubah('komponen_kontrak', draft.komponen_kontrak.filter((_, i) => i !== index))} className="min-h-11 self-start text-sm underline">Hapus</button>
       </div>)}
-      <button type="button" disabled={sibuk} onClick={() => ubah('komponen_kontrak', [...draft.komponen_kontrak, { nama: '', teks: '' }])} className="min-h-10 self-start text-sm underline">+ Komponen</button>
+      <button type="button" disabled={sibuk} onClick={() => ubah('komponen_kontrak', [...draft.komponen_kontrak, { nama: '', teks: '' }])} className="min-h-11 self-start text-sm underline">+ Komponen</button>
     </fieldset>
     <Button disabled={sibuk} onClick={() => void simpan({ rekrutmenSuratPenawaran: draft })}>Simpan surat penawaran</Button>
   </div>;
