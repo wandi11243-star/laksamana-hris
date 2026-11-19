@@ -5316,6 +5316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/hpp/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the HPP dashboard and calculator datasets in one request */
+        get: operations["getApiV1StockHppBundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5482,6 +5499,8 @@ export interface components {
             izin_jenis_nama: string;
             /** @description Frozen when an IZIN is approved; null counts as unpaid. */
             izin_dibayar: boolean | null;
+            /** @description Frozen monthly limit of paid days when approved; null = no limit. */
+            izin_batas_dibayar_hari: number | null;
             /** Format: date */
             tgl_mulai: string;
             /** Format: date */
@@ -24514,6 +24533,47 @@ export interface operations {
             };
             /** @description Validation failed or minggu_lunas */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1StockHppBundle: {
+        parameters: {
+            query?: {
+                /** @description Set to 1 to include products when the caller may read the stock product catalogue. */
+                products?: "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
