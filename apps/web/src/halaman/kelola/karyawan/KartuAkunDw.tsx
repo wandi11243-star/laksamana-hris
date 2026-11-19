@@ -68,9 +68,12 @@ export function KartuAkunDw({ p }: { p: DwPekerja }) {
               </div>
             )}
           </dl>
-          {ada && d.status === 'NONAKTIF' && (
-            <p className="mt-3 text-sm text-steel">Akun mengikuti status DW: aktif selama DW aktif.</p>
-          )}
+          {/* No separate disable button: the server ties the login to the DW status. */}
+          <p className="mt-3 text-sm text-steel">
+            {ada && d.status === 'NONAKTIF'
+              ? 'Akun nonaktif karena status DW tidak Aktif. Akun aktif lagi saat status DW kembali Aktif.'
+              : 'Akun mengikuti status DW: aktif selama DW berstatus Aktif. Untuk menutup akses, ubah status DW.'}
+          </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant={ada ? 'outline' : 'default'} onClick={() => void jalankan()} disabled={sibuk}>
               {sibuk ? 'Memproses…' : ada ? 'Reset PIN' : 'Buat akun'}

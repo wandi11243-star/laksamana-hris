@@ -46,6 +46,17 @@ describe('Pengaturan Absen DW', () => {
     expect(JSON.parse(String(put?.init?.body))).toEqual({ data: { absenDw: { mulai: '2026-12-01', divisi: ['bar', 'floor'] } } });
   });
 
+  it('tanggal mulai yang sudah lewat minta tekan dua kali', async () => {
+    const panggilan = tampil({ absenDw: { mulai: '', divisi: [] } });
+    const tanggal = await screen.findByLabelText('Mulai Absen DW');
+    fireEvent.change(tanggal, { target: { value: '2020-01-06' } });
+    expect(screen.getByRole('alert').textContent).toMatch(/sudah lewat/);
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    expect(panggilan.some((c) => c.init?.method === 'PUT')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Ya, simpan tanggal lewat' }));
+    await waitFor(() => expect(panggilan.some((c) => c.init?.method === 'PUT')).toBe(true));
+  });
+
   it('bukan admin: kontrol terkunci', async () => {
     lingkup = 'divisi';
     tampil({});
