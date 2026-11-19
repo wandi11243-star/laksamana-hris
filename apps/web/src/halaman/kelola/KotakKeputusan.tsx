@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, Camera, Check, ListChecks, Paperclip, X } from '@phosphor-icons/react';
-import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem, type TodayResponse } from '@laksamana/api';
+import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -30,6 +30,7 @@ import {
 } from '../../lib/keputusan';
 import { teksMewakili } from '../../lib/delegasi';
 import { biayaSatuOrangDw, labelDivisiDw, namaDw, rupiahDw, useDw } from '../../lib/dw';
+import { cariJenisIzin, useJenisIzin } from '../../lib/pengajuan';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
@@ -70,23 +71,24 @@ function ChipJenis({ jenis }: { jenis: JenisKeputusan }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium text-ink ${tintJenis(jenis)}`}>{labelJenis(jenis)}</span>;
 }
 
-// Current stage of a leave request in the old two-step flow (Task 4 shows
-// it per item until the policy snapshot endpoint lands).
-function tahapPengajuan(status: string): string {
-  if (status === 'MENUNGGU') return 'Tahap Kepala Divisi';
+// Current stage of a leave request; tanpa_kepala kinds skip Kepala Divisi and
+// go straight to HR.
+function tahapPengajuan(status: string, tanpaKepala = false): string {
+  if (status === 'MENUNGGU') return tanpaKepala ? 'Tahap HR' : 'Tahap Kepala Divisi';
   if (status === 'MENUNGGU_HRD') return 'Tahap HR';
   return '';
 }
 
-function BarisDaftar({ item, aktif, pilih, centang }: {
+function BarisDaftar({ item, aktif, pilih, centang, tanpaKepala = false }: {
   item: ItemKeputusan;
   aktif: boolean;
   pilih: () => void;
   centang?: { dicentang: boolean; ubah: () => void };
+  tanpaKepala?: boolean;
 }) {
   const tunggu = lamaMenunggu(item.waktu);
   const tahap = item.jenis === 'pengajuan'
-    ? tahapPengajuan(item.asli.status)
+    ? tahapPengajuan(item.asli.status, tanpaKepala)
     : item.jenis === 'lembur' || item.jenis === 'klaim'
       ? item.asli.status === 'menunggu-kepala' ? 'Tahap Kepala Divisi' : 'Tahap HR'
       : '';
@@ -268,8 +270,20 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
   const [sibuk, setSibuk] = useState(false);
   // Sama seperti riwayat: putus-sendiri dicegah di UI bila tahu, server
   // tetap menolak dengan 403 bila lolos.
-  const today = useQueryAman(['today'], () => klien.get<TodayResponse>('/hris/me/today'));
+  const today = useToday();
+  const jenisIzinQ = useJenisIzin(item.jenis === 'IZIN');
+  const jenisIzin = cariJenisIzin(item, jenisIzinQ.data);
+  const adalahHr = today.data?.lingkup === 'semua';
+  const bukanHr = today.data?.lingkup != null && today.data.lingkup !== 'semua';
   const milikSendiri = today.data != null && item.user_id === today.data.siapa.id;
+  const tanpaKepala = Boolean(jenisIzin?.tanpa_kepala);
+  const menunggu = item.status === 'MENUNGGU' || item.status === 'MENUNGGU_HRD';
+  const hanyaHrd = menunggu && tanpaKepala && bukanHr;
+  const buktiRahasiaTersembunyi = item.jenis === 'IZIN'
+    && !item.ada_lampiran
+    && Boolean(jenisIzin?.bukti_rahasia)
+    && !adalahHr
+    && !milikSendiri;
 
   const putuskan = async (setuju: boolean) => {
     if (!setuju && nota.trim() === '') {
@@ -284,7 +298,7 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
         nota: nota.trim() === '' ? undefined : nota.trim(),
         berubah: item.berubah,
       });
-      const hasil = setuju && item.status === 'MENUNGGU' ? 'diteruskan ke HR' : setuju ? 'disetujui' : 'ditolak';
+      const hasil = setuju && item.status === 'MENUNGGU' && !tanpaKepala ? 'diteruskan ke HR' : setuju ? 'disetujui' : 'ditolak';
       selesai(`Pengajuan ${item.nama} ${hasil}.`);
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'version_conflict' || e.code === 'already_decided')) {
@@ -305,10 +319,14 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
     }
   };
 
+  const labelJenisPengajuan = item.jenis === 'IZIN' && item.izin_jenis_nama
+    ? `${NAMA_PENGAJUAN[item.jenis] ?? item.jenis} · ${item.izin_jenis_nama}`
+    : (NAMA_PENGAJUAN[item.jenis] ?? item.jenis);
+
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-1 gap-3 rounded-xl bg-surface p-4 sm:grid-cols-3">
-        <Fakta label="Jenis" nilai={NAMA_PENGAJUAN[item.jenis] ?? item.jenis} />
+        <Fakta label="Jenis" nilai={labelJenisPengajuan} />
         <Fakta label="Tanggal" nilai={item.tgl_mulai === item.tgl_selesai ? labelTanggalPanjang(item.tgl_mulai) : `${labelTanggalPanjang(item.tgl_mulai)} s.d. ${labelTanggalPanjang(item.tgl_selesai)}`} />
         <Fakta label="Lama" nilai={`${item.hari} hari`} />
       </dl>
@@ -326,9 +344,9 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
           {item.head_nota !== '' ? `: ${item.head_nota}` : '.'}
         </p>
       )}
-      {item.status === 'MENUNGGU' || item.status === 'MENUNGGU_HRD' ? (
+      {menunggu ? (
         <p className="text-sm font-medium text-ink">
-          {item.status === 'MENUNGGU'
+          {item.status === 'MENUNGGU' && !tanpaKepala
             ? 'Tahap Kepala Divisi · persetujuan meneruskan pengajuan ke HR.'
             : 'Tahap HR · persetujuan akhir menulis jadwal dan memotong saldo bila berlaku.'}
         </p>
@@ -339,12 +357,25 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
           Unduh bukti
         </Button>
       )}
-      {milikSendiri && (
-        <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">
-          Pengajuan sendiri tidak bisa diputus sendiri. Minta kepala divisimu atau HR yang memutus.
+      {buktiRahasiaTersembunyi && (
+        <p role="note" className="text-sm text-steel">
+          Bukti hanya bisa dibuka HR.
         </p>
       )}
-      <FormPutusan labelSetuju="Setujui pengajuan" sibuk={sibuk} salah={salah} nota={nota} ubahNota={setNota} putuskan={(s) => void putuskan(s)} terkunci={milikSendiri} />
+      {hanyaHrd ? (
+        <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">
+          Menunggu keputusan HRD.
+        </p>
+      ) : (
+        <>
+          {milikSendiri && (
+            <p role="note" className="rounded-xl bg-surface p-3 text-sm text-steel">
+              Pengajuan sendiri tidak bisa diputus sendiri. Minta kepala divisimu atau HR yang memutus.
+            </p>
+          )}
+          <FormPutusan labelSetuju="Setujui pengajuan" sibuk={sibuk} salah={salah} nota={nota} ubahNota={setNota} putuskan={(s) => void putuskan(s)} terkunci={milikSendiri} />
+        </>
+      )}
     </div>
   );
 }
@@ -572,6 +603,11 @@ export function KotakKeputusan() {
   const dadakan = useJumlahDwDadakan();
   const koreksiDw = useJumlahDwKoreksi();
   const saya = useToday();
+  const adaIzin = kotak.per.pengajuan.some((i) => i.jenis === 'pengajuan' && i.asli.jenis === 'IZIN');
+  const jenisIzinQ = useJenisIzin(adaIzin);
+  const bukanHr = saya.data?.lingkup != null && saya.data.lingkup !== 'semua';
+  const adalahTanpaKepala = (i: ItemKeputusan) =>
+    i.jenis === 'pengajuan' && Boolean(cariJenisIzin(i.asli, jenisIzinQ.data)?.tanpa_kepala);
   const tab = JENIS_URL[params.get('jenis') ?? ''] ?? 'semua';
   const [cari, setCari] = useState('');
   const [sembunyikanPengajuanSaya, setSembunyikanPengajuanSaya] = useState(false);
@@ -675,12 +711,15 @@ export function KotakKeputusan() {
     });
   };
 
-  // Self-decision is blocked server-side; skip it up front so one own
-  // request never fails a whole batch silently.
+  // Self-decision and HR-only kinds for Kepala Divisi are blocked server-side;
+  // skip them up front so one item never fails a whole batch silently.
   const alasanLewat = (item: ItemKeputusan): string | null => {
     const idSaya = saya.data?.siapa.id;
     if (item.jenis === 'pengajuan' && idSaya != null && item.asli.user_id === idSaya) {
       return 'Pengajuan sendiri — minta orang lain yang memutus.';
+    }
+    if (bukanHr && adalahTanpaKepala(item)) {
+      return 'Menunggu keputusan HRD.';
     }
     return null;
   };
@@ -732,8 +771,8 @@ export function KotakKeputusan() {
     { kunci: 'semua', label: 'Semua', n: kotak.semua.length + menungguDwLain },
     ...JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length + (j.jenis === 'dw' ? menungguDwLain : 0) })),
   ];
-  const menungguKepala = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU').length;
-  const menungguHr = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU_HRD').length;
+  const menungguKepala = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU' && !adalahTanpaKepala(i)).length;
+  const menungguHr = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && (i.asli.status === 'MENUNGGU_HRD' || (i.asli.status === 'MENUNGGU' && adalahTanpaKepala(i)))).length;
   const rincianTahap = [
     menungguKepala > 0 ? `${menungguKepala} pengajuan di tahap Kepala Divisi` : '',
     menungguHr > 0 ? `${menungguHr} pengajuan di tahap HR` : '',
@@ -932,6 +971,7 @@ export function KotakKeputusan() {
                   aktif={panel?.id === i.id && panel.jenis === i.jenis}
                   pilih={() => setPilihanId(i.id)}
                   centang={pilihBanyak ? { dicentang: terpilih.has(kunciItem(i)), ubah: () => sentuhPilih(i) } : undefined}
+                  tanpaKepala={adalahTanpaKepala(i)}
                 />
               ))}
             </ul>

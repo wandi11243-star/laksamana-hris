@@ -387,6 +387,11 @@ export interface Pengajuan {
   user_id: string;
   nama: string;
   jenis: JenisPengajuan;
+  izin_jenis_id?: string | null;
+  izin_jenis_nama?: string;
+  izin_dibayar?: boolean | null;
+  /** Frozen monthly paid-day cap at final approval; null means unlimited. */
+  izin_batas_dibayar_hari?: number | null;
   tgl_mulai: string;
   tgl_selesai: string;
   hari: number;
@@ -423,11 +428,17 @@ export interface TahapPengajuan {
   mewakili?: string | null;
 }
 
-/** POST /hris/requests body: note the dari/sampai keys. */
+/** Per-kind izin configuration returned by GET /hris/izin-jenis. */
 export interface JenisIzin {
   id: string;
   nama: string;
   dibayar: boolean;
+  /** Null means unlimited paid days while dibayar is true. */
+  batas_dibayar_hari: number | null;
+  tanpa_kepala: boolean;
+  bukti_rahasia: boolean;
+  bukti_galeri: boolean;
+  mundur_koreksi: boolean;
   wajib_bukti: boolean;
   aktif: boolean;
   urutan: number;

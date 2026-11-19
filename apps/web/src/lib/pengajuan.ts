@@ -1,5 +1,32 @@
-import type { MetaHalaman, Pengajuan } from '@laksamana/api';
+import type { JenisIzin, MetaHalaman, Pengajuan } from '@laksamana/api';
 import { klien } from './api';
+import { useQueryAman } from './query-aman';
+
+export const KUNCI_IZIN_JENIS = ['izin-jenis'] as const;
+
+/** Active izin kinds for crew and Kelola reviewers (GET /hris/izin-jenis). */
+export function useJenisIzin(aktif = true) {
+  return useQueryAman<JenisIzin[]>(
+    [...KUNCI_IZIN_JENIS],
+    () => klien.get<JenisIzin[]>('/hris/izin-jenis'),
+    { enabled: aktif, staleTime: 60_000 },
+  );
+}
+
+/** Find the matching JenisIzin for an IZIN request by id, falling back to name. */
+export function cariJenisIzin(item: Pengajuan, daftar: JenisIzin[] | undefined): JenisIzin | null {
+  if (item.jenis !== 'IZIN' || !daftar || daftar.length === 0) return null;
+  if (item.izin_jenis_id) {
+    const cocokId = daftar.find((j) => j.id === item.izin_jenis_id);
+    if (cocokId) return cocokId;
+  }
+  if (item.izin_jenis_nama) {
+    const target = item.izin_jenis_nama.trim().toLowerCase();
+    const cocokNama = daftar.find((j) => j.nama.trim().toLowerCase() === target);
+    if (cocokNama) return cocokNama;
+  }
+  return null;
+}
 
 /** Fetch all rows for server-supported filters, following pages when metadata exists. */
 export async function ambilSemuaPengajuan(filtir: { status?: string; jenis?: string } = {}): Promise<Pengajuan[]> {

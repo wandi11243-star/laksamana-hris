@@ -70,8 +70,9 @@ const CURIGA_LABEL: Record<string, string> = {
 };
 
 // A 403 carries the server's specific reason (own punch, other division,
-// HR only), so the caller's message wins over the generic text.
-const SERVER_FIRST = new Set(['forbidden']);
+// HR only), and terlalu_lama carries the configured day limit and filing kind,
+// so the server's message wins over the generic fallback.
+const SERVER_FIRST = new Set(['forbidden', 'terlalu_lama']);
 
 export function pesanError(code: string, fallback?: string): string {
   if (SERVER_FIRST.has(code) && fallback) return fallback;
