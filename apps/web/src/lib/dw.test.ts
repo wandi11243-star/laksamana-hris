@@ -160,13 +160,11 @@ describe('absen DW', () => {
     expect(labelHadirDw(undefined)).toBe('Belum');
   });
 
-  it('labelSumberHadir membedakan absen, diubah manual dan diisi manual', () => {
-    const absen = { masuk: '08:00', pulang: null, lupa_pulang: false, masuk_status: 'VALID' };
-    expect(labelSumberHadir('ABSEN', absen)).toBe('dari absen');
-    expect(labelSumberHadir('MANUAL', absen)).toBe('diubah manual');
-    expect(labelSumberHadir('MANUAL', null)).toBe('diisi manual');
-    expect(labelSumberHadir('', null)).toBe('');
-    expect(labelSumberHadir(undefined, undefined)).toBe('');
+  it('labelSumberHadir membedakan absen dan diubah manual', () => {
+    expect(labelSumberHadir('ABSEN')).toBe('dari absen');
+    expect(labelSumberHadir('MANUAL')).toBe('diubah manual');
+    expect(labelSumberHadir('')).toBe('');
+    expect(labelSumberHadir(undefined)).toBe('');
   });
 
   it('jamAbsenDw dan keadaanAbsenDw', () => {

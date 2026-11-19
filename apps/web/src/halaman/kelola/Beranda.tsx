@@ -12,7 +12,7 @@ import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { cardVariants } from '@/komponen/ui/card';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { JENIS_KEPUTUSAN, labelJenis, useKotakKeputusan } from '../../lib/keputusan';
+import { JENIS_KEPUTUSAN, labelJenis, useJumlahDwDadakan, useJumlahDwKoreksi, useKotakKeputusan } from '../../lib/keputusan';
 import { klien } from '../../lib/api';
 import { bacaRun, type RunBaca } from '../../lib/payroll-api';
 import { jumlahSetuju } from '../../lib/payroll/persetujuan';
@@ -103,6 +103,8 @@ export function BerandaKelola() {
   );
 
   const kotak = useKotakKeputusan();
+  // Dadakan and DW koreksi are decided on the DW page; the tile still counts them.
+  const menungguDwLain = useJumlahDwDadakan() + useJumlahDwKoreksi();
   const teratas = kotak.semua.slice(0, 5);
   const n = kotak.semua.length;
   const menungguKepala = kotak.per.pengajuan.filter((p) => p.jenis === 'pengajuan' && p.asli.status === 'MENUNGGU').length;
@@ -261,7 +263,7 @@ export function BerandaKelola() {
           className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
         >
           {JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => {
-            const jumlah = kotak.per[j.jenis]?.length ?? 0;
+            const jumlah = (kotak.per[j.jenis]?.length ?? 0) + (j.jenis === 'dw' ? menungguDwLain : 0);
             const adaTindakan = !kotak.memuat && !kotak.gagal.includes(j.jenis) && jumlah > 0;
             return (
               <li key={j.jenis}>
