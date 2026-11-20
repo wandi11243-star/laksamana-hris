@@ -24,5 +24,8 @@ describe('EditorSelRoster', () => {
     expect(screen.getByRole('button', { name: 'Tukar dengan…' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Simpan' })).toBeTruthy();
     expect(screen.getByText('Catatan')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tutup editor' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Kosongkan' }).className).toContain('min-h-11');
+    expect(screen.getByRole('radio', { name: /PAGI/ }).parentElement?.className).toContain('focus-within:ring-2');
   });
 });

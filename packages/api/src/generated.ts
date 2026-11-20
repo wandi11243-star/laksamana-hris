@@ -2047,10 +2047,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Active formula + history */
+        /** Active People Score formula without training + version history */
         get: operations["getApiV1HrisSkorFormula"];
         put?: never;
-        /** New formula version (HR) */
+        /** New formula version (HR); training weight is ignored and active weights are normalized during calculation */
         post: operations["postApiV1HrisSkorFormula"];
         delete?: never;
         options?: never;

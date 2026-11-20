@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, Camera, Check, ListChecks, Paperclip, X } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem } from '@laksamana/api';
@@ -33,7 +33,7 @@ import { biayaSatuOrangDw, labelDivisiDw, namaDw, rupiahDw, useDw } from '../../
 import { cariJenisIzin, useJenisIzin } from '../../lib/pengajuan';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
-import { pratinjauTerlindungi, unduhTerlindungi } from '../../lib/unduh';
+import { ambilBlobTerlindungi, pratinjauTerlindungi, unduhBlob, unduhTerlindungi } from '../../lib/unduh';
 import { SheetTunjuk } from './dw/SheetTunjuk';
 import { jalankanMassal, kunciItem, type HasilMassal } from './putusan-massal';
 import { LembarPutusanProfil } from './PerubahanProfilKelola';
@@ -268,6 +268,17 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
   const [nota, setNota] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [sibukLampiran, setSibukLampiran] = useState(false);
+  const [lampiranFoto, setLampiranFoto] = useState<{ url: string; nama: string } | null>(null);
+  const urlFotoRef = useRef<string | null>(null);
+  const terpasangRef = useRef(true);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+      if (urlFotoRef.current) URL.revokeObjectURL(urlFotoRef.current);
+    };
+  }, []);
   // Sama seperti riwayat: putus-sendiri dicegah di UI bila tahu, server
   // tetap menolak dengan 403 bila lolos.
   const today = useToday();
@@ -312,10 +323,36 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
   };
 
   const unduh = async () => {
+    setSalah('');
+    setSibukLampiran(true);
+    try {
+      const nama = item.lampiran_nama ?? `lampiran-${item.id}`;
+      const blob = await ambilBlobTerlindungi(`/hris/requests/${item.id}/lampiran`);
+      if (!terpasangRef.current) return;
+      if (blob.type.toLowerCase().startsWith('image/')) {
+        if (urlFotoRef.current) URL.revokeObjectURL(urlFotoRef.current);
+        const url = URL.createObjectURL(blob);
+        urlFotoRef.current = url;
+        setLampiranFoto({ url, nama });
+      } else {
+        unduhBlob(blob, nama);
+      }
+    } catch (e) {
+      if (terpasangRef.current) setSalah(e instanceof Error ? e.message : 'Lampiran gagal dimuat.');
+    } finally {
+      if (terpasangRef.current) setSibukLampiran(false);
+    }
+  };
+
+  const unduhLampiran = async () => {
+    setSalah('');
+    setSibukLampiran(true);
     try {
       await unduhTerlindungi(`/hris/requests/${item.id}/lampiran`, item.lampiran_nama ?? `lampiran-${item.id}`);
     } catch (e) {
-      setSalah(e instanceof Error ? e.message : 'Lampiran gagal dimuat.');
+      if (terpasangRef.current) setSalah(e instanceof Error ? e.message : 'Lampiran gagal dimuat.');
+    } finally {
+      if (terpasangRef.current) setSibukLampiran(false);
     }
   };
 
@@ -352,11 +389,24 @@ function PanelPengajuan({ item, selesai }: { item: Pengajuan; selesai: (pesan: s
         </p>
       ) : null}
       {item.ada_lampiran && (
-        <Button variant="outline" onClick={() => void unduh()} className="self-start">
+        <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => void unduh()} disabled={sibukLampiran}>
           <Paperclip size={18} aria-hidden />
-          Unduh bukti
+          {sibukLampiran ? 'Memuat bukti…' : 'Lihat bukti'}
         </Button>
+        <Button variant="outline" onClick={() => void unduhLampiran()} disabled={sibukLampiran}>Unduh bukti</Button>
+        </div>
       )}
+      {lampiranFoto && <DialogFoto
+        foto={lampiranFoto}
+        alt="Bukti pengajuan"
+        tutup={() => {
+          if (!urlFotoRef.current) return;
+          URL.revokeObjectURL(urlFotoRef.current);
+          urlFotoRef.current = null;
+          setLampiranFoto(null);
+        }}
+      />}
       {buktiRahasiaTersembunyi && (
         <p role="note" className="text-sm text-steel">
           Bukti hanya bisa dibuka HR.

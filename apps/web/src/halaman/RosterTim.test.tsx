@@ -170,6 +170,8 @@ describe('RosterTim', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: /kru uji/i }))[0] as HTMLElement);
     expect(await screen.findByRole('dialog', { name: /shift kru uji/i })).toBeTruthy();
     expect(screen.getByText(/jadwal tim baca-saja/i)).toBeTruthy();
+    expect(screen.getByText('Shift').nextElementSibling?.className).toContain('min-w-0');
+    expect(screen.getByRole('button', { name: 'Tutup' })).toBeTruthy();
   });
 
   it('galat daftar berkode menampilkan pesan Indonesia', async () => {

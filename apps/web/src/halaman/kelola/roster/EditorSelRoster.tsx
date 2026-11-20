@@ -36,6 +36,19 @@ export function EditorSelRoster(props: EditorSelRosterProps) {
       terbuka={props.terbuka}
       tutup={props.cegah.mintaTutup}
       judul={props.banyak > 0 ? `Isi ${props.banyak} sel` : 'Isi sel'}
+      kaki={<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        {props.banyak === 0 ? <div className="flex gap-2">
+          <Button variant="outline" onClick={props.mulaiPindah} className="min-h-11 flex-1">Pindah</Button>
+          <Button variant="outline" onClick={props.mulaiTukar} className="min-h-11 flex-1">Tukar dengan…</Button>
+        </div> : <span className="hidden sm:block" />}
+        <div className="flex gap-2 sm:ml-auto">
+          <Button onClick={props.terapkan} className="min-h-12 flex-1 sm:flex-none bg-primary text-on-primary">
+            {props.banyak > 0 ? `Isi ${props.banyak} sel` : 'Simpan'}
+          </Button>
+          <Button variant="outline" onClick={props.kosongkan} className="min-h-11">Kosongkan</Button>
+        </div>
+        <Button variant="ghost" onClick={props.cegah.mintaTutup} className="w-full sm:w-auto">Tutup editor</Button>
+      </div>}
     >
       <div className="flex flex-col gap-3">
         <fieldset>
@@ -46,7 +59,7 @@ export function EditorSelRoster(props: EditorSelRosterProps) {
               const dipilih = props.shiftKode === item.kode;
               return <label
                 key={item.kode}
-                className={cn('flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-2 p-3 md:min-h-12', tint.latar, dipilih ? 'border-yellow-deep' : 'border-transparent')}
+                className={cn('flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-2 p-3 focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 md:min-h-12', tint.latar, dipilih ? 'border-yellow-deep' : 'border-transparent')}
               >
                 <input
                   className="sr-only"
@@ -75,7 +88,7 @@ export function EditorSelRoster(props: EditorSelRosterProps) {
         </fieldset>
         <details className="rounded-lg border border-hairline px-3 py-2">
           <summary className="cursor-pointer text-sm font-medium text-ink">Ubah jam (opsional)</summary>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Label>
             Jam mulai (opsional)
             <Input type="time" value={props.jamMulai} onChange={(e) => props.setJamMulai(e.target.value)} disabled={props.berblok} />
@@ -84,7 +97,7 @@ export function EditorSelRoster(props: EditorSelRosterProps) {
             Jam selesai (opsional)
             <Input type="time" value={props.jamSelesai} onChange={(e) => props.setJamSelesai(e.target.value)} disabled={props.berblok} />
           </Label>
-        </div>
+          </div>
         </details>
         {props.berblok && <p className="text-xs text-steel">Shift berblok memakai jam master; isian jam diabaikan.</p>}
         <Label>
@@ -93,27 +106,6 @@ export function EditorSelRoster(props: EditorSelRosterProps) {
         </Label>
         {props.salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{props.salah}</p>}
         {props.cegah.tanya && <KonfirmasiBuang lanjut={props.cegah.lanjut} buang={props.cegah.buang} />}
-        <div className="flex gap-2">
-          {props.banyak === 0 && (
-            <>
-              <Button variant="outline" onClick={props.mulaiPindah} className="min-h-11 flex-1">
-                Pindah
-              </Button>
-              <Button variant="outline" onClick={props.mulaiTukar} className="min-h-11 flex-1">
-                Tukar dengan…
-              </Button>
-            </>
-          )}
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={props.terapkan} className="min-h-12 flex-1 bg-primary text-on-primary">
-            {props.banyak > 0 ? `Isi ${props.banyak} sel` : 'Simpan'}
-          </Button>
-          <Button variant="outline" onClick={props.kosongkan}>Kosongkan</Button>
-        </div>
-        <Button variant="ghost" onClick={props.cegah.mintaTutup} className="w-full">
-          Tutup editor
-        </Button>
       </div>
     </LembarBawah>
   );

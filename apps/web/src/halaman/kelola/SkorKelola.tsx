@@ -134,6 +134,7 @@ export function SkorKelola() {
 
       <section aria-label="Formula" className={cardVariants()}>
         <CardTitle>Formula (versi {formula.data?.versi ?? '…'})</CardTitle>
+        <p className="mt-1 text-sm text-steel">Bobot komponen aktif dinormalisasi saat skor dihitung. Pelatihan tidak termasuk People Score.</p>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {Object.entries(formula.data?.komponen ?? {}).map(([nama, nilai]) => (
             <Label key={nama}>

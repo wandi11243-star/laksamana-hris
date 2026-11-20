@@ -73,7 +73,7 @@ type Saring = keyof typeof LABEL_SARING;
 function LencanaKontrak({ sisa }: { sisa: number | null | undefined }) {
   if (sisa === null || sisa === undefined || sisa > 30) return null;
   return (
-    <span className={cn('w-fit rounded-full px-2 py-0.5 text-xs font-medium', sisa < 0 ? 'bg-coral-light text-coral-dark' : 'bg-yellow-light text-yellow-dark')}>
+    <span className={cn('w-fit max-w-36 whitespace-normal rounded-full px-2 py-0.5 text-xs leading-snug [overflow-wrap:anywhere]', sisa < 0 ? 'bg-coral-light text-coral-dark' : 'bg-yellow-light text-yellow-dark')}>
       {sisa < 0 ? `Kontrak lewat ${-sisa} hari` : sisa === 0 ? 'Kontrak berakhir hari ini' : `Kontrak ${sisa} hari lagi`}
     </span>
   );

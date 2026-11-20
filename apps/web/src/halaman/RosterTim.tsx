@@ -201,29 +201,25 @@ export function RosterTim() {
 
       <LembarBawah terbuka={fokus !== null} tutup={() => setFokus(null)} judul={fokus ? `Shift ${fokus.nama}` : ''}>
         {fokus?.shift && (
-          <dl className="flex flex-col gap-2 text-sm">
-            <div className="flex gap-2">
-              <dt className="w-28 shrink-0 text-steel">Shift</dt>
-              <dd className="font-medium text-ink">{fokus.shift.nama} ({fokus.shift.kode})</dd>
-            </div>
-            <div className="flex gap-2">
-              <dt className="w-28 shrink-0 text-steel">Jam</dt>
-              <dd className="text-ink">{jamShift(fokus)}{fokus.shift.lintas_hari ? ' (melewati tengah malam, milik tanggal ini)' : ''}</dd>
-            </div>
-            {fokus.shift.blok.length >= 2 && (
-              <div className="flex gap-2">
-                <dt className="w-28 shrink-0 text-steel">Blok</dt>
-                <dd className="text-ink">
-                  <ul>
-                    {fokus.shift.blok.map((b, i) => (
-                      <li key={i}>Blok {i + 1}: {b.mulai}–{b.selesai}</li>
-                    ))}
-                  </ul>
-                </dd>
-              </div>
-            )}
-            <p className="text-steel">Jadwal tim baca-saja. Minta ubah shift lewat halaman Pengajuan.</p>
+          <div className="flex flex-col gap-4">
+          <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-4 text-sm">
+            <dt className="text-steel">Shift</dt>
+            <dd className="min-w-0 font-medium text-ink [overflow-wrap:anywhere]">{fokus.shift.nama} ({fokus.shift.kode})</dd>
+            <dt className="text-steel">Jam</dt>
+            <dd className="min-w-0 text-ink [overflow-wrap:anywhere]">{jamShift(fokus)}{fokus.shift.lintas_hari ? ' (melewati tengah malam, milik tanggal ini)' : ''}</dd>
+            {fokus.shift.blok.length >= 2 && <>
+              <dt className="text-steel">Blok</dt>
+              <dd className="min-w-0 text-ink">
+                <ul className="flex flex-col gap-1">
+                  {fokus.shift.blok.map((b, i) => <li key={i}>Blok {i + 1}: {b.mulai}–{b.selesai}</li>)}
+                </ul>
+              </dd>
+            </>}
           </dl>
+          <p className="border-t border-hairline-soft pt-3 text-sm text-steel">
+            Jadwal tim baca-saja. Minta ubah shift lewat halaman Pengajuan.
+          </p>
+          </div>
         )}
       </LembarBawah>
     </div>

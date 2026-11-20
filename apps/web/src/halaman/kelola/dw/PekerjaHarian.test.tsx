@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PenyediaAuth } from '../../../lib/auth';
@@ -54,11 +54,17 @@ function tampil(tab = '') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <MemoryRouter initialEntries={[`/kelola/dw${tab}`]}>
+      <Lokasi />
       <QueryClientProvider client={qc}>
         <PenyediaAuth><PekerjaHarian /></PenyediaAuth>
       </QueryClientProvider>
     </MemoryRouter>,
   );
+}
+
+function Lokasi() {
+  const lokasi = useLocation();
+  return <span data-testid="query-url">{lokasi.search}</span>;
 }
 
 function kirimanKe(akhir: string) {
@@ -78,12 +84,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Header: minggu, hari, ringkasan', () => {
-  it('menampilkan strip hari, tombol Hari ini, dan chip ringkasan; chip biaya hanya untuk HRD', async () => {
+describe('Header: kalender, hari, ringkasan', () => {
+  it('menampilkan kalender bulanan dan chip ringkasan; chip biaya hanya untuk HRD', async () => {
     pasang(hrd);
     tampil();
-    await screen.findByRole('group', { name: 'Hari dalam minggu' });
-    expect(screen.getAllByRole('button', { name: /, \d+ shift$/ })).toHaveLength(7);
+    await screen.findByRole('group', { name: /Kalender/ });
+    expect((await screen.findAllByRole('button', { name: /, \d+ shift$/ })).length).toBeGreaterThan(7);
+    expect(screen.getByRole('button', { name: 'Bulan sebelumnya' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bulan berikutnya' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ke hari ini' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^Menunggu 0$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Disetujui 3$/ })).toBeInTheDocument();
@@ -95,20 +103,51 @@ describe('Header: minggu, hari, ringkasan', () => {
   it('kepala divisi tidak melihat Est. biaya, Minta DW, atau Ajukan DW, hanya tautan ke Permintaan tenaga', async () => {
     pasang(kepalaBar);
     tampil();
-    await screen.findByRole('group', { name: 'Hari dalam minggu' });
+    await screen.findByRole('group', { name: /Kalender/ });
     expect(screen.queryByText(/Est\. biaya/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Minta DW/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Ajukan DW/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Permintaan tenaga' }).getAttribute('href')).toBe('/permintaan-tenaga');
   });
 
-  it('pindah minggu memuat rentang minggu berikutnya', async () => {
+  it('deep link ke tab khusus HRD kembali ke hari untuk kepala divisi', async () => {
+    pasang(kepalaBar);
+    tampil('?tab=dadakan');
+    await screen.findByRole('group', { name: /Kalender/ });
+    expect(screen.queryByRole('button', { name: /Perlu disahkan/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hari ini' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('pindah bulan memuat rentang bulan berikutnya', async () => {
     pasang(hrd);
     tampil();
-    await screen.findByRole('group', { name: 'Hari dalam minggu' });
-    fireEvent.click(screen.getByRole('button', { name: 'Minggu berikutnya' }));
-    await waitFor(() => expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter((c) => String(c[0]).includes('/dw/overview')).length).toBeGreaterThan(2));
+    await screen.findByRole('group', { name: /Kalender/ });
+    const sebelumnya = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter((c) => String(c[0]).includes('/dw/overview')).length;
+    fireEvent.click(screen.getByRole('button', { name: 'Bulan berikutnya' }));
+    await waitFor(() => expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter((c) => String(c[0]).includes('/dw/overview')).length).toBeGreaterThan(sebelumnya));
     expect(screen.getByRole('button', { name: 'Ke hari ini' })).not.toBeDisabled();
+  });
+
+  it('pemilih kalender mempertahankan tanggal terpilih dan membatasi hitungan pada rentang yang dimuat', async () => {
+    pasang(hrd);
+    tampil('?tgl=2026-10-12');
+    await screen.findByRole('group', { name: 'Kalender Oktober 2026' });
+    expect(screen.getByRole('button', { name: /Senin, 12 Oktober 2026/ })).toHaveAttribute('aria-pressed', 'true');
+    await screen.findAllByRole('button', { name: /shift$/ });
+    expect(screen.getByRole('button', { name: /Selasa, 13 Oktober 2026, 0 shift/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Senin, 28 September 2026/ })).toHaveAttribute('aria-label', expect.not.stringContaining('shift'));
+    expect((global.fetch as ReturnType<typeof vi.fn>).mock.calls.some((c) => String(c[0]).includes('from=2026-10-01&to=2026-10-31'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Ke hari ini' }));
+    const labelHariIni = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${HARI}T00:00:00Z`));
+    expect(screen.getByRole('button', { name: new RegExp(labelHariIni) })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('memperbarui deep link tanggal tanpa menghapus tab yang sedang terbuka', async () => {
+    pasang(hrd);
+    tampil('?tab=penugasan&tgl=2026-10-12');
+    await screen.findByRole('group', { name: 'Kalender Oktober 2026' });
+    fireEvent.click(screen.getByRole('button', { name: /Selasa, 13 Oktober 2026/ }));
+    await waitFor(() => expect(screen.getByTestId('query-url')).toHaveTextContent('tab=penugasan&tgl=2026-10-13'));
   });
 
   it('chip menyaring baris: Alfa hanya menyisakan yang tidak hadir, klik lagi melepas', async () => {
