@@ -141,7 +141,7 @@ function tampil(el: React.ReactElement) {
 
 function panggil(method: string, akhir: string) {
   return (global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(
-    (c) => (c[1] as RequestInit | undefined)?.method === method && String(c[0]).includes(akhir),
+    (c) => ((c[1] as RequestInit | undefined)?.method ?? 'GET') === method && String(c[0]).includes(akhir),
   );
 }
 
@@ -155,6 +155,57 @@ describe('Roster', () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('menghubungkan tab navigasi dengan panel tanpa context React Aria yang yatim', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    const daftar = await screen.findByRole('tablist', { name: 'Tampilan roster' });
+    const jadwal = within(daftar).getByRole('tab', { name: 'Jadwal' });
+    const panelJadwal = screen.getByRole('tabpanel', { name: 'Jadwal' });
+    expect(jadwal).toHaveAttribute('aria-controls', panelJadwal.id);
+    expect(jadwal).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(within(daftar).getByRole('tab', { name: 'Ringkasan' }));
+    const panelRingkasan = await screen.findByRole('tabpanel', { name: 'Ringkasan' });
+    expect(panelRingkasan).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Ringkasan' })).toHaveAttribute('aria-selected', 'true');
+    expect(panelJadwal).not.toBeVisible();
+  });
+
+  it('mengelola fokus tab dengan panah, Home, End, dan membungkus navigasi', async () => {
+    pasangMock();
+    tampil(<Roster />);
+    const daftar = await screen.findByRole('tablist', { name: 'Tampilan roster' });
+    const tab = (nama: string) => within(daftar).getByRole('tab', { name: nama });
+    const ringkasan = tab('Ringkasan');
+    const jadwal = tab('Jadwal');
+    const rekap = tab('Rekap');
+    const riwayat = tab('Riwayat');
+
+    expect(jadwal).toHaveAttribute('tabindex', '0');
+    expect(ringkasan).toHaveAttribute('tabindex', '-1');
+    expect(rekap).toHaveAttribute('tabindex', '-1');
+    expect(riwayat).toHaveAttribute('tabindex', '-1');
+    expect(panggil('GET', '/hris/kelola/roster/riwayat')).toHaveLength(0);
+
+    jadwal.focus();
+    fireEvent.keyDown(jadwal, { key: 'ArrowRight' });
+    expect(rekap).toHaveFocus();
+    expect(rekap).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(rekap, { key: 'End' });
+    expect(riwayat).toHaveFocus();
+    expect(riwayat).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(panggil('GET', '/hris/kelola/roster/riwayat')).toHaveLength(1));
+
+    fireEvent.keyDown(riwayat, { key: 'Home' });
+    expect(ringkasan).toHaveFocus();
+    expect(ringkasan).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(ringkasan, { key: 'ArrowLeft' });
+    expect(riwayat).toHaveFocus();
+    expect(riwayat).toHaveAttribute('tabindex', '0');
+    expect(ringkasan).toHaveAttribute('tabindex', '-1');
   });
 
   it('isi sel lalu simpan batch menampilkan peringatan', async () => {

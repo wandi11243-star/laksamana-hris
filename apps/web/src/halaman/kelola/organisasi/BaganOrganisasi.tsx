@@ -247,7 +247,7 @@ function Kanvas({ semua, terpilih, sorot, fokusDivisi = false, bolehUbah, pilih,
 
 export function BaganOrganisasi(props: PropsBagan) {
   return (
-    <div className="relative h-[calc(100dvh-12rem)] min-h-[32rem] w-full overflow-hidden rounded-2xl border border-hairline bg-surface">
+    <div className="relative h-[calc(100dvh-7rem)] min-h-[32rem] w-full overflow-hidden rounded-2xl border border-hairline bg-surface">
       <ReactFlowProvider>
         <Kanvas {...props} />
       </ReactFlowProvider>
