@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { hitungCakupan } from './cakupan';
+import { tanggalDalamCakupan } from './cakupan-tanggal';
 import { isSelCutiTerlindungi } from './kode-terkunci';
 import { warnaShift } from './warna-shift';
 import { HADIR_DW, kodeShiftDw, labelDivisiDw } from '../../../lib/dw';
@@ -63,7 +64,12 @@ export function GridRoster(props: GridRosterProps) {
     return peta.set(r.dwId, o);
   }, new Map<string, { dwId: string; nama: string; posisi: string; baris: DwJadwalRow[] }>()).values()];
   const kruIds = props.data.kru.map((crew) => crew.user_id);
-  const cakupan = hitungCakupan(props.data.hari, kruIds, props.data.shift, props.effective);
+  const crewById = new Map(props.data.kru.map((crew) => [crew.user_id, crew]));
+  const isAllowed = (user: string, day: string) => {
+    const dates = crewById.get(user)?.allowed_dates;
+    return tanggalDalamCakupan(dates, day);
+  };
+  const cakupan = hitungCakupan(props.data.hari, kruIds, props.data.shift, props.effective, isAllowed);
   const kelompokMinggu = props.data.hari.reduce<string[][]>((kelompok, hari, indeks) => {
     const minggu = Math.floor(indeks / 7);
     if (!kelompok[minggu]) kelompok[minggu] = [];
@@ -140,6 +146,7 @@ export function GridRoster(props: GridRosterProps) {
             <TableHead scope="row" className={cn('sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink', !diAwal && 'drop-shadow-sm')}>
               {(() => {
                 const assignments = props.data.hari.flatMap((day) => {
+                  if (!isAllowed(crew.user_id, day)) return [];
                   const cell = props.effective(crew.user_id, day);
                   return cell ? [cell] : [];
                 });
@@ -173,6 +180,7 @@ export function GridRoster(props: GridRosterProps) {
               </div>
             </TableHead>
             {props.data.hari.map((day) => {
+              const bolehTanggal = tanggalDalamCakupan(crew.allowed_dates, day);
               const key = props.keyOf(crew.user_id, day);
               const painted = props.paintTrail?.has(key) ?? false;
               const cell = painted ? props.paintTrail?.get(key) ?? undefined : props.effective(crew.user_id, day);
@@ -194,7 +202,7 @@ export function GridRoster(props: GridRosterProps) {
                 key={day}
                 className={cn('p-1 text-center align-middle', weekend && 'bg-yellow-light/25', isToday && 'bg-yellow-light/50', !props.visibleDays.includes(day) && 'hidden md:table-cell')}
               >
-                <TargetCell u={crew.user_id} d={day} enabled={props.editable && !isLocked && !props.quickFill} draggable={cell != null && !restricted} kode={cell?.t ?? ''}>
+              <TargetCell u={crew.user_id} d={day} enabled={props.editable && bolehTanggal && !isLocked && !props.quickFill} draggable={bolehTanggal && cell != null && !restricted} kode={cell?.t ?? ''}>
                 <button
                   type="button"
                   onClick={() => props.onCellClick(crew.user_id, day)}
@@ -211,20 +219,21 @@ export function GridRoster(props: GridRosterProps) {
                   data-roster-user={crew.user_id}
                   data-roster-date={day}
                   tabIndex={0}
-                  disabled={!props.editable || isLocked || (restricted && !props.allowRestrictedTarget)}
-                  aria-label={`${props.label(crew.user_id, day)}${painted ? cell ? `, dipilih untuk shift ${cell.t}` : ', dipilih untuk dikosongkan' : ''}`}
+                  disabled={!props.editable || !bolehTanggal || isLocked || (restricted && !props.allowRestrictedTarget)}
+                  aria-label={`${props.label(crew.user_id, day)}${!bolehTanggal ? ', di luar Divisi kru pada tanggal ini' : ''}${painted ? cell ? `, dipilih untuk shift ${cell.t}` : ', dipilih untuk dikosongkan' : ''}`}
                   aria-pressed={props.multiSelect ? selected : undefined}
                   className={cn(
                     'relative grid h-14 w-full min-w-16 place-content-center rounded-lg border px-1 text-xs leading-tight transition-colors',
                     tint ? `${tint.latar} ${tint.teks} border-transparent` : 'border-dashed border-hairline-strong bg-canvas text-steel',
                     isLocked && 'cursor-not-allowed opacity-60',
+                    !bolehTanggal && 'cursor-not-allowed opacity-45',
                     restricted && 'cursor-not-allowed bg-[repeating-linear-gradient(135deg,#f7f8fa,#f7f8fa_5px,#e8ebef_5px,#e8ebef_9px)] text-steel',
                     changed && 'outline outline-2 outline-offset-[-2px] outline-yellow-deep',
                     isToday && 'ring-1 ring-inset ring-yellow-deep/60',
                     selected && 'outline outline-2 outline-offset-[-2px] outline-primary',
                     painted && 'outline outline-2 outline-offset-[-2px] outline-primary',
                     props.quickFill && !isLocked && !restricted && 'cursor-crosshair select-none',
-                    props.editable && !isLocked && !restricted && 'hover:border-yellow-deep',
+                    props.editable && bolehTanggal && !isLocked && !restricted && 'hover:border-yellow-deep',
                   )}
                 >
                   {painted && <span aria-hidden className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-primary text-on-primary">{cell ? <Check size={11} weight="bold" /> : <Eraser size={11} weight="bold" />}</span>}
@@ -233,6 +242,8 @@ export function GridRoster(props: GridRosterProps) {
                       <Lock size={15} aria-hidden />
                       <span className="max-w-20 truncate">{cell?.n || cell?.t}</span>
                     </>
+                  ) : !bolehTanggal ? (
+                    <span className="max-w-20 text-[10px]">{cell?.t ? `${cell.t} · Divisi lain` : 'Divisi lain'}</span>
                   ) : cell ? (
                     <>
                       <span className="text-base font-bold leading-none">

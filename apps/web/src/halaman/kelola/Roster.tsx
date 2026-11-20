@@ -9,7 +9,7 @@ import {
   type RosterSelesaiResponse,
 } from '@laksamana/api';
 import type { MetaHalaman, AktivitasRosterResponse } from '@laksamana/api';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/komponen/ui/dialog';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
@@ -47,6 +47,7 @@ import { EditorSelRoster } from './roster/EditorSelRoster';
 import { rencanakanPindah, type SelPindah } from './roster/pindah-tukar';
 import { warnaShift } from './roster/warna-shift';
 import { targetPeringatan } from './roster/peringatan';
+import { adaPerubahanDiLuarCakupan, tanggalDalamCakupan } from './roster/cakupan-tanggal';
 import { isKodeCutiTerkunci, isSelCutiTerlindungi } from './roster/kode-terkunci';
 import { SealCheck } from '@phosphor-icons/react';
 
@@ -348,6 +349,12 @@ export function Roster() {
   };
 
   const bukaMassal = () => {
+    setTerpilih((pilih) => new Set([...pilih].filter((key) => {
+      const split = key.indexOf('|');
+      const kru = data?.kru.find((item) => item.user_id === key.slice(0, split));
+      const tanggal = key.slice(split + 1);
+      return kru != null && tanggalDalamCakupan(kru.allowed_dates, tanggal);
+    })));
     setShiftKode('');
     setJamMulai('');
     setJamSelesai('');
@@ -386,7 +393,13 @@ export function Roster() {
     if (editor === 'massal') {
       setTahap((t) => {
         const g = new Map(t);
-        for (const kunci of terpilih) g.set(kunci, { ...nilai });
+        for (const kunci of terpilih) {
+          const split = kunci.indexOf('|');
+          const user = kunci.slice(0, split);
+          const date = kunci.slice(split + 1);
+          const crew = data?.kru.find((item) => item.user_id === user);
+          if (crew && tanggalDalamCakupan(crew.allowed_dates, date)) g.set(kunci, { ...nilai });
+        }
         return g;
       });
       setTerpilih(new Set());
@@ -401,7 +414,13 @@ export function Roster() {
     if (editor === 'massal') {
       setTahap((t) => {
         const g = new Map(t);
-        for (const kunci of terpilih) g.set(kunci, null);
+        for (const kunci of terpilih) {
+          const split = kunci.indexOf('|');
+          const user = kunci.slice(0, split);
+          const date = kunci.slice(split + 1);
+          const crew = data?.kru.find((item) => item.user_id === user);
+          if (crew && tanggalDalamCakupan(crew.allowed_dates, date)) g.set(kunci, null);
+        }
         return g;
       });
       setTerpilih(new Set());
@@ -413,6 +432,11 @@ export function Roster() {
   };
 
   const ketukSel = (u: string, d: string) => {
+    const crew = data?.kru.find((item) => item.user_id === u);
+    if (!crew || !tanggalDalamCakupan(crew.allowed_dates, d)) {
+      setSalah('Tanggal ini berada di luar Divisi kru. Perubahan roster tidak diterapkan.');
+      return;
+    }
     if (modeTarget) {
       const sourceValue = selEfektif(modeTarget.sumber.u, modeTarget.sumber.d);
       const targetValue = selEfektif(u, d);
@@ -449,6 +473,10 @@ export function Roster() {
 
   const simpan = async () => {
     const batch = susunBatch(baseline, tahap);
+    if (adaPerubahanDiLuarCakupan(batch.isi, batch.hapus, data?.kru ?? [])) {
+      setSalah('Ada perubahan di luar Divisi kru. Seluruh perubahan tetap tersimpan sebagai draf; hapus atau sesuaikan perubahan tersebut sebelum menyimpan.');
+      return;
+    }
     if (batch.isi.length === 0 && batch.hapus.length === 0) {
       setSalah('Tidak ada perubahan.');
       return;
@@ -489,7 +517,7 @@ export function Roster() {
     setSalinMingguMode(false);
     const baselineTarget = new Map((data?.sel ?? []).map((s) => [`${s.u}|${s.d}`, { t: s.t, m: s.m, s: s.s, n: s.n }]));
     const sumber = asal.sel.map((s) => ({ u: s.u, d: s.d, nilai: { t: s.t, m: s.m, s: s.s, n: s.n } }));
-    const target = kru.flatMap((k) => sasaran.map((d) => {
+    const target = kru.flatMap((k) => sasaran.filter((d) => tanggalDalamCakupan(k.allowed_dates, d)).map((d) => {
       const key = kunciSel(k.user_id, d);
       const nilai = tahap.has(key) ? tahap.get(key) ?? undefined : baselineTarget.get(key);
       return { u: k.user_id, d, nilai };
@@ -519,6 +547,7 @@ export function Roster() {
     let timpa = 0; let cuti = 0;
     for (const targetIndex of targetIndices) for (const k of kru) for (const [i, d] of (mingguSemua[targetIndex] ?? []).entries()) {
       if (tanggalTerkunci(d)) continue;
+      if (!tanggalDalamCakupan(k.allowed_dates, d)) continue;
       const sourceDate = weekSource[i];
       const nilai = sourceDate ? sumber.get(`${k.user_id}|${sourceDate}`) : undefined;
       if (!nilai) continue;
@@ -555,7 +584,7 @@ export function Roster() {
     }
     const sumber = sumberSalin.sel.map((s) => ({ u: s.u, d: s.d, nilai: { t: s.t, m: s.m, s: s.s, n: s.n } }));
     const baselineTarget = new Map((data?.sel ?? []).map((s) => [`${s.u}|${s.d}`, { t: s.t, m: s.m, s: s.s, n: s.n }]));
-    const target = kru.flatMap((k) => hariSalin.map((d) => {
+    const target = kru.flatMap((k) => hariSalin.filter((d) => tanggalDalamCakupan(k.allowed_dates, d)).map((d) => {
       const key = kunciSel(k.user_id, d);
       const nilai = tahap.has(key) ? tahap.get(key) ?? undefined : baselineTarget.get(key);
       return { u: k.user_id, d, nilai };
@@ -569,7 +598,8 @@ export function Roster() {
   };
 
   const terapkanIsi = (u: string, d: string, kode = isiCepat, sapuan = false) => {
-    if (!kode || !data || !bolehTulis || tanggalTerkunci(d)) return;
+    const crew = data?.kru.find((item) => item.user_id === u);
+    if (!kode || !data || !bolehTulis || tanggalTerkunci(d) || !crew || !tanggalDalamCakupan(crew.allowed_dates, d)) return;
     if (isKodeCutiTerkunci(kode)) return;
     const existing = selEfektif(u, d);
     if (existing && isSelCutiTerlindungi(existing)) {
@@ -652,8 +682,9 @@ export function Roster() {
     <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
     <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
-        <p className="mt-1 text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
+        <p className="mt-1 text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p></div>
+        {(today.data?.bolehKelola || (data != null && data.bolehDivisi !== null)) && <Link to="/kelola/roster/impor" className="inline-flex min-h-11 items-center rounded-full border border-hairline px-4 text-sm font-medium text-ink hover:bg-surface">Impor Talenta</Link>}</div>
       </div>
       <TabNavRoster aktifId={tab} onGantiTabRoster={setTab} />
 
@@ -854,6 +885,12 @@ export function Roster() {
               locked={tanggalTerkunci}
               allowRestrictedTarget={modeTarget !== null}
               onDragDrop={(sumber, tujuan) => {
+                const crewSource = data.kru.find((item) => item.user_id === sumber.u);
+                const crewTarget = data.kru.find((item) => item.user_id === tujuan.u);
+                if (!crewSource || !crewTarget || !tanggalDalamCakupan(crewSource.allowed_dates, sumber.d) || !tanggalDalamCakupan(crewTarget.allowed_dates, tujuan.d)) {
+                  setSalah('Tanggal ini berada di luar Divisi kru. Perubahan roster tidak diterapkan.');
+                  return;
+                }
                 const sourceValue = selEfektif(sumber.u, sumber.d);
                 const targetValue = selEfektif(tujuan.u, tujuan.d);
                 const isRestricted = (v?: SelRoster) => !!v && isSelCutiTerlindungi(v);
@@ -872,6 +909,8 @@ export function Roster() {
                 else kirimRiwayat({ tipe: 'apply', sel: plan.sel });
               }}
               onPaletteDrop={(kode, tujuan) => {
+                const crew = data.kru.find((item) => item.user_id === tujuan.u);
+                if (!crew || !tanggalDalamCakupan(crew.allowed_dates, tujuan.d)) { setSalah('Tanggal ini berada di luar Divisi kru. Perubahan roster tidak diterapkan.'); return; }
                 const value = selEfektif(tujuan.u, tujuan.d);
                 if (!bolehTulis || tanggalTerkunci(tujuan.d)) { setSalah('Tanggal terkunci atau roster hanya bisa dibaca.'); return; }
                 if (isKodeCutiTerkunci(kode)) { setSalah('Cuti hanya lahir dari pengajuan yang disetujui.'); return; }

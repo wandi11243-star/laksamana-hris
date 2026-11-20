@@ -1259,6 +1259,7 @@ export interface RosterKru {
   user_id: string;
   nama: string;
   jabatan: string | null;
+  allowed_dates?: string[];
 }
 
 export interface RosterSel {
