@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
-import { ArrowLeft, CaretDown, ClipboardText, FileText, House, List, Money, Tray, Users } from '@phosphor-icons/react';
+import { ArrowLeft, CalendarCheck, CaretDown, ClipboardText, FileText, House, List, Money, Tray, Users } from '@phosphor-icons/react';
 import { menungguDw, useDw } from '../lib/dw';
 import { useJumlahKeputusan } from '../lib/keputusan';
 import { useToday } from '../lib/today';
@@ -146,6 +146,7 @@ function DaftarMenu({
   hr,
   financeSaja,
   hrRekrutmenSaja,
+  kepalaRosterSaja,
   pathname,
   onNavigasi,
 }: {
@@ -153,15 +154,16 @@ function DaftarMenu({
   hr: boolean;
   financeSaja: boolean;
   hrRekrutmenSaja: boolean;
+  kepalaRosterSaja: boolean;
   pathname: string;
   onNavigasi?: () => void;
 }) {
   // Finance-only users never see the decision inbox, so its HR-only count
   // requests must not fire for them either.
-  const jumlahKeputusan = useJumlahKeputusan(!financeSaja && !hrRekrutmenSaja);
+  const jumlahKeputusan = useJumlahKeputusan(!financeSaja && !hrRekrutmenSaja && !kepalaRosterSaja);
   // DW waiting for HRD is counted from the DW data this menu already loads
   // (one cached read shared with the DW pages), so the count API stays as is.
-  const dw = useDw(!financeSaja && !hrRekrutmenSaja);
+  const dw = useDw(!financeSaja && !hrRekrutmenSaja && !kepalaRosterSaja);
   const dwAda = dw.data != null;
   const m = menungguDw(dw.data);
   const dwMenunggu = m.permintaan.length + m.ajuan.length;
@@ -174,6 +176,8 @@ function DaftarMenu({
           grup={g}
           item={g.item.filter((i) => hrRekrutmenSaja
             ? g.id === 'tim' && i.ke === '/kelola/rekrutmen'
+            : kepalaRosterSaja
+              ? g.id === 'kehadiran' && i.ke === '/kelola/roster'
             : (!i.perluPeran || bolehPeran) && (!i.hanyaHr || hr) && (!i.perluDw || dwAda) && (!financeSaja || i.finance === true))}
           pathname={pathname}
           jumlahKeputusan={jumlahBadge}
@@ -226,10 +230,12 @@ export function TataLetakKelola() {
   const today = useToday();
   const financeSaja = today.data?.bolehFinance === true && today.data.bolehKelola !== true;
   const hrRekrutmenSaja = today.data?.lingkup === 'semua' && today.data.bolehKelola !== true && !financeSaja;
+  const kepalaRosterSaja = today.data?.lingkup === 'divisi' && today.data.bolehKelola !== true && !financeSaja;
   const bolehPeran = financeSaja || (today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri');
   const tutupMenu = () => setMenuBuka(false);
   const ruteRekrutmen = pathname.startsWith('/kelola/rekrutmen');
-  if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true && !(hrRekrutmenSaja && ruteRekrutmen)) return <Navigate to={hrRekrutmenSaja ? '/kelola/rekrutmen/kebutuhan' : '/'} replace />;
+  const ruteRoster = pathname.startsWith('/kelola/roster');
+  if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true && !(hrRekrutmenSaja && ruteRekrutmen) && !(kepalaRosterSaja && ruteRoster)) return <Navigate to={hrRekrutmenSaja ? '/kelola/rekrutmen/kebutuhan' : '/'} replace />;
   if (today.isError || today.data?.jenis === 'DW') return <Navigate to="/" replace />;
   if (!today.isSuccess) return <p role="status" className="p-6 text-sm text-steel">Memeriksa akses…</p>;
   if (financeSaja) {
@@ -238,8 +244,9 @@ export function TataLetakKelola() {
     if (!boleh) return <Navigate to="/kelola/payroll/run" replace />;
   }
   if (hrRekrutmenSaja && !ruteRekrutmen) return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
+  if (kepalaRosterSaja && !ruteRoster) return <Navigate to="/kelola/roster" replace />;
   const nama = today.data?.siapa?.nama;
-  const menu = { bolehPeran, hr: today.data?.lingkup === 'semua', financeSaja, hrRekrutmenSaja, pathname };
+  const menu = { bolehPeran, hr: today.data?.lingkup === 'semua', financeSaja, hrRekrutmenSaja, kepalaRosterSaja, pathname };
   return (
     <SidebarProvider>
       <div className="flex min-h-dvh w-full flex-col bg-canvas [--tinggi-nav-kelola:calc(4rem+1px+env(safe-area-inset-bottom))] md:flex-row md:[--tinggi-nav-kelola:0px]">
@@ -280,6 +287,7 @@ function NavigasiKelolaMobile({
   bolehPeran,
   financeSaja,
   hrRekrutmenSaja,
+  kepalaRosterSaja,
   pathname,
   menuBuka,
   bukaMenu,
@@ -287,11 +295,14 @@ function NavigasiKelolaMobile({
   bolehPeran: boolean;
   financeSaja: boolean;
   hrRekrutmenSaja: boolean;
+  kepalaRosterSaja: boolean;
   pathname: string;
   menuBuka: boolean;
   bukaMenu: () => void;
 }) {
-  const tab: MenuItem[] = financeSaja
+  const tab: MenuItem[] = kepalaRosterSaja
+    ? [{ ke: '/kelola/roster', label: 'Roster', Ikon: CalendarCheck, akhir: true }]
+    : financeSaja
     ? [
       { ke: '/kelola/payroll/run', label: 'Gaji', Ikon: Money, juga: ['/kelola/payroll/slip'] },
       { ke: '/kelola/payroll/laporan', label: 'Laporan', Ikon: FileText },
@@ -310,7 +321,7 @@ function NavigasiKelolaMobile({
   const kelas = (aktif: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] leading-none font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${aktif ? 'bg-primary text-on-primary' : 'text-steel hover:bg-surface'}`;
   return (
     <nav aria-label="Navigasi Kelola" className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div className={`mx-auto grid max-w-xl gap-1 px-2 py-2 ${tab.length === 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`mx-auto grid max-w-xl gap-1 px-2 py-2 ${tab.length === 1 ? 'grid-cols-2' : tab.length === 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {tab.map((t) => {
           const aktif = !menuBuka && itemAktif(t, pathname);
           return (

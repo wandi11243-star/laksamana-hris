@@ -6,6 +6,7 @@ const accounts = {
   dw: { pin: '4183', token: 'qa-dw', user: { id: 'dw-01', nama: 'Sari Pagi', email: '', noHp: '081200000001' }, jenis: 'DW', lingkup: 'sendiri', dw_id: 'worker-01' },
   hr: { pin: '4183', token: 'qa-hr', user: { id: 'hr-01', nama: 'Maya HR', email: 'maya.qa@example.invalid' }, jenis: 'KARYAWAN', lingkup: 'semua', bolehKelola: false, bolehAturKomponen: false, hrdDw: true },
   hrisadmin: { pin: '4183', token: 'qa-hrisadmin', user: { id: 'admin-01', nama: 'Raka Admin HRIS', email: 'admin.qa@example.invalid' }, jenis: 'KARYAWAN', lingkup: 'semua', bolehKelola: true, bolehAturKomponen: true, hrdDw: true },
+  kepala: { pin: '4183', token: 'qa-kepala', user: { id: 'head-01', nama: 'Kepala Bar QA', email: 'kepala.qa@example.invalid' }, jenis: 'KARYAWAN', lingkup: 'divisi', bolehKelola: false },
   superadmin: { pin: '4183', token: 'qa-superadmin', user: { id: 'root-01', nama: 'Raka Admin', email: 'raka.qa@example.invalid' }, jenis: 'KARYAWAN', lingkup: 'semua', bolehKelola: true, bolehAturKomponen: true },
   finance: { pin: '4183', token: 'qa-finance', user: { id: 'fin-01', nama: 'Nina Finance', email: 'nina.qa@example.invalid' }, jenis: 'KARYAWAN', lingkup: 'sendiri', bolehFinance: true },
   kru: { pin: '4183', token: 'qa-kru', user: { id: 'crew-01', nama: 'Bima Bar', email: 'bima.qa@example.invalid' }, jenis: 'KARYAWAN', lingkup: 'sendiri' },
@@ -31,7 +32,7 @@ const requests = [
 ];
 const payroll = [{ user_id: 'crew-01', nama: 'Bima Bar', divisi: 'bar', bulan: '2026-10', gaji_pokok: 4200000, total: 4680000, status: 'TERBIT', snapshot: true }];
 let failMode = 'off';
-const state = { requests, corrections, staff, payroll, approvals: [] };
+const state = { requests, corrections, staff, payroll, approvals: [], rosterImports: [] };
 const send = (res, status, data) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' }); res.end(status === 204 ? '' : JSON.stringify(status < 400 ? { data } : data)); };
 const sendFile = (res, type, b64) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type' }); res.end(Buffer.from(b64, 'base64')); };
 const page = (res, data, total = data.length, extras = {}) => { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' }); res.end(JSON.stringify({ data, meta: { total, page: 1, per_page: 100, ...extras } })); };
@@ -42,7 +43,22 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const path = url.pathname.replace(/^\/api\/v1/, '');
   const method = req.method || 'GET';
-  if (path === '/__qa/status') return send(res, 200, { ok: true, failMode, accounts: Object.keys(accounts), writes: state.approvals.length });
+  const impBase = '/hris/kelola/roster-impor';
+  const makeImportPreview = (batch) => {
+    const employee = batch.mappings.karyawan['T-QA-01'];
+    const shift = batch.mappings.shift.M;
+    const choice = batch.mappings.pilihan['T-QA-01|2026-12-03'];
+    const issues = [];
+    if (!employee) issues.push({ kode: 'KARYAWAN_BELUM_DIPETAKAN', talenta_id: 'T-QA-01', nama: 'Dewi Sintetis' });
+    if (!shift) issues.push({ kode: 'SHIFT_BELUM_DIPETAKAN', talenta_id: 'T-QA-01' });
+    if (employee && shift && !choice) issues.push({ kode: 'JADWAL_BERBEDA', talenta_id: 'T-QA-01', tanggal: '2026-12-03', default: 'KEEP', saat_ini: { t: 'PAGI', m: '08:00', s: '16:00' }, target: { t: 'TENGAH', m: '11:00', s: '21:00' } });
+    const resolved = Boolean(employee && shift && choice);
+    return { id: batch.id, status: 'PREVIEW', versi: batch.version, token: `qa-token-${batch.version}`.padEnd(64, '0'), tanggal_dari: '2026-12-03', tanggal_sampai: '2026-12-03', baris: 1, sel: resolved && choice !== 'KEEP' && choice !== 'EXCLUDE' ? 1 : (resolved && choice === 'KEEP' ? 0 : 1), jumlah_isu: issues.length, isu: issues,
+      rows: [{ talenta_id: 'T-QA-01', nama: 'Dewi Sintetis', user_id: employee || null, cells: resolved && choice === 'REPLACE' ? [{ tanggal: '2026-12-03', shift: 'TENGAH', saat_ini: 'PAGI' }] : [], sumber_sel: [{ tanggal: '2026-12-03', shift_sumber: 'M', mulai: '11:00', selesai: '21:00', kosong: false, status: resolved ? (choice === 'KEEP' ? 'DIPERTAHANKAN' : 'SIAP') : (!employee ? 'KARYAWAN_BELUM_DIPETAKAN' : !shift ? 'PERLU_PEMETAAN' : 'JADWAL_BERBEDA'), boleh_kecualikan: true }] }],
+      opsi: { karyawan: [{ id: 'crew-01', nama: 'Bima Bar QA', talenta_id: 'T-QA-01', allowed_dates: [{ tanggal: '2026-12-03', divisi: 'bar' }] }], sumber_shift: ['M'], shift: [{ kode: 'TENGAH', nama: 'Tengah QA', mulai: '11:00', selesai: '21:00', nonkerja: false }] },
+      pemetaan: { karyawan: batch.mappings.karyawan, shift: batch.mappings.shift, pilihan: batch.mappings.pilihan, kecualikan: [] }, pemetaan_tersimpan: { karyawan: {}, shift: {} }, versi_pemetaan: { 'KARYAWAN|T-QA-01': 0, 'SHIFT|M': 0 } };
+  };
+  if (path === '/__qa/status') return send(res, 200, { ok: true, failMode, accounts: Object.keys(accounts), writes: state.approvals.length, synthetic_imports: state.rosterImports.length });
   if (path === '/__qa/fail') { failMode = url.searchParams.get('mode') || 'off'; return send(res, 200, { failMode }); }
   if (path === '/auth/login' && method === 'POST') {
     const b = await bodyOf(req); const login = String(b.login || '').trim().toLowerCase(); const a = accounts[login] || Object.values(accounts).find((x) => x.jenis === 'DW' && x.user.noHp === login);
@@ -52,6 +68,11 @@ const server = http.createServer(async (req, res) => {
   const actor = byToken[(req.headers.authorization || '').replace(/^Bearer\s+/i, '')];
   if (path === '/auth/logout' && method === 'POST') return send(res, 200, true);
   if (!actor) return send(res, 401, err(401, 'unauthenticated', 'Sesi mock tidak ditemukan.'));
+  if (path === '/__qa/roster-import/applying' && method === 'POST' && actor.bolehKelola) {
+    const batch = { id: `qa-recovery-${Date.now()}`, actor: actor.user.id, status: 'APPLYING', version: 1, token: 'qa-recovery-token'.padEnd(64, '0'), mappings: { karyawan: {}, shift: {}, pilihan: {} } };
+    state.rosterImports.unshift(batch);
+    return send(res, 201, { id: batch.id });
+  }
   const lampiran = path.match(/^\/hris\/requests\/(req-\d+)\/lampiran$/);
   if (lampiran && method === 'GET') return lampiran[1] === 'req-01'
     ? sendFile(res, 'image/png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p6sAAAAASUVORK5CYII=')
@@ -60,6 +81,22 @@ const server = http.createServer(async (req, res) => {
   if (failMode === 'error' && method === 'GET' && path !== '/__qa/status') return send(res, 503, err(503, 'service_unavailable', 'Gangguan mock untuk skenario QA.'));
   if (failMode === 'empty' && method === 'GET' && path === '/hris/kelola/karyawan') return send(res, 200, []);
   if (failMode === 'empty' && method === 'GET' && path === '/hris/requests') return send(res, 200, []);
+  if (path === `${impBase}/preview` && method === 'POST') {
+    await new Promise((resolve) => { req.on('data', () => {}); req.on('end', resolve); });
+    const batch = { id: `qa-import-${state.rosterImports.length + 1}`, actor: actor.user.id, status: 'PREVIEW', version: 1, mappings: { karyawan: {}, shift: {}, pilihan: {} } };
+    state.rosterImports.unshift(batch);
+    return send(res, 200, makeImportPreview(batch));
+  }
+  if (path === impBase && method === 'GET') return page(res, state.rosterImports.map((batch) => ({ id: batch.id, tanggal_dari: '2026-12-03', tanggal_sampai: '2026-12-03', status: batch.status, actor_name: batch.actor, created_at: new Date().toISOString(), needs_review_reason: null, simpan_id: batch.status === 'APPLIED' ? `save-${batch.id}` : null })), state.rosterImports.length, { page: 1, per_page: 20 });
+  const importRoute = path.match(/^\/hris\/kelola\/roster-impor\/([^/]+)(?:\/(pemetaan|impor|batal))?$/);
+  if (importRoute) {
+    const batch = state.rosterImports.find((item) => item.id === importRoute[1]);
+    if (!batch || batch.actor !== actor.user.id && !actor.bolehKelola) return send(res, 404, err(404, 'not_found', 'Impor tidak ditemukan.'));
+    if (importRoute[2] === 'pemetaan' && method === 'PUT') { const body = await bodyOf(req); for (const key of ['karyawan', 'shift', 'pilihan']) Object.assign(batch.mappings[key], body[key] || {}); batch.version += 1; return send(res, 200, makeImportPreview(batch)); }
+    if (importRoute[2] === 'impor' && method === 'POST') { const body = await bodyOf(req); if (body.operation_id !== batch.id) return send(res, 409, err(409, 'stale_preview', 'Pratinjau sudah berubah.')); if (batch.status === 'APPLYING') { if (batch.actor !== actor.user.id || body.token !== batch.token) return send(res, 404, err(404, 'not_found', 'Impor tidak ditemukan.')); batch.status = 'APPLIED'; state.approvals.push({ actor: actor.token, path, body, pulih: true }); return send(res, 200, { id: batch.id, status: 'APPLIED', jumlah_sel: 1, simpan_id: `save-${batch.id}`, idempotent: false, pulih: true }); } if (makeImportPreview(batch).jumlah_isu) return send(res, 422, err(422, 'issues_unresolved', 'Periksa kembali pratinjau.')); batch.status = makeImportPreview(batch).sel ? 'APPLIED' : 'NO_CHANGES'; state.approvals.push({ actor: actor.token, path, body }); return send(res, 200, { id: batch.id, status: batch.status, jumlah_sel: makeImportPreview(batch).sel, simpan_id: `save-${batch.id}`, idempotent: false }); }
+    if (importRoute[2] === 'batal' && method === 'POST') { if (batch.status !== 'APPLIED') return send(res, 409, err(409, 'undo_needs_review', 'Jadwal sudah berubah.')); batch.status = 'UNDONE'; return send(res, 200, { status: 'UNDONE', undo_simpan_id: `undo-${batch.id}` }); }
+    if (!importRoute[2] && method === 'GET') return batch.status === 'PREVIEW' && batch.actor === actor.user.id ? send(res, 200, makeImportPreview(batch)) : send(res, 200, { id: batch.id, status: batch.status, tanggal_dari: '2026-12-03', tanggal_sampai: '2026-12-03', issues: [], jumlah_sel: 1, sel: [{ user_id: 'crew-01', tanggal: '2026-12-03', divisi: 'bar', sebelum: { t: 'PAGI' }, target: { t: 'TENGAH' } }], can_recover: batch.status === 'APPLYING' && batch.actor === actor.user.id, recovery: batch.status === 'APPLYING' && batch.actor === actor.user.id ? { token: batch.token, operation_id: batch.id } : null, needs_review_reason: null, simpan_id: `save-${batch.id}`, undo_simpan_id: null });
+  }
   const today = { siapa: { id: actor.user.id, nama: actor.user.nama }, tgl: '2026-11-20', waktuServer: Date.now(), jam: '14:00', shift: { kode: 'SORE', mulai: '15:00', selesai: '23:00', lintas_hari: false, sumber: 'ROSTER', libur: 0 }, masuk: null, pulang: null, wajahTerdaftar: false, wajahJumlah: 0, lokasi: [], perhatian: [], lingkup: actor.lingkup, jenis: actor.jenis, dw_id: actor.dw_id || null, bolehKelola: actor.bolehKelola || false, bolehFinance: actor.bolehFinance || false, bolehAturKomponen: actor.bolehAturKomponen || false, bolehPengumuman: actor.lingkup === 'semua', bolehSetujuRekrutmen: actor.lingkup === 'semua', aturan: { koreksiMaksHari: 7 }, absen_dw: { boleh: false, alasan: 'belum_jadwal' } };
   if (path === '/hris/me/today' && method === 'GET') return send(res, 200, today);
   if (path === '/hris/me/profile' && method === 'GET') return send(res, 200, { user_id: actor.user.id, nama: actor.user.nama, aktif: true, tim: 'bar', divisi: { id: 'bar', kode: 'bar', nama: 'Bar' }, jabatan: { id: 'j-barista', nama: actor.jenis === 'DW' ? 'Pekerja harian' : 'Barista' }, status_kerja: 'KONTRAK', kontak: { email: actor.user.email || '', no_hp: actor.user.noHp || '', alamat: null, kontak_darurat_nama: null, kontak_darurat_hp: null }, editable_fields: ['email', 'no_hp', 'alamat', 'kontak_darurat_nama', 'kontak_darurat_hp'], revisi_profil: 'qa-profile-v1', pengajuan_aktif: null });
@@ -113,7 +150,7 @@ const server = http.createServer(async (req, res) => {
   if (path === '/hris/roster' && method === 'GET') {
     const bulan = url.searchParams.get('bulan') || '2026-11'; const divisi = url.searchParams.get('divisi') || 'bar';
     const dim = new Date(Number(bulan.slice(0, 4)), Number(bulan.slice(5, 7)), 0).getDate();
-    return send(res, 200, { bulan, divisi, hari: Array.from({ length: dim }, (_, i) => `${bulan}-${String(i + 1).padStart(2, '0')}`), kru: [{ user_id: 'crew-01', nama: 'Bima Bar', jabatan: 'Barista' }], sel: [{ u: 'crew-01', d: `${bulan}-01`, t: 'PAGI', m: '08:00', s: '16:00', n: '' }], shift: [{ kode: 'PAGI', nama: 'Pagi', warna: 'amber', mulai: '08:00', selesai: '16:00', blok: [], libur: false, divisi: ['bar', 'floor', 'kitchen'], aktif: true, urutan: 1, terkunci: false }, { kode: 'LIBUR', nama: 'Libur', warna: 'gray', mulai: '', selesai: '', blok: [], libur: true, divisi: ['bar', 'floor', 'kitchen'], aktif: true, urutan: 2, terkunci: true }], aturan: { maksBeruntun: 6, jedaMin: 11 }, bolehDivisi: null, berubah: 1 });
+    return send(res, 200, { bulan, divisi, hari: Array.from({ length: dim }, (_, i) => `${bulan}-${String(i + 1).padStart(2, '0')}`), kru: [{ user_id: 'crew-01', nama: 'Bima Bar', jabatan: 'Barista', ...(actor.lingkup === 'divisi' ? { allowed_dates: [`${bulan}-01`, `${bulan}-02`, `${bulan}-03`] } : {}) }], sel: [{ u: 'crew-01', d: `${bulan}-01`, t: 'PAGI', m: '08:00', s: '16:00', n: '' }], shift: [{ kode: 'PAGI', nama: 'Pagi', warna: 'amber', mulai: '08:00', selesai: '16:00', blok: [], libur: false, divisi: ['bar', 'floor', 'kitchen'], aktif: true, urutan: 1, terkunci: false }, { kode: 'LIBUR', nama: 'Libur', warna: 'gray', mulai: '', selesai: '', blok: [], libur: true, divisi: ['bar', 'floor', 'kitchen'], aktif: true, urutan: 2, terkunci: true }], aturan: { maksBeruntun: 6, jedaMin: 11 }, bolehDivisi: actor.lingkup === 'divisi' ? ['bar'] : null, berubah: 1 });
   }
   if (path === '/hris/roster/rekap' && method === 'GET') return send(res, 200, { bulan: url.searchParams.get('bulan') || '2026-11', divisi: url.searchParams.get('divisi') || 'bar', shift: [], kru: [{ user_id: 'crew-01', nama: 'Bima Bar', jabatan: 'Barista', per_shift: { PAGI: 1 }, hari_kerja: 1, hari_libur: 0, kosong: 29 }] });
   if (path === '/hris/kelola/dasbor/tim' && method === 'GET') return send(res, 200, { per_tanggal: '2026-11-20', divisi: null, jenis: url.searchParams.get('jenis') || 'SEMUA', pilihan_divisi: [{ kode: 'bar', nama: 'Bar' }, { kode: 'floor', nama: 'Floor' }], aktif: { total: 3, karyawan: 3, pekerja_harian: 0 }, gender: [], lama_kerja: { kelompok: [], rata_rata_bulan: 18 }, job_level: [], status_kerja: [], peringatan: ['Bima Bar: kontrak berakhir 2026-10-31'] });

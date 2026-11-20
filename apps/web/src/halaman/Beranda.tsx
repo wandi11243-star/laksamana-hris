@@ -373,6 +373,11 @@ export function Beranda() {
           <TautanLayar ke="/kelola"><GearSix size={18} aria-hidden />Kelola</TautanLayar>
         </Button>
       )}
+      {t.lingkup === 'divisi' && t.bolehKelola !== true && (
+        <Button asChild className="w-full">
+          <TautanLayar ke="/kelola/roster"><CalendarDots size={18} aria-hidden />Roster Divisi</TautanLayar>
+        </Button>
+      )}
       {t.lingkup === 'semua' && t.bolehKelola !== true && t.bolehFinance !== true && (
         <Button asChild className="w-full">
           <TautanLayar ke="/kelola/rekrutmen"><Users size={18} aria-hidden />Rekrutmen</TautanLayar>

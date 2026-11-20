@@ -62,6 +62,7 @@ import { TambahKaryawan } from './halaman/kelola/karyawan/TambahKaryawan';
 import { Organisasi } from './halaman/kelola/Organisasi';
 import { Shift } from './halaman/kelola/Shift';
 import { Roster } from './halaman/kelola/Roster';
+import { ImporRosterTalenta } from './halaman/kelola/ImporRosterTalenta';
 import { Pengaturan } from './halaman/kelola/Pengaturan';
 import { TiketKelola } from './halaman/kelola/TiketKelola';
 import { Penjaga } from './halaman/Penjaga';
@@ -136,6 +137,7 @@ export function App() {
                 <Route path="rekrutmen/lamaran/:id" element={<DetailLamaranHalaman />} />
                 <Route path="saldo" element={<Saldo />} />
                 <Route path="skor" element={<SkorKelola />} />
+                <Route path="roster/impor" element={<ImporRosterTalenta />} />
                 <Route path="uang-makan" element={<Navigate to="/kelola/rekap" replace />} />
                 <Route path="payroll/pengaturan" element={<Navigate to="/kelola/pengaturan/gaji" replace />} />
                 <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />

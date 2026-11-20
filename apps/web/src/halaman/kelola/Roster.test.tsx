@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bagiMinggu, kunciSel, petaBaseline, susunBatch } from './roster-batch';
 import { Roster } from './Roster';
+import { adaPerubahanDiLuarCakupan } from './roster/cakupan-tanggal';
 import { AturanRoster } from './roster/AturanRoster';
 import { PenyediaAuth } from '../../lib/auth';
 
@@ -11,6 +12,13 @@ import { PenyediaAuth } from '../../lib/auth';
 // cell sends nothing), the phone pager slices the month into weeks, and the
 // grid save shows the non-blocking warnings.
 describe('susunBatch dan bagiMinggu', () => {
+  it('menolak seluruh batch jika satu isi atau hapus melintasi allowed_dates', () => {
+    const kru = [{ user_id: 'u1', allowed_dates: ['2026-12-01'] }];
+    expect(adaPerubahanDiLuarCakupan([{ u: 'u1', d: '2026-12-01' }], [], kru)).toBe(false);
+    expect(adaPerubahanDiLuarCakupan([{ u: 'u1', d: '2026-12-02' }], [], kru)).toBe(true);
+    expect(adaPerubahanDiLuarCakupan([], [{ u: 'u1', d: '2026-12-02' }], kru)).toBe(true);
+  });
+
   it('isi, ubah, dan hapus terdiferensiasi dengan benar', () => {
     const baseline = petaBaseline([
       { u: 'u1', d: '2026-10-01', t: 'PAGI', m: '', s: '', n: '' },

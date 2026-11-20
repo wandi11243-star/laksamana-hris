@@ -5333,6 +5333,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/kelola/roster-impor/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview a Talenta XLSX roster import */
+        post: operations["previewTalentaRosterImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/roster-impor/{id}/pemetaan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Talenta roster mappings and conflict choices */
+        put: operations["putUpdateTalentaRosterMappingsAndConflictChoices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/roster-impor/{id}/impor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit a Talenta roster import */
+        post: operations["postCommitATalentaRosterImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/roster-impor/{id}/batal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a complete Talenta roster import */
+        post: operations["postUndoACompleteTalentaRosterImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/roster-impor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Talenta roster imports */
+        get: operations["listTalentaRosterImports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/roster-impor/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show Talenta roster import status */
+        get: operations["showTalentaRosterImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -24580,6 +24682,246 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    previewTalentaRosterImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    berkas: string;
+                };
+            };
+        };
+        responses: {
+            /** @description PreviewRosterTalenta: {id,status,versi,token,tanggal_dari,tanggal_sampai,baris,sel,jumlah_isu,isu[],rows[],opsi:{karyawan:[{id,nama,talenta_id,allowed_dates:[{tanggal,divisi}]}],sumber_shift[],shift[]},pemetaan:{karyawan,shift,pilihan,kecualikan},pemetaan_tersimpan,versi_pemetaan}. rows[].sumber_sel[] preserves every source date/shift with status and boleh_kecualikan; rows[].cells[] contains only writable changes. Unmatched rows and shifts remain visible to Admin Modul HRIS. Heads receive only allowed-date User options and scoped cells. PUT pemetaan returns this same structure for preview resume. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid XLSX */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    putUpdateTalentaRosterMappingsAndConflictChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    karyawan?: Record<string, never>;
+                    shift?: Record<string, never>;
+                    pilihan?: Record<string, never>;
+                    kecualikan?: string[];
+                    /**
+                     * @example {
+                     *       "SHIFT|M": 2
+                     *     }
+                     */
+                    versi_pemetaan?: {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Updated PreviewRosterTalenta. Omitted mapping and choice keys retain their prior draft values; EXCLUDE skips one source cell before blocker validation, kecualikan skips one whole source row. Mapping versions include 0 for absent shared mappings and stale concurrent insert/update returns 409. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale preview or ownership conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or unresolved issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postCommitATalentaRosterImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    operation_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description {id,status:APPLIED|NO_CHANGES,jumlah_sel,simpan_id,idempotent}. All unchanged cells return NO_CHANGES and write no Jadwal or journal rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale preview or ownership conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or unresolved issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postUndoACompleteTalentaRosterImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale preview or ownership conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation or unresolved issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listTalentaRosterImports: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated history {data:[{id,tanggal_dari,tanggal_sampai,status,actor_name,created_at,needs_review_reason,simpan_id,undo_simpan_id}],meta:{page,per_page,total}}. HRIS admins see all batches; heads see own batches and batches with cells in their divisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    showTalentaRosterImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview owners can resume the complete PreviewRosterTalenta (current token, source rows, options and mappings). During APPLYING, only the batch owner receives can_recover=true and recovery:{token,operation_id}; other permitted viewers receive can_recover=false and recovery=null. Recovery still verifies owner, operation identity and token at commit and checks durable Jadwal markers before any write. NEEDS_REVIEW and UNDOING are never automatically reapplied, and GET never changes status. Other permitted viewers receive history and only cells in their allowed divisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
