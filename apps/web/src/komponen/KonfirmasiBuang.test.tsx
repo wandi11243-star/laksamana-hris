@@ -62,6 +62,15 @@ describe('KonfirmasiBuang dan modal pusat', () => {
     expect(tutupTerakhir()).toBe(1);
   });
 
+  it('menghapus konfirmasi saat draft kembali bersih', () => {
+    panggilan = 0;
+    const { rerender } = render(<GuardHarness kotor />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    rerender(<GuardHarness kotor={false} />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('kembali ke awal lalu tutup dianggap bersih', () => {
     panggilan = 0;
     render(<GuardHarness kotor={false} />);

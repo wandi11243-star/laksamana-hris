@@ -31,7 +31,7 @@ export function LembarTerkirim() {
           <span>{ringkasan}</span>
         </p>
         <p className="text-sm text-steel">Statusnya bisa dipantau di daftar pengajuanmu.</p>
-        <Link to="/pengajuan/saya" className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <Link to="/pengajuan/saya" replace className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           Lihat pengajuan saya
         </Link>
         <button type="button" onClick={tutup} className="min-h-11 w-full rounded-full border border-hairline px-6 font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
