@@ -33,6 +33,11 @@ export async function ambilBlobTerlindungi(
 
 export async function unduhTerlindungi(path: string, nama: string): Promise<void> {
   const blob = await ambilBlobTerlindungi(path);
+  unduhBlob(blob, nama);
+}
+
+/** Download a blob already fetched through an authenticated request. */
+export function unduhBlob(blob: Blob, nama: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

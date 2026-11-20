@@ -11,9 +11,10 @@ import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { ApiError, klien } from '../../../lib/api';
 import {
-  KUNCI_DW, NAMA_HARI_DW, barisDivisiku, cocokChip, divisiKuasaDw, geserHariWib, hariMingguDw, kelompokkanAjuan, namaDw, rupiahDw,
+  KUNCI_DW, barisDivisiku, cocokChip, divisiKuasaDw, kelompokkanAjuan, namaDw, rupiahDw,
   ringkasAjuan, seninWib, useDw, useDwRentang, type ChipDw,
 } from '../../../lib/dw';
+import { geserBulanWib, rentangBulanWib, tanggalKalenderBulan } from '../../../lib/dw-kalender';
 import { tolakDadakan, useDadakan } from '../../../lib/dw-dadakan';
 import { putusKoreksi, useKoreksiHrd } from '../../../lib/dw-riwayat';
 import { hariIniWib, labelTanggalPanjang } from '../../../lib/tanggal-wib';
@@ -30,7 +31,7 @@ import { TabelPermintaan } from './TabelPermintaan';
 import { TabOrangDw } from './TabOrangDw';
 
 // Pekerja harian (DW): one dense page. The data and every rule stay in the
-// DW module; this page reads /dw/overview for the shown week and writes the
+// DW module; this page reads /dw/overview for the shown month and writes the
 // granular /dw/* endpoints. A head sees only their own divisions and never
 // sees money; HRD sees everything.
 
@@ -53,12 +54,16 @@ export function PekerjaHarian() {
   const qc = useQueryClient();
   const dw = useDw();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = TAB_URL[params.get('tab') ?? ''] ?? 'hari';
+  const tabDiminta: Tab = TAB_URL[params.get('tab') ?? ''] ?? 'hari';
+  const tab: Tab = (tabDiminta === 'dadakan' || tabDiminta === 'koreksi') && dw.data?.peran.hrd !== 1
+    ? 'hari'
+    : tabDiminta;
   const hari = hariIniWib();
   const [tgl, setTgl] = useState(/^\d{4}-\d{2}-\d{2}$/.test(params.get('tgl') ?? '') ? (params.get('tgl') as string) : hari);
+  const bulan = tgl.slice(0, 7);
   const senin = seninWib(tgl);
-  const rentang = useDwRentang(senin, geserHariWib(senin, 6), dw.data != null);
-  const stripRef = useRef<HTMLDivElement | null>(null);
+  const cakupanBulan = rentangBulanWib(bulan);
+  const rentang = useDwRentang(cakupanBulan.dari, cakupanBulan.sampai, dw.data != null);
   const tabRef = useRef<HTMLDivElement | null>(null);
   const [chip, setChip] = useState<ChipDw | null>(null);
   const [statusMinta, setStatusMinta] = useState('semua');
@@ -79,17 +84,21 @@ export function PekerjaHarian() {
   const dadakan = useDadakan('MENUNGGU', dw.data?.peran.hrd === 1);
   const koreksi = useKoreksiHrd('MENUNGGU', dw.data?.peran.hrd === 1);
 
-  // Tables read the shown week; forms and sheets read the wider shared
+  // Tables read the shown month; forms and sheets read the wider shared
   // bootstrap, so their clash checks see neighbouring days too.
   const umum: DwOverview | null = dw.data ?? null;
   const data: DwOverview | null = rentang.data ?? umum;
-  // Keep the picked day and the open tab inside their scrolling strips on a phone.
+  // Keep the selected date in the URL so a calendar day can be shared directly.
   useEffect(() => {
-    for (const kotak of [stripRef.current, tabRef.current]) {
-      const el = kotak?.querySelector<HTMLElement>('[aria-pressed="true"]');
-      if (typeof el?.scrollIntoView === 'function') el.scrollIntoView({ inline: 'center', block: 'nearest' });
-    }
-  }, [tgl, tab]);
+    const dariUrl = params.get('tgl');
+    if (dariUrl && /^\d{4}-\d{2}-\d{2}$/.test(dariUrl) && dariUrl !== tgl) setTgl(dariUrl);
+  }, [params, tgl]);
+  const pilihTanggal = (tanggal: string) => {
+    setTgl(tanggal);
+    const berikut = new URLSearchParams(params);
+    berikut.set('tgl', tanggal);
+    setParams(berikut, { replace: true });
+  };
   const segarkan = () => qc.invalidateQueries({ queryKey: KUNCI_DW }).then(() => qc.invalidateQueries({ queryKey: ['keputusan'] }));
   const selesai = (teks: string) => {
     setPesan(teks);
@@ -192,8 +201,12 @@ export function PekerjaHarian() {
     else p.set('tab', t);
     setParams(p, { replace: true });
   };
-  const jumlahPerHari = (h: string) => semuaAjuan.filter((a) => a.tgl === h && (a.status === 'MENUNGGU' || a.status === 'DISETUJUI')).length;
-  const hariMinggu = hariMingguDw(senin);
+  const tanggalBulan = tanggalKalenderBulan(bulan);
+  const namaBulan = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${bulan}-01T00:00:00Z`));
+  const dataBulanDimuat = rentang.data !== undefined && rentang.data !== null;
+  const jumlahPerHari = (tanggal: string) => dataBulanDimuat
+    ? semuaAjuan.filter((a) => a.tgl === tanggal && (a.status === 'MENUNGGU' || a.status === 'DISETUJUI')).length
+    : null;
   const pilihanTab: [Tab, string][] = [
     ['hari', 'Hari ini'],
     ['permintaan', `Permintaan${menungguMinta > 0 ? ` (${menungguMinta})` : ''}`],
@@ -220,41 +233,64 @@ export function PekerjaHarian() {
         )}
       </div>
 
-      <div className="flex items-center gap-1">
-        <Button variant="outline" size="icon" aria-label="Minggu sebelumnya" className="size-10 shrink-0 rounded-lg" onClick={() => setTgl(geserHariWib(tgl, -7))}><CaretLeft size={16} aria-hidden /></Button>
-        <div
-          ref={stripRef}
-          role="group"
-          aria-label="Hari dalam minggu"
-          className="flex min-w-0 flex-1 snap-x gap-1 overflow-x-auto [scrollbar-width:none] md:grid md:grid-cols-7 md:overflow-visible"
-        >
-          {hariMinggu.map((h, i) => {
-            const n = jumlahPerHari(h);
+      <div ref={tabRef} role="group" aria-label="Bagian" className="flex min-w-0 snap-x gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+        {pilihanTab.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={tab === k}
+            onClick={() => gantiTab(k)}
+            className={cn('flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium', tab === k ? 'border-ink text-ink' : 'border-transparent text-steel')}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <section aria-label="Kalender pekerja harian" className="rounded-2xl border border-hairline bg-canvas p-3 sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" aria-label="Bulan sebelumnya" onClick={() => pilihTanggal(geserBulanWib(tgl, -1))}><CaretLeft size={16} aria-hidden /></Button>
+            <h2 className="min-w-36 text-center text-base font-semibold capitalize text-ink" aria-live="polite">{namaBulan}</h2>
+            <Button variant="outline" size="icon" aria-label="Bulan berikutnya" onClick={() => pilihTanggal(geserBulanWib(tgl, 1))}><CaretRight size={16} aria-hidden /></Button>
+          </div>
+          <Button variant="outline" size="sm" aria-label="Ke hari ini" onClick={() => pilihTanggal(hari)} disabled={tgl === hari}>Hari ini</Button>
+        </div>
+        <div role="group" aria-label={`Kalender ${namaBulan}`} className="grid grid-cols-7 gap-1 sm:gap-2">
+          {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((nama) => (
+            <div key={nama} className="py-1 text-center text-xs font-medium text-steel">{nama}</div>
+          ))}
+          {tanggalBulan.map((tanggal) => {
+            const dalamBulan = tanggal.startsWith(bulan);
+            const terpilih = tanggal === tgl;
+            const n = dalamBulan ? jumlahPerHari(tanggal) : null;
             return (
               <button
-                key={h}
+                key={tanggal}
                 type="button"
-                aria-pressed={h === tgl}
-                aria-label={`${NAMA_HARI_DW[i]} ${Number(h.slice(8))}${h === hari ? ', hari ini' : ''}, ${n} shift`}
-                onClick={() => setTgl(h)}
+                aria-pressed={terpilih}
+                aria-label={`${new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${tanggal}T00:00:00Z`))}${tanggal === hari ? ', hari ini' : ''}${n === null ? '' : `, ${n} shift`}`}
+                onClick={() => pilihTanggal(tanggal)}
                 className={cn(
-                  'flex min-h-12 min-w-12 shrink-0 snap-center flex-col items-center justify-center rounded-lg border text-xs leading-tight md:min-w-0',
-                  h === tgl ? 'border-primary bg-primary text-primary-foreground' : h === hari ? 'border-yellow-deep bg-yellow-light text-ink' : 'border-hairline bg-canvas text-steel',
+                  'flex min-h-[3.75rem] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:min-h-[4.5rem]',
+                  terpilih ? 'border-primary bg-primary text-primary-foreground' : tanggal === hari ? 'border-yellow-deep bg-yellow-light text-ink' : dalamBulan ? 'border-hairline-soft bg-surface text-ink hover:bg-accent' : 'border-transparent bg-canvas text-steel/60',
                 )}
               >
-                {NAMA_HARI_DW[i]}
-                <span className="text-sm font-semibold">{Number(h.slice(8))}</span>
-                <span className="text-[10px]">{n > 0 ? n : '\u00a0'}</span>
+                <span className="text-sm font-semibold">{Number(tanggal.slice(8))}</span>
+                {n !== null && <span className="text-[10px] leading-none">{n} shift</span>}
               </button>
             );
           })}
         </div>
-        <Button variant="outline" size="icon" aria-label="Minggu berikutnya" className="size-10 shrink-0 rounded-lg" onClick={() => setTgl(geserHariWib(tgl, 7))}><CaretRight size={16} aria-hidden /></Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" aria-label="Ke hari ini" onClick={() => setTgl(hari)} disabled={tgl === hari}>Hari ini</Button>
-        <Input type="date" aria-label="Pilih tanggal" value={tgl} onChange={(e) => e.target.value !== '' && setTgl(e.target.value)} className="w-40" />
-      </div>
+        {!dataBulanDimuat && (rentang.isError ? (
+          <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-coral-dark">
+            <span>Data kalender belum dapat dimuat.</span>
+            <Button variant="outline" size="sm" onClick={() => void rentang.refetch()}>Coba lagi</Button>
+          </div>
+        ) : (
+          <p role="status" className="mt-3 text-xs text-steel">Memuat data kalender…</p>
+        ))}
+      </section>
 
       <div role="group" aria-label="Ringkasan" className="flex flex-wrap gap-2">
         {CHIP.map((c) => (
@@ -269,20 +305,6 @@ export function PekerjaHarian() {
           </button>
         ))}
         {hrd && <span className="inline-flex min-h-9 items-center rounded-full bg-surface px-3 text-sm font-semibold text-ink">Est. biaya {rupiahDw(ringkas.biaya)}</span>}
-      </div>
-
-      <div ref={tabRef} role="group" aria-label="Bagian" className="flex min-w-0 snap-x gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
-        {pilihanTab.map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={tab === k}
-            onClick={() => gantiTab(k)}
-            className={cn('flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium', tab === k ? 'border-ink text-ink' : 'border-transparent text-steel')}
-          >
-            {label}
-          </button>
-        ))}
       </div>
 
       {pesan !== '' && <p role="status" className="rounded-xl bg-teal-light p-3 text-sm font-medium text-ink">{pesan}</p>}

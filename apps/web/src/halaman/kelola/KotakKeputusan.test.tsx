@@ -7,6 +7,7 @@ import { BerandaKelola } from './Beranda';
 import { ApiError, klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
 import { galat } from '../../lib/test-galat';
+import * as unduhUtils from '../../lib/unduh';
 
 vi.mock('../../lib/api', async (impor) => {
   const asli = await impor<typeof import('../../lib/api')>();
@@ -205,6 +206,30 @@ describe('Kotak keputusan', () => {
     fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'saldo cukup' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Setujui pengajuan' }));
     await waitFor(() => expect(klien.post).toHaveBeenCalledWith('/hris/requests/r1/decision', { status: 'DISETUJUI', nota: 'saldo cukup', berubah: 1 }));
+  });
+
+  it('bukti gambar dibuka di pratinjau terlindungi dan tetap punya aksi unduh', async () => {
+    const lampiran = { ...cuti, ada_lampiran: true, lampiran_nama: 'surat.png', lampiran_url: '/hris/requests/r1/lampiran' };
+    pasang();
+    (klien.halaman as Mock).mockImplementation(async (url: string) => {
+      if (url.startsWith('/hris/kelola/koreksi-absen')) return { data: [], meta: { total: 0, page: 1, per_page: 1, menunggu_hr: [] } };
+      if (url.startsWith('/hris/kelola/roster/riwayat')) return { data: { event: [], menunggu_hr: [] }, meta: { total: 0, page: 1, per_page: 1 } };
+      if (url.startsWith('/hris/kelola/perubahan-profil')) return { data: [], meta: { total: 0, page: 1, per_page: 100 } };
+      if (url.startsWith('/hris/requests')) return { data: [lampiran], meta: undefined };
+      throw new Error(`unexpected ${url}`);
+    });
+    vi.spyOn(unduhUtils, 'ambilBlobTerlindungi').mockResolvedValue(new Blob(['bukti'], { type: 'image/png' }));
+    const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:surat');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=pengajuan');
+    const panel = await screen.findByRole('region', { name: 'Detail keputusan' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Lihat bukti' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Bukti pengajuan surat.png' })).toBeTruthy();
+    expect(url).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup foto' }));
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:surat'));
+    expect(screen.getByRole('button', { name: 'Unduh bukti' })).toBeTruthy();
   });
 
   it('panel pengajuan menampilkan hari dan head tanpa fetch saldo per baris', async () => {

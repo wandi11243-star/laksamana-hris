@@ -100,6 +100,25 @@ describe('Daftar karyawan', () => {
     expect(screen.queryAllByText('Budi')).toHaveLength(0);
   });
 
+  it('badge kontrak lewat membungkus teks agar sel status tidak melebar', async () => {
+    const lewat = { ...andi, akhir_kontrak: tambahHari(-45), kontrak_sisa_hari: -45 };
+    pasang();
+    global.fetch = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', bolehKelola: true, perhatian: [] });
+      if (u.includes('/hris/kelola/karyawan')) return json([lewat]);
+      if (u.endsWith('/hris/kelola/divisi')) return json([]);
+      if (u.endsWith('/hris/faces')) return json([{ user_id: 'u1' }]);
+      return new Response(JSON.stringify({ data: [] }));
+    }) as never;
+    tampil(<DaftarKaryawan />, '/kelola/karyawan');
+    const badges = await screen.findAllByText('Kontrak lewat 45 hari');
+    const badge = badges.find((el) => el.closest('[data-slot="table-container"]'))!;
+    expect(badge.className).toContain('max-w-36');
+    expect(badge.className).toContain('whitespace-normal');
+    expect(badge.closest('[data-slot="table-container"]')).toBeTruthy();
+  });
+
   it('kepala divisi tidak melihat tombol tambah', async () => {
     pasang({ lingkup: 'divisi' });
     tampil(<DaftarKaryawan />, '/kelola/karyawan');
