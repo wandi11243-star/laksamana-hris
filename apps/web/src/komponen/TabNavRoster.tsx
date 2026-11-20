@@ -33,41 +33,58 @@ export function TabNavRoster({ aktifId, onGantiTabRoster }: TabNavRosterProps) {
     );
 
   return (
-    <nav aria-label="Navigasi roster" role="tablist" className="flex max-w-full gap-1 overflow-x-auto pb-1">
-      {DAFTAR_TAB_ROSTER.map((item) => {
-        const aktif = aktifId === item.id;
-
-        // If on Roster page and tab is one of internal views, use button for instant in-memory switch
-        if (onGantiTabRoster && (item.id === 'ringkasan' || item.id === 'grid' || item.id === 'rekap' || item.id === 'riwayat')) {
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={aktif}
-              onClick={() => onGantiTabRoster(item.id as 'ringkasan' | 'grid' | 'rekap' | 'riwayat')}
-              aria-current={aktif ? 'page' : undefined}
-              className={kelasPil(aktif)}
-            >
+    <nav aria-label="Navigasi roster" className="flex max-w-full gap-1 overflow-x-auto pb-1">
+      {onGantiTabRoster ? (
+        <>
+          <div role="tablist" aria-label="Tampilan roster" className="flex gap-1">
+            {DAFTAR_TAB_ROSTER.filter((item) => ['ringkasan', 'grid', 'rekap', 'riwayat'].includes(item.id)).map((item) => {
+              const aktif = aktifId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-roster-${item.id}`}
+                  aria-controls={`panel-roster-${item.id}`}
+                  aria-selected={aktif}
+                  tabIndex={aktif ? 0 : -1}
+                  onClick={() => onGantiTabRoster(item.id as 'ringkasan' | 'grid' | 'rekap' | 'riwayat')}
+                  onKeyDown={(event) => {
+                    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                    event.preventDefault();
+                    const tabs = Array.from(
+                      event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [],
+                    );
+                    const index = tabs.indexOf(event.currentTarget);
+                    const nextIndex = event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? tabs.length - 1
+                        : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+                    const next = tabs[nextIndex];
+                    if (next) {
+                      next.focus();
+                      next.click();
+                    }
+                  }}
+                  className={kelasPil(aktif)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          {DAFTAR_TAB_ROSTER.filter((item) => item.id === 'aktivitas' || item.id === 'shift').map((item) => (
+            <Link key={item.id} to={item.ke} aria-current={aktifId === item.id ? 'page' : undefined} className={kelasPil(aktifId === item.id)}>
               {item.label}
-            </button>
-          );
-        }
-
-        // Otherwise use Link / NavLink
-        return (
-          <Link
-            key={item.id}
-            to={item.ke}
-            role="tab"
-            aria-selected={aktif}
-            aria-current={aktif ? 'page' : undefined}
-            className={kelasPil(aktif)}
-          >
-            {item.label}
-          </Link>
-        );
-      })}
+            </Link>
+          ))}
+        </>
+      ) : DAFTAR_TAB_ROSTER.map((item) => (
+        <Link key={item.id} to={item.ke} aria-current={aktifId === item.id ? 'page' : undefined} className={kelasPil(aktifId === item.id)}>
+          {item.label}
+        </Link>
+      ))}
     </nav>
   );
 }

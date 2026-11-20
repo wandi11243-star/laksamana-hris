@@ -112,7 +112,7 @@ export function Organisasi() {
 
       <div className={`hidden gap-4 lg:grid ${fokus !== null ? 'lg:grid-cols-[17rem_minmax(0,1fr)_21rem]' : 'lg:grid-cols-[17rem_minmax(0,1fr)]'}`}>
         {/* The border lives on the wrapper so the bottom fade (a hint that the list scrolls) never erases it. */}
-        <div className="h-[calc(100dvh-12rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-hairline bg-canvas">
+        <div className="h-[calc(100dvh-7rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-hairline bg-canvas">
         <aside
           aria-label="Divisi dan jabatan"
           className="flex h-full flex-col gap-4 overflow-y-auto overscroll-contain pb-8 pt-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] [scrollbar-gutter:stable]"

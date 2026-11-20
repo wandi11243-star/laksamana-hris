@@ -16,7 +16,6 @@ import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
-import { Tabs, TabsContent } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -651,7 +650,7 @@ export function Roster() {
 
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
-    <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(k as Tab)} className="flex w-full min-w-0 max-w-full flex-col gap-4">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
       <div>
         <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
         <p className="mt-1 text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p>
@@ -689,7 +688,8 @@ export function Roster() {
         </Card>
       )}
 
-      <TabsContent id="ringkasan">
+      <div id="panel-roster-ringkasan" role="tabpanel" aria-labelledby="tab-roster-ringkasan" hidden={tab !== 'ringkasan'}>
+        {tab === 'ringkasan' && <>
         <TabRingkasan
           bulan={bulanAktif}
           gantiBulan={setBulan}
@@ -703,9 +703,11 @@ export function Roster() {
           ubahSelesai={(selesai, target) => void ubahSelesai(selesai, target)}
           mintaKonfirmasi={(d) => { setDivisiKonfirmasi(d); setKonfirmasiSelesai(true); }}
         />
-      </TabsContent>
+        </>}
+      </div>
 
-      <TabsContent id="grid">
+      <div id="panel-roster-grid" role="tabpanel" aria-labelledby="tab-roster-grid" hidden={tab !== 'grid'}>
+        {tab === 'grid' && <>
         {!HR && today.data != null && ringkasanTerpilih && (
           <Card className="mb-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -975,13 +977,15 @@ export function Roster() {
           </aside>}
           </div>
         )}
-      </TabsContent>
+        </>}
+      </div>
 
-      <TabsContent id="riwayat">
-        <RiwayatRoster />
-      </TabsContent>
+      <div id="panel-roster-riwayat" role="tabpanel" aria-labelledby="tab-roster-riwayat" hidden={tab !== 'riwayat'}>
+        {tab === 'riwayat' && <RiwayatRoster />}
+      </div>
 
-      <TabsContent id="rekap">
+      <div id="panel-roster-rekap" role="tabpanel" aria-labelledby="tab-roster-rekap" hidden={tab !== 'rekap'}>
+        {tab === 'rekap' && <>
         <TabRekap
           menunggu={rekap.isPending}
           gagal={rekap.isError}
@@ -992,7 +996,8 @@ export function Roster() {
           divisiKunci={[data?.divisi, divisiRoster?.kode, divisiRoster?.nama]}
           bulan={bulanAktif}
         />
-      </TabsContent>
+        </>}
+      </div>
 
       <EditorSelRoster
         terbuka={editor !== null}
@@ -1026,9 +1031,7 @@ export function Roster() {
           }
         }}
       />
-    </Tabs>
-    {/* Outside <Tabs>: react-aria renders Tabs children twice to build its
-        collection, which would mount two modals that hide each other. */}
+    </div>
     <Dialog isOpen={konfirmasiSelesai} onOpenChange={setKonfirmasiSelesai} tombolTutup={false} className="flex flex-col gap-4">
       <DialogHeader className="pr-0">
         <DialogTitle>Tandai roster selesai?</DialogTitle>
