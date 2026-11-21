@@ -124,6 +124,16 @@ describe('LowonganRekrutmen', () => {
     );
   }
 
+  it('menduplikasi lowongan dan membuka draf yang baru dibuat', async () => {
+    const draft = { ...draf, id: 'low-3', posisi: 'Kasir Salinan' };
+    mocks.post.mockResolvedValue(draft);
+    tampil([terbit]);
+    fireEvent.click(screen.getByRole('button', { name: 'Duplikat' }));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/hris/lowongan/low-1/duplikat', {}));
+    expect(await screen.findByText(/“Kasir Salinan” berhasil dibuat/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Lengkapi lowongan' })).toBeTruthy();
+  });
+
   it('menyalin link dengan penanda sumber dan membuka website tanpa penanda', async () => {
     const tulis = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {

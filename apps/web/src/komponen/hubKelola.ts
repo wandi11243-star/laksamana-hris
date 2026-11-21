@@ -40,7 +40,7 @@ export type MenuItem = {
   /** Rute lain yang termasuk item ini (tab satu layar), untuk status aktif. */
   juga?: string[];
   /** Lencana jumlah: diisi TataLetakKelola untuk Kotak keputusan. */
-  lencana?: 'keputusan';
+  lencana?: 'keputusan' | 'karir';
   /** Sub-pages listed under this item in the sidebar (folds open while active). */
   anak?: MenuItem[];
 };
@@ -75,7 +75,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
       { ke: '/kelola/karyawan', label: 'Karyawan', Ikon: IdentificationCard, perluPeran: true },
       { ke: '/kelola/organisasi', label: 'Organisasi', Ikon: Buildings, perluPeran: true },
       { ke: '/kelola/dw', label: 'Pekerja harian', Ikon: UsersThree, perluDw: true },
-      { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users },
+      { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users, lencana: 'karir' },
       { ke: '/kelola/delegasi', label: 'Delegasi persetujuan', Ikon: Handshake, perluPeran: true, hanyaHr: true },
     ],
   },

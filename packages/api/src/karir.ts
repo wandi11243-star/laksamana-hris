@@ -5,6 +5,8 @@ import type {
   BuatUndanganKarir,
   UndanganKarir,
   UndanganKarirBaru,
+  Lowongan,
+  RingkasKarir,
 } from './types';
 
 /** Visitor source markers HR can append to a vacancy link as `?dari=`. */
@@ -19,6 +21,7 @@ export type SumberLinkKarir = (typeof SUMBER_LINK_KARIR)[number]['kunci'];
 
 /** Human label for a stored `asal` marker; unknown markers show as typed. */
 export function labelAsalKarir(asal: string): string {
+  if (asal === 'langsung') return 'Langsung';
   return SUMBER_LINK_KARIR.find((s) => s.kunci === asal)?.label ?? asal;
 }
 
@@ -43,4 +46,34 @@ export function buatUndanganKarir(klien: ApiClient, body: BuatUndanganKarir) {
 
 export function cabutUndanganKarir(klien: ApiClient, id: string) {
   return klien.post<UndanganKarir>(`/hris/karir/undangan/${id}/cabut`, {});
+}
+
+export const LABEL_PENGALAMAN_KARIR: Record<string, string> = {
+  BELUM: 'Belum pernah',
+  KURANG_1: 'Kurang dari 1 tahun',
+  SATU_TIGA: '1–3 tahun',
+  LEBIH_3: 'Lebih dari 3 tahun',
+};
+
+export const LABEL_KESIAPAN_KARIR: Record<string, string> = {
+  SEGERA: 'Segera',
+  SEMINGGU: 'Dalam 1 minggu',
+  DUA_MINGGU: 'Dalam 2 minggu',
+  BULAN_DEPAN: 'Bulan depan',
+};
+
+export function labelPengalamanKarir(kode: string): string {
+  return LABEL_PENGALAMAN_KARIR[kode] ?? kode;
+}
+
+export function labelKesiapanKarir(kode: string): string {
+  return LABEL_KESIAPAN_KARIR[kode] ?? kode;
+}
+
+export function ringkasKarir(klien: ApiClient) {
+  return klien.get<RingkasKarir>('/hris/karir/ringkas');
+}
+
+export function duplikatLowonganKarir(klien: ApiClient, id: string) {
+  return klien.post<Lowongan>(`/hris/lowongan/${id}/duplikat`, {});
 }

@@ -3,6 +3,9 @@ import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { ArrowLeft, CalendarCheck, CaretDown, ClipboardText, FileText, House, List, Money, Tray, Users } from '@phosphor-icons/react';
 import { menungguDw, useDw } from '../lib/dw';
 import { useJumlahKeputusan } from '../lib/keputusan';
+import { useQueryAman } from '../lib/query-aman';
+import { klien } from '../lib/api';
+import { ringkasKarir as ambilRingkasKarir } from '@laksamana/api';
 import { useToday } from '../lib/today';
 import { GRUP_KELOLA, itemAktif, type GrupMenu, type MenuItem } from './hubKelola';
 import { LembarBawah } from './LembarBawah';
@@ -92,12 +95,14 @@ function Grup({
   item,
   pathname,
   jumlahKeputusan,
+  jumlahKarir,
   onNavigasi,
 }: {
   grup: GrupMenu;
   item: MenuItem[];
   pathname: string;
   jumlahKeputusan?: number;
+  jumlahKarir?: number;
   onNavigasi?: () => void;
 }) {
   const berisiAktif = item.some((m) => itemAktif(m, pathname));
@@ -131,7 +136,7 @@ function Grup({
               key={m.ke}
               m={m}
               pathname={pathname}
-              jumlah={m.lencana === 'keputusan' ? jumlahKeputusan : undefined}
+              jumlah={m.lencana === 'keputusan' ? jumlahKeputusan : m.lencana === 'karir' ? jumlahKarir : undefined}
               onNavigasi={onNavigasi}
             />
           ))}
@@ -161,6 +166,10 @@ function DaftarMenu({
   // Finance-only users never see the decision inbox, so its HR-only count
   // requests must not fire for them either.
   const jumlahKeputusan = useJumlahKeputusan(!financeSaja && !hrRekrutmenSaja && !kepalaRosterSaja);
+  const ringkasKarir = useQueryAman(['karir-ringkas'], () =>
+    ambilRingkasKarir(klien),
+    { enabled: !financeSaja && !kepalaRosterSaja, staleTime: 60_000 },
+  );
   // DW waiting for HRD is counted from the DW data this menu already loads
   // (one cached read shared with the DW pages), so the count API stays as is.
   const dw = useDw(!financeSaja && !hrRekrutmenSaja && !kepalaRosterSaja);
@@ -181,6 +190,7 @@ function DaftarMenu({
             : (!i.perluPeran || bolehPeran) && (!i.hanyaHr || hr) && (!i.perluDw || dwAda) && (!financeSaja || i.finance === true))}
           pathname={pathname}
           jumlahKeputusan={jumlahBadge}
+          jumlahKarir={ringkasKarir.isSuccess && ringkasKarir.data.lamaran_baru > 0 ? ringkasKarir.data.lamaran_baru : undefined}
           onNavigasi={onNavigasi}
         />
       ))}

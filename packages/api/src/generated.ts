@@ -929,7 +929,7 @@ export interface paths {
         get: operations["getApiV1HrisSettings"];
         /**
          * Save HRIS settings; all HR may update recruitment message templates, scoring criteria and interview location
-         * @description rekrutmenTemplatePesan, rekrutmenKriteriaNilai, and rekrutmenLokasiWawancara are writable by every HR user. karirPersetujuan, karirKontakHr and karirInstagram (career website) are writable by every HR user.
+         * @description rekrutmenTemplatePesan, rekrutmenKriteriaNilai, and rekrutmenLokasiWawancara are writable by every HR user. karirPersetujuan, karirKontakHr, karirInstagram and karirPoolDw (career website) are writable by every HR user.
          */
         put: operations["putApiV1HrisSettings"];
         post?: never;
@@ -2207,6 +2207,28 @@ export interface paths {
          * @description BUKA vacancies accept only tentang_peran, tanggung_jawab, kualifikasi_publik, waktu_kerja, usia_min, tampil, tutup_tgl and deskripsi; a different posisi/jumlah/biaya_per_orang/kriteria is 422. Audit `lowongan_publik_diubah` lists the changed keys. Closed vacancies are 422.
          */
         patch: operations["patchApiV1HrisLowonganId"];
+        trace?: never;
+    };
+    "/api/v1/hris/lowongan/{id}/duplikat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Duplicate a vacancy as a new draft
+         * @description A new DRAF copy of a vacancy of any status: posisi, divisi, jenis_kerja, jumlah, biaya_per_orang, deskripsi, kriteria and the public copy (tentang_peran, tanggung_jawab, kualifikasi_publik, waktu_kerja, usia_min, tampil). Not copied: slug, kode_link, terbit_at/terbit_oleh, tutup_tgl, permintaan_id (unique and nullable, so the copy has null; the request stays with the source). Audit `lowongan_diduplikat`.
+         */
+        post: operations["postApiV1HrisLowonganIdDuplikat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/hris/lowongan/{id}/terbit": {
@@ -5462,6 +5484,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/karir/ringkas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Career website summary for the Rekrutmen menu badge
+         * @description `lamaran_baru`: Lamaran with `sumber = WEBSITE` at stage BARU (any vacancy status).
+         */
+        get: operations["getApiV1HrisKarirRingkas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/karir/undangan/{id}/cabut": {
         parameters: {
             query?: never;
@@ -5517,6 +5559,26 @@ export interface paths {
         get: operations["getApiV1KarirLowonganSlug"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/karir/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an application's status
+         * @description The applicant's own receipt number plus the phone number they applied with. Every miss (unknown number, wrong phone, empty or malformed input) answers the same `404 tidak_ditemukan`. Limits: `karir-undangan` (30 per minute per caller) and 10 FAILED lookups per hour per caller (successes are not counted); beyond that `429 terlalu_sering`, even for a correct answer. Never reveals an accepted or rejected outcome, a name or HR notes. Headers: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
+         */
+        post: operations["postApiV1KarirStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5937,6 +5999,8 @@ export interface components {
             karirKontakHr?: string;
             /** @description https:// link, or empty. */
             karirInstagram?: string;
+            /** @description Id of the PEKERJA_HARIAN vacancy that takes sign-ups at any time, or null. Another vacancy or an unknown id: 422. `{lowongan_id}` is accepted and stored as the bare id. */
+            karirPoolDw?: string | null;
         };
         /** @description Versioned payroll settings as returned by HrisPayrollStrukturService::pengaturan (docs/api/hris.md). */
         HrisPayrollPengaturan: {
@@ -6249,6 +6313,10 @@ export interface components {
             usia_min?: number | null;
             /** @description Share address on the career site; `/lowongan/{slug}-{kode_link}` when tampil is LINK. Null until published. */
             url_publik?: string | null;
+            /** @description Website applicants of this vacancy per source: {"<asal>": count}; a missing `asal` counts as "langsung". `{}` when there are none. */
+            asal_hitung?: {
+                [key: string]: number;
+            };
         } & {
             [key: string]: unknown;
         };
@@ -6279,6 +6347,11 @@ export interface components {
             catatan?: string;
             cv_nama?: string | null;
             cv_ada?: boolean;
+            /**
+             * @description Kind of the stored CV, read from its content. Null without a CV or for DOCX/TXT uploaded by HR.
+             * @enum {string|null}
+             */
+            cv_jenis?: "PDF" | "GAMBAR" | null;
             berubah?: number;
             kandidat?: components["schemas"]["KandidatDetail"];
             lamaran_lain?: components["schemas"]["LamaranRingkas"][];
@@ -6296,7 +6369,7 @@ export interface components {
             penawaran?: components["schemas"]["Penawaran"][];
             asal?: string | null;
             undangan_id?: string | null;
-            /** @description Snapshot of the website form answers (pengalaman, domisili, kesiapan|ketersediaan, email?, kontak_baru?, lengkapi?). */
+            /** @description Snapshot of the website form answers (pengalaman_lama, pengalaman, domisili, kesiapan | ketersediaan_slot + ketersediaan, email?, kontak_baru?, lengkapi?). */
             formulir?: {
                 [key: string]: unknown;
             } | null;
@@ -6449,6 +6522,11 @@ export interface components {
             };
             /** @description Setelan karirInstagram, for the empty state. */
             instagram?: string;
+            /** @description The Pekerja Harian sign-up vacancy HR picked (setelan karirPoolDw) while it is still open and public or link-only; null otherwise. `slug` is openable (`{slug}-{kode_link}` when tampil is LINK). */
+            pool_dw?: {
+                slug?: string;
+                posisi?: string;
+            } | null;
         };
         /** @description The only public shape of a vacancy. Never carries id, cost, headcount, internal criteria or applicant counts. */
         KarirLowongan: {
@@ -6486,6 +6564,19 @@ export interface components {
             posisi?: string;
             /** Format: date-time */
             waktu?: string;
+        };
+        KarirStatus: {
+            /** @example LM-7K3Q9X */
+            nomor_bukti?: string;
+            posisi?: string;
+            /** Format: date-time */
+            dikirim?: string;
+            /**
+             * @description DITERIMA = stage BARU, DIPROSES = any other active stage, SELESAI = decided, whatever the result.
+             * @enum {string}
+             */
+            status?: "DITERIMA" | "DIPROSES" | "SELESAI";
+            keterangan?: string;
         };
         KarirUndanganInfo: {
             /** @enum {string} */
@@ -15353,6 +15444,57 @@ export interface operations {
             };
             /** @description Validation failed */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisLowonganIdDuplikat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: components["schemas"]["LowonganRekrutmen"];
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (HR or superadmin only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Vacancy not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25359,6 +25501,48 @@ export interface operations {
             };
         };
     };
+    getApiV1HrisKarirRingkas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: {
+                            lamaran_baru?: number;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (HR or superadmin only) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     postApiV1HrisKarirUndanganIdCabut: {
         parameters: {
             query?: never;
@@ -25501,6 +25685,62 @@ export interface operations {
             };
         };
     };
+    postApiV1KarirStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Case-insensitive; the `LM-` prefix may be left out.
+                     * @example LM-7K3Q9X
+                     */
+                    nomor_bukti: string;
+                    /** @description 08…, 62… or +62…, any spacing. */
+                    hp: string;
+                };
+                "application/x-www-form-urlencoded": {
+                    nomor_bukti: string;
+                    hp: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: components["schemas"]["KarirStatus"];
+                    };
+                };
+            };
+            /** @description `tidak_ditemukan`: "Nomor bukti atau nomor WhatsApp tidak cocok." */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `terlalu_sering` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiV1KarirPersetujuan: {
         parameters: {
             query?: never;
@@ -25561,16 +25801,24 @@ export interface operations {
                     mulai_ms: number;
                     /**
                      * Format: binary
-                     * @description PDF only (checked from `%PDF-`), max 5 MB.
+                     * @description PDF, JPEG, PNG or WEBP (checked from the first bytes, not the name or MIME), max 5 MB. Anything else: "CV harus berupa PDF atau foto (JPG, PNG).".
                      */
                     cv?: string;
                     domisili: string;
                     /** Format: email */
                     email?: string;
-                    pengalaman: string;
-                    /** @description KARYAWAN. */
+                    /**
+                     * @description One-tap experience: Belum pernah, Kurang dari 1 tahun, 1–3 tahun, Lebih dari 3 tahun. Required for LAMAR (and invitation LAMAR), optional for LENGKAPI. Another value: 422 in `details.fields.pengalaman_lama`.
+                     * @enum {string}
+                     */
+                    pengalaman_lama: "BELUM" | "KURANG_1" | "SATU_TIGA" | "LEBIH_3";
+                    /** @description Optional free story. */
+                    pengalaman?: string;
+                    /** @description KARYAWAN, required: SEGERA, SEMINGGU, DUA_MINGGU or BULAN_DEPAN. Older free text (≤200) is still accepted and stored as typed. */
                     kesiapan?: string;
-                    /** @description PEKERJA_HARIAN. */
+                    /** @description PEKERJA_HARIAN, required (at least one). Sent repeated (`ketersediaan_slot[]=SEN_PAGI`) or as one comma-separated string. Duplicates are dropped and the order is normalised (day, then shift). An unknown value or none: 422 in `details.fields.ketersediaan_slot`. */
+                    ketersediaan_slot?: string[];
+                    /** @description PEKERJA_HARIAN, optional note. */
                     ketersediaan?: string;
                     /** @description `{slug}` or `{slug}-{kode_link}`. */
                     slug: string;
@@ -25714,16 +25962,24 @@ export interface operations {
                     mulai_ms: number;
                     /**
                      * Format: binary
-                     * @description PDF only (checked from `%PDF-`), max 5 MB.
+                     * @description PDF, JPEG, PNG or WEBP (checked from the first bytes, not the name or MIME), max 5 MB. Anything else: "CV harus berupa PDF atau foto (JPG, PNG).".
                      */
                     cv?: string;
                     domisili?: string;
                     /** Format: email */
                     email?: string;
+                    /**
+                     * @description One-tap experience: Belum pernah, Kurang dari 1 tahun, 1–3 tahun, Lebih dari 3 tahun. Required for LAMAR (and invitation LAMAR), optional for LENGKAPI. Another value: 422 in `details.fields.pengalaman_lama`.
+                     * @enum {string}
+                     */
+                    pengalaman_lama?: "BELUM" | "KURANG_1" | "SATU_TIGA" | "LEBIH_3";
+                    /** @description Optional free story. */
                     pengalaman?: string;
-                    /** @description KARYAWAN. */
+                    /** @description KARYAWAN, required: SEGERA, SEMINGGU, DUA_MINGGU or BULAN_DEPAN. Older free text (≤200) is still accepted and stored as typed. */
                     kesiapan?: string;
-                    /** @description PEKERJA_HARIAN. */
+                    /** @description PEKERJA_HARIAN, required (at least one). Sent repeated (`ketersediaan_slot[]=SEN_PAGI`) or as one comma-separated string. Duplicates are dropped and the order is normalised (day, then shift). An unknown value or none: 422 in `details.fields.ketersediaan_slot`. */
+                    ketersediaan_slot?: string[];
+                    /** @description PEKERJA_HARIAN, optional note. */
                     ketersediaan?: string;
                     /** @description LAMAR: suggested contact change; stored in the form snapshot only. */
                     kontak_baru?: string;

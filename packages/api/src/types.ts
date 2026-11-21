@@ -779,6 +779,7 @@ export interface LamaranDetail {
   alasan_catatan: string | null;
   ada_cv: boolean;
   cv_nama: string | null;
+  cv_jenis?: 'PDF' | 'GAMBAR' | null;
   dibuat: number;
   diputus_at: number | null;
   berubah: number;
@@ -976,6 +977,7 @@ export interface Lowongan {
   berubah: number;
   hitung?: Record<TahapLamaran, number>;
   diterima?: number;
+  asal_hitung?: Record<string, number>;
   // Rekrutmen Fase 4 (website karir). Hand-written until `pnpm gen:api` covers it.
   slug?: string | null;
   kode_link?: string | null;
@@ -2236,8 +2238,10 @@ export type WaktuKerjaKarir = 'PAGI' | 'SORE' | 'MALAM' | 'BERGANTIAN';
 
 /** Snapshot of the applicant's answers on the public form. */
 export interface FormulirKarir {
+  pengalaman_lama?: string | null;
   pengalaman?: string | null;
   kesiapan?: string | null;
+  ketersediaan_slot?: string[] | null;
   ketersediaan?: string | null;
   email?: string | null;
   kontak_baru?: string | null;
@@ -2284,3 +2288,5 @@ export interface PersetujuanKarirSetting {
   rekrutmen: string;
   simpan: string;
 }
+
+export interface RingkasKarir { lamaran_baru: number }

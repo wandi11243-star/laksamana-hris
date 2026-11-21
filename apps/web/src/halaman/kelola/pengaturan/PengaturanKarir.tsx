@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ChatCircleText, Globe, InstagramLogo, ShieldCheck } from '@phosphor-icons/react';
-import type { PersetujuanKarirSetting } from '@laksamana/api';
+import type { Lowongan, PersetujuanKarirSetting } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { KartuPertanyaan } from './KartuPertanyaan';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { useQueryAman } from '../../../lib/query-aman';
+import { klien } from '../../../lib/api';
 
 export const INSTAGRAM_BAWAAN = 'https://instagram.com/laksamanamuda.id';
 
@@ -13,6 +16,8 @@ export interface DataKarir {
   karirPersetujuan?: PersetujuanKarirSetting;
   karirKontakHr?: string;
   karirInstagram?: string;
+  // Stored by the API as a plain lowongan id (older shape: {lowongan_id}).
+  karirPoolDw?: string | { lowongan_id: string | null } | null;
 }
 
 type Simpan = (data: Record<string, unknown>) => Promise<void>;
@@ -32,6 +37,10 @@ export function GrupWebsiteKarir({
   bolehUbah: boolean;
 }) {
   const persetujuan = data?.karirPersetujuan;
+  const lowongan = useQueryAman(['kelola-lowongan-semua'], () => klien.get<Lowongan[]>('/hris/lowongan?tutup=1'));
+  const poolRaw = data?.karirPoolDw;
+  const poolId = typeof poolRaw === 'string' ? poolRaw : poolRaw?.lowongan_id ?? null;
+  const poolChoices = (Array.isArray(lowongan.data) ? lowongan.data : []).filter((item) => item.jenis_kerja === 'PEKERJA_HARIAN' && item.status === 'BUKA');
   const kontak = data?.karirKontakHr ?? '';
   const instagram = data?.karirInstagram || INSTAGRAM_BAWAAN;
   return (
@@ -56,6 +65,17 @@ export function GrupWebsiteKarir({
         </p>
       </div>
 
+      <KartuPertanyaan
+        tata="tumpuk"
+        tint="bg-mint-light"
+        ikon={<Globe size={20} weight="bold" />}
+        judul="Lowongan untuk pendaftaran pekerja harian"
+        jawab={poolChoices.find((item) => item.id === poolId)?.posisi ?? (poolId ? 'Lowongan tidak tersedia' : 'Tidak ada')}
+        efek="Pelamar pekerja harian dapat mendaftar kapan saja melalui lowongan ini."
+        bisaUbah={bolehUbah}
+        alasanTerkunci="Hanya Admin Modul HRIS yang dapat mengubah lowongan pendaftaran."
+        isi={<div className="max-w-md"><label className="flex flex-col gap-1 text-sm font-medium text-ink">Lowongan pendaftaran pekerja harian<NativeSelect aria-label="Lowongan untuk pendaftaran pekerja harian" value={poolId ?? ''} disabled={!bolehUbah || sibuk || lowongan.isPending || lowongan.isError} onChange={(event) => void simpan({ karirPoolDw: event.target.value || null })}><option value="">Tidak ada</option>{poolChoices.map((item) => <option key={item.id} value={item.id}>{item.posisi}</option>)}</NativeSelect></label>{lowongan.isError && <p role="alert" className="mt-2 text-sm text-coral-dark">Daftar lowongan tidak dapat dimuat.</p>}</div>}
+      />
       <KartuPertanyaan
         tata="tumpuk"
         tint="bg-lilac-light"

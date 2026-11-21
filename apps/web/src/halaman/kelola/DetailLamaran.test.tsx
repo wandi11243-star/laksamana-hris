@@ -33,7 +33,7 @@ vi.mock('../../lib/api', () => ({
   pesanError: (_code: string, message: string) => message,
   sesiMati: () => false,
 }));
-vi.mock('../../lib/unduh', () => ({ unduhTerlindungi: vi.fn() }));
+vi.mock('../../lib/unduh', () => ({ unduhTerlindungi: vi.fn(), bukaTerlindungi: vi.fn() }));
 
 const detail = {
   id: 'lam-1',
@@ -130,6 +130,35 @@ describe('DetailLamaran', () => {
     expect(screen.getByText('Wawancara selesai')).toBeTruthy();
     expect(screen.getByText('Lamaran dicatat')).toBeTruthy();
   });
+  it('menampilkan label pilihan website, catatan, dan kisi pekerja harian', async () => {
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : {
+      ...detail,
+      jenis_kerja: 'PEKERJA_HARIAN',
+      sumber: 'WEBSITE',
+      formulir: { pengalaman_lama: 'SATU_TIGA', pengalaman: 'Pernah melayani tamu', kesiapan: 'SEGERA', ketersediaan: 'Fleksibel', ketersediaan_slot: ['SEN_PAGI', 'MIN_MALAM'] },
+    }));
+    tampil();
+    expect(await screen.findByText('1–3 tahun')).toBeTruthy();
+    expect(screen.getByText('Segera')).toBeTruthy();
+    expect(screen.getByText('Pernah melayani tamu')).toBeTruthy();
+    expect(screen.getByText('Fleksibel')).toBeTruthy();
+    expect(screen.getByLabelText('Senin, pagi: tersedia')).toBeTruthy();
+    expect(screen.getByLabelText('Minggu, malam: tersedia')).toBeTruthy();
+  });
+
+  it('membuka CV gambar sebagai gambar, bukan mengunduhnya sebagai PDF', async () => {
+    const { bukaTerlindungi } = await import('../../lib/unduh');
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : {
+      ...detail,
+      ada_cv: true,
+      cv_nama: 'cv-pelamar.jpg',
+      cv_jenis: 'GAMBAR',
+    }));
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: /Buka foto CV/ }));
+    await waitFor(() => expect(bukaTerlindungi).toHaveBeenCalledWith('/hris/lamaran/lam-1/cv', 'cv-pelamar.jpg'));
+  });
+
   it('membuka dialog kuota setelah server menolak keputusan diterima', async () => {
     mock.get.mockImplementation((path: string) =>
       Promise.resolve(path === '/hris/settings' ? {} : detail),
