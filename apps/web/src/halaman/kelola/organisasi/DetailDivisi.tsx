@@ -6,6 +6,7 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../../lib/api';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
@@ -14,7 +15,8 @@ import { LembarBawah } from '../../../komponen/LembarBawah';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import type { PropsDetailDivisi } from './kontrak';
 
-type Editor = 'ubah' | 'kepala' | 'pindah' | null;
+type Editor = 'ubah' | 'kepala' | 'pindah' | 'karir' | null;
+const MAKS_RINGKAS = 200;
 export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDetailDivisi) {
   const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
@@ -31,6 +33,8 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
   const [kepalaPilih, setKepalaPilih] = useState<string[]>([]);
   const [tujuan, setTujuan] = useState('');
   const [berlakuDari, setBerlakuDari] = useState('');
+  const [ringkas, setRingkas] = useState('');
+  const [deskripsiKarir, setDeskripsiKarir] = useState('');
   const [yakinHapus, setYakinHapus] = useState(false);
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -45,6 +49,8 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
     setKepalaPilih(divisi.kepala.map((k) => k.user_id));
     setTujuan('');
     setBerlakuDari('');
+    setRingkas(divisi.karir_ringkas ?? '');
+    setDeskripsiKarir(divisi.karir_deskripsi ?? '');
     setSalah('');
     setEditor(mode);
   };
@@ -63,6 +69,8 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
         JSON.stringify([...(divisi?.kepala.map((k) => k.user_id) ?? [])].sort())
       : editor === 'pindah'
       ? tujuan !== '' || berlakuDari !== ''
+      : editor === 'karir'
+      ? ringkas !== (divisi?.karir_ringkas ?? '') || deskripsiKarir !== (divisi?.karir_deskripsi ?? '')
       : false;
   const cegah = useTanyaBuang(editor !== null, kotor, sibuk, tutupEditor);
   const galatVersi = (e: unknown, baku: string) => {
@@ -83,6 +91,10 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
       setSalah('Pilih divisi tujuan.');
       return;
     }
+    if (editor === 'karir' && ringkas.trim().length > MAKS_RINGKAS) {
+      setSalah(`Ringkasan maksimal ${MAKS_RINGKAS} karakter.`);
+      return;
+    }
     setSibuk(true);
     setSalah('');
     try {
@@ -92,6 +104,12 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
           jenis,
           ...(urutan.trim() ? { urutan: Number(urutan) } : {}),
           aktif,
+          berubah: divisi.berubah,
+        });
+      if (editor === 'karir')
+        await klien.patch(`/hris/kelola/divisi/${divisi.id}`, {
+          karir_ringkas: ringkas.trim() || null,
+          karir_deskripsi: deskripsiKarir.trim() || null,
           berubah: divisi.berubah,
         });
       if (editor === 'kepala') await klien.put(`/hris/kelola/divisi/${divisi.id}/kepala`, { user_ids: kepalaPilih });
@@ -113,6 +131,8 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
           ? 'Gagal menyimpan perubahan.'
           : editor === 'kepala'
           ? 'Gagal menyimpan kepala.'
+          : editor === 'karir'
+          ? 'Gagal menyimpan teks website karir.'
           : 'Gagal memindah anggota.',
       );
     } finally {
@@ -252,6 +272,27 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
           </ul>
         )}
       </div>
+      <div className="border-t border-hairline py-4">
+        <h3 className="text-sm font-semibold">Website karir</h3>
+        {divisi.karir_ringkas || divisi.karir_deskripsi ? (
+          <dl className="mt-2 grid gap-2 text-sm">
+            <div>
+              <dt className="text-steel">Ringkasan</dt>
+              <dd className="break-words text-ink">{divisi.karir_ringkas || 'Belum diisi.'}</dd>
+            </div>
+            <div>
+              <dt className="text-steel">Tentang divisi</dt>
+              <dd className="line-clamp-4 whitespace-pre-wrap break-words text-ink">
+                {divisi.karir_deskripsi || 'Belum diisi.'}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="mt-2 text-sm text-steel">
+            Belum diisi. Divisi tampil di website karir tanpa keterangan.
+          </p>
+        )}
+      </div>
       {ok && (
         <p role="status" className="border-t border-hairline py-3 text-sm text-moss-dark">
           {ok}
@@ -270,6 +311,9 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
           </Button>
           <Button variant="outline" onClick={() => buka('pindah')}>
             Pindahkan anggota
+          </Button>
+          <Button variant="outline" onClick={() => buka('karir')}>
+            Isi untuk website karir
           </Button>
           {divisi.anggota === 0 ? (
             <Button variant="bahaya" disabled={sibuk} onClick={() => void hapus()}>
@@ -409,6 +453,56 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
             {sibuk ? 'Memindah…' : 'Pindahkan semua'}
           </Button>
           <Button variant="outline" onClick={cegah.mintaTutup}>
+            Batal
+          </Button>
+        </div>
+      </LembarBawah>
+      <LembarBawah
+        pusat
+        ukuran="ringkas"
+        sibuk={sibuk}
+        terbuka={editor === 'karir'}
+        tutup={cegah.mintaTutup}
+        judul={`Website karir: ${divisi.nama}`}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-steel">
+            Tampil di kotak divisi dan halaman lowongan pada website karir.
+          </p>
+          <Label>
+            Ringkasan untuk website karir
+            <Textarea
+              rows={2}
+              maxLength={MAKS_RINGKAS}
+              value={ringkas}
+              onChange={(e) => setRingkas(e.target.value)}
+              placeholder="Satu kalimat tentang divisi ini"
+            />
+          </Label>
+          <p className="text-xs text-steel">
+            {ringkas.length} dari {MAKS_RINGKAS} karakter
+          </p>
+          <Label>
+            Tentang divisi
+            <Textarea
+              rows={6}
+              value={deskripsiKarir}
+              onChange={(e) => setDeskripsiKarir(e.target.value)}
+            />
+          </Label>
+          <p className="text-xs text-steel">
+            Awali baris dengan “- ” untuk butir, kosongkan satu baris untuk paragraf baru.
+          </p>
+          {salah && (
+            <p role="alert" className="text-sm text-coral-dark">
+              {salah}
+            </p>
+          )}
+          {cegah.tanya && <KonfirmasiBuang lanjut={cegah.lanjut} buang={cegah.buang} />}
+          <Button onClick={() => void simpan()} disabled={sibuk}>
+            {sibuk ? 'Menyimpan…' : 'Simpan teks website'}
+          </Button>
+          <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>
             Batal
           </Button>
         </div>

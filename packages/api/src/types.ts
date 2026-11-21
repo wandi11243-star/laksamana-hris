@@ -651,6 +651,8 @@ export interface LamaranBaris {
   ada_cv: boolean;
   dibuat: number;
   berubah: number;
+  asal?: string | null;
+  nomor_sama?: boolean;
   aksi?: AksiLamaran;
   jadwal_berikut?: Pick<Wawancara, 'id' | 'mulai_at' | 'jenis' | 'status'> | null;
   konversi?: string;
@@ -780,6 +782,12 @@ export interface LamaranDetail {
   dibuat: number;
   diputus_at: number | null;
   berubah: number;
+  asal?: string | null;
+  undangan_id?: string | null;
+  formulir?: FormulirKarir | null;
+  nomor_sama?: boolean;
+  nomor_bukti?: string | null;
+  persetujuan?: PersetujuanKarirLamaran[];
   aksi?: AksiLamaran;
   wawancara?: Wawancara[];
   penawaran: Penawaran[];
@@ -968,6 +976,16 @@ export interface Lowongan {
   berubah: number;
   hitung?: Record<TahapLamaran, number>;
   diterima?: number;
+  // Rekrutmen Fase 4 (website karir). Hand-written until `pnpm gen:api` covers it.
+  slug?: string | null;
+  kode_link?: string | null;
+  tampil?: TampilLowongan;
+  tentang_peran?: string | null;
+  tanggung_jawab?: string | null;
+  kualifikasi_publik?: string | null;
+  waktu_kerja?: WaktuKerjaKarir[] | null;
+  usia_min?: number | null;
+  url_publik?: string | null;
 }
 
 export interface SkorFormula {
@@ -1187,6 +1205,9 @@ export interface Divisi {
   anggota: number;
   kepala: KepalaDivisi[];
   berubah: number;
+  // Rekrutmen Fase 4: public career-site copy for this division.
+  karir_ringkas?: string | null;
+  karir_deskripsi?: string | null;
 }
 
 export type JenisDasborTim = 'SEMUA' | 'KARYAWAN' | 'PEKERJA_HARIAN';
@@ -2202,4 +2223,64 @@ export interface DwKoreksiBaris extends DwKoreksiSaya {
 export interface DwKoreksiPutusBody {
   keputusan: 'SETUJU' | 'TOLAK';
   catatan: string;
+}
+
+// --- Rekrutmen Fase 4: website karir ---------------------------------------
+// Hand-written from docs/superpowers/plans/2026-11-21-rekrutmen-fase-4.md
+// (sections C and D). `pnpm gen:api` will replace these once openapi.json has them.
+
+/** WEBSITE = listed on the career site; LINK = reachable only by its link. */
+export type TampilLowongan = 'WEBSITE' | 'LINK';
+
+export type WaktuKerjaKarir = 'PAGI' | 'SORE' | 'MALAM' | 'BERGANTIAN';
+
+/** Snapshot of the applicant's answers on the public form. */
+export interface FormulirKarir {
+  pengalaman?: string | null;
+  kesiapan?: string | null;
+  ketersediaan?: string | null;
+  email?: string | null;
+  kontak_baru?: string | null;
+}
+
+export interface PersetujuanKarirLamaran {
+  jenis: 'REKRUTMEN' | 'SIMPAN';
+  versi: number;
+  setuju: boolean;
+  waktu: number;
+}
+
+export type TujuanUndanganKarir = 'LAMAR' | 'LENGKAPI';
+export type StatusUndanganKarir = 'MENUNGGU' | 'TERPAKAI' | 'DICABUT';
+
+export interface UndanganKarir {
+  id: string;
+  tujuan: TujuanUndanganKarir;
+  lowongan_id: string | null;
+  lowongan_posisi: string | null;
+  lamaran_id: string | null;
+  status: StatusUndanganKarir;
+  dibuat_oleh: string;
+  created_at: number | string;
+  terpakai_at: number | string | null;
+  dicabut_at: number | string | null;
+}
+
+/** POST /hris/karir/undangan: the full link is returned only in this response. */
+export interface UndanganKarirBaru extends UndanganKarir {
+  url: string;
+  wa_url: string;
+}
+
+export interface BuatUndanganKarir {
+  tujuan: TujuanUndanganKarir;
+  kandidat_id: string;
+  lowongan_id?: string;
+  lamaran_id?: string;
+}
+
+export interface PersetujuanKarirSetting {
+  versi: number;
+  rekrutmen: string;
+  simpan: string;
 }
