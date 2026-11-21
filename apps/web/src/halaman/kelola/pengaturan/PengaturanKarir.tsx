@@ -40,7 +40,7 @@ export function GrupWebsiteKarir({
   const lowongan = useQueryAman(['kelola-lowongan-semua'], () => klien.get<Lowongan[]>('/hris/lowongan?tutup=1'));
   const poolRaw = data?.karirPoolDw;
   const poolId = typeof poolRaw === 'string' ? poolRaw : poolRaw?.lowongan_id ?? null;
-  const poolChoices = (lowongan.data ?? []).filter((item) => item.jenis_kerja === 'PEKERJA_HARIAN' && item.status === 'BUKA');
+  const poolChoices = (Array.isArray(lowongan.data) ? lowongan.data : []).filter((item) => item.jenis_kerja === 'PEKERJA_HARIAN' && item.status === 'BUKA');
   const kontak = data?.karirKontakHr ?? '';
   const instagram = data?.karirInstagram || INSTAGRAM_BAWAAN;
   return (
