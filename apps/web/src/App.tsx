@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { TataLetakKelola } from './komponen/TataLetakKelola';
@@ -72,6 +73,17 @@ import { queryClient } from './lib/query';
 import './gaya/token.css';
 import './gaya/gerak.css';
 
+// Lazy-loaded public user guide so daily crew attendance loads stay lean.
+const PanduanHalaman = lazy(() => import('./halaman/panduan/Panduan'));
+
+function PanduanPublik() {
+  return (
+    <Suspense fallback={<p role="status" className="p-6 text-sm text-steel">Memuat panduan…</p>}>
+      <PanduanHalaman />
+    </Suspense>
+  );
+}
+
 // Path routing, never hash: on iOS standalone a hash change can drop
 // camera permission.
 export function App() {
@@ -81,6 +93,8 @@ export function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/masuk" element={<Masuk />} />
+            <Route path="/panduan" element={<PanduanPublik />} />
+            <Route path="/panduan/:bab" element={<PanduanPublik />} />
             <Route element={<Penjaga />}>
               <Route path="siapkan" element={<Siapkan />} />
               <Route element={<TataLetakKru />}>

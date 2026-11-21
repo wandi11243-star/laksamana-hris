@@ -1,0 +1,23 @@
+/* Print layout for /panduan: hides navigation chrome and keeps flow cards intact. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  .panduan-no-print {
+    display: none !important;
+  }
+
+  .panduan-cetak-penuh {
+    display: block !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .panduan-hindari-potong {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

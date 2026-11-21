@@ -149,7 +149,7 @@ describe('TataLetakKelola menu', () => {
     tampil('/kelola/payroll/run');
     const nav = await screen.findByRole('navigation', { name: 'Kelola' });
     const tautan = within(nav).getAllByRole('link').map((a) => a.textContent);
-    expect(tautan).toEqual(['Gaji bulanan', 'Laporan gaji', 'Kembali ke layar kru']);
+    expect(tautan).toEqual(['Gaji bulanan', 'Laporan gaji', 'Panduan penggunaan', 'Kembali ke layar kru']);
   });
 
   it('HR melihat Delegasi persetujuan di grup Tim', async () => {
