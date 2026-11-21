@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CalendarBlank, Clock, Eye, EyeSlash, NoteBlank, SignIn } from '@phosphor-icons/react';
-import { Navigate, useNavigate } from 'react-router';
+import { BookOpenText, CalendarBlank, Clock, Eye, EyeSlash, NoteBlank, SignIn } from '@phosphor-icons/react';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -125,6 +125,15 @@ export function Masuk() {
               </Button>
             </form>
             <p className="mt-5 text-center text-sm text-slate">Lupa PIN? Minta bantuan HR.</p>
+            <p className="mt-2 text-center">
+              <Link
+                to="/panduan"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-brand-blue hover:underline"
+              >
+                <BookOpenText size={18} weight="duotone" aria-hidden />
+                Baca panduan penggunaan
+              </Link>
+            </p>
           </div>
         </div>
         <footer className="mt-12 text-center text-xs text-slate lg:mt-4">Laksamana Muda</footer>

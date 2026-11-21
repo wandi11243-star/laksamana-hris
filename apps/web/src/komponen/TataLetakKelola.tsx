@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
-import { ArrowLeft, CalendarCheck, CaretDown, ClipboardText, FileText, House, List, Money, Tray, Users } from '@phosphor-icons/react';
+import { ArrowLeft, BookOpenText, CalendarCheck, CaretDown, ClipboardText, FileText, House, List, Money, Tray, Users } from '@phosphor-icons/react';
 import { menungguDw, useDw } from '../lib/dw';
 import { useJumlahKeputusan } from '../lib/keputusan';
 import { useQueryAman } from '../lib/query-aman';
@@ -218,6 +218,16 @@ function KakiMenu({ nama, onNavigasi }: { nama?: string; onNavigasi?: () => void
   return (
     <>
       {nama && !ciut && <p className="truncate px-3 pt-1 text-xs text-steel">Masuk sebagai <span className="font-semibold text-ink">{nama}</span></p>}
+      <NavLink
+        to="/panduan"
+        onClick={onNavigasi}
+        aria-label={ciut ? 'Panduan penggunaan' : undefined}
+        title={ciut ? 'Panduan penggunaan' : undefined}
+        className={`baris-tekan flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate hover:bg-surface ${ciut ? 'justify-center' : 'px-3'}`}
+      >
+        <BookOpenText size={20} weight="duotone" aria-hidden />
+        {!ciut && 'Panduan penggunaan'}
+      </NavLink>
       <NavLink
         to="/"
         onClick={onNavigasi}

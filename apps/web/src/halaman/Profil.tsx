@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { ClipboardText, PencilSimple, SignOut } from '@phosphor-icons/react';
+import { Link } from 'react-router';
+import { BookOpenText, CaretRight, ClipboardText, PencilSimple, SignOut } from '@phosphor-icons/react';
 import {
   pesanError,
   type BedaanProfil,
@@ -172,6 +173,22 @@ export function Profil() {
               ))}
 
               <Riwayat daftar={riwayat} buka={(p) => void bukaDetail(p.id)} />
+
+              <Link
+                to="/panduan"
+                className={`${cardVariants()} baris-tekan flex items-center justify-between gap-3 text-ink no-underline hover:border-ink`}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-yellow-light text-ink">
+                    <BookOpenText size={20} weight="duotone" aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink">Panduan penggunaan HRIS</span>
+                    <span className="block text-xs text-steel">Tutorial lengkap fitur, alur, &amp; FAQ</span>
+                  </span>
+                </span>
+                <CaretRight size={18} className="shrink-0 text-steel" aria-hidden />
+              </Link>
 
               <p className="text-sm text-steel">Sesi tersimpan di perangkat ini. Jangan bagikan PIN ke siapa pun.</p>
               <Button variant="bahaya" onClick={() => void keluar()}>

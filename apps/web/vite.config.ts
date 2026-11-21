@@ -51,7 +51,7 @@ export default defineConfig({
         // Models + wasm are NOT precached: the app downloads them with
         // progress into hris-data-r* (see the comment above).
         globPatterns: ['**/*.{js,css,html,png,svg}'],
-        globIgnores: ['ort/**', 'models/**'],
+        globIgnores: ['ort/**', 'models/**', 'panduan/**'],
         // Shell bundles stay small without the ~24 MB of models + wasm.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',

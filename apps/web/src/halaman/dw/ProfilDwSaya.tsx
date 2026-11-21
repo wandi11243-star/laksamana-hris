@@ -1,8 +1,8 @@
 import { Link } from 'react-router';
-import { Camera, SignOut } from '@phosphor-icons/react';
+import { BookOpenText, Camera, CaretRight, SignOut } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
-import { Card } from '@/komponen/ui/card';
+import { Card, cardVariants } from '@/komponen/ui/card';
 import { useAuth } from '../../lib/auth';
 import { useToday } from '../../lib/today';
 
@@ -37,6 +37,21 @@ export function ProfilDwSaya() {
           <p className="text-sm text-steel">Untuk mengganti wajah, minta HR mereset pendaftaranmu.</p>
         )}
       </Card>
+      <Link
+        to="/panduan"
+        className={`${cardVariants()} baris-tekan flex items-center justify-between gap-3 text-ink no-underline hover:border-ink`}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-yellow-light text-ink">
+            <BookOpenText size={20} weight="duotone" aria-hidden />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-ink">Panduan penggunaan HRIS</span>
+            <span className="block text-xs text-steel">Cara absen, jadwal, &amp; upah mingguan</span>
+          </span>
+        </span>
+        <CaretRight size={18} className="shrink-0 text-steel" aria-hidden />
+      </Link>
       <p className="text-sm text-steel">Sesi tersimpan di perangkat ini. Jangan bagikan PIN ke siapa pun.</p>
       <Button variant="bahaya" onClick={() => void keluar()} className="self-start">
         <SignOut size={18} aria-hidden />
