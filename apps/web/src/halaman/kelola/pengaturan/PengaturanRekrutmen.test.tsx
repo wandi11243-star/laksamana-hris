@@ -19,7 +19,9 @@ vi.mock('../../../lib/api', () => ({
 
 vi.mock('../../../lib/query-aman', () => ({
   useQueryAman: (key: string[]) =>
-    key[0] === 'hris-settings'
+    key[0] === 'kelola-lowongan-semua'
+      ? { data: [{ id: 'dw-1', posisi: 'Crew event', jenis_kerja: 'PEKERJA_HARIAN', status: 'BUKA' }], isPending: false, isError: false, refetch: mocks.refetch }
+      : key[0] === 'hris-settings'
       ? {
           data: {
             rekrutmenPenyetuju: ['u1'],
@@ -122,6 +124,14 @@ describe('PengaturanRekrutmen UI dan Interaksi', () => {
     expect(screen.getAllByRole('button', { name: /Penilaian & keputusan/i })[0]).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Data kandidat/i })[0]).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Website karir/i })[0]).toBeInTheDocument();
+  });
+
+  it('menyediakan lowongan pekerja harian yang terbuka dan menyimpan pilihannya', async () => {
+    render(<PengaturanRekrutmen />);
+    const select = screen.getByRole('combobox', { name: 'Lowongan untuk pendaftaran pekerja harian' });
+    expect(screen.getByRole('option', { name: 'Crew event' })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: 'dw-1' } });
+    await waitFor(() => expect(mocks.put).toHaveBeenCalledWith('/hris/settings', { data: { karirPoolDw: 'dw-1' } }));
   });
 
   it('merender WhatsApp live preview dengan nilai contoh', () => {

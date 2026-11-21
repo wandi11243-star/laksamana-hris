@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, DotsThree, DownloadSimple, Warning } from '@phosphor-icons/react';
-import { labelAsalKarir, type AksiLamaran, type LamaranDetail, type TahapLamaran } from '@laksamana/api';
+import { labelAsalKarir, labelKesiapanKarir, labelPengalamanKarir, type AksiLamaran, type LamaranDetail, type TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
@@ -10,7 +10,7 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
-import { unduhTerlindungi } from '../../lib/unduh';
+import { bukaTerlindungi, unduhTerlindungi } from '../../lib/unduh';
 import {
   labelSumberLamaran,
   labelStatusRekrutmen,
@@ -28,6 +28,7 @@ import { KelolaJadwal } from './KelolaJadwal';
 import { JadikanKaryawan } from './JadikanKaryawan';
 import { MasukkanPool } from './MasukkanPool';
 import { DaftarUndanganKarir, useUndanganKarir } from './karir/undangan';
+import { KisiKetersediaan } from './karir/KisiKetersediaan';
 
 const TAHAP: TahapLamaran[] = [
   'BARU',
@@ -522,12 +523,12 @@ function BagianLamaran({
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            onClick={() =>
-              void unduhTerlindungi(`/hris/lamaran/${id}/cv`, data.cv_nama!)
-            }
+            onClick={() => void (data.cv_jenis === 'GAMBAR'
+              ? bukaTerlindungi(`/hris/lamaran/${id}/cv`, data.cv_nama!)
+              : unduhTerlindungi(`/hris/lamaran/${id}/cv`, data.cv_nama!))}
           >
             <DownloadSimple size={16} />
-            {data.cv_nama}
+            {data.cv_jenis === 'GAMBAR' ? 'Buka foto CV' : 'Unduh CV'} · {data.cv_nama}
           </Button>
           <label htmlFor="ganti-cv-lamaran" className="cursor-pointer rounded-full border px-4 py-2 text-sm">
             Ganti CV
@@ -599,9 +600,10 @@ const LABEL_PERSETUJUAN: Record<string, string> = {
 function BagianWebsite({ data }: { data: LamaranDetail }) {
   const f = data.formulir;
   const jawaban: Array<[string, string | null | undefined]> = [
-    ['Pengalaman', f?.pengalaman],
-    ['Bisa mulai', f?.kesiapan],
-    ['Ketersediaan', f?.ketersediaan],
+    ['Pengalaman sebelumnya', f?.pengalaman_lama ? labelPengalamanKarir(f.pengalaman_lama) : null],
+    ['Bisa mulai', f?.kesiapan ? labelKesiapanKarir(f.kesiapan) : null],
+    ['Ceritakan pengalaman', f?.pengalaman],
+    ['Catatan ketersediaan', f?.ketersediaan],
     ['Email', f?.email],
     ['Usulan kontak baru', f?.kontak_baru],
   ];
@@ -622,6 +624,12 @@ function BagianWebsite({ data }: { data: LamaranDetail }) {
           ) : null,
         )}
       </dl>
+      {data.jenis_kerja === 'PEKERJA_HARIAN' && f?.ketersediaan_slot && (
+        <div className="flex flex-col gap-2">
+          <h4 className="text-sm font-medium text-ink">Ketersediaan per hari</h4>
+          <KisiKetersediaan slot={f.ketersediaan_slot} />
+        </div>
+      )}
       {!f && data.sumber === 'WEBSITE' && (
         <p className="text-sm text-steel">Belum ada jawaban formulir.</p>
       )}

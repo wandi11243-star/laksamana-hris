@@ -6,8 +6,9 @@ import {
   Briefcase,
   Check,
   PencilSimpleLine,
+  Copy,
 } from '@phosphor-icons/react';
-import type { Lowongan } from '@laksamana/api';
+import { duplikatLowonganKarir, labelAsalKarir, type Lowongan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -87,6 +88,7 @@ export function LowonganRekrutmen() {
   const [publik, setPublik] = useState<IsianPublik>(ISIAN_PUBLIK_KOSONG);
   const [ubahPublik, setUbahPublik] = useState<Lowongan | null>(null);
   const [terbitDialog, setTerbitDialog] = useState(false);
+  const [duplikasi, setDuplikasi] = useState(false);
 
   const reset = () => {
     setPosisi('');
@@ -132,6 +134,22 @@ export function LowonganRekrutmen() {
     setPublik(isianPublikDari(l));
     setSalah('');
   };
+  const duplikat = async (sumber: Lowongan) => {
+    setDuplikasi(true);
+    setSalah('');
+    try {
+      const hasil = await duplikatLowonganKarir(klien, sumber.id);
+      buka(hasil);
+      setPesan(`Draf “${hasil.posisi}” berhasil dibuat. Lengkapi sebelum diterbitkan.`);
+      await daftar.refetch();
+      requestAnimationFrame(() => document.getElementById(`lowongan-${hasil.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    } catch (error) {
+      setSalah(error instanceof ApiError ? pesanError(error.code, error.message) : 'Lowongan belum bisa diduplikat.');
+    } finally {
+      setDuplikasi(false);
+    }
+  };
+
   const bukaUbahPublik = (l: Lowongan) => {
     setDeskripsi(l.deskripsi ?? '');
     setTutupTgl(l.tutup_tgl ?? '');
@@ -394,7 +412,7 @@ export function LowonganRekrutmen() {
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {(daftar.data ?? []).map((l) => (
-            <li key={l.id} className={`${cardVariants()} flex flex-col gap-3`}>
+            <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-brand-yellow' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-semibold text-ink">{l.posisi}</h2>
@@ -440,6 +458,14 @@ export function LowonganRekrutmen() {
                   (l.hitung?.DITAWARI ?? 0)}{' '}
                 lamaran aktif · Lihat di tab Lamaran
               </Link>
+              {l.asal_hitung && Object.values(l.asal_hitung).some((n) => n > 0) && (
+                <p className="text-xs text-steel">
+                  Asal pelamar: {Object.entries(l.asal_hitung).filter(([, n]) => n > 0).map(([asal, n]) => `${labelAsalKarir(asal)} ${n}`).join(' · ')}
+                </p>
+              )}
+              <Button variant="outline" className="w-full" disabled={duplikasi} onClick={() => void duplikat(l)}>
+                <Copy aria-hidden size={17} /> Duplikat
+              </Button>
               {l.status === 'DRAF' && (
                 <Button
                   variant="outline"
