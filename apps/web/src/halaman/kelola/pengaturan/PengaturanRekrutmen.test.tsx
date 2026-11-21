@@ -37,6 +37,13 @@ vi.mock('../../../lib/query-aman', () => ({
               PEKERJA_HARIAN: ['Ketepatan waktu'],
             },
             rekrutmenLokasiWawancara: 'Kedai Pusat',
+            karirPersetujuan: {
+              versi: 3,
+              rekrutmen: 'Saya setuju datanya diproses untuk rekrutmen ini.',
+              simpan: 'Saya setuju datanya disimpan untuk lowongan berikutnya.',
+            },
+            karirKontakHr: 'WhatsApp HR 0812-0000-0000',
+            karirInstagram: '',
             rekrutmenSuratPenawaran: {
               perusahaan: 'Laksamana Muda',
               alamat: 'Jl. Sudirman 10',
@@ -114,6 +121,7 @@ describe('PengaturanRekrutmen UI dan Interaksi', () => {
     expect(screen.getAllByRole('button', { name: /Pesan ke kandidat/i })[0]).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Penilaian & keputusan/i })[0]).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Data kandidat/i })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Website karir/i })[0]).toBeInTheDocument();
   });
 
   it('merender WhatsApp live preview dengan nilai contoh', () => {
@@ -245,6 +253,66 @@ describe('PengaturanRekrutmen UI dan Interaksi', () => {
         data: {
           rekrutmenTag: ['Barista Berpengalaman', 'Kitchen', 'Kasir Berpengalaman'],
         },
+      }),
+    );
+  });
+  it('menampilkan versi persetujuan dan baru memperingatkan kenaikan versi saat teks berubah', () => {
+    render(<PengaturanRekrutmen />);
+    expect(screen.getByText('Versi 3 sedang dipakai di formulir')).toBeInTheDocument();
+    expect(screen.queryByText(/menaikkan versi dari 3 ke 4/)).toBeNull();
+    const simpan = screen.getByRole('button', { name: 'Simpan teks persetujuan' });
+    expect((simpan as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(
+      screen.getByLabelText(/Persetujuan proses rekrutmen/),
+      { target: { value: 'Teks hasil cek pengacara.' } },
+    );
+    expect(screen.getByText(/menaikkan versi dari 3 ke 4/)).toBeInTheDocument();
+    expect((simpan as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('menyimpan teks persetujuan, kontak HR, dan link Instagram lewat PUT /hris/settings', async () => {
+    mocks.put.mockResolvedValue({});
+    render(<PengaturanRekrutmen />);
+    fireEvent.change(
+      screen.getByLabelText(/Persetujuan proses rekrutmen/),
+      { target: { value: '  Teks hasil cek pengacara.  ' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan teks persetujuan' }));
+    await waitFor(() =>
+      expect(mocks.put).toHaveBeenCalledWith('/hris/settings', {
+        data: {
+          karirPersetujuan: {
+            versi: 3,
+            rekrutmen: 'Teks hasil cek pengacara.',
+            simpan: 'Saya setuju datanya disimpan untuk lowongan berikutnya.',
+          },
+        },
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Kontak HR di website'), {
+      target: { value: 'hr@example.test' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Simpan' }).at(-2)!);
+    await waitFor(() =>
+      expect(mocks.put).toHaveBeenCalledWith('/hris/settings', {
+        data: { karirKontakHr: 'hr@example.test' },
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Link Instagram'), {
+      target: { value: 'instagram.com/tanpa-skema' },
+    });
+    expect(
+      screen.getByText('Link harus diawali http:// atau https://.'),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Link Instagram'), {
+      target: { value: 'https://instagram.com/laksamanamuda.id' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Simpan' }).at(-1)!);
+    await waitFor(() =>
+      expect(mocks.put).toHaveBeenCalledWith('/hris/settings', {
+        data: { karirInstagram: 'https://instagram.com/laksamanamuda.id' },
       }),
     );
   });

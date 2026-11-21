@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArsipKandidat } from './ArsipKandidat';
+import { klien } from '../../lib/api';
 
 const mocks = vi.hoisted(() => ({ useQueryAman: vi.fn(), del: vi.fn() }));
 vi.mock('../../lib/query-aman', () => ({ useQueryAman: mocks.useQueryAman }));
@@ -62,7 +63,11 @@ const settingsResult = {
   isPending: false,
   isError: false,
 };
-const lowonganResult = { data: [], isPending: false, isError: false };
+const lowonganResult = {
+  data: [] as unknown[],
+  isPending: false,
+  isError: false,
+};
 const detailResult = {
   data: detail,
   isPending: false,
@@ -101,6 +106,7 @@ describe('ArsipKandidat', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    lowonganResult.data = [];
   });
 
   it('merender kandidat dan membuka filter arsip', () => {
@@ -133,5 +139,56 @@ describe('ArsipKandidat', () => {
       target: { value: 'Nadia Putri' },
     });
     expect((tombolHapus as HTMLButtonElement).disabled).toBe(false);
+  });
+  it('membuat undangan melamar untuk lowongan yang dibuka dan menampilkan link sekali', async () => {
+    lowonganResult.data = [
+      { id: 'low-1', posisi: 'Barista', status: 'BUKA' },
+      { id: 'low-9', posisi: 'Kasir', status: 'BUKA', divisi_nama: 'Kedai' },
+      { id: 'low-8', posisi: 'Chef', status: 'DRAF' },
+    ];
+    vi.mocked(klien.post).mockResolvedValue({
+      id: 'und-1',
+      tujuan: 'LAMAR',
+      status: 'MENUNGGU',
+      url: 'https://career.laksamanamuda.id/undangan/token-rahasia',
+      wa_url: 'https://wa.me/6281234567890?text=halo',
+    });
+    tampil();
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat kandidat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undang melamar' }));
+    const pilih = (await screen.findByLabelText('Lowongan')) as HTMLSelectElement;
+    const opsi = Array.from(pilih.options).map((o) => o.textContent);
+    // Already applied (Barista) and draft (Chef) vacancies are not offered.
+    expect(opsi).toEqual(['Pilih lowongan', 'Kasir · Kedai']);
+    fireEvent.change(pilih, { target: { value: 'low-9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buat link undangan' }));
+    await waitFor(() =>
+      expect(klien.post).toHaveBeenCalledWith('/hris/karir/undangan', {
+        tujuan: 'LAMAR',
+        kandidat_id: 'kan-1',
+        lowongan_id: 'low-9',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'https://career.laksamanamuda.id/undangan/token-rahasia',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Kirim lewat WA' }).getAttribute('href'),
+    ).toBe('https://wa.me/6281234567890?text=halo');
+  });
+
+  it('meminta pilihan lowongan sebelum membuat undangan', async () => {
+    tampil();
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat kandidat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undang melamar' }));
+    expect(
+      await screen.findByText('Belum ada lowongan yang dibuka. Terbitkan lowongan dulu.'),
+    ).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Buat link undangan' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 });

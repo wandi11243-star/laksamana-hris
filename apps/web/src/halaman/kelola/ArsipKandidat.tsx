@@ -17,6 +17,7 @@ import {
   TINT_STATUS_REKRUTMEN,
   IkonTahapLamaran,
 } from './rekrutmen-status';
+import { DaftarUndanganKarir, useUndanganKarir } from './karir/undangan';
 
 interface Kandidat {
   id: string;
@@ -100,6 +101,7 @@ export function ArsipKandidat() {
   const [semuaKandidat, setSemuaKandidat] = useState<Kandidat[]>([]);
   const [kandidatId, setKandidatId] = useState('');
   const [lowonganUntuk, setLowonganUntuk] = useState<Kandidat | null>(null);
+  const undang = useUndanganKarir();
   const settings = useQueryAman(['hris-settings'], () =>
     klien.get<Settings>('/hris/settings'),
   );
@@ -436,9 +438,11 @@ export function ArsipKandidat() {
       <LembarBawah
         pusat
         ukuran="lebar"
-        // The follow-up dialogs (add to vacancy, delete) take the screen
+        // The follow-up dialogs (add to vacancy, invite, delete) take the screen
         // while open; cancelling one brings the candidate detail back.
-        terbuka={Boolean(kandidatId) && !lowonganUntuk && !hapus}
+        terbuka={
+          Boolean(kandidatId) && !lowonganUntuk && !hapus && !undang.aktif
+        }
         tutup={() => setKandidatId('')}
         judul={detail.data?.nama ?? 'Detail kandidat'}
         sibuk={sibuk}
@@ -625,6 +629,28 @@ export function ArsipKandidat() {
             >
               Tambahkan ke lowongan
             </Button>
+            <DaftarUndanganKarir
+              kandidatId={detail.data.id}
+              judul="Undangan melamar"
+              aksi={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    const dia = detail.data!;
+                    undang.mulai({
+                      tujuan: 'LAMAR',
+                      kandidatId: dia.id,
+                      nama: dia.nama,
+                      lowongan: (daftarLowongan.data ?? []).filter(
+                        (l) => !dia.lamaran.some((x) => x.lowongan_id === l.id),
+                      ),
+                    });
+                  }}
+                >
+                  Undang melamar
+                </Button>
+              }
+            />
             <Button
               variant="bahaya"
               onClick={() => {
@@ -734,6 +760,7 @@ export function ArsipKandidat() {
           </Button>
         </div>
       </LembarBawah>
+      {undang.jendela}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, DotsThree, DownloadSimple } from '@phosphor-icons/react';
-import type { AksiLamaran, LamaranDetail, TahapLamaran } from '@laksamana/api';
+import { ArrowLeft, DotsThree, DownloadSimple, Warning } from '@phosphor-icons/react';
+import { labelAsalKarir, type AksiLamaran, type LamaranDetail, type TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
@@ -27,6 +27,7 @@ import { CatatJawaban } from './CatatJawaban';
 import { KelolaJadwal } from './KelolaJadwal';
 import { JadikanKaryawan } from './JadikanKaryawan';
 import { MasukkanPool } from './MasukkanPool';
+import { DaftarUndanganKarir, useUndanganKarir } from './karir/undangan';
 
 const TAHAP: TahapLamaran[] = [
   'BARU',
@@ -70,6 +71,7 @@ export function DetailLamaran({
   const [versiTerbuka, setVersiTerbuka] = useState(false);
   const [konversiTerbuka, setKonversiTerbuka] = useState(false);
   const jadwalRef = useRef<HTMLElement>(null);
+  const undang = useUndanganKarir();
   const data = detail.data;
   useEffect(() => {
     if (!data) return;
@@ -232,6 +234,7 @@ export function DetailLamaran({
           if (aksi === 'JADIKAN_KARYAWAN' || aksi === 'MASUKKAN_POOL' || aksi === 'LANJUTKAN_KONVERSI') setKonversiTerbuka(true);
         }}
       />
+      {data.nomor_sama && <PeringatanNomorSama />}
       {salah && (
         <p role="alert" className="text-sm text-coral-dark">
           {salah}
@@ -246,6 +249,31 @@ export function DetailLamaran({
       </Bagian>}
       {konversiTerbuka && <section className="rounded-2xl border border-hairline p-4">{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} /> : <MasukkanPool id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
       <BagianLamaran data={data} id={id} simpanPatch={simpanPatch} />
+      {(data.sumber === 'WEBSITE' ||
+        data.formulir ||
+        data.nomor_bukti ||
+        (data.persetujuan?.length ?? 0) > 0) && <BagianWebsite data={data} />}
+      <Bagian judul="UNDANGAN">
+        <DaftarUndanganKarir
+          lamaranId={id}
+          tanpaJudul
+          aksi={
+            <Button
+              variant="outline"
+              onClick={() =>
+                undang.mulai({
+                  tujuan: 'LENGKAPI',
+                  kandidatId: data.kandidat_id,
+                  nama: data.kandidat.nama,
+                  lamaranId: id,
+                })
+              }
+            >
+              Minta lengkapi CV & persetujuan
+            </Button>
+          }
+        />
+      </Bagian>
       {data.wawancara && data.wawancara.length > 0 && (
         <section ref={jadwalRef} tabIndex={-1} aria-label="Jadwal wawancara" className="flex flex-col gap-3 focus:outline-none">
           <h3 className="text-xs font-semibold tracking-wide text-steel">JADWAL</h3>
@@ -313,6 +341,7 @@ export function DetailLamaran({
       />
       <TawarkanLamaran id={id} nama={data.kandidat.nama} posisi={data.posisi} jenisKerja={data.jenis_kerja} berubah={data.berubah} penawaran={data.penawaran ?? []} terbuka={tawarkanTerbuka} tutup={() => setTawarkanTerbuka(false)} tersimpan={() => void selesaiAksi()} />
       {(penawaranMenunggu || (jawabanTerbuka && penawaranTerbaru)) && <CatatJawaban nama={data.kandidat.nama} jenisKerja={data.jenis_kerja} penawaran={penawaranMenunggu ?? penawaranTerbaru!} terbuka={jawabanTerbuka} tutup={() => setJawabanTerbuka(false)} tersimpan={() => void selesaiAksi()} onJadikan={() => { setJawabanTerbuka(false); setKonversiTerbuka(true); }} onMintaUbah={() => setTawarkanTerbuka(true)} />}
+      {undang.jendela}
       {jadwalHasil && (
         <CatatHasil
           jadwal={jadwalHasil}
@@ -378,6 +407,12 @@ function KepalaDetail({
             {data.posisi} · melamar {tanggal} lewat{' '}
             {labelSumberLamaran(data.sumber)}
           </p>
+          {data.sumber === 'WEBSITE' && (
+            <Badge variant="info" className="mt-2">
+              Website
+              {data.asal ? ` · dari ${labelAsalKarir(data.asal)}` : ''}
+            </Badge>
+          )}
         </div>
         <Badge variant="netral" className={TINT_STATUS_REKRUTMEN[data.tahap]}>
           {labelStatusRekrutmen(data.tahap)}
@@ -535,6 +570,84 @@ function BagianLamaran({
           }}
         />
       </label>
+    </Bagian>
+  );
+}
+
+function PeringatanNomorSama() {
+  return (
+    <p
+      role="note"
+      className="flex items-start gap-2 rounded-xl bg-surface-yellow p-3 text-sm text-ink"
+    >
+      <Warning aria-hidden size={18} className="mt-0.5 shrink-0" />
+      <span>
+        Nomor HP sama dengan kandidat lain. Bisa nomor keluarga, bisa pelamar
+        yang sama. Cek Arsip sebelum memproses, jangan digabung otomatis.
+      </span>
+    </p>
+  );
+}
+
+const LABEL_PERSETUJUAN: Record<string, string> = {
+  REKRUTMEN: 'Proses rekrutmen',
+  SIMPAN: 'Simpan untuk lowongan berikutnya',
+};
+
+// What the applicant typed on the public form, plus the consent trail HR may
+// need to show later. All of it is read-only.
+function BagianWebsite({ data }: { data: LamaranDetail }) {
+  const f = data.formulir;
+  const jawaban: Array<[string, string | null | undefined]> = [
+    ['Pengalaman', f?.pengalaman],
+    ['Bisa mulai', f?.kesiapan],
+    ['Ketersediaan', f?.ketersediaan],
+    ['Email', f?.email],
+    ['Usulan kontak baru', f?.kontak_baru],
+  ];
+  return (
+    <Bagian judul="DARI WEBSITE">
+      {data.nomor_bukti && (
+        <p className="text-sm">
+          Nomor bukti pelamar: <strong>{data.nomor_bukti}</strong>
+        </p>
+      )}
+      <dl className="grid gap-2 text-sm">
+        {jawaban.map(([label, nilai]) =>
+          nilai?.trim() ? (
+            <div key={label} className="grid gap-1 sm:grid-cols-[9rem_1fr] sm:gap-3">
+              <dt className="text-steel">{label}</dt>
+              <dd className="whitespace-pre-wrap break-words text-ink">{nilai}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      {!f && data.sumber === 'WEBSITE' && (
+        <p className="text-sm text-steel">Belum ada jawaban formulir.</p>
+      )}
+      {(data.persetujuan?.length ?? 0) > 0 && (
+        <div>
+          <h4 className="text-sm font-medium text-ink">Persetujuan</h4>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            {data.persetujuan!.map((p) => (
+              <li key={`${p.jenis}-${p.waktu}`} className="text-ink">
+                {LABEL_PERSETUJUAN[p.jenis] ?? p.jenis}:{' '}
+                {p.setuju ? 'setuju' : 'tidak setuju'}
+                <span className="text-steel">
+                  {' '}
+                  (teks versi {p.versi},{' '}
+                  {new Intl.DateTimeFormat('id-ID', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                    timeZone: 'Asia/Jakarta',
+                  }).format(p.waktu)}{' '}
+                  WIB)
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Bagian>
   );
 }

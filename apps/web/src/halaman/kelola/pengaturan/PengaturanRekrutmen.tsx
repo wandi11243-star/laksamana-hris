@@ -13,6 +13,7 @@ import {
   FileText,
   ClipboardText,
   Archive,
+  Globe,
 } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
@@ -24,8 +25,9 @@ import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { KartuPertanyaan } from './KartuPertanyaan';
 import { EditorDaftarButir } from './EditorDaftarButir';
+import { GrupWebsiteKarir, type DataKarir } from './PengaturanKarir';
 
-interface PengaturanRekrutmenData {
+interface PengaturanRekrutmenData extends DataKarir {
   rekrutmenPenyetuju: string[];
   rekrutmenRetensiBulan: number;
   rekrutmenAlasanTolak: string[];
@@ -117,6 +119,12 @@ const DAFTAR_BAGIAN = [
     label: 'Data kandidat',
     Ikon: Archive,
     deskripsi: 'Masa retensi berkas pelamar dan pengelolaan label',
+  },
+  {
+    id: 'website-karir',
+    label: 'Website karir',
+    Ikon: Globe,
+    deskripsi: 'Teks persetujuan pelamar, kontak HR, dan link Instagram',
   },
 ] as const;
 
@@ -775,6 +783,13 @@ export function PengaturanRekrutmen() {
                   />
                 </div>
               </section>
+
+              <GrupWebsiteKarir
+                data={query.data}
+                simpan={simpanNilai}
+                sibuk={sibuk}
+                bolehUbah={bolehUbah}
+              />
 
               {/* Status and feedback alerts */}
               {salah && (

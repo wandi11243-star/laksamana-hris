@@ -72,4 +72,34 @@ describe('DetailDivisi', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Yakin hapus?' }));
     expect(await screen.findByText('Divisi masih punya anggota. Pindahkan semua anggota dulu.')).toBeTruthy();
   });
+  it('menyimpan ringkasan dan tentang divisi untuk website karir', async () => {
+    show();
+    expect(await screen.findByText(/tampil di website karir tanpa keterangan/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Isi untuk website karir' }));
+    fireEvent.change(await screen.findByLabelText('Ringkasan untuk website karir'), {
+      target: { value: 'Tempat kopi dan makanan dibuat.' },
+    });
+    fireEvent.change(screen.getByLabelText('Tentang divisi'), {
+      target: { value: '- Kerja bergantian\n- Belajar dari bar manager' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan teks website' }));
+    await waitFor(() =>
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/hris/kelola/divisi/3'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: expect.stringContaining('"karir_ringkas":"Tempat kopi dan makanan dibuat."'),
+        }),
+      ),
+    );
+  });
+  it('menanyakan sebelum membuang teks website yang belum disimpan', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Isi untuk website karir' }));
+    fireEvent.change(await screen.findByLabelText('Ringkasan untuk website karir'), {
+      target: { value: 'Draf' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Buang perubahan?' })).toBeTruthy();
+  });
 });

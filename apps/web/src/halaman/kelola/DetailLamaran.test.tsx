@@ -253,4 +253,149 @@ describe('DetailLamaran', () => {
     expect(await screen.findByRole('region', { name: 'Penawaran' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Unduh surat' })).toBeNull();
   });
+  describe('lamaran dari website karir', () => {
+    const website = {
+      ...detail,
+      sumber: 'WEBSITE',
+      asal: 'wa',
+      nomor_sama: true,
+      nomor_bukti: 'LM-7K3Q9X',
+      formulir: {
+        pengalaman: 'Dua tahun di kedai kopi',
+        kesiapan: 'Bisa mulai 1 Desember',
+        email: 'nadia@example.test',
+        kontak_baru: '081200000000',
+      },
+      persetujuan: [
+        {
+          jenis: 'REKRUTMEN',
+          versi: 2,
+          setuju: true,
+          waktu: Date.parse('2026-11-06T09:00:00+07:00'),
+        },
+        {
+          jenis: 'SIMPAN',
+          versi: 2,
+          setuju: false,
+          waktu: Date.parse('2026-11-06T09:00:00+07:00'),
+        },
+      ],
+    };
+    const undangan = (daftar: unknown[] = []) => (path: string) =>
+      Promise.resolve(
+        path === '/hris/settings'
+          ? {}
+          : path.startsWith('/hris/karir/undangan')
+            ? daftar
+            : website,
+      );
+
+    it('menampilkan lencana, peringatan nomor sama, jawaban, persetujuan, dan nomor bukti', async () => {
+      mock.get.mockImplementation(undangan());
+      tampil();
+      expect(await screen.findByText('Website · dari WhatsApp')).toBeTruthy();
+      expect(screen.getByText(/Nomor HP sama dengan kandidat lain/)).toBeTruthy();
+      expect(screen.getByText('Dua tahun di kedai kopi')).toBeTruthy();
+      expect(screen.getByText('Bisa mulai 1 Desember')).toBeTruthy();
+      expect(screen.getByText('081200000000')).toBeTruthy();
+      expect(screen.getByText('LM-7K3Q9X')).toBeTruthy();
+      expect(screen.getByText(/Proses rekrutmen: setuju/)).toBeTruthy();
+      expect(screen.getByText(/Simpan untuk lowongan berikutnya: tidak setuju/)).toBeTruthy();
+    });
+
+    it('tidak menampilkan peringatan atau bagian website untuk lamaran biasa', async () => {
+      mock.get.mockImplementation((path: string) =>
+        Promise.resolve(
+          path === '/hris/settings'
+            ? {}
+            : path.startsWith('/hris/karir/undangan')
+              ? []
+              : detail,
+        ),
+      );
+      tampil();
+      await screen.findByText('Nadia Putri');
+      expect(screen.queryByText(/Nomor HP sama dengan kandidat lain/)).toBeNull();
+      expect(screen.queryByText('DARI WEBSITE')).toBeNull();
+    });
+
+    it('membuat undangan lengkapi dan menampilkan link dengan Salin dan Kirim lewat WA', async () => {
+      const tulis = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: tulis },
+        configurable: true,
+      });
+      mock.get.mockImplementation(undangan());
+      mock.post.mockResolvedValue({
+        id: 'und-1',
+        tujuan: 'LENGKAPI',
+        lowongan_id: null,
+        lowongan_posisi: null,
+        lamaran_id: 'lam-1',
+        status: 'MENUNGGU',
+        dibuat_oleh: 'Dina',
+        created_at: Date.parse('2026-11-21T10:00:00+07:00'),
+        terpakai_at: null,
+        dicabut_at: null,
+        url: 'https://career.laksamanamuda.id/undangan/token-rahasia',
+        wa_url: 'https://wa.me/628123456789?text=halo',
+      });
+      tampil();
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Minta lengkapi CV & persetujuan',
+        }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Buat link undangan' }),
+      );
+      await waitFor(() =>
+        expect(mock.post).toHaveBeenCalledWith('/hris/karir/undangan', {
+          tujuan: 'LENGKAPI',
+          kandidat_id: 'kan-1',
+          lamaran_id: 'lam-1',
+        }),
+      );
+      expect(
+        await screen.findByText(
+          'https://career.laksamanamuda.id/undangan/token-rahasia',
+        ),
+      ).toBeTruthy();
+      const wa = screen.getByRole('link', { name: 'Kirim lewat WA' });
+      expect(wa.getAttribute('href')).toBe('https://wa.me/628123456789?text=halo');
+      fireEvent.click(screen.getByRole('button', { name: 'Salin link' }));
+      await waitFor(() =>
+        expect(tulis).toHaveBeenCalledWith(
+          'https://career.laksamanamuda.id/undangan/token-rahasia',
+        ),
+      );
+    });
+
+    it('mencabut undangan yang masih menunggu setelah konfirmasi', async () => {
+      mock.get.mockImplementation(
+        undangan([
+          {
+            id: 'und-9',
+            tujuan: 'LENGKAPI',
+            lowongan_id: null,
+            lowongan_posisi: null,
+            lamaran_id: 'lam-1',
+            status: 'MENUNGGU',
+            dibuat_oleh: 'Dina',
+            created_at: Date.parse('2026-11-20T10:00:00+07:00'),
+            terpakai_at: null,
+            dicabut_at: null,
+          },
+        ]),
+      );
+      mock.post.mockResolvedValue({});
+      tampil();
+      fireEvent.click(await screen.findByRole('button', { name: 'Cabut' }));
+      expect(mock.post).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Yakin cabut?' }));
+      await waitFor(() =>
+        expect(mock.post).toHaveBeenCalledWith('/hris/karir/undangan/und-9/cabut', {}),
+      );
+    });
+  });
 });

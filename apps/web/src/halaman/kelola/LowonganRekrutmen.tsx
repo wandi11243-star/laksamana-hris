@@ -16,9 +16,21 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
 import { Textarea } from '@/komponen/ui/textarea';
 import { Badge } from '@/komponen/ui/badge';
+import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import {
+  cekUsiaMin,
+  FormIsianPublik,
+  ISIAN_PUBLIK_KOSONG,
+  isianPublikBerbeda,
+  isianPublikDari,
+  isianPublikKePayload,
+  PilihTampil,
+  type IsianPublik,
+} from './karir/isian-publik';
+import { TautanLowongan } from './karir/TautanLowongan';
 import {
   IkonStatusRekrutmen,
   labelStatusRekrutmen,
@@ -71,6 +83,10 @@ export function LowonganRekrutmen() {
   const [pesan, setPesan] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [tolakSisa, setTolakSisa] = useState(false);
+  // Public career-site copy, shared by the draft form and the published-edit dialog.
+  const [publik, setPublik] = useState<IsianPublik>(ISIAN_PUBLIK_KOSONG);
+  const [ubahPublik, setUbahPublik] = useState<Lowongan | null>(null);
+  const [terbitDialog, setTerbitDialog] = useState(false);
 
   const reset = () => {
     setPosisi('');
@@ -113,8 +129,41 @@ export function LowonganRekrutmen() {
     setDeskripsi(l.deskripsi ?? '');
     setKriteria(l.kriteria ?? '');
     setTutupTgl(l.tutup_tgl ?? '');
+    setPublik(isianPublikDari(l));
     setSalah('');
   };
+  const bukaUbahPublik = (l: Lowongan) => {
+    setDeskripsi(l.deskripsi ?? '');
+    setTutupTgl(l.tutup_tgl ?? '');
+    setPublik(isianPublikDari(l));
+    setSalah('');
+    setUbahPublik(l);
+  };
+
+  // Draft form vs. its snapshot, for the discard guard.
+  const kotorDraf =
+    fokus !== null &&
+    (posisi !== fokus.posisi ||
+      jumlah !== String(fokus.jumlah ?? 1) ||
+      biaya !== (fokus.biaya_per_orang == null ? '' : String(fokus.biaya_per_orang)) ||
+      deskripsi !== (fokus.deskripsi ?? '') ||
+      kriteria !== (fokus.kriteria ?? '') ||
+      tutupTgl !== (fokus.tutup_tgl ?? '') ||
+      isianPublikBerbeda(publik, isianPublikDari(fokus)));
+  const kotorPublik =
+    ubahPublik !== null &&
+    (deskripsi !== (ubahPublik.deskripsi ?? '') ||
+      tutupTgl !== (ubahPublik.tutup_tgl ?? '') ||
+      isianPublikBerbeda(publik, isianPublikDari(ubahPublik)));
+  const cegahDraf = useTanyaBuang(
+    fokus !== null && !terbitDialog,
+    kotorDraf,
+    sibuk,
+    () => setFokus(null),
+  );
+  const cegahPublik = useTanyaBuang(ubahPublik !== null, kotorPublik, sibuk, () =>
+    setUbahPublik(null),
+  );
 
   const simpanBaru = async () => {
     const n = Number(jumlah);
@@ -171,6 +220,11 @@ export function LowonganRekrutmen() {
       setSalah('Isi posisi dan jumlah antara 1–100.');
       return;
     }
+    const galatUsia = cekUsiaMin(publik.usia_min);
+    if (galatUsia) {
+      setSalah(galatUsia);
+      return;
+    }
     setSibuk(true);
     setSalah('');
     try {
@@ -181,6 +235,7 @@ export function LowonganRekrutmen() {
         deskripsi: deskripsi.trim() || null,
         kriteria: kriteria.trim() || null,
         tutup_tgl: tutupTgl || null,
+        ...isianPublikKePayload(publik),
         berubah: fokus.berubah,
       });
       setPesan(
@@ -194,6 +249,38 @@ export function LowonganRekrutmen() {
           ? pesanError(e.code, e.message)
           : 'Draf belum tersimpan. Muat ulang lalu coba lagi.',
       );
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const simpanPublik = async () => {
+    if (!ubahPublik) return;
+    const galatUsia = cekUsiaMin(publik.usia_min);
+    if (galatUsia) {
+      setSalah(galatUsia);
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      await klien.patch<Lowongan>(`/hris/lowongan/${ubahPublik.id}`, {
+        ...isianPublikKePayload(publik),
+        tampil: publik.tampil,
+        deskripsi: deskripsi.trim() || null,
+        tutup_tgl: tutupTgl || null,
+        berubah: ubahPublik.berubah,
+      });
+      setPesan('Isian publik disimpan. Website langsung memakai teks terbaru.');
+      setUbahPublik(null);
+      void daftar.refetch();
+    } catch (e) {
+      setSalah(
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : 'Isian publik belum tersimpan. Muat ulang lalu coba lagi.',
+      );
+      if (e instanceof ApiError && e.code === 'conflict') void daftar.refetch();
     } finally {
       setSibuk(false);
     }
@@ -227,6 +314,13 @@ export function LowonganRekrutmen() {
     const n = Number(jumlah);
     if (posisi.trim() === '' || !Number.isInteger(n) || n < 1 || n > 100) {
       setSalah('Isi posisi dan jumlah antara 1–100 sebelum menerbitkan.');
+      setTerbitDialog(false);
+      return;
+    }
+    const galatUsia = cekUsiaMin(publik.usia_min);
+    if (galatUsia) {
+      setSalah(galatUsia);
+      setTerbitDialog(false);
       return;
     }
     setSibuk(true);
@@ -239,12 +333,19 @@ export function LowonganRekrutmen() {
         deskripsi: deskripsi.trim() || null,
         kriteria: kriteria.trim() || null,
         tutup_tgl: tutupTgl || null,
+        ...isianPublikKePayload(publik),
         berubah: fokus.berubah,
       });
       await klien.post(`/hris/lowongan/${fokus.id}/terbit`, {
         berubah: latest.berubah,
+        tampil: publik.tampil,
       });
-      setPesan('Lowongan diterbitkan. Lamaran bisa dicatat di tab Lamaran.');
+      setPesan(
+        publik.tampil === 'LINK'
+          ? 'Lowongan diterbitkan. Salin link-nya dari kartu lowongan.'
+          : 'Lowongan diterbitkan dan tampil di website karir.',
+      );
+      setTerbitDialog(false);
       setFokus(null);
       void daftar.refetch();
     } catch (e) {
@@ -355,6 +456,15 @@ export function LowonganRekrutmen() {
                     Diterbitkan{l.terbit_oleh ? ` oleh ${l.terbit_oleh}` : ''}.
                     Lamaran bisa dicatat di tab Lamaran.
                   </p>
+                  <TautanLowongan lowongan={l} />
+                  <Button
+                    variant="outline"
+                    onClick={() => bukaUbahPublik(l)}
+                    className="w-full"
+                  >
+                    <PencilSimpleLine aria-hidden size={17} />
+                    Ubah isian publik
+                  </Button>
                   <Button
                     variant="outline"
                     onClick={() => setKonfirmasiTutup(l)}
@@ -509,8 +619,9 @@ export function LowonganRekrutmen() {
       <LembarBawah
         pusat
         ukuran="lebar"
-        terbuka={fokus !== null}
-        tutup={() => setFokus(null)}
+        // The Terbitkan dialog takes the screen while open; Kembali brings the draft back.
+        terbuka={fokus !== null && !terbitDialog}
+        tutup={cegahDraf.mintaTutup}
         judul="Lengkapi lowongan"
         sibuk={sibuk}
       >
@@ -574,6 +685,15 @@ export function LowonganRekrutmen() {
                 />
               </Label>
             </div>
+            <section
+              aria-labelledby="judul-isian-publik"
+              className="flex flex-col gap-3 rounded-xl border border-hairline p-3"
+            >
+              <h3 id="judul-isian-publik" className="font-semibold text-ink">
+                Isian untuk website karir
+              </h3>
+              <FormIsianPublik nilai={publik} ubah={setPublik} />
+            </section>
             <p className="rounded-xl bg-sky-light p-3 text-sm text-ink">
               Belum bisa menerima pelamar sampai diterbitkan. Biaya tidak tampil
               di lowongan publik.
@@ -582,6 +702,9 @@ export function LowonganRekrutmen() {
               <p role="alert" className="text-sm text-coral-dark">
                 {salah}
               </p>
+            )}
+            {cegahDraf.tanya && (
+              <KonfirmasiBuang lanjut={cegahDraf.lanjut} buang={cegahDraf.buang} />
             )}
             <Button
               variant="outline"
@@ -593,13 +716,140 @@ export function LowonganRekrutmen() {
               Simpan draf
             </Button>
             <Button
-              onClick={() => void terbit()}
+              onClick={() => {
+                const n = Number(jumlah);
+                if (
+                  posisi.trim() === '' ||
+                  !Number.isInteger(n) ||
+                  n < 1 ||
+                  n > 100
+                ) {
+                  setSalah('Isi posisi dan jumlah antara 1–100 sebelum menerbitkan.');
+                  return;
+                }
+                const galatUsia = cekUsiaMin(publik.usia_min);
+                if (galatUsia) {
+                  setSalah(galatUsia);
+                  return;
+                }
+                setSalah('');
+                setTerbitDialog(true);
+              }}
               disabled={sibuk}
               className="w-full"
             >
               <ArrowRight aria-hidden />
               Terbitkan lowongan
             </Button>
+          </div>
+        )}
+      </LembarBawah>
+      <LembarBawah
+        pusat
+        ukuran="ringkas"
+        terbuka={fokus !== null && terbitDialog}
+        tutup={() => setTerbitDialog(false)}
+        judul="Terbitkan lowongan"
+        sibuk={sibuk}
+      >
+        <div className="flex flex-col gap-4">
+          <PilihTampil
+            nilai={publik.tampil}
+            ubah={(tampil) => setPublik({ ...publik, tampil })}
+            nonaktif={sibuk}
+          />
+          {publik.tentang_peran.trim() === '' &&
+            publik.tanggung_jawab.trim() === '' &&
+            publik.kualifikasi_publik.trim() === '' && (
+              <p className="rounded-xl bg-surface-yellow p-3 text-sm text-ink">
+                Tentang peran, tugas, dan kualifikasi masih kosong. Halaman
+                lowongan akan tampil tanpa isi itu. Teks bisa diisi nanti, juga
+                setelah terbit.
+              </p>
+            )}
+          <p className="text-sm text-steel">
+            Setelah terbit, pelamar bisa mengisi formulir di website. Posisi,
+            divisi, dan teks publik bisa diubah lagi; biaya dan jumlah orang
+            tidak tampil.
+          </p>
+          {salah && (
+            <p role="alert" className="text-sm text-coral-dark">
+              {salah}
+            </p>
+          )}
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button onClick={() => void terbit()} disabled={sibuk}>
+              {sibuk ? 'Menerbitkan…' : 'Terbitkan sekarang'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setTerbitDialog(false)}
+              disabled={sibuk}
+            >
+              Kembali ke draf
+            </Button>
+          </div>
+        </div>
+      </LembarBawah>
+      <LembarBawah
+        pusat
+        ukuran="lebar"
+        terbuka={ubahPublik !== null}
+        tutup={cegahPublik.mintaTutup}
+        judul={`Isian publik: ${ubahPublik?.posisi ?? ''}`}
+        sibuk={sibuk}
+      >
+        {ubahPublik && (
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-steel">
+              Lowongan sudah terbit. Posisi, jumlah, dan biaya tidak bisa
+              diubah di sini.
+            </p>
+            <PilihTampil
+              nilai={publik.tampil}
+              ubah={(tampil) => setPublik({ ...publik, tampil })}
+              nonaktif={sibuk}
+            />
+            <Label>
+              Deskripsi lowongan
+              <Textarea
+                value={deskripsi}
+                onChange={(e) => setDeskripsi(e.target.value)}
+                rows={3}
+              />
+            </Label>
+            <FormIsianPublik nilai={publik} ubah={setPublik} />
+            <Label>
+              Tutup lowongan pada
+              <Input
+                type="date"
+                value={tutupTgl}
+                onChange={(e) => setTutupTgl(e.target.value)}
+              />
+            </Label>
+            {salah && (
+              <p role="alert" className="text-sm text-coral-dark">
+                {salah}
+              </p>
+            )}
+            {cegahPublik.tanya && (
+              <KonfirmasiBuang
+                lanjut={cegahPublik.lanjut}
+                buang={cegahPublik.buang}
+              />
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row-reverse">
+              <Button onClick={() => void simpanPublik()} disabled={sibuk}>
+                {sibuk ? 'Menyimpan…' : 'Simpan isian publik'}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={cegahPublik.mintaTutup}
+                disabled={sibuk}
+              >
+                Batal
+              </Button>
+            </div>
           </div>
         )}
       </LembarBawah>
