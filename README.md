@@ -51,8 +51,9 @@ Build membaca `VITE_API_BASE_URL` (default `https://dev-api.laksamanamuda.id/api
 
 ## Deploy
 
-CI `.github/workflows/deploy-web.yml` (push `main`): install → build →
-image `ghcr.io/dwipapap/laksamana-hris:dev` (+ `:sha-<commit>`) → webhook
+Alur: commit/merge ke `main` → workflow `ci` (typecheck, lint, test, build) →
+bila hijau baru `.github/workflows/deploy-web.yml` + `deploy-wajah.yml`: install → build →
+image `ghcr.io/wandi11243-star/laksamana-hris:dev` (+ `:sha-<commit>`) → webhook
 Dokploy bila secret `DOKPLOY_WEBHOOK_URL` ada. Langkah manual (domain,
 DNS, CORS, registry): `apps/web/DEPLOY.md`.
 

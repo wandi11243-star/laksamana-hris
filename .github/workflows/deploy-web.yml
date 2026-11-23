@@ -1,9 +1,13 @@
 # Build the web PWA, ship to GHCR, poke Dokploy. The app itself reads
 # VITE_API_BASE_URL at build time; nginx serves the static dist.
+#
+# Alur: push/merge ke main -> workflow `ci` -> (sukses) -> workflow ini.
 name: deploy-web
 
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -11,14 +15,26 @@ permissions:
   contents: read
   packages: write
 
-env:
-  IMAGE: ghcr.io/dwipapap/laksamana-hris
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
 
 jobs:
   build-push:
+    # Hanya deploy bila ci sukses untuk push ke main (bukan PR).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      - name: Nama image (huruf kecil)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v4
         with:
           version: 9.12.0
@@ -41,12 +57,15 @@ jobs:
           file: apps/web/Dockerfile
           push: true
           tags: |
-            ghcr.io/dwipapap/laksamana-hris:dev
-            ghcr.io/dwipapap/laksamana-hris:sha-${{ github.sha }}
+            ${{ env.IMAGE }}:dev
+            ${{ env.IMAGE }}:sha-${{ env.SHA }}
       - name: Panggil webhook Dokploy
+        env:
+          DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_WEBHOOK_URL }}
         run: |
-          if [ -n "${{ secrets.DOKPLOY_WEBHOOK_URL }}" ]; then
-            curl -fsSL -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}"
+          if [ -n "$DOKPLOY_WEBHOOK_URL" ]; then
+            curl -fsSL -X POST "$DOKPLOY_WEBHOOK_URL"
+            echo "Dokploy web dipicu untuk ${IMAGE}:dev (sha-${SHA})" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Dokploy belum disetel, image sudah di GHCR" >> "$GITHUB_STEP_SUMMARY"
+            echo "Dokploy belum disetel (secret DOKPLOY_WEBHOOK_URL), image sudah di GHCR" >> "$GITHUB_STEP_SUMMARY"
           fi

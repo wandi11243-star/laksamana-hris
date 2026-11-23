@@ -1,9 +1,13 @@
 # Build the face service, ship to GHCR, poke Dokploy. The web PWA calls
 # it same-origin at /face/* (Traefik splits the path); no API involved.
+#
+# Alur: push/merge ke main -> workflow `ci` -> (sukses) -> workflow ini.
 name: deploy-wajah
 
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -11,14 +15,26 @@ permissions:
   contents: read
   packages: write
 
-env:
-  IMAGE: ghcr.io/dwipapap/laksamana-hris-wajah
+concurrency:
+  group: deploy-wajah
+  cancel-in-progress: false
 
 jobs:
   build-push:
+    # Hanya deploy bila ci sukses untuk push ke main (bukan PR).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      - name: Nama image (huruf kecil)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-wajah" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v4
         with:
           version: 9.12.0
@@ -29,7 +45,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @laksamana/wajah build
       - run: pnpm --filter wajah build
-      - run: pnpm --filter wajah test
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -41,12 +56,15 @@ jobs:
           file: apps/wajah/Dockerfile
           push: true
           tags: |
-            ghcr.io/dwipapap/laksamana-hris-wajah:dev
-            ghcr.io/dwipapap/laksamana-hris-wajah:sha-${{ github.sha }}
+            ${{ env.IMAGE }}:dev
+            ${{ env.IMAGE }}:sha-${{ env.SHA }}
       - name: Panggil webhook Dokploy
+        env:
+          DOKPLOY_WAJAH_WEBHOOK_URL: ${{ secrets.DOKPLOY_WAJAH_WEBHOOK_URL }}
         run: |
-          if [ -n "${{ secrets.DOKPLOY_WAJAH_WEBHOOK_URL }}" ]; then
-            curl -fsSL -X POST "${{ secrets.DOKPLOY_WAJAH_WEBHOOK_URL }}"
+          if [ -n "$DOKPLOY_WAJAH_WEBHOOK_URL" ]; then
+            curl -fsSL -X POST "$DOKPLOY_WAJAH_WEBHOOK_URL"
+            echo "Dokploy wajah dipicu untuk ${IMAGE}:dev (sha-${SHA})" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Webhook Dokploy wajah belum disetel, image sudah di GHCR" >> "$GITHUB_STEP_SUMMARY"
+            echo "Webhook Dokploy wajah belum disetel (secret DOKPLOY_WAJAH_WEBHOOK_URL), image sudah di GHCR" >> "$GITHUB_STEP_SUMMARY"
           fi

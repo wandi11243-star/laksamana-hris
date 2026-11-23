@@ -1,13 +1,13 @@
 # Deploy HRIS web (langkah manual pemilik)
 
 CI (`.github/workflows/deploy-web.yml`) membangun `dist` lalu mendorong image
-`ghcr.io/dwipapap/laksamana-hris:dev` (+ `:sha-<commit>`) ke GHCR setiap push
+`ghcr.io/wandi11243-star/laksamana-hris:dev` (+ `:sha-<commit>`) ke GHCR setiap push
 `main`. Sisa langkah di bawah dikerjakan manusia di Dokploy, DNS, dan server API.
 
 ## 1. Dokploy: aplikasi dari Docker image
 
 1. Dokploy → New Application → tipe **Docker Image**.
-2. Image: `ghcr.io/dwipapap/laksamana-hris:dev`.
+2. Image: `ghcr.io/wandi11243-star/laksamana-hris:dev`.
 3. Registry GHCR: username GitHub + password PAT classic dengan scope
    `read:packages` (perlu bila package GHCR privat; publik tidak perlu).
 

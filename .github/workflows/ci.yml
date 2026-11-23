@@ -1,13 +1,19 @@
 name: ci
 
-# PR only: main is already built by deploy-web/deploy-wajah, and this
-# private repo pays for Actions minutes.
+# Jalan di setiap PR dan setiap push/merge ke main.
+# Deploy (deploy-web / deploy-wajah) hanya jalan SETELAH workflow ini
+# sukses di main (trigger workflow_run), jadi kode merah tidak ter-deploy.
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.head_ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.head_ref || github.ref }}
+  # PR lama dibatalkan saat ada commit baru; run di main dibiarkan selesai
+  # supaya setiap merge tetap ter-deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
