@@ -130,7 +130,7 @@ export function Jadwal() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Jadwal Saya</h1>
+        <h1 className="judul-halaman text-ink">Jadwal Saya</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -146,8 +146,8 @@ export function Jadwal() {
     <Tabs selectedKey={tampilan} onSelectionChange={(k) => setTampilan(k as Tampilan)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-medium tracking-tight text-ink">Jadwal Saya</h1>
-          <p className="mt-0.5 text-sm text-steel">Hari ini {formatHari(kini)}</p>
+          <h1 className="judul-halaman text-ink">Jadwal Saya</h1>
+          <p className="mt-0.5 text-base text-steel">Hari ini {formatHari(kini)}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <CalendarDots size={28} weight="duotone" aria-hidden className="shrink-0 text-yellow-dark" />
@@ -200,7 +200,7 @@ export function Jadwal() {
       )}
 
       <TabsContent id="minggu">
-        <ul aria-label="Jadwal mingguan" className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-2xl border border-hairline-soft bg-canvas">
+        <ul aria-label="Jadwal mingguan" className="flex flex-col divide-y divide-hairline-soft overflow-hidden rounded-panel border border-hairline-soft bg-canvas shadow-panel">
           {hariMinggu.map((tgl) => {
             const hariIni = tgl === kini;
             return (

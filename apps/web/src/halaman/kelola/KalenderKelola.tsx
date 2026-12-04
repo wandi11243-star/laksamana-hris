@@ -32,7 +32,7 @@ const PENDEK: Record<string, string> = { NASIONAL: 'Nasional', CUTI_BERSAMA: 'Cu
 // `pendek` drops the "Libur" prefix in the narrow list, where the heading
 // already says these are holidays and the name needs the width.
 function Chip({ jenis, pendek = false }: { jenis: string; pendek?: boolean }) {
-  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${warnaJenis(jenis)}`}>{pendek ? PENDEK[jenis] ?? labelJenisKalender(jenis) : labelJenisKalender(jenis)}</span>;
+  return <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${warnaJenis(jenis)}`}>{pendek ? PENDEK[jenis] ?? labelJenisKalender(jenis) : labelJenisKalender(jenis)}</span>;
 }
 
 // HR holiday calendar: a year at a glance (laptop first). Clicking a free
@@ -134,7 +134,7 @@ export function KalenderKelola() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
+          <h1 className="judul-halaman text-ink">Kalender libur</h1>
           {daftar.isSuccess && <p className="mt-1 text-sm text-slate">{ringkasan}</p>}
         </div>
         <div className="flex items-center gap-3">
@@ -178,7 +178,7 @@ export function KalenderKelola() {
           </section>
 
           <aside aria-label={`Daftar libur ${tahun}`} className={cn(cardVariants(), 'flex flex-col gap-3 lg:sticky lg:top-4')}>
-            <h2 className="font-semibold text-ink">Daftar libur {tahun}</h2>
+            <h2 className="text-ink text-lg font-bold lg:text-xl">Daftar libur {tahun}</h2>
             {urut.length === 0 ? (
               <p role="status" className="text-sm text-slate">
                 Belum ada libur untuk {tahun}.{' '}
@@ -236,7 +236,7 @@ export function KalenderKelola() {
             <legend className="mb-1 text-sm font-medium text-ink">Jenis</legend>
             {JENIS.map((j) => (
               <label key={j.kunci} className={cn('flex cursor-pointer gap-3 rounded-xl border p-3',
-                jenis === j.kunci ? 'border-ink bg-surface' : 'border-hairline')}>
+                jenis === j.kunci ? 'border-gold bg-gold-soft' : 'border-hairline')}>
                 <input type="radio" name="jenis-libur" value={j.kunci} checked={jenis === j.kunci}
                   onChange={() => setJenis(j.kunci)} className="mt-1 size-4 accent-ink" />
                 <span>

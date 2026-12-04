@@ -3,6 +3,7 @@ import { Button } from '@/komponen/ui/button';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
+import { Input } from '@/komponen/ui/input';
 
 type Props = {
   id: string;
@@ -130,14 +131,14 @@ export function PanggilLamaran(props: Props) {
               type="button"
               aria-pressed={jenis === value}
               onClick={() => setJenis(value)}
-              className="min-h-11 rounded-full border border-hairline px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              className="min-h-11 rounded-field border border-hairline px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             >
               {value === 'WAWANCARA' ? 'Wawancara' : 'Coba kerja'}
             </button>
           ))}
         </div>
-        <label className="grid gap-1 text-sm">Tanggal<input aria-label="Tanggal" type="date" value={tanggal} onChange={(event) => setTanggal(event.target.value)} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
-        <label className="grid gap-1 text-sm">Jam<input aria-label="Jam" type="time" value={jam} onChange={(event) => setJam(event.target.value)} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
+        <label className="grid gap-1 text-sm">Tanggal<Input aria-label="Tanggal" type="date" value={tanggal} onChange={(event) => setTanggal(event.target.value)} /></label>
+        <label className="grid gap-1 text-sm">Jam<Input aria-label="Jam" type="time" value={jam} onChange={(event) => setJam(event.target.value)} /></label>
         <label className="grid gap-1 text-sm">Lokasi<input aria-label="Lokasi" value={lokasi} onChange={(event) => setLokasi(event.target.value)} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
         <label className="grid gap-1 text-sm">Yang perlu dibawa (boleh kosong)<input value={dibawa} onChange={(event) => setDibawa(event.target.value)} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3" /></label>
         <label className="grid gap-1 text-sm">Pratinjau pesan<textarea aria-label="Pesan WhatsApp" value={pesan} onChange={(event) => { setPesan(event.target.value); setDisunting(true); }} rows={6} className="rounded-xl border border-hairline bg-mint-light p-3" /></label>

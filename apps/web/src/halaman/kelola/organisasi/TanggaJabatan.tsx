@@ -145,7 +145,7 @@ export function TanggaJabatan({ terpilih, pilih, berubah }: PropsTanggaJabatan) 
   if (daftar.isPending || today.isPending || divisi.isPending || daftar.isError || today.isError || divisi.isError)
     return (
       <section className="border-t border-hairline pt-3">
-        <h2 className="px-3 text-base font-semibold">Jabatan</h2>
+        <h2 className="px-3 text-lg font-bold lg:text-xl">Jabatan</h2>
         <StatusAsync
           status={daftar.isPending || today.isPending || divisi.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -160,7 +160,7 @@ export function TanggaJabatan({ terpilih, pilih, berubah }: PropsTanggaJabatan) 
   return (
     <section aria-labelledby="judul-tangga" className="border-t border-hairline pt-3">
       <div className="flex min-h-11 items-center justify-between gap-2 px-3">
-        <h2 id="judul-tangga" className="text-base font-semibold">
+        <h2 id="judul-tangga" className="text-lg font-bold lg:text-xl">
           Jabatan
         </h2>
         {bolehTulis && (
@@ -213,9 +213,9 @@ export function TanggaJabatan({ terpilih, pilih, berubah }: PropsTanggaJabatan) 
                       onClick={() => pilih(terpilih === j.id ? null : { id: j.id, nama: j.nama })}
                       className={
                         'min-h-9 rounded-md px-2.5 text-left text-xs font-medium focus-visible:outline ' +
-                        'focus-visible:outline-2 focus-visible:outline-brand-blue ' +
+                        'focus-visible:outline-2 focus-visible:outline-gold-deep ' +
                         (terpilih === j.id
-                          ? 'bg-brand-yellow text-ink ring-1 ring-yellow-deep'
+                          ? 'bg-gold-soft text-gold-deep ring-1 ring-yellow-deep'
                           : 'bg-surface text-charcoal hover:bg-yellow-light')
                       }
                     >

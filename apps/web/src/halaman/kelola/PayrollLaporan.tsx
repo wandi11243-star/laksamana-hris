@@ -66,7 +66,7 @@ export function PayrollLaporan() {
           <ChartBar size={18} aria-hidden /> Biaya perusahaan bulan {bulan}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-[26px] font-semibold tracking-tight text-ink">Laporan payroll</h1>
+          <h1 className="judul-halaman text-ink">Laporan payroll</h1>
           <Badge variant="netral">{bulan}</Badge>
           {laporan ? <Badge variant="sukses">Terkunci</Badge> : <Badge variant="tunggu">Belum terkunci</Badge>}
         </div>

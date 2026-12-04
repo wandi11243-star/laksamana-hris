@@ -118,7 +118,7 @@ export function SheetSahkan({
         {ada.length > 0 && (
           <div role="radiogroup" aria-label="Cara mengesahkan" className="flex flex-col gap-2">
             {([['pakai', 'Pakai penugasan yang ada'], ['baru', 'Buat penugasan baru']] as [Mode, string][]).map(([k, label]) => (
-              <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-ink">
+              <label key={k} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-ink">
                 <input type="radio" name="cara-sahkan" checked={mode === k} onChange={() => { setMode(k); setSalah(''); }} className="size-4 accent-current" />
                 {label}
               </label>

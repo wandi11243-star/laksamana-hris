@@ -39,15 +39,15 @@ export function Masuk() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-yellow-light lg:grid lg:grid-cols-[44%_56%]">
+    <div className="flex min-h-dvh flex-col bg-surface lg:grid lg:grid-cols-[44%_56%]">
       <aside className="relative isolate overflow-hidden px-6 pb-20 pt-12 lg:flex lg:min-h-dvh lg:flex-col lg:px-12 lg:py-12 xl:px-16 xl:py-16">
-        <div aria-hidden className="pointer-events-none absolute -bottom-24 -right-20 -z-10 size-64 rounded-full bg-brand-yellow/20 lg:-bottom-32 lg:-left-24 lg:right-auto lg:size-96" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-24 -right-20 -z-10 size-64 rounded-full bg-gold-soft lg:-bottom-32 lg:-left-24 lg:right-auto lg:size-96" />
         <div className="flex items-center justify-center gap-3 lg:justify-start">
-          <img src="/ikon-192.png" alt="" width={48} height={48} className="size-12 shrink-0 rounded-xl" />
-          <p className="text-lg font-semibold tracking-tight text-ink">Laksamana HRIS</p>
+          <img src="/ikon-192.png" alt="" width={48} height={48} className="size-12 shrink-0" />
+          <p className="font-display text-lg font-bold tracking-tight text-ink">Laksamana HRIS</p>
         </div>
         <div className="hidden flex-1 flex-col justify-center gap-12 py-16 lg:flex">
-          <p className="text-[clamp(2.5rem,4.2vw,4.5rem)] font-semibold leading-[1.1] tracking-tight text-ink">
+          <p className="font-display text-[clamp(2.5rem,4.2vw,4.5rem)] font-extrabold leading-[1.1] tracking-tight text-ink">
             Absen.<br />
             Lihat jadwal.<br />
             Ajukan izin.
@@ -60,10 +60,10 @@ export function Masuk() {
         </div>
       </aside>
 
-      <main className="relative -mt-6 flex min-w-0 flex-1 flex-col rounded-t-[28px] bg-canvas px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-12 lg:pt-8">
+      <main className="relative -mt-6 flex min-w-0 flex-1 flex-col rounded-t-panel bg-canvas px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-10 lg:mt-0 lg:min-h-dvh lg:rounded-none lg:px-12 lg:pt-8">
         <div className="flex flex-1 justify-center lg:items-center">
           <div className="w-full max-w-sm lg:py-12">
-            <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-ink sm:text-[30px]">
+            <h1 className="judul-halaman text-ink">
               <span className="lg:hidden">Selamat datang kembali</span>
               <span className="hidden lg:inline">Masuk ke akunmu</span>
             </h1>
@@ -81,7 +81,7 @@ export function Masuk() {
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="min-h-12 rounded-xl"
+                  className="min-h-12"
                   aria-describedby="masuk-petunjuk"
                 />
                 <p id="masuk-petunjuk" className="text-sm text-steel">Pekerja harian (DW): masuk dengan nomor HP.</p>
@@ -99,7 +99,7 @@ export function Masuk() {
                     placeholder="Masukkan PIN"
                     inputMode="numeric"
                     autoComplete="current-password"
-                    className="min-h-12 rounded-xl pr-14"
+                    className="min-h-12 pr-14"
                   />
                   <button
                     type="button"
@@ -119,7 +119,7 @@ export function Masuk() {
                   {salah}
                 </p>
               )}
-              <Button type="submit" variant="kuning" disabled={sibuk} className="min-h-12 w-full rounded-xl text-base font-semibold">
+              <Button type="submit" variant="kuning" disabled={sibuk} className="min-h-12 w-full text-base">
                 <SignIn size={20} aria-hidden />
                 {sibuk ? 'Masuk…' : 'Masuk'}
               </Button>
@@ -128,7 +128,7 @@ export function Masuk() {
             <p className="mt-2 text-center">
               <Link
                 to="/panduan"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-brand-blue hover:underline"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-field px-3 text-sm font-medium text-gold-deep hover:underline"
               >
                 <BookOpenText size={18} weight="duotone" aria-hidden />
                 Baca panduan penggunaan

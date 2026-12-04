@@ -103,7 +103,7 @@ export function PengaturanGaji() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[20px] font-semibold tracking-tight text-ink">Gaji dan komponen</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Gaji dan komponen</h2>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -301,7 +301,7 @@ export function PengaturanGaji() {
             {p.versi > 0 ? `Versi ${p.versi}` : 'Belum pernah disimpan'}
           </Badge>
         </div>
-        <h2 className="mt-1 text-[20px] font-semibold tracking-tight text-ink">Gaji dan komponen</h2>
+        <h2 className="mt-1 text-ink text-lg font-bold lg:text-xl">Gaji dan komponen</h2>
         <p className="mt-1 text-sm text-steel">
           Katalog komponen gaji, aturan pergantian gaji di tengah bulan, hari kerja standar, denda, serta pajak dan BPJS.
         </p>

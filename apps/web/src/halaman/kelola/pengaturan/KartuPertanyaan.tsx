@@ -46,7 +46,7 @@ export function KartuPertanyaan({
         >
           {ikon}
         </span>
-        <h2 className="text-lg font-semibold tracking-tight text-ink">{judul}</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">{judul}</h2>
       </div>
       <div className="mt-1 text-sm text-steel">{jawab}</div>
       {efek !== '' && <p className="mt-1 text-xs text-steel">{efek}</p>}

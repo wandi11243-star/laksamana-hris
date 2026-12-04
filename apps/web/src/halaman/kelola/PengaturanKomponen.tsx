@@ -341,7 +341,7 @@ export function PengaturanKomponen({
 
       {/* Inline Add Component Form */}
       {bukaTambah && (
-        <div className="mt-4 rounded-2xl border border-hairline bg-canvas p-4 shadow-sm">
+        <div className="mt-4 rounded-panel border border-hairline-soft bg-canvas shadow-panel p-4 shadow-sm">
           <div className="flex items-center justify-between gap-2 border-b border-hairline-soft pb-2">
             <h3 className="text-sm font-semibold text-ink">Tambah komponen baru</h3>
             <Button variant="ghost" size="sm" onClick={handleBatalTambah}>
@@ -566,7 +566,7 @@ export function PengaturanKomponen({
         {daftar.map((item) => (
           <div
             key={item.kode}
-            className="flex flex-col gap-2.5 rounded-2xl border border-hairline bg-canvas p-3.5 shadow-sm"
+            className="flex flex-col gap-2.5 rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3.5 shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">

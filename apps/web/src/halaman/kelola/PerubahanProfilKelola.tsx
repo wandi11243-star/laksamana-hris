@@ -94,8 +94,8 @@ export function PerubahanProfilKelola() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat perubahan profil</h1>
-        <p className="mt-1 text-sm text-steel">Usulan kontak kru. Setujui seluruh perubahan atau tolak dengan alasan.</p>
+        <h1 className="judul-halaman text-ink">Riwayat perubahan profil</h1>
+        <p className="mt-1 text-base text-steel">Usulan kontak kru. Setujui seluruh perubahan atau tolak dengan alasan.</p>
       </div>
 
       {pengguna !== '' && (

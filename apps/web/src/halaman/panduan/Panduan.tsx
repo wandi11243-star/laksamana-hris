@@ -26,15 +26,17 @@ import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { useAuth } from '../../lib/auth';
+import { useToday } from '../../lib/today';
+import { panduanUntuk } from './akses';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { DiagramAlur } from './DiagramAlur';
 import { GaleriGambar } from './GambarPanduan';
-import { cariBab, cariPanduan, cocokPeran, DAFTAR_BAB, LABEL_PERAN, PILIHAN_PERAN } from './data';
-import type { BabPanduan, CatatanPanduan, FilterPeran, SeksiPanduan, TintaPanduan } from './tipe';
+import { cariPanduan, cocokPeran, DAFTAR_BAB, LABEL_PERAN, PILIHAN_PERAN } from './data';
+import type { BabPanduan, CatatanPanduan, FilterPeran, PeranPanduan, SeksiPanduan, TintaPanduan } from './tipe';
 import './panduan.css';
 
 const TINTA_IKON: Record<TintaPanduan, string> = {
-  kuning: 'bg-brand-yellow text-ink',
+  kuning: 'bg-gold-soft text-gold-deep',
   teal: 'bg-teal-light text-moss-dark',
   coral: 'bg-coral-light text-coral-dark',
   rose: 'bg-rose-light text-ink',
@@ -43,12 +45,12 @@ const TINTA_IKON: Record<TintaPanduan, string> = {
 };
 
 const TINTA_HERO: Record<TintaPanduan, string> = {
-  kuning: 'bg-yellow-light border-brand-yellow/50',
+  kuning: 'bg-yellow-light border-gold/50',
   teal: 'bg-teal-light/60 border-brand-teal/30',
   coral: 'bg-coral-light/45 border-brand-coral/50',
   rose: 'bg-rose-light/65 border-brand-rose',
-  sky: 'bg-sky-light/60 border-brand-blue/20',
-  lilac: 'bg-lilac-light/60 border-brand-blue/20',
+  sky: 'bg-sky-light/60 border-gold-deep/20',
+  lilac: 'bg-lilac-light/60 border-gold-deep/20',
 };
 
 function IkonBab({ nama, size = 20 }: { nama: BabPanduan['ikon']; size?: number }) {
@@ -98,7 +100,7 @@ function BlokSeksi({ seksi }: { seksi: SeksiPanduan }) {
     <section
       id={seksi.id}
       aria-labelledby={`judul-${seksi.id}`}
-      className="scroll-mt-24 flex flex-col gap-4 rounded-2xl border border-hairline-soft bg-canvas p-5 sm:p-6"
+      className="scroll-mt-24 flex flex-col gap-4 rounded-panel border border-hairline-soft bg-canvas shadow-panel p-5 sm:p-6"
     >
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -108,7 +110,7 @@ function BlokSeksi({ seksi }: { seksi: SeksiPanduan }) {
             </Badge>
           ))}
         </div>
-        <h2 id={`judul-${seksi.id}`} className="text-xl font-semibold tracking-tight text-ink">
+        <h2 id={`judul-${seksi.id}`} className="text-ink text-lg font-bold lg:text-xl">
           {seksi.judul}
         </h2>
         <p className="text-sm leading-relaxed text-slate">{seksi.ringkas}</p>
@@ -253,7 +255,7 @@ function DaftarBabSidebar({
             onClick={tutup}
             aria-current={aktif ? 'page' : undefined}
             className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm no-underline transition-colors ${
-              aktif ? 'bg-brand-yellow font-semibold text-ink' : 'text-slate hover:bg-surface hover:text-ink'
+              aktif ? 'bg-gold-soft font-semibold text-gold-deep' : 'text-slate hover:bg-surface hover:text-ink'
             }`}
           >
             <span
@@ -271,9 +273,24 @@ function DaftarBabSidebar({
   );
 }
 
-// Public HRIS User Guide (/panduan and /panduan/:bab). Works without login
-// and requires no backend requests so links can be shared directly via chat.
+// HRIS User Guide (/panduan and /panduan/:bab). Without a login it shows
+// everything and makes no backend request, so links can be shared via chat.
+// Signed in, it keeps to the pages that account can actually open.
 export function Panduan() {
+  const { sesi } = useAuth();
+  return sesi ? <PanduanAkun /> : <IsiPanduan daftar={DAFTAR_BAB} peranSaya={null} />;
+}
+
+function PanduanAkun() {
+  const today = useToday();
+  if (today.isPending) return <p role="status" className="p-6 text-sm text-steel">Memuat panduan sesuai akses Anda…</p>;
+  // Offline or an old session: the full public guide is better than nothing.
+  if (!today.data) return <IsiPanduan daftar={DAFTAR_BAB} peranSaya={null} />;
+  const { daftar, peran } = panduanUntuk(DAFTAR_BAB, today.data);
+  return <IsiPanduan daftar={daftar} peranSaya={peran} />;
+}
+
+function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: PeranPanduan[] | null }) {
   const { bab: slugParam } = useParams();
   const navigasi = useNavigate();
   const { sesi } = useAuth();
@@ -281,18 +298,21 @@ export function Panduan() {
   const [cari, setCari] = useState('');
   const [menuBuka, setMenuBuka] = useState(false);
 
-  const babAktif = cariBab(slugParam);
+  const babAktif = daftar.find((b) => b.slug === slugParam);
+  const pilihanPeran = peranSaya === null
+    ? PILIHAN_PERAN
+    : peranSaya.length < 2 ? [] : PILIHAN_PERAN.filter((p) => p.kunci === 'semua' || peranSaya.includes(p.kunci));
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [slugParam]);
 
   const babTerfilter = useMemo(
-    () => DAFTAR_BAB.filter((b) => cocokPeran(b.peran, peran)),
-    [peran],
+    () => daftar.filter((b) => cocokPeran(b.peran, peran)),
+    [daftar, peran],
   );
 
-  const hasilCari = useMemo(() => cariPanduan(cari, peran), [cari, peran]);
+  const hasilCari = useMemo(() => cariPanduan(cari, peran, daftar), [cari, peran, daftar]);
   const sedangCari = cari.trim() !== '';
 
   const seksiBabAktif = useMemo(() => {
@@ -331,7 +351,7 @@ export function Panduan() {
             <img src="/ikon-192.png" alt="" width={34} height={34} className="size-8 shrink-0 rounded-lg" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold leading-tight text-ink">Panduan Laksamana HRIS</p>
-              <p className="hidden truncate text-xs text-steel sm:block">Akses publik · Tanpa login</p>
+              <p className="hidden truncate text-xs text-steel sm:block">{peranSaya === null ? 'Akses publik · Tanpa login' : 'Sesuai akses akun Anda'}</p>
             </div>
           </Link>
 
@@ -411,6 +431,7 @@ export function Panduan() {
         </div>
 
         {/* Role filter bar */}
+        {pilihanPeran.length > 0 && (
         <div className="border-t border-hairline-soft bg-surface-soft">
           <div
             role="group"
@@ -418,7 +439,7 @@ export function Panduan() {
             className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 sm:px-6"
           >
             <span className="shrink-0 text-xs font-medium text-steel pr-1">Peran:</span>
-            {PILIHAN_PERAN.map((p) => {
+            {pilihanPeran.map((p) => {
               const aktif = peran === p.kunci;
               return (
                 <button
@@ -426,25 +447,26 @@ export function Panduan() {
                   type="button"
                   aria-pressed={aktif}
                   onClick={() => setPeran(p.kunci)}
-                  className={`min-h-9 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-9 shrink-0 rounded-field px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     aktif
                       ? 'bg-primary text-on-primary'
                       : 'border border-hairline bg-canvas text-slate hover:bg-surface hover:text-ink'
                   }`}
                 >
-                  {p.label}
+                  {peranSaya !== null && p.kunci === 'semua' ? 'Semua untuk saya' : p.label}
                 </button>
               );
             })}
           </div>
         </div>
+        )}
       </header>
 
       {/* Main layout */}
       <div className="panduan-cetak-penuh mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[16.5rem_minmax(0,1fr)]">
         {/* Desktop left sidebar */}
         <aside className="panduan-no-print hidden lg:block">
-          <div className="sticky top-32 flex max-h-[calc(100dvh-9rem)] flex-col gap-4 overflow-y-auto rounded-2xl border border-hairline-soft bg-canvas p-3">
+          <div className="sticky top-32 flex max-h-[calc(100dvh-9rem)] flex-col gap-4 overflow-y-auto rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3">
             <DaftarBabSidebar daftar={babTerfilter} slugAktif={babAktif?.slug} />
             {babAktif && !sedangCari && seksiBabAktif.length > 1 && (
               <div className="border-t border-hairline-soft pt-3">
@@ -472,8 +494,8 @@ export function Panduan() {
             <section aria-label="Hasil pencarian panduan" className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h1 className="text-2xl font-semibold tracking-tight text-ink">Hasil pencarian</h1>
-                  <p className="mt-1 text-sm text-steel">
+                  <h1 className="judul-halaman text-ink">Hasil pencarian</h1>
+                  <p className="mt-1 text-base text-steel">
                     Ditemukan {hasilCari.length} bagian untuk &ldquo;{cari.trim()}&rdquo;
                     {peran !== 'semua' ? ` (peran: ${LABEL_PERAN[peran]})` : ''}.
                   </p>
@@ -484,7 +506,7 @@ export function Panduan() {
               </div>
 
               {hasilCari.length === 0 ? (
-                <div className="rounded-2xl border border-hairline bg-canvas p-6 text-center">
+                <div className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-6 text-center">
                   <p className="text-base font-semibold text-ink">Tidak ditemukan bagian yang cocok.</p>
                   <p className="mt-1 text-sm text-steel">
                     Coba kata kunci yang lebih singkat seperti &ldquo;absen&rdquo;, &ldquo;cuti&rdquo;, &ldquo;PIN&rdquo;, &ldquo;DW&rdquo;, atau ganti filter peran ke &ldquo;Semua peran&rdquo;.
@@ -497,10 +519,10 @@ export function Panduan() {
                       <button
                         type="button"
                         onClick={() => lompatKeSeksi(h.bab.slug, h.seksi.id)}
-                        className="flex w-full flex-col gap-1.5 rounded-2xl border border-hairline-soft bg-canvas p-4 text-left transition-colors hover:border-ink"
+                        className="flex w-full flex-col gap-1.5 rounded-panel border border-hairline-soft bg-canvas shadow-panel p-4 text-left transition-colors hover:border-gold"
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TINTA_IKON[h.bab.tinta]}`}>
+                          <span className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${TINTA_IKON[h.bab.tinta]}`}>
                             Bab {h.bab.nomor} · {h.bab.judulPendek}
                           </span>
                         </div>
@@ -515,12 +537,12 @@ export function Panduan() {
           ) : !babAktif ? (
             /* Landing overview: hero + 9-chapter grid */
             <>
-              <section className="rounded-[28px] bg-brand-yellow p-6 text-ink sm:p-8">
+              <section className="rounded-panel bg-gold-soft p-6 text-ink sm:p-8">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-on-primary">
-                    9 Bab Lengkap
+                  <span className="rounded-md bg-primary px-3 py-1 text-xs font-semibold text-on-primary">
+                    {peranSaya === null ? '9 Bab Lengkap' : `${daftar.length} Bab untuk Anda`}
                   </span>
-                  <span className="rounded-full bg-canvas/85 px-3 py-1 text-xs font-semibold text-ink">
+                  <span className="rounded-md bg-canvas/85 px-3 py-1 text-xs font-semibold text-ink">
                     Screenshot Asli &amp; Diagram Alur
                   </span>
                 </div>
@@ -528,7 +550,9 @@ export function Panduan() {
                   Panduan Lengkap Laksamana HRIS
                 </h1>
                 <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-charcoal sm:text-base">
-                  Pelajari cara pakai seluruh fitur HRIS Laksamana Muda — dari absen wajah &amp; GPS, jadwal shift, pengajuan izin/cuti, Pekerja Harian (DW), rekrutmen, hingga penggajian bulanan. Dapat dibuka langsung lewat tautan tanpa perlu login.
+                  {peranSaya === null
+                    ? 'Pelajari cara pakai seluruh fitur HRIS Laksamana Muda — dari absen wajah & GPS, jadwal shift, pengajuan izin/cuti, Pekerja Harian (DW), rekrutmen, hingga penggajian bulanan. Dapat dibuka langsung lewat tautan tanpa perlu login.'
+                    : 'Panduan ini hanya memuat fitur dan halaman yang bisa dibuka akun Anda.'}
                 </p>
                 <div className="panduan-no-print mt-5 flex flex-wrap gap-2.5">
                   <Button asChild>
@@ -545,8 +569,8 @@ export function Panduan() {
 
               <section aria-label="Daftar bab panduan HRIS" className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-semibold tracking-tight text-ink">
-                    Pilih Bab {peran !== 'semua' ? `untuk ${LABEL_PERAN[peran]}` : '(Semua Fitur)'}
+                  <h2 className="text-ink text-lg font-bold lg:text-xl">
+                    Pilih Bab {peran !== 'semua' ? `untuk ${LABEL_PERAN[peran]}` : peranSaya === null ? '(Semua Fitur)' : 'untuk Anda'}
                   </h2>
                   <p className="text-xs text-steel">{babTerfilter.length} bab tersedia</p>
                 </div>
@@ -556,13 +580,13 @@ export function Panduan() {
                     <Link
                       key={b.slug}
                       to={`/panduan/${b.slug}`}
-                      className="group flex flex-col gap-3 rounded-2xl border border-hairline-soft bg-canvas p-5 text-ink no-underline transition-colors hover:border-ink"
+                      className="group flex flex-col gap-3 rounded-panel border border-hairline-soft bg-canvas shadow-panel p-5 text-ink no-underline transition-colors hover:border-gold"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${TINTA_IKON[b.tinta]}`}>
                           <IkonBab nama={b.ikon} size={24} />
                         </span>
-                        <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-steel">
+                        <span className="rounded-md bg-surface px-2.5 py-1 text-xs font-semibold text-steel">
                           Bab {b.nomor}
                         </span>
                       </div>
@@ -577,7 +601,7 @@ export function Panduan() {
                           {b.peran.map((p) => (
                             <span
                               key={p}
-                              className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-steel"
+                              className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-steel"
                             >
                               {LABEL_PERAN[p]}
                             </span>
@@ -619,7 +643,7 @@ export function Panduan() {
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate">
                       Bab {babAktif.nomor} dari {DAFTAR_BAB.length}
                     </p>
-                    <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{babAktif.judul}</h1>
+                    <h1 className="judul-halaman text-ink">{babAktif.judul}</h1>
                   </div>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-charcoal sm:text-base">{babAktif.ringkas}</p>
@@ -629,7 +653,7 @@ export function Panduan() {
                       <a
                         key={s.id}
                         href={`#${s.id}`}
-                        className="rounded-full border border-hairline bg-canvas/90 px-3 py-1 text-xs font-medium text-ink no-underline hover:bg-canvas"
+                        className="rounded-md border border-hairline bg-canvas/90 px-3 py-1 text-xs font-medium text-ink no-underline hover:bg-canvas"
                       >
                         {s.judul}
                       </a>
@@ -652,7 +676,7 @@ export function Panduan() {
                 {babSebelum ? (
                   <Link
                     to={`/panduan/${babSebelum.slug}`}
-                    className="flex flex-col gap-1 rounded-2xl border border-hairline bg-canvas p-4 text-left text-ink no-underline hover:border-ink"
+                    className="flex flex-col gap-1 rounded-panel border border-hairline-soft bg-canvas shadow-panel p-4 text-left text-ink no-underline hover:border-gold"
                   >
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-steel">
                       <ArrowLeft size={14} weight="bold" aria-hidden />
@@ -668,7 +692,7 @@ export function Panduan() {
                 {babSesudah && (
                   <Link
                     to={`/panduan/${babSesudah.slug}`}
-                    className="flex flex-col items-end gap-1 rounded-2xl border border-hairline bg-canvas p-4 text-right text-ink no-underline hover:border-ink"
+                    className="flex flex-col items-end gap-1 rounded-panel border border-hairline-soft bg-canvas shadow-panel p-4 text-right text-ink no-underline hover:border-gold"
                   >
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-steel">
                       Bab selanjutnya

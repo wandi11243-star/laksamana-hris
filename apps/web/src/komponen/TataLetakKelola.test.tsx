@@ -6,9 +6,9 @@ import { TataLetakKelola } from './TataLetakKelola';
 import { SegeraHadir } from '../halaman/SegeraHadir';
 import { PenyediaAuth } from '../lib/auth';
 
-// Menu Kelola (desain ulang Okt 2026): grup Mulai, Tim, Kehadiran, Aturan
-// selalu terbuka; "Lainnya" terlipat sampai dibuka atau berisi rute aktif.
-const GRUP = ['Mulai', 'Tim', 'Kehadiran', 'Payroll', 'Pengaturan'] as const;
+// Menu Kelola seperti sidebar Office: semua grup terbuka dan bisa dilipat,
+// pilihan lipatan diingat per pengguna.
+const GRUP = ['Mulai', 'Tim', 'Kehadiran', 'Payroll', 'Kontrol', 'Lainnya'] as const;
 
 const tautanMaster = [
   ['Karyawan', 'Karyawan'],
@@ -82,9 +82,22 @@ describe('TataLetakKelola menu', () => {
     for (const [label] of tautanMaster) {
       expect(within(menu).getByRole('link', { name: new RegExp(`^${label}$`) })).toBeTruthy();
     }
-    expect(within(menu).queryByRole('link', { name: /^Tiket$/ })).toBeNull();
-    fireEvent.click(within(menu).getByRole('button', { name: 'Lainnya' }));
     expect(within(menu).getByRole('link', { name: /^Tiket$/ })).toBeTruthy();
+    expect(within(menu).getByRole('button', { name: 'Keluar' })).toBeTruthy();
+  });
+
+  it('grup yang dilipat diingat, kecuali grup berisi halaman aktif', async () => {
+    pasangMock(true);
+    tampil();
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Lainnya' }));
+    fireEvent.click(within(nav).getByRole('button', { name: 'Tim' }));
+    expect(within(nav).queryByRole('link', { name: 'Tiket' })).toBeNull();
+    cleanup();
+    tampil('/kelola/karyawan');
+    const navLagi = await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(within(navLagi).getByRole('button', { name: 'Lainnya' }).getAttribute('aria-expanded')).toBe('false');
+    expect(within(navLagi).getByRole('link', { name: 'Karyawan' })).toBeTruthy();
   });
 
   it('Organisasi membuka halaman Organisasi', async () => {
@@ -120,28 +133,26 @@ describe('TataLetakKelola menu', () => {
     expect(within(menu).getByRole('link', { name: /^Karyawan$/ })).toBeTruthy();
   });
 
-  it('rute topik pengaturan membuka submenu dan menandai topiknya', async () => {
+  it('rute topik pengaturan menandai satu baris Pengaturan tanpa submenu', async () => {
     pasangMock(true);
     tampil('/kelola/pengaturan/cuti');
     const nav = await screen.findByRole('navigation', { name: 'Kelola' });
-    const topik = await within(nav).findByRole('link', { name: 'Cuti dan izin' });
-    expect(topik.getAttribute('aria-current')).toBe('page');
-    expect(within(nav).getByRole('link', { name: 'Absensi dan jam' }).getAttribute('aria-current')).toBeNull();
-    expect(within(nav).getByRole('button', { name: 'Tutup submenu Pengaturan' }).getAttribute('aria-expanded')).toBe('true');
+    expect(within(nav).getByRole('link', { name: 'Pengaturan' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).queryByRole('link', { name: 'Cuti dan izin' })).toBeNull();
   });
 
   it('menu desktop bisa diciutkan dan pilihan diingat', async () => {
     pasangMock(true);
     tampil();
     const nav = await screen.findByRole('navigation', { name: 'Kelola' });
-    fireEvent.click(within(nav).getByRole('button', { name: 'Ciutkan menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ciutkan menu' }));
     expect(window.localStorage.getItem('kelola-sidebar-ciut')).toBe('1');
     expect(within(nav).getByRole('link', { name: 'Karyawan' }).textContent).toBe('');
-    expect(within(nav).getByRole('button', { name: 'Lebarkan menu' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lebarkan menu' })).toBeTruthy();
     cleanup();
     tampil();
-    const navLagi = await screen.findByRole('navigation', { name: 'Kelola' });
-    expect(within(navLagi).getByRole('button', { name: 'Lebarkan menu' })).toBeTruthy();
+    await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(screen.getByRole('button', { name: 'Lebarkan menu' })).toBeTruthy();
   });
 
   it('pengguna Finance saja hanya melihat menu gaji', async () => {
@@ -149,7 +160,40 @@ describe('TataLetakKelola menu', () => {
     tampil('/kelola/payroll/run');
     const nav = await screen.findByRole('navigation', { name: 'Kelola' });
     const tautan = within(nav).getAllByRole('link').map((a) => a.textContent);
-    expect(tautan).toEqual(['Gaji bulanan', 'Laporan gaji', 'Panduan penggunaan', 'Kembali ke layar kru']);
+    // Brand and account links frame the menu; the account shows the initials.
+    expect(tautan).toEqual(['Laksamana HRISKelola', 'Gaji bulanan', 'Laporan gaji', 'Panduan penggunaan', 'RHRina HRFinance']);
+  });
+
+  function pasangAkses(ditutup: string[], adminModules: string[]) {
+    global.fetch = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/me')) return json({ adminModules });
+      if (String(url).endsWith('/hris/me/today')) {
+        return json({ lingkup: 'semua', bolehKelola: true, perhatian: [], siapa: { id: 'u1', nama: 'Rina HR' }, halamanDitutup: ditutup });
+      }
+      return new Response(JSON.stringify({ error: { code: 'unknown', message: 'x' } }), { status: 500 });
+    }) as never;
+  }
+
+  it('halaman yang ditutup hilang dari menu dan tidak bisa dibuka lewat alamat', async () => {
+    pasangAkses(['/kelola/karyawan'], ['hris']);
+    tampil('/kelola/karyawan');
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(within(nav).queryByRole('link', { name: 'Karyawan' })).toBeNull();
+    expect(screen.getByText('Halaman ini ditutup untuk akun Anda.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Karyawan' })).toBeNull();
+  });
+
+  it('Kelola akses hanya muncul untuk superadmin, tanpa tautan ke layar kru', async () => {
+    pasangAkses([], ['*']);
+    tampil();
+    const nav = await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(await within(nav).findByRole('link', { name: 'Kelola akses' })).toBeTruthy();
+    expect(within(nav).queryByRole('link', { name: /layar kru/i })).toBeNull();
+    cleanup();
+    pasangAkses([], ['hris']);
+    tampil();
+    const nav2 = await screen.findByRole('navigation', { name: 'Kelola' });
+    expect(within(nav2).queryByRole('link', { name: 'Kelola akses' })).toBeNull();
   });
 
   it('HR melihat Delegasi persetujuan di grup Tim', async () => {

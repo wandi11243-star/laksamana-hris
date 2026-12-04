@@ -10,8 +10,7 @@ import {
   type Icon,
 } from '@phosphor-icons/react';
 
-// Settings topics, shared by the Pengaturan page and the Kelola sidebar
-// (its sub-items), so both always list the same topics in the same order.
+// Settings topics: the tabs of the Pengaturan page, in this order.
 export type KunciTopik =
   | 'absensi'
   | 'cuti'

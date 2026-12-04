@@ -395,7 +395,7 @@ export function Riwayat() {
   if (server.isPending || server.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat</h1>
+        <h1 className="judul-halaman text-ink">Riwayat</h1>
         <StatusAsync
           status={server.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -410,7 +410,7 @@ export function Riwayat() {
   if (!pakaiServer && (punches.isPending || punches.isError)) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat</h1>
+        <h1 className="judul-halaman text-ink">Riwayat</h1>
         <StatusAsync
           status={punches.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -428,7 +428,7 @@ export function Riwayat() {
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat</h1>
+      <h1 className="judul-halaman text-ink">Riwayat</h1>
 
       <section aria-label="Ringkasan bulan" className={cn(cardVariants(), 'flex flex-col gap-3')}>
         <Label>
@@ -456,11 +456,11 @@ export function Riwayat() {
           </div>
           <div>
             <dt className="text-xs text-steel">Pulang lebih awal</dt>
-            <dd className="mt-1 text-lg font-semibold text-brand-blue">{ringkas.pulangAwal}</dd>
+            <dd className="mt-1 text-lg font-semibold text-gold-deep">{ringkas.pulangAwal}</dd>
           </div>
           <div>
             <dt className="text-xs text-steel">Absen</dt>
-            <dd className="mt-1 text-lg font-semibold text-brand-blue">{ringkas.absen}</dd>
+            <dd className="mt-1 text-lg font-semibold text-gold-deep">{ringkas.absen}</dd>
           </div>
           <div>
             <dt className="text-xs text-steel">Tidak clock in</dt>
@@ -504,7 +504,7 @@ export function Riwayat() {
           <p role="status" className="text-sm text-steel">Belum ada absen bulan ini.</p>
         </Card>
       ) : (
-        <ul aria-label="Log harian" className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
+        <ul aria-label="Log harian" className="flex flex-col divide-y divide-hairline-soft rounded-panel border border-hairline-soft bg-canvas shadow-panel px-4 py-1">
           {hari.map((h) => {
             const blokHari = petaBlok.get(h.tanggal) ?? [];
             const pakaiBlok = (h.shift?.blok?.length ?? 0) >= 2 || blokHari.length >= 2;

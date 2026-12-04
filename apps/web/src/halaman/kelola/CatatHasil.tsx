@@ -92,7 +92,7 @@ export function CatatHasil({
               type="button"
               aria-pressed={datang === value}
               onClick={() => setDatang(value)}
-              className="min-h-11 rounded-full border border-hairline px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              className="min-h-11 rounded-field border border-hairline px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             >
               {value ? 'Ya' : 'Tidak datang'}
             </button>
@@ -129,7 +129,7 @@ export function CatatHasil({
                 ['PERTIMBANGKAN', 'Pertimbangkan'],
                 ['TIDAK', 'Tidak lanjut'],
               ] as const).map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={kesimpulan === value} onClick={() => setKesimpulan(value)} className="min-h-11 rounded-full border border-hairline px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground">{label}</button>
+                <button key={value} type="button" aria-pressed={kesimpulan === value} onClick={() => setKesimpulan(value)} className="min-h-11 rounded-field border border-hairline px-4 aria-pressed:bg-primary aria-pressed:text-primary-foreground">{label}</button>
               ))}
             </fieldset>
             <Button disabled={sibuk} onClick={() => void simpan('BIASA')}>{labelSimpan}</Button>

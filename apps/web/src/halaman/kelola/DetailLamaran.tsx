@@ -401,7 +401,7 @@ function KepalaDetail({
     <header>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-2xl font-semibold text-ink">
+          <h2 className="text-ink text-lg font-bold lg:text-xl">
             {data.kandidat.nama}
           </h2>
           <p className="mt-1 text-sm text-steel">
@@ -530,7 +530,7 @@ function BagianLamaran({
             <DownloadSimple size={16} />
             {data.cv_jenis === 'GAMBAR' ? 'Buka foto CV' : 'Unduh CV'} · {data.cv_nama}
           </Button>
-          <label htmlFor="ganti-cv-lamaran" className="cursor-pointer rounded-full border px-4 py-2 text-sm">
+          <label htmlFor="ganti-cv-lamaran" className="cursor-pointer rounded-field border px-4 py-2 text-sm">
             Ganti CV
             <input
               id="ganti-cv-lamaran"
@@ -672,7 +672,7 @@ function BagianKandidat({ kandidat }: { kandidat: LamaranDetail['kandidat'] }) {
             <dt className="text-steel">Tag</dt>
             <dd className="flex flex-wrap gap-2">
               {kandidat.tag.map((tag) => (
-                <span className="rounded-full bg-surface px-3 py-1" key={tag}>
+                <span className="rounded-md bg-surface px-3 py-1" key={tag}>
                   {tag}
                 </span>
               ))}

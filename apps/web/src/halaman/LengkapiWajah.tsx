@@ -42,7 +42,7 @@ export function LengkapiWajah() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
+        <h1 className="judul-halaman text-ink">Lengkapi wajah</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -58,7 +58,7 @@ export function LengkapiWajah() {
   if (takDidukung || t.wajahJumlah === undefined || t.wajahJumlah === null) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
+        <h1 className="judul-halaman text-ink">Lengkapi wajah</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Server belum mendukung lengkapi wajah.</p>
           <p className="mt-1 text-steel">Minta HR mereset bila wajahmu berubah.</p>
@@ -73,7 +73,7 @@ export function LengkapiWajah() {
   if (!t.wajahTerdaftar) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
+        <h1 className="judul-halaman text-ink">Lengkapi wajah</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Wajah belum terdaftar.</p>
           <Button asChild className="mt-3 w-full">
@@ -87,7 +87,7 @@ export function LengkapiWajah() {
   if (jumlah !== null || t.wajahJumlah >= 3) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
+        <h1 className="judul-halaman text-ink">Lengkapi wajah</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Wajah lengkap ({jumlah ?? t.wajahJumlah} dari 3 foto).</p>
           <p className="mt-1 text-steel">Absen wajah siap dipakai.</p>
@@ -101,7 +101,7 @@ export function LengkapiWajah() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Lengkapi wajah</h1>
+      <h1 className="judul-halaman text-ink">Lengkapi wajah</h1>
       <p role="status" className="rounded-2xl bg-teal-light p-3 text-sm font-medium text-ink">
         {t.wajahJumlah} dari 3 foto. Hadap lurus ke kamera, lalu tambah 1 foto lagi agar absen
         tetap cocok saat rambut berubah.

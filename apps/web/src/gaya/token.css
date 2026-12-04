@@ -1,82 +1,98 @@
 @import 'tailwindcss';
 
-/* Miro design tokens (DESIGN.md, version alpha), applied to the whole crew
- * app per owner decision Okt 2026: Miro penuh (canary brand, black-pill
- * CTAs, pastel feature cards), Phosphor icons, Roobert PRO with Noto Sans
- * fallback loaded from Google Fonts (Roobert PRO itself is commercial and
- * ships no legal CDN; Noto Sans is DESIGN.md's own fallback).
- * Recorded overrides: all-buttons-pill (R-11) and CDN font (offline
- * boundary) kept per explicit owner choice. Status pills (komponen/ui/badge)
- * use dark-on-tint pairs from the same palette so body text keeps AA (R-25);
- * badge-success white-on-green from DESIGN.md cannot pass AA as text.
+/* Laksamana design tokens, shared look with laksamana-office-vue (owner
+ * request, Dec 2026): warm paper page, white borderless cards, deep gold
+ * accent, 16px panels and 10px fields. Rules: DESIGN.md.
+ * Token names predate the switch (teal = success tint, coral = error tint),
+ * so screens keep working; only the values moved.
+ * Status badges stay dark-on-tint pairs so body text keeps AA.
  * Components live in komponen/ui (shadcn/ui, React Aria base), not here. */
+
+/* Self-hosted faces: no third-party stylesheet blocks the first paint. */
+@font-face {
+  font-family: 'Noto Sans';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/noto-sans-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+
 @theme {
-  --color-primary: #1c1c1e;
+  --color-primary: #85600f;
   --color-on-primary: #ffffff;
 
-  --color-brand-yellow: #ffd02f;
-  --color-yellow-deep: #fcb900;
-  --color-yellow-light: #fff4c4;
+  /* Gold: `gold-deep` is the only one safe for small text (AA on white and
+   * on `gold-soft`). */
+  --color-gold: #a9791f;
+  --color-gold-soft: #f2e9d3;
+  --color-gold-bright: #c8961f;
+  --color-gold-deep: #85600f;
+  --color-gold-hover: #7a560f;
+
+  --color-yellow-deep: #c8961f;
+  --color-yellow-light: #f2e9d3;
   --color-yellow-dark: #746019;
 
-  --color-brand-blue: #4262ff;
-  --color-blue-450: #5b76fe;
   --color-blue-pressed: #2a41b6;
 
-  --color-brand-coral: #ff9999;
-  --color-coral-light: #ffc6c6;
+  --color-brand-coral: #a8473f;
+  --color-coral-light: #efe5e5;
   --color-coral-dark: #600000;
 
-  --color-brand-rose: #ffd8f4;
-  --color-rose-light: #fde0f0;
-  --color-brand-pink: #fde0f0;
+  --color-brand-rose: #a3365f;
+  --color-rose-light: #f4e7ec;
+  --color-brand-pink: #f4e7ec;
 
-  --color-brand-teal: #0fbcb0;
-  --color-teal-light: #c3faf5;
+  --color-brand-teal: #187574;
+  --color-teal-light: #e3efee;
   --color-moss-dark: #187574;
 
-  --color-brand-orange-light: #ffe6cd;
-  --color-brand-red: #fbd4d4;
-  --color-brand-red-dark: #e3c5c5;
+  --color-brand-orange-light: #f6ecdf;
+  --color-brand-red: #efe0e0;
+  --color-brand-red-dark: #e0caca;
 
-  /* Extra Divisi tints (Organisasi): ~12 Divisi need distinct pastels, and
-   * the six above collide. All keep dark ink text at AA. */
-  --color-sky-light: #d8ebff;
-  --color-mint-light: #d3f3dc;
-  --color-lilac-light: #e4dcff;
-  --color-sand-light: #efe5d3;
-  --color-lime-light: #e6f5bf;
-  --color-steel-light: #e2e7ee;
-  --color-success-accent: #00b473;
+  /* Divisi tints: ~12 Divisi need distinct quiet washes. */
+  --color-sky-light: #e4edf3;
+  --color-mint-light: #e5f0e3;
+  --color-lilac-light: #eee7f3;
+  --color-sand-light: #efe9dd;
+  --color-lime-light: #ecedde;
+  --color-steel-light: #e7e8ec;
+  --color-success-accent: #187574;
 
   --color-canvas: #ffffff;
-  --color-surface: #f7f8fa;
-  --color-surface-soft: #fafbfc;
-  --color-surface-yellow: #fff8e0;
-  --color-surface-pricing: #f5f3ff;
+  --color-surface: #f7f6f4;
+  --color-surface-soft: #fbfaf9;
+  --color-surface-yellow: #fbf7ec;
+  --color-surface-pricing: #eaecf8;
+  --color-shell: #efede8;
 
-  --color-hairline: #e0e2e8;
-  --color-hairline-soft: #eef0f3;
+  --color-hairline: #e7e5e1;
+  --color-hairline-soft: #efede8;
   --color-hairline-strong: #c7cad5;
 
-  --color-ink-deep: #050038;
+  --color-ink-deep: #1c1c1e;
   --color-ink: #1c1c1e;
   --color-charcoal: #2c2c34;
   --color-slate: #555a6a;
-  --color-steel: #6b6f7e;
+  --color-steel: #555a6a;
   --color-stone: #8e91a0;
-  /* DESIGN.md `muted`. Renamed: shadcn/ui reserves `muted` for a surface. */
+  /* shadcn/ui reserves `muted` for a surface, hence the Indonesian name. */
   --color-pudar: #a5a8b5;
 
   --color-on-dark: #ffffff;
   --color-on-dark-muted: #a5a8b5;
   --color-footer-bg: #1c1c1e;
 
-  /* shadcn/ui semantic names (komponen/ui), each pointing at a Miro token
-   * so a component pulled from the registry lands on this palette. Two
-   * departures from DESIGN.md, both for WCAG 1.4.11 (3:1 for control
-   * edges): `input` is stone, since hairline-strong is 1.64:1 on white,
-   * and `destructive` is coral-dark text on an outline, never a red fill. */
+  /* shadcn/ui semantic names (komponen/ui). `input` is the Office field
+   * edge (owner request, Dec 2026), lighter than the 3:1 of WCAG 1.4.11. */
   --color-background: var(--color-canvas);
   --color-foreground: var(--color-ink);
   --color-card: var(--color-canvas);
@@ -84,18 +100,47 @@
   --color-popover: var(--color-canvas);
   --color-popover-foreground: var(--color-ink);
   --color-primary-foreground: var(--color-on-primary);
-  --color-secondary: var(--color-surface);
-  --color-secondary-foreground: var(--color-ink);
+  --color-secondary: var(--color-shell);
+  --color-secondary-foreground: var(--color-gold-deep);
   --color-muted: var(--color-surface);
   --color-muted-foreground: var(--color-steel);
   --color-accent: var(--color-surface);
   --color-accent-foreground: var(--color-ink);
   --color-destructive: var(--color-coral-dark);
   --color-border: var(--color-hairline);
-  --color-input: var(--color-stone);
-  --color-ring: var(--color-ink);
+  --color-input: var(--color-hairline-strong);
+  --color-ring: var(--color-gold-deep);
 
-  --font-sans: 'Roobert PRO', 'Noto Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Noto Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+
+  /* One step tighter than Tailwind's default, as in Office. */
+  --text-xs: 0.71875rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.1875rem;
+  --text-2xl: 1.375rem;
+  --text-3xl: 1.75rem;
+  --text-4xl: 2.125rem;
+
+  --radius-panel: 1rem;
+  --radius-field: 0.625rem;
+
+  --shadow-panel: 0 4px 24px -6px rgb(28 28 30 / 0.07);
+  --shadow-panel-hover: 0 12px 28px -10px rgb(28 28 30 / 0.18);
+}
+
+/* Page title: 24px on phones, 32px on desktop. */
+@utility judul-halaman {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  @media (width >= 64rem) {
+    font-size: 2rem;
+  }
 }
 
 /* Motion tokens (docs/rencana-animasi.md): every duration and curve in the
@@ -111,7 +156,7 @@
 }
 
 html {
-  background: var(--color-canvas);
+  background: var(--color-surface);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
@@ -120,11 +165,73 @@ html {
 /* Unlayered author CSS beats Tailwind layered utilities, so the link
    color lives in @layer base: utilities like text-white still win. */
 @layer base {
+  body {
+    font-size: var(--text-base);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    /* Title case, as in Office; the source copy stays sentence case. */
+    text-transform: capitalize;
+  }
+  * {
+    scrollbar-color: var(--color-hairline-strong) transparent;
+    scrollbar-width: thin;
+  }
+  ::selection {
+    background: var(--color-gold-soft);
+    color: var(--color-ink);
+  }
   a {
-    color: var(--color-brand-blue);
+    color: var(--color-gold-deep);
   }
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+  }
+}
+
+/* Control heights: 44px tap targets on phones, Office's compact fields on
+ * desktop. Components layer, so a screen's own min-h utility still wins. */
+@layer components {
+  .tinggi-isian,
+  .tinggi-segmen {
+    min-height: 2.75rem;
+  }
+  .ukur-ikon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  @media (width >= 64rem) {
+    .tinggi-isian {
+      min-height: 2.25rem;
+    }
+    .tinggi-segmen {
+      min-height: 2rem;
+    }
+    .ukur-ikon {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+  }
+}
+
+/* A field wrapped in its label must not inherit the label's weight. */
+@layer base {
+  input,
+  select,
+  textarea {
+    font-weight: 400;
+  }
+}
+
+/* iOS zooms the page when a focused field is under 16px. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
   }
 }

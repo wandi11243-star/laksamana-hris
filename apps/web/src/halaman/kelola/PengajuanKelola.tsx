@@ -205,7 +205,7 @@ export function PengajuanKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Semua pengajuan</h1>
+      <h1 className="judul-halaman text-ink">Semua pengajuan</h1>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_12rem_minmax(14rem,1fr)]">
         <Pilih
           label="Status pengajuan"

@@ -23,7 +23,7 @@ function SelectTrigger({ className, children }: { className?: string; children?:
     <ButtonPrimitive
       data-slot="select-trigger"
       className={cn(
-        'flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-input bg-canvas px-3 py-2 text-left text-base text-ink outline-none transition-colors data-disabled:cursor-not-allowed data-disabled:bg-surface data-disabled:text-steel data-focus-visible:border-ink data-focus-visible:outline-2 data-focus-visible:-outline-offset-1 data-focus-visible:outline-ink md:min-h-9 md:py-1.5 md:text-sm',
+        'tinggi-isian flex w-full items-center justify-between gap-3 rounded-field border border-input bg-canvas px-3 py-2 text-left text-base font-normal text-ink outline-none transition-colors data-disabled:cursor-not-allowed data-disabled:bg-surface data-disabled:text-steel hover:border-gold data-focus-visible:border-primary data-focus-visible:outline-2 data-focus-visible:-outline-offset-2 data-focus-visible:outline-ring aria-expanded:border-gold aria-expanded:outline-2 aria-expanded:-outline-offset-2 aria-expanded:outline-gold md:text-sm lg:py-1.5',
         className,
       )}
     >
@@ -39,7 +39,7 @@ function SelectContent({ className, children }: { className?: string; children: 
       data-slot="select-content"
       offset={4}
       className={cn(
-        'z-50 w-(--trigger-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-hairline bg-popover text-popover-foreground shadow-[0_8px_24px_rgb(0_0_0/0.12)]',
+        'z-50 w-(--trigger-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-hairline bg-popover text-popover-foreground shadow-xl shadow-ink/10',
         className,
       )}
     >
@@ -54,7 +54,7 @@ function SelectItem({ className, children, ...props }: Omit<ComponentProps<typeo
       data-slot="select-item"
       textValue={children}
       className={cn(
-        'relative flex min-h-11 cursor-default items-center rounded-lg py-2 pr-9 pl-3 text-sm text-ink outline-none select-none data-disabled:text-pudar data-focused:bg-surface data-selected:bg-yellow-light',
+        'relative flex min-h-11 cursor-default items-center rounded-lg py-2 pr-9 pl-3 text-sm text-ink outline-none select-none data-disabled:text-pudar data-focused:bg-gold-soft/60 data-selected:font-semibold data-selected:text-gold-deep',
         className,
       )}
       {...props}

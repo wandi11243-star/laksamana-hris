@@ -41,7 +41,7 @@ export function Kpi() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">KPI tim</h1>
+      <h1 className="judul-halaman text-ink">KPI tim</h1>
       <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
         <Label>
           Divisi

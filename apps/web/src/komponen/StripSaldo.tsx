@@ -45,16 +45,16 @@ export function StripSaldo({ varian = 'strip' }: { varian?: 'strip' | 'hero' }) 
   return (
     <div className={hero
       ? 'grid grid-cols-2 rounded-2xl bg-canvas p-4 shadow-sm'
-      : 'grid grid-cols-2 rounded-2xl border border-brand-yellow bg-surface-yellow p-3'} aria-label="Saldo cuti dan PH">
-      <div className={`flex items-center gap-3 border-r px-2 ${hero ? 'border-hairline' : 'border-brand-yellow'}`}>
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-yellow/20 text-yellow-dark"><CalendarBlank size={24} weight="duotone" aria-hidden /></span>
+      : 'grid grid-cols-2 rounded-2xl border border-gold bg-surface-yellow p-3'} aria-label="Saldo cuti dan PH">
+      <div className={`flex items-center gap-3 border-r px-2 ${hero ? 'border-hairline' : 'border-gold'}`}>
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gold-soft text-yellow-dark"><CalendarBlank size={24} weight="duotone" aria-hidden /></span>
         <div>
         <p className="text-sm text-ink">Cuti</p>
         <p className={angka}>{cuti.saldo} hari</p>
         </div>
       </div>
       <div className="flex items-center gap-3 px-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-brand-yellow/20 text-yellow-dark"><Gift size={24} weight="duotone" aria-hidden /></span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-gold-soft text-yellow-dark"><Gift size={24} weight="duotone" aria-hidden /></span>
         <div>
         <p className="text-sm text-ink">PH</p>
         <p className={angka}>{ph.saldo} hari</p>

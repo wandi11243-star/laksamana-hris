@@ -484,7 +484,7 @@ export function Absen() {
     return (
       <div className="flex flex-col gap-2 p-4">
         {kembaliBeranda}
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Absen</h1>
+        <h1 className="judul-halaman text-ink">Absen</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Absen dikunci sampai aplikasi dipasang.</p>
           <p className="mt-1 text-steel">iPhone wajib jalan dari Layar Utama: Bagikan lalu Tambah ke Layar Utama, lalu buka lagi dari ikonnya.</p>
@@ -497,7 +497,7 @@ export function Absen() {
     return (
       <div className="flex flex-col gap-4 p-4">
         {kembaliBeranda}
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Absen</h1>
+        <h1 className="judul-halaman text-ink">Absen</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -539,7 +539,7 @@ export function Absen() {
     return (
       <div className="flex flex-col gap-2 p-4">
         {kembaliBeranda}
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Absen</h1>
+        <h1 className="judul-halaman text-ink">Absen</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium text-ink">Daftarkan wajah dulu sebelum absen.</p>
           <p className="mt-1 text-steel">Absen memakai cek wajah, jadi layar ini dikunci sampai wajah terdaftar.</p>
@@ -645,7 +645,7 @@ export function Absen() {
             </div>
           )}
           {peringatanKunci}
-          <Button variant="kuning" onClick={() => pindah(2)} disabled={masukTerkunci || !posisi || mencariGps} className="w-full whitespace-normal rounded-xl" aria-label="Lanjutkan ke foto wajah">
+          <Button variant="kuning" onClick={() => pindah(2)} disabled={masukTerkunci || !posisi || mencariGps} className="w-full whitespace-normal" aria-label="Lanjutkan ke foto wajah">
             {area && !area.dalam ? 'Lanjutkan dengan catatan' : 'Lanjutkan ke foto wajah'}
           </Button>
           {salah !== '' && <p key={salah} role="alert" className="galat-masuk text-sm font-medium text-coral-dark">{salah}</p>}
@@ -683,7 +683,7 @@ export function Absen() {
         <p role={!kameraSiap ? 'status' : undefined} className="text-center text-xs text-steel">
           {kameraSiap ? 'Posisikan wajah di dalam bingkai.' : 'Menyiapkan kamera…'}
         </p>
-        <Button variant="ghost" onClick={bukaCatatan} disabled={sibuk} className="h-auto w-full justify-start gap-3 whitespace-normal rounded-xl px-2 py-2 text-left" aria-haspopup="dialog">
+        <Button variant="ghost" onClick={bukaCatatan} disabled={sibuk} className="h-auto w-full justify-start gap-3 whitespace-normal px-2 py-2 text-left" aria-haspopup="dialog">
           <NotePencil size={22} aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">{alasan.trim() ? 'Ubah catatan' : catatanWajib ? 'Isi catatan wajib' : 'Tambah catatan (opsional)'}</span>
@@ -700,7 +700,7 @@ export function Absen() {
         {peringatanKunci}
         {tahap !== '' && <p role="status" className="memuat-pudar text-sm text-steel">{tahap}</p>}
 
-        <Button variant="kuning" onClick={klikKirim} disabled={masukTerkunci || sibuk || (!kameraSiap && !(perluCatatanUlang && payload))} className="w-full whitespace-normal rounded-xl">
+        <Button variant="kuning" onClick={klikKirim} disabled={masukTerkunci || sibuk || (!kameraSiap && !(perluCatatanUlang && payload))} className="w-full whitespace-normal">
           {sibuk && <span aria-hidden className="spinner" />}
           {sibuk ? 'Mengirim…' : catatanWajib && !alasan.trim() ? 'Isi catatan dahulu' : perluCatatanUlang && payload ? 'Kirim ulang' : 'Foto & kirim absen'}
         </Button>

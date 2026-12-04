@@ -11,7 +11,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Textarea } from '@/komponen/ui/textarea';
-import { kelasPil } from '@/komponen/ui/tabs';
+import { kelasPil, kelasPilTerpilih } from '@/komponen/ui/tabs';
 import { klien } from '../../lib/api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
@@ -425,8 +425,8 @@ export function Saldo() {
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-medium tracking-tight text-ink">Saldo cuti dan PH</h1>
-          <p className="mt-1 text-sm text-steel">Ringkasan per orang dan riwayat mutasi. Penyesuaian hanya oleh HR.</p>
+          <h1 className="judul-halaman text-ink">Saldo cuti dan PH</h1>
+          <p className="mt-1 text-base text-steel">Ringkasan per orang dan riwayat mutasi. Penyesuaian hanya oleh HR.</p>
         </div>
         <MenuTrigger>
           <Button variant="outline" size="icon" aria-label="Menu lainnya">
@@ -474,7 +474,7 @@ export function Saldo() {
             className={cn(
               cardVariants({ variant: 'default' }),
               'p-3 md:p-6 cursor-pointer text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              hanyaHangus && 'border-ink bg-surface-yellow',
+              hanyaHangus && 'border-gold bg-gold-soft',
             )}
           >
             <span className="text-xs font-medium text-steel">PH hangus ≤14 hari</span>
@@ -510,7 +510,7 @@ export function Saldo() {
         <ToggleButton
           isSelected={hanyaHangus}
           onChange={(v) => { setHanyaHangus(v); setHalaman(1); }}
-          className={cn(kelasPil, 'data-selected:border-primary data-selected:bg-primary data-selected:text-primary-foreground md:min-h-9')}
+          className={cn(kelasPil, kelasPilTerpilih, 'md:min-h-9')}
         >
           PH akan hangus
         </ToggleButton>
@@ -541,7 +541,7 @@ export function Saldo() {
       ) : (
         <>
           {!desktop && (
-            <ul className="flex flex-col overflow-hidden rounded-2xl border border-hairline bg-canvas">
+            <ul className="flex flex-col overflow-hidden rounded-panel border border-hairline-soft bg-canvas shadow-panel">
               {tampil.map((r) => (
                 <li key={r.user_id} className="border-b border-hairline-soft last:border-0">
                   <button

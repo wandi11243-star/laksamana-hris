@@ -404,7 +404,7 @@ export function LowonganRekrutmen() {
       ) : (daftar.data ?? []).length === 0 ? (
         <section className={cardVariants()}>
           <Briefcase aria-hidden size={22} className="text-steel" />
-          <h2 className="mt-2 font-semibold text-ink">Belum ada lowongan</h2>
+          <h2 className="mt-2 text-ink text-lg font-bold lg:text-xl">Belum ada lowongan</h2>
           <p className="mt-1 text-sm text-steel">
             Lowongan yang disetujui akan muncul sebagai draf di sini.
           </p>
@@ -412,10 +412,10 @@ export function LowonganRekrutmen() {
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {(daftar.data ?? []).map((l) => (
-            <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-brand-yellow' : ''}`}>
+            <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-gold' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="font-semibold text-ink">{l.posisi}</h2>
+                  <h2 className="text-ink text-lg font-bold lg:text-xl">{l.posisi}</h2>
                   <p className="text-sm text-steel">
                     {l.divisi_nama || l.divisi || 'Divisi belum diisi'} ·{' '}
                     {l.jenis_kerja === 'PEKERJA_HARIAN'
@@ -449,7 +449,7 @@ export function LowonganRekrutmen() {
                 </div>
               </div>
               <Link
-                className="text-sm font-medium text-brand-blue underline"
+                className="text-sm font-medium text-gold-deep underline"
                 to={`/kelola/rekrutmen/lamaran?lowongan=${encodeURIComponent(l.id)}`}
               >
                 {(l.hitung?.BARU ?? 0) +

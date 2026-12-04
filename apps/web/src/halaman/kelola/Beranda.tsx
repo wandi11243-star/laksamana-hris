@@ -155,7 +155,7 @@ export function BerandaKelola() {
       {/* Header Salam */}
       <div className="flex flex-col gap-1">
         <p className="text-[13px] font-medium text-steel">{tanggalHariIni()}</p>
-        <h1 className="text-[28px] font-medium leading-tight tracking-tight text-ink">Beranda Kelola</h1>
+        <h1 className="judul-halaman text-ink">Beranda Kelola</h1>
       </div>
 
       {/* 1. Gaji bulan ini sampai tahap mana? (Khusus HR & Finance) */}
@@ -169,7 +169,7 @@ export function BerandaKelola() {
               <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-yellow-dark">
                 <Play size={14} weight="fill" aria-hidden /> Gaji Bulanan
               </span>
-              <h2 className="text-base font-semibold text-ink">
+              <h2 className="text-ink text-lg font-bold lg:text-xl">
                 Periode {namaBulanPayroll}
               </h2>
             </div>
@@ -186,7 +186,7 @@ export function BerandaKelola() {
                   key={t.no}
                   className={`flex flex-col gap-1 rounded-xl p-2.5 transition-all ${
                     aktif
-                      ? 'border-2 border-brand-yellow bg-canvas shadow-xs'
+                      ? 'border-2 border-gold bg-canvas shadow-xs'
                       : sudah
                         ? 'border border-hairline bg-surface'
                         : 'border border-dashed border-hairline bg-canvas/40 opacity-70'
@@ -232,12 +232,12 @@ export function BerandaKelola() {
       <section aria-labelledby="judul-kerja" className="flex flex-col gap-3">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 id="judul-kerja" className="text-[22px] font-medium leading-tight tracking-tight text-ink">
+            <h2 id="judul-kerja" className="text-ink text-lg font-bold lg:text-xl">
               Apa yang perlu saya kerjakan?
             </h2>
             <p className="text-[13px] text-slate">
               {ringkasanKeputusan}{' '}
-              <Link to="/kelola/riwayat/pengajuan" className="text-brand-blue underline underline-offset-2">
+              <Link to="/kelola/riwayat/pengajuan" className="text-gold-deep underline underline-offset-2">
                 Semua pengajuan
               </Link>
             </p>
@@ -351,7 +351,7 @@ export function BerandaKelola() {
       {/* Yang paling lama menunggu */}
       <section aria-labelledby="judul-teratas" className={`${cardVariants()} p-0`}>
         <div className="px-5 pb-3 pt-4">
-          <h2 id="judul-teratas" className="text-lg font-semibold tracking-tight text-ink">
+          <h2 id="judul-teratas" className="text-ink text-lg font-bold lg:text-xl">
             Yang paling lama menunggu
           </h2>
         </div>
@@ -382,7 +382,7 @@ export function BerandaKelola() {
                     </span>
                     <span className="block truncate text-xs text-slate">{i.ringkas}</span>
                   </span>
-                  <span className="hidden shrink-0 rounded-full px-2 py-0.5 text-xs font-medium text-ink sm:inline bg-surface border border-hairline">
+                  <span className="hidden shrink-0 rounded-md px-2 py-0.5 text-xs font-medium text-ink sm:inline bg-surface border border-hairline">
                     {labelJenis(i.jenis)}
                   </span>
                   <span className="hidden w-36 shrink-0 text-xs text-slate md:block">{labelTanggalPanjang(i.tanggal)}</span>
@@ -408,7 +408,7 @@ export function BerandaKelola() {
         <section aria-labelledby="judul-roster-ringkas" className={`${cardVariants()} flex flex-col gap-3 p-4`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 id="judul-roster-ringkas" className="text-base font-semibold text-ink">
+              <h2 id="judul-roster-ringkas" className="text-ink text-lg font-bold lg:text-xl">
                 Roster {new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 'UTC' }).format(new Date(`${bulan}-01T12:00:00Z`))}
               </h2>
               <p className="text-xs text-steel">

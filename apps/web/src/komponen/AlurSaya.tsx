@@ -19,7 +19,7 @@ export function AlurSaya({ tahapan, ringkas }: { tahapan: TahapIzin[]; ringkas?:
             <span className="flex items-center gap-2.5 rounded-2xl border border-hairline-soft bg-surface px-3 py-2">
               <span
                 aria-hidden
-                className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-yellow text-xs font-bold text-ink"
+                className="grid size-7 shrink-0 place-items-center rounded-full bg-gold-soft text-xs font-bold text-ink"
               >
                 {t.urutan}
               </span>

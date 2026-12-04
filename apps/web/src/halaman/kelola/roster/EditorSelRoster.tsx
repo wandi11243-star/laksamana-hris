@@ -59,7 +59,7 @@ export function EditorSelRoster(props: EditorSelRosterProps) {
               const dipilih = props.shiftKode === item.kode;
               return <label
                 key={item.kode}
-                className={cn('flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-2 p-3 focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 md:min-h-12', tint.latar, dipilih ? 'border-yellow-deep' : 'border-transparent')}
+                className={cn('flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border-2 p-3 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 md:min-h-12', tint.latar, dipilih ? 'border-yellow-deep' : 'border-transparent')}
               >
                 <input
                   className="sr-only"

@@ -35,8 +35,8 @@ export function Persetujuan() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Persetujuan tim</h1>
-        <p className="mt-1 text-sm text-steel">Hanya pengajuan yang boleh kamu putus yang tampil di sini.</p>
+        <h1 className="judul-halaman text-ink">Persetujuan tim</h1>
+        <p className="mt-1 text-base text-steel">Hanya pengajuan yang boleh kamu putus yang tampil di sini.</p>
       </div>
 
       {mewakili.length > 0 && (
@@ -75,7 +75,7 @@ export function Persetujuan() {
         <>
           {data != null && data.ubah_shift.length > 0 && (
             <section aria-label="Ubah shift menunggu" className="flex flex-col gap-2">
-              <h2 className="text-base font-medium text-ink">Ubah shift</h2>
+              <h2 className="text-ink text-lg font-bold lg:text-xl">Ubah shift</h2>
               <ul className="flex flex-col gap-2">
                 {data.ubah_shift.map((p) => (
                   <li key={p.id} className={cardVariants()}>
@@ -99,7 +99,7 @@ export function Persetujuan() {
           )}
           {data != null && koreksi.length > 0 && (
             <section aria-label="Koreksi absen menunggu" className="flex flex-col gap-2">
-              <h2 className="text-base font-medium text-ink">Koreksi absen</h2>
+              <h2 className="text-ink text-lg font-bold lg:text-xl">Koreksi absen</h2>
               <ul className="flex flex-col gap-2">
                 {koreksi.map((p) => (
                   <li key={p.id} className={cardVariants()}>
@@ -123,7 +123,7 @@ export function Persetujuan() {
           )}
           {data != null && data.pengajuan.length > 0 && (
             <section aria-label="Pengajuan menunggu tahap kepala" className="flex flex-col gap-2">
-              <h2 className="text-base font-medium text-ink">Cuti, PH, izin (tahap kepala)</h2>
+              <h2 className="text-ink text-lg font-bold lg:text-xl">Cuti, PH, izin (tahap kepala)</h2>
               <ul className="flex flex-col gap-2">
                 {data.pengajuan.map((p) => (
                   <li key={p.id} className={cardVariants()}>

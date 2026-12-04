@@ -352,7 +352,7 @@ export function ArsipKandidat() {
         </p>
       ) : data.length === 0 ? (
         <section className="rounded-xl border border-hairline p-5">
-          <h2 className="font-semibold text-ink">
+          <h2 className="text-ink text-lg font-bold lg:text-xl">
             Belum ada kandidat yang cocok
           </h2>
           <p className="mt-1 text-sm text-steel">
@@ -496,7 +496,7 @@ export function ArsipKandidat() {
                 {(settings.data?.rekrutmenTag ?? []).map((item) => (
                   <label
                     key={item}
-                    className="flex min-h-10 items-center gap-2 rounded-full border border-hairline px-3 text-sm"
+                    className="flex min-h-10 items-center gap-2 rounded-field border border-hairline px-3 text-sm"
                   >
                     <input
                       type="checkbox"

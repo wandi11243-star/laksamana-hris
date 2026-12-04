@@ -18,7 +18,7 @@ export function Skor() {
   if (skor.isPending || skor.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Skor</h1>
+        <h1 className="judul-halaman text-ink">Skor</h1>
         <StatusAsync
           status={skor.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -36,7 +36,7 @@ export function Skor() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Skor {bulan}</h1>
+      <h1 className="judul-halaman text-ink">Skor {bulan}</h1>
       {saya ? (
         <Card>
           <p className="text-4xl font-medium tracking-tight text-ink">{saya.skor}</p>

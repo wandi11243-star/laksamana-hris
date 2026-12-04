@@ -61,7 +61,7 @@ export function RiwayatDw() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat absen</h1>
+      <h1 className="judul-halaman text-ink">Riwayat absen</h1>
 
       <div className="flex items-center justify-between gap-2">
         <Button variant="outline" size="icon" aria-label="Bulan sebelumnya" className="size-11 shrink-0" onClick={() => setBulan(geserBulan(bulan, -1))}><CaretLeft size={18} aria-hidden /></Button>
@@ -83,7 +83,7 @@ export function RiwayatDw() {
           <>
             <ul aria-label="Ringkasan bulan ini" className="flex flex-wrap gap-2">
               {chip.map((c) => (
-                <li key={c.k} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface px-3 text-sm text-ink">
+                <li key={c.k} className="inline-flex min-h-9 items-center gap-1.5 rounded-field bg-surface px-3 text-sm text-ink">
                   {c.k} <span className="font-semibold tabular-nums">{c.n}</span>
                 </li>
               ))}
@@ -123,7 +123,7 @@ function BarisRiwayat({ b, ajukan }: { b: DwRiwayatBaris; ajukan: () => void }) 
   return (
     <li>
       <Card className="flex flex-col gap-2 p-4">
-        <h2 className="text-base font-semibold text-ink">{namaHari(b.tgl)}, {labelTanggalPanjang(b.tgl)}</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">{namaHari(b.tgl)}, {labelTanggalPanjang(b.tgl)}</h2>
         {b.ajuan_id !== null && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-semibold tabular-nums text-ink">{jamPendek(b.mulai)}–{jamPendek(b.selesai)}</span>
@@ -166,7 +166,7 @@ function KoreksiSaya({
   if (memuat || gagal || !data || data.length === 0) return null;
   return (
     <section aria-label="Koreksi saya" className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold text-ink">Koreksi saya</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">Koreksi saya</h2>
       <ul className="flex flex-col gap-2">
         {data.map((k) => (
           <li key={k.id} className="flex flex-col gap-1.5 rounded-xl border border-hairline p-3">

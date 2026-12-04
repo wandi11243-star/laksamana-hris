@@ -48,7 +48,7 @@ function UbinJenis({ jenis, terkunci }: { jenis: Jenis; terkunci: boolean }) {
       <span className="text-sm leading-tight font-semibold text-ink">{label}</span>
       {terkunci
         ? <span id={idCatatan} className="text-xs leading-tight text-slate">Bertambah setelah lulus probation</span>
-        : <span className="mx-auto mt-auto rounded-full bg-primary px-3 py-1 text-xs font-medium text-on-primary">{kebutuhan}</span>}
+        : <span className="mx-auto mt-auto rounded-md bg-primary px-3 py-1 text-xs font-medium text-on-primary">{kebutuhan}</span>}
     </Link>
   );
 }
@@ -91,7 +91,7 @@ function IsiBeranda() {
   return (
     <div className="flex flex-col gap-6">
       {/* Full-bleed yellow header: the one brand-colour moment on this screen. */}
-      <header className="-mx-4 -mt-4 flex flex-col gap-4 rounded-b-[32px] bg-brand-yellow px-4 pt-6 pb-6">
+      <header className="-mx-4 -mt-4 flex flex-col gap-4 rounded-b-panel bg-gold-soft px-4 pt-6 pb-6">
         <div>
           <h1 className="text-[32px] leading-tight font-semibold tracking-tight text-ink">Mau mengajukan apa?</h1>
           <p className="mt-1 text-sm text-ink">Pilih jenis, saldo terpotong setelah disetujui.</p>
@@ -99,13 +99,13 @@ function IsiBeranda() {
         <StripSaldo varian="hero" />
       </header>
       <section aria-labelledby="judul-tidak-masuk" className="flex flex-col gap-3">
-        <h2 id="judul-tidak-masuk" className="text-xl font-semibold tracking-tight text-ink">Tidak masuk kerja</h2>
+        <h2 id="judul-tidak-masuk" className="text-ink text-lg font-bold lg:text-xl">Tidak masuk kerja</h2>
         <div role="group" aria-label="Jenis pengajuan tidak masuk" className="grid grid-cols-3 gap-2">
           {TIDAK_MASUK.map((j) => <UbinJenis key={j.kunci} jenis={j} terkunci={j.kunci === 'CUTI' && cutiTerkunci} />)}
         </div>
       </section>
       <section aria-labelledby="judul-perbaiki" className="flex flex-col gap-3">
-        <h2 id="judul-perbaiki" className="text-xl font-semibold tracking-tight text-ink">Perbaiki jadwal &amp; absen</h2>
+        <h2 id="judul-perbaiki" className="text-ink text-lg font-bold lg:text-xl">Perbaiki jadwal &amp; absen</h2>
         <div role="group" aria-label="Jenis pengajuan perbaikan" className="flex flex-col gap-2">
           {PERBAIKI.map((j) => <BarisJenis key={j.kunci} jenis={j} />)}
         </div>

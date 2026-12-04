@@ -3,20 +3,20 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Sisip } from '@/lib/sisip';
 import { cn } from '@/lib/utils';
 
-// DESIGN.md cards: the plain 16px working card, the 28px feature card and
-// the pastel sticky-note tints. A tint is for one highlighted block per
-// screen, not for every card. Cards pad themselves; the parts below only
+// Office cards: white, 16px corners, one soft shadow and no visible edge (the
+// transparent border lets a screen colour it for a warning). The tints are for
+// one highlighted block per screen. Cards pad themselves; the parts below only
 // space their content. For a <p>, <section> or <li> use asChild; for a
 // long block cardVariants() as the className reads better.
-const cardVariants = cva('text-card-foreground', {
+const cardVariants = cva('rounded-panel border border-transparent text-card-foreground', {
   variants: {
     variant: {
-      default: 'rounded-2xl border border-hairline-soft bg-card p-6',
-      fitur: 'rounded-[28px] border border-hairline-soft bg-card p-8',
-      kuning: 'rounded-[28px] bg-brand-yellow p-8 text-primary',
-      coral: 'rounded-[28px] bg-coral-light p-8 text-primary',
-      teal: 'rounded-[28px] bg-teal-light p-8 text-primary',
-      rose: 'rounded-[28px] bg-rose-light p-8 text-primary',
+      default: 'bg-card p-5 shadow-panel',
+      fitur: 'bg-card p-6 shadow-panel lg:p-7',
+      kuning: 'bg-gold-soft p-5 text-ink lg:p-6',
+      coral: 'bg-coral-light p-5 text-ink lg:p-6',
+      teal: 'bg-teal-light p-5 text-ink lg:p-6',
+      rose: 'bg-rose-light p-5 text-ink lg:p-6',
     },
   },
   defaultVariants: { variant: 'default' },
@@ -38,7 +38,7 @@ function CardHeader({ className, ...props }: ComponentProps<'div'>) {
 
 function CardTitle({ className, ...props }: ComponentProps<'h2'>) {
   return (
-    <h2 data-slot="card-title" className={cn('text-lg font-medium tracking-tight text-ink', className)} {...props} />
+    <h2 data-slot="card-title" className={cn('text-xl font-bold text-ink', className)} {...props} />
   );
 }
 

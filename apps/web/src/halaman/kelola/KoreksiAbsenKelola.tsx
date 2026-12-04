@@ -41,13 +41,13 @@ export function KoreksiAbsenKelola() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Riwayat koreksi absen</h1>
-        <p className="mt-1 text-sm text-steel">Clock-in/out susulan yang diajukan kru. Persetujuan menulis ketukan tanggal itu.</p>
+        <h1 className="judul-halaman text-ink">Riwayat koreksi absen</h1>
+        <p className="mt-1 text-base text-steel">Clock-in/out susulan yang diajukan kru. Persetujuan menulis ketukan tanggal itu.</p>
       </div>
 
       {menunggu.length > 0 && (
         <section aria-label="Menunggu pemutus HR" className={cardVariants({ variant: 'kuning' })}>
-          <h2 className="text-base font-medium text-ink">Menunggu pemutus HR ({menunggu.length})</h2>
+          <h2 className="text-ink text-lg font-bold lg:text-xl">Menunggu pemutus HR ({menunggu.length})</h2>
           <p className="mt-0.5 text-sm text-steel">Divisi tanpa kepala, atau pengaju adalah kepala.</p>
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
             {menunggu.map((p) => (

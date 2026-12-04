@@ -10,6 +10,8 @@ import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { buatPratinjau, labelJenisLibur, normalisasiJenis, parseSumber, type BarisImpor } from './kalender-impor';
 import './kalender-impor.css';
+import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
+import { cn } from '@/lib/utils';
 
 // Holiday import (Kelola → Kalender libur): a built-in 2027 list, an
 // uploaded file, or pasted rows, always previewed before saving. The
@@ -142,7 +144,7 @@ export function ImporLibur({ terbuka, tutup, selesai }: PropsImpor) {
   return (
     <LembarBawah pusat ukuran="lebar" terbuka={terbuka} tutup={tutup} judul="Impor libur" sibuk={sibuk}>
       <div className="flex flex-col gap-4">
-        <div role="tablist" aria-label="Sumber impor" className="grid grid-cols-3 gap-1 rounded-xl bg-surface p-1">
+        <div role="tablist" aria-label="Sumber impor" className={cn(kelasRel, 'grid grid-cols-3 self-stretch')}>
           {TAB.map(([id, label]) => (
             <button
               key={id}
@@ -150,7 +152,7 @@ export function ImporLibur({ terbuka, tutup, selesai }: PropsImpor) {
               role="tab"
               aria-selected={sumber === id}
               onClick={() => gantiSumber(id)}
-              className={`min-h-11 rounded-lg px-2 text-sm font-medium ${sumber === id ? 'bg-canvas text-ink shadow-sm' : 'text-steel'}`}
+              className={cn(kelasSegmen(sumber === id), 'px-2 whitespace-normal')}
             >
               {label}
             </button>
@@ -161,7 +163,7 @@ export function ImporLibur({ terbuka, tutup, selesai }: PropsImpor) {
           <div className="rounded-xl border border-hairline bg-surface-soft p-3 text-sm text-steel">
             <p>
               Cek ulang dengan SKB resmi sebelum menyimpan.{' '}
-              <a className="font-medium text-brand-blue underline" href={SUMBER_SKB} target="_blank" rel="noreferrer">
+              <a className="font-medium text-gold-deep underline" href={SUMBER_SKB} target="_blank" rel="noreferrer">
                 Buka sumber Setneg
               </a>
             </p>

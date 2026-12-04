@@ -41,6 +41,7 @@ import { putuskanLembur, putuskanKlaim, type TahapPutus } from '../../lib/payrol
 import type { PengajuanLembur } from '../../lib/lembur/aturan';
 import { LABEL_KATEGORI, type PengajuanKlaim } from '../../lib/klaim/aturan';
 import { labelTanggalPanjang } from '@/lib/tanggal-wib';
+import { kelasJalurHalaman, kelasTabHalaman } from '@/komponen/ui/tabs';
 
 // Kotak keputusan (mockups 02 and 05): the inbox queues in one place. The
 // list on the left is oldest by each queue's own key first (leave by filing
@@ -68,7 +69,7 @@ function lamaMenunggu(ms: number): string {
 }
 
 function ChipJenis({ jenis }: { jenis: JenisKeputusan }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium text-ink ${tintJenis(jenis)}`}>{labelJenis(jenis)}</span>;
+  return <span className={`rounded-md px-2 py-0.5 text-xs font-medium text-ink ${tintJenis(jenis)}`}>{labelJenis(jenis)}</span>;
 }
 
 // Current stage of a leave request; tanpa_kepala kinds skip Kepala Divisi and
@@ -107,7 +108,7 @@ function BarisDaftar({ item, aktif, pilih, centang, tanpaKepala = false }: {
         onClick={pilih}
         aria-current={aktif ? 'true' : undefined}
         className={`baris-tekan flex w-full min-w-0 flex-1 items-start gap-3 rounded-xl border p-3 text-left ${
-          aktif ? 'border-ink bg-canvas' : 'border-transparent hover:bg-canvas'
+          aktif ? 'border-gold bg-canvas' : 'border-transparent hover:bg-canvas'
         }`}
       >
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-sm font-semibold text-slate">
@@ -472,7 +473,7 @@ function PanelLembur({ item, selesai }: { item: PengajuanLembur; selesai: (pesan
       </p>
       <div className="flex items-center justify-between text-xs text-steel">
         <span>Bulan run: {item.bulan}</span>
-        <Link to="/kelola/payroll/lembur" className="text-brand-blue underline">
+        <Link to="/kelola/payroll/lembur" className="text-gold-deep underline">
           Riwayat lembur
         </Link>
       </div>
@@ -532,7 +533,7 @@ function PanelKlaim({ item, selesai }: { item: PengajuanKlaim; selesai: (pesan: 
       </p>
       <div className="flex items-center justify-between text-xs text-steel">
         <span>Bulan run: {item.bulan}</span>
-        <Link to="/kelola/payroll/klaim" className="text-brand-blue underline">
+        <Link to="/kelola/payroll/klaim" className="text-gold-deep underline">
           Riwayat klaim
         </Link>
       </div>
@@ -839,8 +840,8 @@ export function KotakKeputusan() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-[28px] font-medium tracking-tight text-ink">Kotak keputusan</h1>
-          <p className="mt-1 text-sm text-steel">
+          <h1 className="judul-halaman text-ink">Kotak keputusan</h1>
+          <p className="mt-1 text-base text-steel">
             {teksRingkasan} {!kotak.memuat && kotak.gagal.length === 0 && kotak.semua.length > 0 ? catatanUrut(tab) : ''}
           </p>
         </div>
@@ -858,36 +859,36 @@ export function KotakKeputusan() {
         </div>
       </div>
 
-      <div role="group" aria-label="Jenis keputusan" className="flex gap-1 overflow-x-auto border-b border-hairline">
+      <div role="group" aria-label="Jenis keputusan" className="max-w-full overflow-x-auto pb-1">
+        <div className={kelasJalurHalaman}>
         {tabs.map((t) => (
           <button
             key={t.kunci}
             type="button"
             aria-pressed={tab === t.kunci}
             onClick={() => gantiTab(t.kunci)}
-            className={`flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium ${
-              tab === t.kunci ? 'border-ink text-ink' : 'border-transparent text-steel'
-            }`}
+            className={kelasTabHalaman(tab === t.kunci)}
           >
             {t.label}
-            <span className="rounded-full bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">
+            <span className="rounded-md bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">
               {kotak.gagal.length > 0 && (t.kunci === 'semua' || kotak.gagal.includes(t.kunci)) ? '—' : t.n}
             </span>
           </button>
         ))}
+        </div>
       </div>
 
       {dadakan > 0 && (tab === 'dw' || tab === 'semua') && (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">
           {dadakan} DW absen tanpa penugasan dan perlu disahkan.
-          <Link to="/kelola/dw?tab=dadakan" className="inline-flex min-h-11 items-center text-brand-blue underline underline-offset-2">Buka daftar</Link>
+          <Link to="/kelola/dw?tab=dadakan" className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">Buka daftar</Link>
         </p>
       )}
 
       {koreksiDw > 0 && (tab === 'dw' || tab === 'semua') && (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">
           {koreksiDw} DW minta koreksi absen dan perlu diputuskan.
-          <Link to="/kelola/dw?tab=koreksi" className="inline-flex min-h-11 items-center text-brand-blue underline underline-offset-2">Buka daftar</Link>
+          <Link to="/kelola/dw?tab=koreksi" className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">Buka daftar</Link>
         </p>
       )}
 
@@ -899,7 +900,7 @@ export function KotakKeputusan() {
           ['/kelola/riwayat/perubahan-profil', 'Perubahan profil'],
           ['/kelola/roster/aktivitas', 'Perubahan roster'],
         ].map(([ke, label]) => (
-          <Link key={ke} to={ke!} className="inline-flex min-h-11 items-center text-brand-blue underline underline-offset-2">{label}</Link>
+          <Link key={ke} to={ke!} className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">{label}</Link>
         ))}
       </nav>
 
@@ -948,7 +949,7 @@ export function KotakKeputusan() {
                 aria-valuenow={jalan.selesai}
                 className="h-2 overflow-hidden rounded-full bg-surface"
               >
-                <span className="block h-full bg-brand-yellow transition-[width]" style={{ width: `${jalan.total === 0 ? 0 : Math.round((jalan.selesai / jalan.total) * 100)}%` }} />
+                <span className="block h-full bg-gold transition-[width]" style={{ width: `${jalan.total === 0 ? 0 : Math.round((jalan.selesai / jalan.total) * 100)}%` }} />
               </div>
             </div>
           )}
@@ -1034,7 +1035,7 @@ export function KotakKeputusan() {
                 Kembali ke daftar
               </Button>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[22px] font-medium tracking-tight text-ink">{labelJenis(panel.jenis)}</h2>
+                <h2 className="text-ink text-lg font-bold lg:text-xl">{labelJenis(panel.jenis)}</h2>
                 <ChipJenis jenis={panel.jenis} />
               </div>
               <div className="flex items-center gap-3">

@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Button } from '@/komponen/ui/button';
-import { Plus } from '@phosphor-icons/react';
+import { Archive, ClipboardText, Megaphone, Plus, Users } from '@phosphor-icons/react';
 import { TabHub } from '../../komponen/TabHub';
 import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
 import { LowonganRekrutmen } from './LowonganRekrutmen';
@@ -9,10 +9,10 @@ import { DetailLamaran } from './DetailLamaran';
 import { ArsipKandidat } from './ArsipKandidat';
 
 const TAB_REKRUTMEN = [
-  { ke: '/kelola/rekrutmen/kebutuhan', label: 'Kebutuhan' },
-  { ke: '/kelola/rekrutmen/lowongan', label: 'Lowongan' },
-  { ke: '/kelola/rekrutmen/lamaran', label: 'Lamaran' },
-  { ke: '/kelola/rekrutmen/arsip', label: 'Arsip' },
+  { ke: '/kelola/rekrutmen/kebutuhan', label: 'Kebutuhan', Ikon: ClipboardText },
+  { ke: '/kelola/rekrutmen/lowongan', label: 'Lowongan', Ikon: Megaphone },
+  { ke: '/kelola/rekrutmen/lamaran', label: 'Lamaran', Ikon: Users },
+  { ke: '/kelola/rekrutmen/arsip', label: 'Arsip', Ikon: Archive },
 ];
 
 export function DetailLamaranHalaman() {
@@ -43,9 +43,10 @@ export function Rekrutmen() {
   const tabLamaran = pathname.endsWith('/lamaran');
   return (
     <div className="flex flex-col gap-4">
+      <TabHub label="Bagian rekrutmen" tab={TAB_REKRUTMEN} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          <h1 className="judul-halaman text-ink">
             Rekrutmen
           </h1>
           <p className="mt-1 text-sm text-steel">
@@ -68,7 +69,6 @@ export function Rekrutmen() {
           </Button>
         )}
       </div>
-      <TabHub label="Bagian rekrutmen" tab={TAB_REKRUTMEN} />
       {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
       {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
       {tabLamaran && <LamaranRekrutmen />}

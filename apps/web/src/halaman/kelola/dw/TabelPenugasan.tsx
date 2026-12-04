@@ -19,7 +19,7 @@ import { MenuAksi, type AksiMenu } from './MenuAksi';
 const HTA = [['HADIR', 'H', 'Hadir', 'bg-teal-light text-moss-dark'], ['TELAT', 'T', 'Telat', 'bg-surface-yellow text-yellow-dark'], ['ALFA', 'A', 'Tidak hadir', 'bg-coral-light text-coral-dark']] as const;
 
 export function ChipDivisiDw({ divisi }: { divisi: string }) {
-  return <span className={cn('inline-block max-w-full truncate rounded-full px-2 py-0.5 text-xs font-medium text-ink', tintDivisi(divisi))}>{labelDivisiDw(divisi)}</span>;
+  return <span className={cn('inline-block max-w-full truncate rounded-md px-2 py-0.5 text-xs font-medium text-ink', tintDivisi(divisi))}>{labelDivisiDw(divisi)}</span>;
 }
 
 /** Inline Hadir / Telat / Alfa: one tap writes it, tapping the lit one clears it. */
@@ -70,7 +70,7 @@ export function TabelPenugasan({
   let no = 0;
 
   return (
-    <div className="rounded-2xl border border-hairline bg-canvas">
+    <div className="rounded-panel border border-hairline-soft bg-canvas shadow-panel">
       <table className="w-full border-collapse text-sm text-ink max-md:block">
         <thead className="text-left max-md:hidden">
           <tr className="border-b border-hairline">

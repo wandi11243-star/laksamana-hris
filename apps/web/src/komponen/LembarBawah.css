@@ -8,7 +8,8 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(0 0 0 / 0.4);
+  background: rgb(28 28 30 / 0.55);
+  backdrop-filter: blur(2px);
   animation: gerak-pudar var(--gerak-sedang) ease-out;
 }
 
@@ -54,7 +55,7 @@
   overflow-y: auto;
   background: var(--color-canvas);
   color: var(--color-ink);
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
   box-shadow: 0 -8px 30px rgb(0 0 0 / 0.18);
 }
@@ -104,9 +105,9 @@
 
 .lembar-judul {
   margin: 0;
-  font-size: 18px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   text-align: center;
 }
 
@@ -193,7 +194,7 @@
 }
 
 .lembar-tutup:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-ring);
   outline-offset: 2px;
 }
 

@@ -34,7 +34,7 @@ export function DwHariIni({ data, selesai }: { data: DwOverview; selesai: (pesan
             <li key={a.id} className={`${cardVariants()} flex flex-col gap-2`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-semibold text-ink">{nama}</h2>
+                  <h2 className="text-ink text-lg font-bold lg:text-xl">{nama}</h2>
                   <p className="text-sm text-steel">{a.m}–{a.s} · {labelDivisiDw(a.divisi)}{a.posisi ? ` · ${a.posisi}` : ''}</p>
                 </div>
                 <HadirDwLencana hadir={a.hadir} />

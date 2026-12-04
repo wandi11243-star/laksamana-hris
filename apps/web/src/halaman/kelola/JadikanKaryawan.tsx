@@ -5,6 +5,7 @@ import { Button } from '@/komponen/ui/button';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { formatHpIndonesia } from './format-hp';
+import { Input } from '@/komponen/ui/input';
 
 const angka = (n: number) => new Intl.NumberFormat('id-ID').format(n);
 const tanggal = (s: string | null) => s ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(`${s}T00:00:00+07:00`)) : '—';
@@ -47,7 +48,7 @@ export function JadikanKaryawan({ id, selesai }: { id: string; selesai: () => vo
     <h4 className="font-semibold">Lengkapi data karyawan</h4>
     <label className="grid gap-1 text-sm">Jabatan<NativeSelect required value={jabatan} onChange={e => setJabatan(e.target.value)}><option value="">Pilih jabatan</option>{data.jabatan.map(j => <option key={j.id} value={j.id}>{j.nama}</option>)}</NativeSelect></label>
     <label className="grid gap-1 text-sm">Status kerja<NativeSelect value={status} onChange={e => setStatus(e.target.value)}>{['PROBATION','KONTRAK','TETAP','MAGANG'].map((s,i)=><option key={s} value={s}>{['Probation','Kontrak','Tetap','Magang'][i]}</option>)}</NativeSelect></label>
-    <label className="grid gap-1 text-sm">Mulai kerja<input type="date" value={mulai} onChange={e => setMulai(e.target.value)} className="min-h-11 rounded-xl border bg-canvas px-3" /></label>
+    <label className="grid gap-1 text-sm">Mulai kerja<Input type="date" value={mulai} onChange={e => setMulai(e.target.value)} /></label>
     <label className="grid gap-1 text-sm">Gaji pokok<input inputMode="numeric" value={angka(Number(gaji.replace(/\D/g,'')) || 0)} onChange={e => setGaji(e.target.value.replace(/\D/g,''))} className="min-h-11 rounded-xl border bg-canvas px-3" /></label>
     <label className="grid gap-1 text-sm">PIN awal<input value={pin} onChange={e => setPin(e.target.value)} placeholder="Kosong = 1111" className="min-h-11 rounded-xl border bg-canvas px-3" /></label>
     <p className="rounded-xl bg-sky-light p-3 text-sm">Onboarding dimulai otomatis setelah karyawan dibuat.</p>

@@ -123,7 +123,7 @@ export function Tahap2BonusPotongan({
                       </Button>
                     ) : (
                       <Link
-                        className="text-xs text-brand-blue underline"
+                        className="text-xs text-gold-deep underline"
                         to={`/kelola/payroll/struktur?id=${encodeURIComponent(p.userId)}`}
                       >
                         Isi struktur gajinya dulu
@@ -189,7 +189,7 @@ export function Tahap2BonusPotongan({
                       </Button>
                     ) : (
                       <Link
-                        className="text-xs text-brand-blue underline"
+                        className="text-xs text-gold-deep underline"
                         to={`/kelola/payroll/struktur?id=${encodeURIComponent(k.userId)}`}
                       >
                         Isi struktur gajinya dulu
@@ -318,7 +318,7 @@ export function Tahap2BonusPotongan({
                         </td>
                         <td className="py-2 px-3">
                           <span
-                            className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
+                            className={`inline-block rounded-md px-2 py-0.5 text-xs font-semibold ${
                               jenis === 'tambahan'
                                 ? 'bg-teal-light text-moss-dark'
                                 : 'bg-coral-light text-coral-dark'

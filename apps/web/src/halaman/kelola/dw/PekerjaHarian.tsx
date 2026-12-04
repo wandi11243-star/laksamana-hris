@@ -7,7 +7,6 @@ import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Pilih } from '@/komponen/Pilih';
-import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { ApiError, klien } from '../../../lib/api';
 import {
@@ -29,6 +28,8 @@ import { TabDadakan } from './TabDadakan';
 import { TabKoreksi } from './TabKoreksi';
 import { TabelPermintaan } from './TabelPermintaan';
 import { TabOrangDw } from './TabOrangDw';
+import { kelasJalurHalaman, kelasTabHalaman } from '@/komponen/ui/tabs';
+import { cn } from '@/lib/utils';
 
 // Pekerja harian (DW): one dense page. The data and every rule stay in the
 // DW module; this page reads /dw/overview for the shown month and writes the
@@ -220,9 +221,9 @@ export function PekerjaHarian() {
     <div className="flex min-w-0 max-w-full flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-medium tracking-tight text-ink">Pekerja harian</h1>
+          <h1 className="judul-halaman text-ink">Pekerja harian</h1>
           {!hrd && peran.head === 1 && (
-            <p className="mt-1 text-sm text-steel">Minta DW lewat <Link to="/permintaan-tenaga" className="text-brand-blue underline">Permintaan tenaga</Link>. Di sini Anda memantau divisi Anda.</p>
+            <p className="mt-1 text-sm text-steel">Minta DW lewat <Link to="/permintaan-tenaga" className="text-gold-deep underline">Permintaan tenaga</Link>. Di sini Anda memantau divisi Anda.</p>
           )}
         </div>
         {bisaMinta && (
@@ -233,25 +234,27 @@ export function PekerjaHarian() {
         )}
       </div>
 
-      <div ref={tabRef} role="group" aria-label="Bagian" className="flex min-w-0 snap-x gap-1 overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+      <div ref={tabRef} role="group" aria-label="Bagian" className="max-w-full min-w-0 snap-x overflow-x-auto pb-1 [scrollbar-width:none]">
+        <div className={kelasJalurHalaman}>
         {pilihanTab.map(([k, label]) => (
           <button
             key={k}
             type="button"
             aria-pressed={tab === k}
             onClick={() => gantiTab(k)}
-            className={cn('flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium', tab === k ? 'border-ink text-ink' : 'border-transparent text-steel')}
+            className={cn(kelasTabHalaman(tab === k), 'snap-start')}
           >
             {label}
           </button>
         ))}
+        </div>
       </div>
 
-      <section aria-label="Kalender pekerja harian" className="rounded-2xl border border-hairline bg-canvas p-3 sm:p-4">
+      <section aria-label="Kalender pekerja harian" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" aria-label="Bulan sebelumnya" onClick={() => pilihTanggal(geserBulanWib(tgl, -1))}><CaretLeft size={16} aria-hidden /></Button>
-            <h2 className="min-w-36 text-center text-base font-semibold capitalize text-ink" aria-live="polite">{namaBulan}</h2>
+            <h2 className="min-w-36 text-center capitalize text-ink text-lg font-bold lg:text-xl" aria-live="polite">{namaBulan}</h2>
             <Button variant="outline" size="icon" aria-label="Bulan berikutnya" onClick={() => pilihTanggal(geserBulanWib(tgl, 1))}><CaretRight size={16} aria-hidden /></Button>
           </div>
           <Button variant="outline" size="sm" aria-label="Ke hari ini" onClick={() => pilihTanggal(hari)} disabled={tgl === hari}>Hari ini</Button>
@@ -272,7 +275,7 @@ export function PekerjaHarian() {
                 aria-label={`${new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${tanggal}T00:00:00Z`))}${tanggal === hari ? ', hari ini' : ''}${n === null ? '' : `, ${n} shift`}`}
                 onClick={() => pilihTanggal(tanggal)}
                 className={cn(
-                  'flex min-h-[3.75rem] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:min-h-[4.5rem]',
+                  'flex min-h-[3.75rem] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-[4.5rem]',
                   terpilih ? 'border-primary bg-primary text-primary-foreground' : tanggal === hari ? 'border-yellow-deep bg-yellow-light text-ink' : dalamBulan ? 'border-hairline-soft bg-surface text-ink hover:bg-accent' : 'border-transparent bg-canvas text-steel/60',
                 )}
               >
@@ -299,12 +302,12 @@ export function PekerjaHarian() {
             type="button"
             aria-pressed={chip === c.kunci}
             onClick={() => setChip(chip === c.kunci ? null : c.kunci)}
-            className={cn('min-h-9 rounded-full px-3 text-sm font-semibold', c.kelas, chip === c.kunci && 'ring-2 ring-ink')}
+            className={cn('min-h-9 rounded-field px-3 text-sm font-semibold', c.kelas, chip === c.kunci && 'ring-2 ring-gold')}
           >
             {c.label} {ringkas[c.kunci === 'MENUNGGU' ? 'menunggu' : c.kunci === 'DISETUJUI' ? 'disetujui' : c.kunci === 'HADIR' ? 'hadir' : 'alfa']}
           </button>
         ))}
-        {hrd && <span className="inline-flex min-h-9 items-center rounded-full bg-surface px-3 text-sm font-semibold text-ink">Est. biaya {rupiahDw(ringkas.biaya)}</span>}
+        {hrd && <span className="inline-flex min-h-9 items-center rounded-field bg-surface px-3 text-sm font-semibold text-ink">Est. biaya {rupiahDw(ringkas.biaya)}</span>}
       </div>
 
       {pesan !== '' && <p role="status" className="rounded-xl bg-teal-light p-3 text-sm font-medium text-ink">{pesan}</p>}
@@ -319,7 +322,7 @@ export function PekerjaHarian() {
       {tab === 'penugasan' && (
         <>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr]">
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+            <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
               Cari
               <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama DW" />
             </label>

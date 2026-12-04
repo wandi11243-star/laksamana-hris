@@ -297,7 +297,7 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
               >
                 ‹
               </Button>
-              <h2 className="font-semibold capitalize text-ink">{namaBulan}</h2>
+              <h2 className="capitalize text-ink text-lg font-bold lg:text-xl">{namaBulan}</h2>
               <Button
                 type="button"
                 size="icon"
@@ -322,7 +322,7 @@ export function FormIzinCuti({ jenis }: { jenis: JenisPengajuan }) {
                   <button key={tanggal} type="button" disabled={!dalamBulan || diLuarBatasMundur} aria-pressed={dalamRentang}
                     aria-label={`${hari.getDate()} ${namaBulan}${nasional ? ', libur nasional' : ''}${libur ? ', hari libur' : ''}`}
                     onClick={() => pilihTanggal(tanggal)}
-                    className={`relative grid min-h-10 place-items-center rounded-full text-sm ${dalamRentang ? 'bg-brand-yellow font-semibold text-ink' : nonKerja ? 'text-muted' : 'text-ink'} ${!dalamBulan || diLuarBatasMundur ? 'text-muted opacity-50' : ''}`}
+                    className={`relative grid min-h-10 place-items-center rounded-full text-sm ${dalamRentang ? 'bg-gold-soft font-semibold text-gold-deep' : nonKerja ? 'text-muted' : 'text-ink'} ${!dalamBulan || diLuarBatasMundur ? 'text-muted opacity-50' : ''}`}
                   >
                     {hari.getDate()}
                     {(nasional || libur) && <span aria-hidden className={`absolute bottom-1 size-1.5 rounded-full ${nasional ? 'bg-coral-dark' : 'bg-steel'}`} />}

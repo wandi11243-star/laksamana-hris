@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { cn } from '@/lib/utils';
+import { kelasJalurHalaman, kelasTabHalaman } from './ui/tabs';
 
 export type TabRosterId = 'ringkasan' | 'grid' | 'rekap' | 'riwayat' | 'aktivitas' | 'shift';
 
@@ -24,16 +24,9 @@ interface TabNavRosterProps {
 }
 
 export function TabNavRoster({ aktifId, onGantiTabRoster }: TabNavRosterProps) {
-  const kelasPil = (aktif: boolean) =>
-    cn(
-      'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap',
-      aktif
-        ? 'border-primary bg-primary text-on-primary'
-        : 'border-hairline bg-canvas text-steel hover:bg-surface hover:text-ink',
-    );
-
   return (
-    <nav aria-label="Navigasi roster" className="flex max-w-full gap-1 overflow-x-auto pb-1">
+    <nav aria-label="Navigasi roster" className="max-w-full overflow-x-auto pb-1">
+      <div className={kelasJalurHalaman}>
       {onGantiTabRoster ? (
         <>
           <div role="tablist" aria-label="Tampilan roster" className="flex gap-1">
@@ -67,7 +60,7 @@ export function TabNavRoster({ aktifId, onGantiTabRoster }: TabNavRosterProps) {
                       next.click();
                     }
                   }}
-                  className={kelasPil(aktif)}
+                  className={kelasTabHalaman(aktif)}
                 >
                   {item.label}
                 </button>
@@ -75,16 +68,17 @@ export function TabNavRoster({ aktifId, onGantiTabRoster }: TabNavRosterProps) {
             })}
           </div>
           {DAFTAR_TAB_ROSTER.filter((item) => item.id === 'aktivitas' || item.id === 'shift').map((item) => (
-            <Link key={item.id} to={item.ke} aria-current={aktifId === item.id ? 'page' : undefined} className={kelasPil(aktifId === item.id)}>
+            <Link key={item.id} to={item.ke} aria-current={aktifId === item.id ? 'page' : undefined} className={kelasTabHalaman(aktifId === item.id)}>
               {item.label}
             </Link>
           ))}
         </>
       ) : DAFTAR_TAB_ROSTER.map((item) => (
-        <Link key={item.id} to={item.ke} aria-current={aktifId === item.id ? 'page' : undefined} className={kelasPil(aktifId === item.id)}>
+        <Link key={item.id} to={item.ke} aria-current={aktifId === item.id ? 'page' : undefined} className={kelasTabHalaman(aktifId === item.id)}>
           {item.label}
         </Link>
       ))}
+      </div>
     </nav>
   );
 }

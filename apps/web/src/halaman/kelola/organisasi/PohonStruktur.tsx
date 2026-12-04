@@ -78,7 +78,7 @@ function Simpul({
         <Link
           to={`/kelola/karyawan/${node.user_id}`}
           aria-label={node.nama}
-          className="baris-tekan flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-hairline-soft bg-canvas px-3 py-2 text-left hover:bg-surface"
+          className="baris-tekan flex min-w-0 flex-1 items-center gap-3 rounded-panel border border-hairline-soft bg-canvas shadow-panel px-3 py-2 text-left hover:bg-surface"
         >
           <span
             aria-hidden
@@ -93,7 +93,7 @@ function Simpul({
             <span className="block truncate text-xs text-steel">{node.jabatan ?? 'Tanpa jabatan'}</span>
           </span>
           {node.divisi != null && node.divisi !== '' && (
-            <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-slate">
+            <span className="shrink-0 rounded-md bg-surface px-2.5 py-1 text-[11px] font-medium text-slate">
               {node.divisi}
             </span>
           )}
@@ -151,7 +151,7 @@ export function PohonStruktur() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight text-ink">
+        <h2 className="text-ink text-lg font-bold lg:text-xl">
           Struktur tim <span className="text-sm font-normal text-steel">· hanya lihat</span>
         </h2>
         <div className="flex gap-2">

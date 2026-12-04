@@ -24,7 +24,7 @@ export function KontrakSaya() {
   if (q.isPending) return null;
   if (q.isError) {
     return <section aria-label="Kontrak kerja" className={cardVariants()}>
-      <h2 className="text-base font-medium tracking-tight text-ink">Kontrak kerja</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">Kontrak kerja</h2>
       <p role="alert" className="mt-2 text-sm font-medium text-coral-dark">
         {pesanError((q.error as { code?: string }).code ?? '', 'Kontrak kerja belum dapat dimuat.')}
       </p>
@@ -38,7 +38,7 @@ export function KontrakSaya() {
   const lain = baris.filter((k) => k !== utama);
 
   return <section aria-label="Kontrak kerja" className={cardVariants()}>
-    <h2 className="text-base font-medium tracking-tight text-ink">Kontrak kerja</h2>
+    <h2 className="text-ink text-lg font-bold lg:text-xl">Kontrak kerja</h2>
     <div className="mt-3 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <strong className="text-sm text-ink">{LABEL_JENIS_KONTRAK[utama.jenis]}</strong>

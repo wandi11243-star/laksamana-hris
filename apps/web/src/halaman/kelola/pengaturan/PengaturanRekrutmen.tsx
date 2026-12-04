@@ -261,9 +261,9 @@ export function PengaturanRekrutmen() {
               type="button"
               onClick={() => lompatKe(bag.id)}
               className={cn(
-                'flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors',
+                'flex min-h-11 shrink-0 items-center gap-2 rounded-field px-4 text-xs font-medium transition-colors',
                 aktif
-                  ? 'bg-brand-yellow font-semibold text-ink'
+                  ? 'bg-gold-soft font-semibold text-gold-deep'
                   : 'border border-hairline bg-canvas text-slate hover:bg-surface',
               )}
             >
@@ -298,7 +298,7 @@ export function PengaturanRekrutmen() {
                     <UsersThree size={20} weight="bold" aria-hidden />
                     <h2
                       id="judul-alur-lowongan"
-                      className="text-base font-semibold tracking-tight text-ink"
+                      className="text-ink text-lg font-bold lg:text-xl"
                     >
                       Alur lowongan
                     </h2>
@@ -350,7 +350,7 @@ export function PengaturanRekrutmen() {
                             return (
                               <li
                                 key={uid}
-                                className="flex min-h-11 items-center gap-2 rounded-full border border-hairline-soft bg-surface px-3 text-sm text-ink"
+                                className="flex min-h-11 items-center gap-2 rounded-field border border-hairline-soft bg-surface px-3 text-sm text-ink"
                               >
                                 <span>{nama}</span>
                                 <button
@@ -429,7 +429,7 @@ export function PengaturanRekrutmen() {
                     <ChatText size={20} weight="bold" aria-hidden />
                     <h2
                       id="judul-pesan-kandidat"
-                      className="text-base font-semibold tracking-tight text-ink"
+                      className="text-ink text-lg font-bold lg:text-xl"
                     >
                       Pesan ke kandidat
                     </h2>
@@ -489,7 +489,7 @@ export function PengaturanRekrutmen() {
                     <ClipboardText size={20} weight="bold" aria-hidden />
                     <h2
                       id="judul-penilaian-keputusan"
-                      className="text-base font-semibold tracking-tight text-ink"
+                      className="text-ink text-lg font-bold lg:text-xl"
                     >
                       Penilaian & keputusan
                     </h2>
@@ -646,7 +646,7 @@ export function PengaturanRekrutmen() {
                     <Archive size={20} weight="bold" aria-hidden />
                     <h2
                       id="judul-data-kandidat"
-                      className="text-base font-semibold tracking-tight text-ink"
+                      className="text-ink text-lg font-bold lg:text-xl"
                     >
                       Data kandidat
                     </h2>
@@ -718,7 +718,7 @@ export function PengaturanRekrutmen() {
                             {tags.map((item) => (
                               <li
                                 key={item}
-                                className="flex min-h-11 items-center gap-2 rounded-full border border-hairline-soft bg-surface px-3 text-sm text-ink"
+                                className="flex min-h-11 items-center gap-2 rounded-field border border-hairline-soft bg-surface px-3 text-sm text-ink"
                               >
                                 <span>{item}</span>
                                 <button
@@ -836,7 +836,7 @@ export function PengaturanRekrutmen() {
                     className={cn(
                       'flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors',
                       aktif
-                        ? 'bg-brand-yellow font-semibold text-ink'
+                        ? 'bg-gold-soft font-semibold text-gold-deep'
                         : 'text-slate hover:bg-canvas hover:text-ink',
                     )}
                   >
@@ -940,9 +940,9 @@ function EditorTemplatePesan({
                 requestAnimationFrame(() => textareaRef.current?.focus());
               }}
               className={cn(
-                'flex min-h-11 items-center rounded-full px-4 text-xs font-medium transition-colors',
+                'flex min-h-11 items-center rounded-field px-4 text-xs font-medium transition-colors',
                 dipilih
-                  ? 'bg-brand-yellow font-semibold text-ink'
+                  ? 'bg-gold-soft font-semibold text-gold-deep'
                   : 'border border-hairline bg-surface text-slate hover:bg-hairline-soft',
               )}
             >
@@ -956,7 +956,7 @@ function EditorTemplatePesan({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left Column: Textarea + Placeholder chips */}
         <div className="flex flex-col gap-3 lg:col-span-7">
-          <label className="grid gap-1.5 text-sm font-medium text-ink">
+          <label className="grid gap-1.5 text-sm font-semibold text-ink">
             <span>Isi pesan: {infoAktif?.label}</span>
             <span className="text-xs font-normal text-steel">
               {infoAktif?.deskripsi}. Teks dikirim langsung melalui WhatsApp.
@@ -987,7 +987,7 @@ function EditorTemplatePesan({
                 <button
                   key={item}
                   type="button"
-                  className="flex min-h-11 items-center rounded-full border border-hairline bg-canvas px-3 font-mono text-xs text-ink hover:bg-hairline-soft"
+                  className="flex min-h-11 items-center rounded-field border border-hairline bg-canvas px-3 font-mono text-xs text-ink hover:bg-hairline-soft"
                   onClick={() => sisipPlaceholder(item)}
                   title={`Sisipkan ${item} ke kursor`}
                 >
@@ -1024,7 +1024,7 @@ function EditorTemplatePesan({
                   </p>
                 </div>
               </div>
-              <span className="rounded-full bg-mint-light px-2 py-0.5 text-[10px] font-semibold text-ink">
+              <span className="rounded-md bg-mint-light px-2 py-0.5 text-[10px] font-semibold text-ink">
                 Simulasi
               </span>
             </div>
@@ -1455,7 +1455,7 @@ function EditorSuratPenawaran({
               key={index}
               className="grid gap-2 rounded-xl border border-hairline bg-canvas p-3"
             >
-              <label className="grid gap-1 text-sm font-medium text-ink">
+              <label className="grid gap-1 text-sm font-semibold text-ink">
                 Nama komponen
                 <input
                   value={item.nama}
@@ -1465,7 +1465,7 @@ function EditorSuratPenawaran({
                   className="min-h-11 rounded-lg border border-hairline bg-surface px-3 text-sm font-normal"
                 />
               </label>
-              <label className="grid gap-1 text-sm font-medium text-ink">
+              <label className="grid gap-1 text-sm font-semibold text-ink">
                 Keterangan (boleh kosong, mis. Sesuai ketentuan perusahaan)
                 <input
                   value={item.teks ?? ''}

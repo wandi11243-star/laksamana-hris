@@ -61,7 +61,7 @@ export function TiketKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Tiket</h1>
+      <h1 className="judul-halaman text-ink">Tiket</h1>
       <section aria-label="Buat tiket" className={cardVariants()}>
         <CardTitle>Buat tiket</CardTitle>
         <CardContent className="flex flex-col gap-3">

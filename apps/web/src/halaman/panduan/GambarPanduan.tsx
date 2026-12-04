@@ -29,7 +29,7 @@ export function GaleriGambar({ gambar }: { gambar: TipeGambar[] }) {
         {gambar.map((item) => (
           <figure
             key={item.src}
-            className="panduan-hindari-potong flex flex-col overflow-hidden rounded-2xl border border-hairline bg-canvas"
+            className="panduan-hindari-potong flex flex-col overflow-hidden rounded-panel border border-hairline-soft bg-canvas shadow-panel"
           >
             <div className="flex items-center justify-between gap-2 border-b border-hairline-soft bg-surface px-3.5 py-2">
               <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate">
@@ -67,7 +67,7 @@ export function GaleriGambar({ gambar }: { gambar: TipeGambar[] }) {
                   className="block h-auto w-full object-cover object-top"
                 />
               </div>
-              <span className="panduan-no-print absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-primary/90 px-2.5 py-1 text-[11px] font-medium text-on-primary opacity-90 shadow-sm transition-opacity group-hover:opacity-100">
+              <span className="panduan-no-print absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-md bg-primary/90 px-2.5 py-1 text-[11px] font-medium text-on-primary opacity-90 shadow-sm transition-opacity group-hover:opacity-100">
                 <MagnifyingGlassPlus size={14} weight="bold" aria-hidden />
                 Perbesar
               </span>
@@ -80,7 +80,7 @@ export function GaleriGambar({ gambar }: { gambar: TipeGambar[] }) {
                   {item.sorotan.map((s) => (
                     <li
                       key={s}
-                      className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink border border-hairline-soft"
+                      className="rounded-md bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink border border-hairline-soft"
                     >
                       {s}
                     </li>
@@ -134,7 +134,7 @@ export function GaleriGambar({ gambar }: { gambar: TipeGambar[] }) {
                   {aktif.sorotan.map((s) => (
                     <li
                       key={s}
-                      className="rounded-full bg-surface-yellow px-2.5 py-0.5 text-xs font-medium text-yellow-dark"
+                      className="rounded-md bg-surface-yellow px-2.5 py-0.5 text-xs font-medium text-yellow-dark"
                     >
                       {s}
                     </li>

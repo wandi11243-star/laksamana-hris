@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight, GitBranch } from '@phosphor-icons/react';
 import type { AlurPanduan, LangkahAlur } from './tipe';
 
 const TINTA_BADGE: Record<NonNullable<LangkahAlur['tinta']>, string> = {
-  kuning: 'bg-brand-yellow text-ink',
+  kuning: 'bg-gold-soft text-gold-deep',
   teal: 'bg-teal-light text-moss-dark',
   coral: 'bg-coral-light text-coral-dark',
   info: 'bg-surface-pricing text-blue-pressed',
@@ -16,7 +16,7 @@ export function DiagramAlur({ alur }: { alur: AlurPanduan }) {
   return (
     <div className="panduan-hindari-potong rounded-2xl border border-hairline bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-yellow text-ink">
+        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gold-soft text-gold-deep">
           <GitBranch size={18} weight="bold" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -41,7 +41,7 @@ export function DiagramAlur({ alur }: { alur: AlurPanduan }) {
                     {idx + 1}
                   </span>
                   {step.peran && (
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeCls}`}>
+                    <span className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${badgeCls}`}>
                       {step.peran}
                     </span>
                   )}

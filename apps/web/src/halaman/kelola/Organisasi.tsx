@@ -64,8 +64,8 @@ export function Organisasi() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-[28px] font-medium tracking-tight text-ink">Organisasi</h1>
-          <p className="mt-1 text-sm text-steel">Struktur tim, divisi, dan jabatan</p>
+          <h1 className="judul-halaman text-ink">Organisasi</h1>
+          <p className="mt-1 text-base text-steel">Struktur tim, divisi, dan jabatan</p>
         </div>
         <div className="relative hidden lg:block lg:w-80">
           <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-steel" />
@@ -112,7 +112,7 @@ export function Organisasi() {
 
       <div className={`hidden gap-4 lg:grid ${fokus !== null ? 'lg:grid-cols-[17rem_minmax(0,1fr)_21rem]' : 'lg:grid-cols-[17rem_minmax(0,1fr)]'}`}>
         {/* The border lives on the wrapper so the bottom fade (a hint that the list scrolls) never erases it. */}
-        <div className="h-[calc(100dvh-7rem)] min-h-[32rem] overflow-hidden rounded-2xl border border-hairline bg-canvas">
+        <div className="h-[calc(100dvh-7rem)] min-h-[32rem] overflow-hidden rounded-panel border border-hairline-soft bg-canvas shadow-panel">
         <aside
           aria-label="Divisi dan jabatan"
           className="flex h-full flex-col gap-4 overflow-y-auto overscroll-contain pb-8 pt-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] [scrollbar-gutter:stable]"

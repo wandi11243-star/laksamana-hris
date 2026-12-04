@@ -102,7 +102,7 @@ export function Profil() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Profil</h1>
+      <h1 className="judul-halaman text-ink">Profil</h1>
 
       <StatusAsync
         status={profil.isPending ? 'memuat' : profil.isError ? 'gagal' : 'siap'}
@@ -155,7 +155,7 @@ export function Profil() {
               {KELOMPOK.map((k) => (
                 <section key={k.id} aria-label={k.judul} className={cardVariants()}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-base font-medium tracking-tight text-ink">{k.judul}</h2>
+                    <h2 className="text-ink text-lg font-bold lg:text-xl">{k.judul}</h2>
                     <Button variant="outline" size="sm" onClick={() => setKelompok(k)} disabled={profil.isPending}>
                       <PencilSimple size={18} aria-hidden />
                       Ajukan perubahan
@@ -176,7 +176,7 @@ export function Profil() {
 
               <Link
                 to="/panduan"
-                className={`${cardVariants()} baris-tekan flex items-center justify-between gap-3 text-ink no-underline hover:border-ink`}
+                className={`${cardVariants()} baris-tekan flex items-center justify-between gap-3 text-ink no-underline hover:border-gold`}
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-yellow-light text-ink">
@@ -275,7 +275,7 @@ function Riwayat({
   const data = daftar.data ?? [];
   return (
     <section aria-label="Riwayat pengajuan" className="flex flex-col gap-2">
-      <h2 className="text-base font-medium tracking-tight text-ink">Riwayat pengajuan</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">Riwayat pengajuan</h2>
       {daftar.isPending || daftar.isError ? (
         <StatusAsync
           status={daftar.isPending ? 'memuat' : 'gagal'}

@@ -153,7 +153,7 @@ export function DetailJabatan({ jabatanId, tutup, berubah }: PropsDetailJabatan)
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-steel">Ubah jabatan</p>
-          <h2 id="judul-detail-jabatan" className="mt-1 text-xl font-semibold">
+          <h2 id="judul-detail-jabatan" className="mt-1 text-lg font-bold lg:text-xl">
             {item.nama}
           </h2>
         </div>

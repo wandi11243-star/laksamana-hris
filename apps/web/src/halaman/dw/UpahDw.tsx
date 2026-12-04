@@ -23,7 +23,7 @@ export function UpahDw() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Upah mingguan</h1>
+      <h1 className="judul-halaman text-ink">Upah mingguan</h1>
 
       <div className="flex items-center justify-between gap-2">
         <Button variant="outline" size="icon" aria-label="Minggu sebelumnya" className="size-11 shrink-0" onClick={() => setSenin(geserMinggu(senin, -1))}><CaretLeft size={18} aria-hidden /></Button>
@@ -71,7 +71,7 @@ function BarisUpah({ r }: { r: DwUpahRincian }) {
     <li>
       <Card className="flex flex-col gap-1.5 p-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="text-base font-semibold text-ink">{labelTanggalPanjang(r.tgl)}</h2>
+          <h2 className="text-ink text-lg font-bold lg:text-xl">{labelTanggalPanjang(r.tgl)}</h2>
           <span className="ml-auto"><LencanaHadirSaya hadir={r.hadir} /></span>
         </div>
         <p className="text-sm text-slate">

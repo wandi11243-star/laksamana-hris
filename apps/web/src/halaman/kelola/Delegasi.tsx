@@ -81,7 +81,7 @@ export function Delegasi() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Delegasi persetujuan</h1>
+        <h1 className="judul-halaman text-ink">Delegasi persetujuan</h1>
         <Button onClick={() => { setInfo(''); setBuat(true); }}>Buat delegasi</Button>
       </div>
 

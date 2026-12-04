@@ -54,7 +54,7 @@ export function GrupWebsiteKarir({
           <Globe size={20} weight="bold" aria-hidden />
           <h2
             id="judul-website-karir"
-            className="text-base font-semibold tracking-tight text-ink"
+            className="text-ink text-lg font-bold lg:text-xl"
           >
             Website karir
           </h2>
@@ -74,7 +74,7 @@ export function GrupWebsiteKarir({
         efek="Pelamar pekerja harian dapat mendaftar kapan saja melalui lowongan ini."
         bisaUbah={bolehUbah}
         alasanTerkunci="Hanya Admin Modul HRIS yang dapat mengubah lowongan pendaftaran."
-        isi={<div className="max-w-md"><label className="flex flex-col gap-1 text-sm font-medium text-ink">Lowongan pendaftaran pekerja harian<NativeSelect aria-label="Lowongan untuk pendaftaran pekerja harian" value={poolId ?? ''} disabled={!bolehUbah || sibuk || lowongan.isPending || lowongan.isError} onChange={(event) => void simpan({ karirPoolDw: event.target.value || null })}><option value="">Tidak ada</option>{poolChoices.map((item) => <option key={item.id} value={item.id}>{item.posisi}</option>)}</NativeSelect></label>{lowongan.isError && <p role="alert" className="mt-2 text-sm text-coral-dark">Daftar lowongan tidak dapat dimuat.</p>}</div>}
+        isi={<div className="max-w-md"><label className="flex flex-col gap-1 text-sm font-semibold text-ink">Lowongan pendaftaran pekerja harian<NativeSelect aria-label="Lowongan untuk pendaftaran pekerja harian" value={poolId ?? ''} disabled={!bolehUbah || sibuk || lowongan.isPending || lowongan.isError} onChange={(event) => void simpan({ karirPoolDw: event.target.value || null })}><option value="">Tidak ada</option>{poolChoices.map((item) => <option key={item.id} value={item.id}>{item.posisi}</option>)}</NativeSelect></label>{lowongan.isError && <p role="alert" className="mt-2 text-sm text-coral-dark">Daftar lowongan tidak dapat dimuat.</p>}</div>}
       />
       <KartuPertanyaan
         tata="tumpuk"

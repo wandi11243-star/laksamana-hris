@@ -72,8 +72,8 @@ export function Kalibrasi() {
   if (today.data.lingkup !== 'semua') {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalibrasi wajah</h1>
-        <p className="text-sm text-steel">Halaman ini hanya untuk HR.</p>
+        <h1 className="judul-halaman text-ink">Kalibrasi wajah</h1>
+        <p className="text-base text-steel">Halaman ini hanya untuk HR.</p>
       </div>
     );
   }
@@ -179,8 +179,8 @@ export function Kalibrasi() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalibrasi wajah (dev)</h1>
-        <p className="text-sm text-steel">sface-2021dec-int8. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
+        <h1 className="judul-halaman text-ink">Kalibrasi wajah (dev)</h1>
+        <p className="text-base text-steel">sface-2021dec-int8. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
       </div>
       {!modelSiap && <p role="status" className="text-sm text-steel">Memuat model wajah…</p>}
       <Kamera aktif videoRef={videoRef} onSiap={setKameraSiap} />
@@ -196,7 +196,7 @@ export function Kalibrasi() {
       <Button variant="outline" onClick={() => void ujiDeteksi()} disabled={sibuk || !modelSiap || !kameraSiap}>
         {sibuk ? 'Memproses…' : 'Uji deteksi'}
       </Button>
-      {uji !== '' && <p role="status" className="rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">{uji}</p>}
+      {uji !== '' && <p role="status" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3 text-sm">{uji}</p>}
       <p className="text-sm text-steel">
         {Object.entries(perOrang).map(([o, n]) => `${o}: ${n}`).join(', ') || 'Belum ada sampel.'}
       </p>
@@ -208,9 +208,9 @@ export function Kalibrasi() {
           Unduh JSON
         </Button>
       </div>
-      {hasil !== '' && <pre className="whitespace-pre-wrap rounded-2xl border border-hairline-soft bg-canvas p-3 text-sm">{hasil}</pre>}
+      {hasil !== '' && <pre className="whitespace-pre-wrap rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3 text-sm">{hasil}</pre>}
       {kal.data && (
-        <section aria-label="Persentil cek wajah server" className="rounded-2xl border border-hairline-soft bg-canvas p-3">
+        <section aria-label="Persentil cek wajah server" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3">
           <h2 className="text-sm font-semibold text-ink">Persentil cek wajah server (90 hari)</h2>
           <ul className="mt-2 flex flex-col gap-2 text-sm">
             {Object.entries(kal.data).map(([model, p]) => {

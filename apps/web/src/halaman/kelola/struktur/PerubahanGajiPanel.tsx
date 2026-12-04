@@ -93,7 +93,7 @@ export function PerubahanGajiPanel({
   return (
     <section
       aria-label="Perubahan gaji"
-      className="flex flex-col gap-4 rounded-2xl border border-hairline-soft bg-card p-5 sm:p-6"
+      className="flex flex-col gap-4 rounded-panel border border-hairline-soft bg-card shadow-panel p-5 sm:p-6"
     >
       <div>
         <h3 className="text-base font-bold text-ink">Perubahan Gaji Terjadwal</h3>

@@ -103,7 +103,7 @@ export function PayrollKlaim() {
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Klaim</h1>
+        <h1 className="judul-halaman text-ink">Klaim</h1>
         <StatusAsync
           status={pengaturanQ.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -127,8 +127,8 @@ export function PayrollKlaim() {
         <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
           <Receipt size={18} aria-hidden /> {antre.length > 0 ? `${antre.length} menunggu putusan` : 'Antrean kosong'}
         </p>
-        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Klaim</h1>
-        <p className="mt-1 max-w-prose text-sm text-steel">
+        <h1 className="judul-halaman mt-1 text-ink">Klaim</h1>
+        <p className="mt-1 max-w-prose text-base text-steel">
           Struk foto wajib. Klaim ikut run bulan tanggal struknya, dibayar bareng gaji.
         </p>
         <div className="mt-3">
@@ -159,7 +159,7 @@ export function PayrollKlaim() {
               {antre.map((r) => {
                 const tahap: TahapPutus = r.status === 'menunggu-kepala' ? 'kepala' : 'hr';
                 return (
-                  <li key={r.id} className="flex flex-col gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
+                  <li key={r.id} className="flex flex-col gap-2 rounded-panel border border-hairline-soft bg-card shadow-panel p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-ink">{r.oleh} · {LABEL_KATEGORI[r.kategori]}</span>
                       <Badge variant="netral">{TAHAP[r.status]}</Badge>
@@ -221,7 +221,7 @@ export function PayrollKlaim() {
       {hr && (
         <p className="text-[13px] text-steel">
           Plafon klaim per bulan diatur di{' '}
-          <Link to="/kelola/pengaturan/lembur-klaim" className="text-brand-blue underline">
+          <Link to="/kelola/pengaturan/lembur-klaim" className="text-gold-deep underline">
             Pengaturan Lembur &amp; Klaim
           </Link>
           .

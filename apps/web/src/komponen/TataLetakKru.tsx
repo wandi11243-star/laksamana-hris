@@ -1,15 +1,15 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { CalendarBlank, Clock, FileText, House, ListBullets, User, Wallet } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
+import { HalamanDitutup } from './HalamanDitutup';
+import { tertutup } from '../lib/halaman-akses';
 import { adalahDw, ruteBolehDw } from '../lib/akun-dw';
 import { useAuth } from '../lib/auth';
 import { cekFitur, pesanFitur } from '../lib/fitur';
 import { arahAntarTab, navigasiPandangan } from '../lib/gerak';
 import { usePasang } from '../lib/pasang';
 import { perambanAplikasi } from '../lib/peramban';
-import { klien } from '../lib/api';
-import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
 import { useVersiBaru } from '../lib/versi';
 
@@ -47,29 +47,16 @@ const TAB_DW = [
   { ke: '/profil', label: 'Profil', ikon: User },
 ];
 
+// The local demo signs its admin straight into Kelola Akses.
 const aksesDemoAktif = import.meta.env.DEV && import.meta.env.VITE_AKSES_DEMO === '1';
-const halamanDw: Record<string, string> = {
-  '/jadwal-saya': 'jadwal',
-  '/riwayat': 'riwayat',
-  '/upah-saya': 'upah',
-  '/profil': 'profil',
-};
 
 export function TataLetakKru() {
-  const { sesi, keluar } = useAuth();
+  const { sesi } = useAuth();
   const adminDemo = aksesDemoAktif && sesi?.noHp === '080000000002';
-  const cekDemo = aksesDemoAktif && !adminDemo;
-  const akses = useQueryAman(
-    ['demo-akses'],
-    () => klien.get<{ hris: { aktif: boolean; halaman: Record<string, boolean> } }>('/account/demo-access'),
-    { enabled: cekDemo },
-  );
-  const izin = akses.data?.hris;
   const today = useToday();
   const dw = adalahDw(today.data);
-  const TAB_AKTIF = dw
-    ? TAB_DW.filter(({ ke }) => izin?.halaman[halamanDw[ke] ?? ''] !== false)
-    : TAB;
+  const ditutup = today.data?.halamanDitutup;
+  const TAB_AKTIF = (dw ? TAB_DW : TAB).filter(({ ke }) => !tertutup(ke, ditutup));
   const { standalone, bisaPasang, pasang } = usePasang();
   const { ada, muat } = useVersiBaru();
   const masalahFitur = useMemo(() => pesanFitur(cekFitur()), []);
@@ -107,33 +94,23 @@ export function TataLetakKru() {
 
   // Any other crew URL sends a DW home (the server refuses those calls too).
   if (adminDemo && beranda) return <Navigate to="/kelola/akses" replace />;
-  if (cekDemo && akses.isPending) return <p role="status" className="p-6">Memeriksa akses?</p>;
-  if (cekDemo && (!izin || !izin.aktif)) {
-    return (
-      <main className="mx-auto max-w-xl space-y-3 p-6">
-        <p role="alert">Akses HRIS dinonaktifkan atau tidak tersedia.</p>
-        <Button onPress={() => void keluar()}>Keluar</Button>
-      </main>
-    );
-  }
   if (dilarang) return <Navigate to="/" replace />;
 
   return (
-    <div className={`mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-canvas${fokusAbsen ? ' h-dvh' : ''}`}>
+    <div className={`mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-surface${fokusAbsen ? ' h-dvh' : ''}`}>
       {beranda && (
-        // Same light surface as the page, so the schedule card's canary
-        // header stays the one strong colour at the top.
+        // Same paper as the page: the header melts into it, cards float below.
         <header className="kop-statis flex items-center gap-3 bg-surface px-4 pb-1 pt-[max(1rem,env(safe-area-inset-top))]">
           <Link
             to="/profil"
             aria-label="Buka akun"
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-lg font-semibold text-brand-yellow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-lg font-bold text-on-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {inisial(sesi?.nama ?? 'Kru')}
           </Link>
           <div className="min-w-0 flex-1">
             <p className="text-sm text-steel">{sapaan()},</p>
-            <p className="truncate text-xl font-semibold leading-tight tracking-tight text-ink">{sesi?.nama ?? 'Kru'}</p>
+            <p className="truncate font-display text-xl font-bold leading-tight tracking-tight text-ink">{sesi?.nama ?? 'Kru'}</p>
           </div>
         </header>
       )}
@@ -175,13 +152,13 @@ export function TataLetakKru() {
       )}
 
       <main className={fokusAbsen ? 'flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas' : 'flex-1 bg-surface px-4 pb-24 pt-4'}>
-        {izin?.halaman[halamanDw[lokasi.pathname.replace(/\/$/, '')] ?? ''] === false
-          ? <p role="alert">Akses ke halaman ini dinonaktifkan.</p>
-          : <Outlet />}
+        {tertutup(lokasi.pathname, ditutup)
+          ? <HalamanDitutup ke="/profil" />
+          : <Suspense fallback={null}><Outlet /></Suspense>}
       </main>
 
       {!fokusAbsen && !formulirPengajuan && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
-        <div className="tab-bar mx-auto grid max-w-xl grid-cols-5 px-2 py-2">
+        <div className="tab-bar mx-auto grid max-w-xl px-2 py-2" style={{ gridTemplateColumns: `repeat(${TAB_AKTIF.length}, minmax(0, 1fr))` }}>
           <span
             aria-hidden
             className="pil-tab"
@@ -203,8 +180,8 @@ export function TataLetakKru() {
                 navigasiPandangan(navigasi, t.ke, arahAntarTab(indeksAktif, i));
               }}
               className={({ isActive }) =>
-                `tab-tombol relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium ${
-                  isActive ? 'text-on-primary' : 'text-steel'
+                `tab-tombol relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-field px-1 py-1.5 text-[11px] font-medium ${
+                  isActive ? 'text-gold-deep' : 'text-steel'
                 }`
               }
             >
