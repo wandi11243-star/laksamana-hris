@@ -1,18 +1,20 @@
 name: ci
 
-# Jalan di setiap PR dan setiap push/merge ke main.
-# Deploy (deploy-web / deploy-wajah) hanya jalan SETELAH workflow ini
-# sukses di main (trigger workflow_run), jadi kode merah tidak ter-deploy.
+# Runs on every PR and every push/merge to main. It never deploys: deploy is
+# manual (Actions -> deploy -> Run workflow) and refuses a commit whose ci
+# has not passed.
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+  # deploy.yml calls this when the commit has no green ci run yet.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.head_ref || github.ref }}
-  # PR lama dibatalkan saat ada commit baru; run di main dibiarkan selesai
-  # supaya setiap merge tetap ter-deploy.
+  # A new commit cancels the PR's older run; runs on main always finish, so
+  # every main commit gets a result deploy can rely on.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

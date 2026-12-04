@@ -22,8 +22,8 @@ Isi nilai **yang sama** di dua tempat:
 ## 2. Aplikasi Dokploy baru
 
 - Nama: `laksamana-hris-wajah`. Source: image
-  `ghcr.io/wandi11243-star/laksamana-hris-wajah:dev` (workflow `deploy-wajah.yml`
-  membangunnya tiap push `main`; webhook `DOKPLOY_WAJAH_WEBHOOK_URL`
+  `ghcr.io/wandi11243-star/laksamana-hris-wajah:dev` (workflow `deploy`, dijalankan
+  manual dari tab Actions, membangunnya; webhook `DOKPLOY_WAJAH_WEBHOOK_URL`
   memicu redeploy).
 - Domain: `hris.laksamanamuda.id`, path `/face` diteruskan ke kontainer
   **tanpa strip** (layanan sendiri melayani `/face/...`), port 8080.

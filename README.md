@@ -51,11 +51,14 @@ Build membaca `VITE_API_BASE_URL` (default `https://dev-api.laksamanamuda.id/api
 
 ## Deploy
 
-Alur: commit/merge ke `main` → workflow `ci` (typecheck, lint, test, build) →
-bila hijau baru `.github/workflows/deploy-web.yml` + `deploy-wajah.yml`: install → build →
-image `ghcr.io/wandi11243-star/laksamana-hris:dev` (+ `:sha-<commit>`) → webhook
-Dokploy bila secret `DOKPLOY_WEBHOOK_URL` ada. Langkah manual (domain,
-DNS, CORS, registry): `apps/web/DEPLOY.md`.
+Merge ke `main` hanya menjalankan workflow `ci` (typecheck, lint, test,
+build), **tidak** men-deploy. Deploy dijalankan manual: GitHub → Actions →
+**deploy** → Run workflow → pilih `semua` / `web` / `wajah`.
+`.github/workflows/deploy.yml` menolak commit yang `ci`-nya belum lulus, lalu
+build → image `ghcr.io/wandi11243-star/laksamana-hris:dev` (+ `-wajah`, +
+`:sha-<commit>`) → webhook Dokploy (`DOKPLOY_WEBHOOK_URL`,
+`DOKPLOY_WAJAH_WEBHOOK_URL`) → cek situs sudah memuat build itu. Langkah
+manual (domain, DNS, CORS, registry): `apps/web/DEPLOY.md`.
 
 ## Model wajah
 
