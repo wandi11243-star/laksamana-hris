@@ -105,6 +105,9 @@ export const GRUP_KELOLA: GrupMenu[] = [
     id: 'aturan',
     judul: '',
     item: [
+      ...(import.meta.env.DEV && import.meta.env.VITE_AKSES_DEMO === '1'
+        ? [{ ke: '/kelola/akses', label: 'Kelola akses', Ikon: Gear, hanyaHr: true }]
+        : []),
       {
         ke: '/kelola/pengaturan',
         label: 'Pengaturan',

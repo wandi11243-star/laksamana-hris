@@ -86,6 +86,10 @@ function PanduanPublik() {
 
 // Path routing, never hash: on iOS standalone a hash change can drop
 // camera permission.
+const AksesDemo = lazy(() => import('./halaman/kelola/AksesDemo').then((m) => ({ default: m.AksesDemo })));
+
+const TeamsDemo = lazy(() => import('./halaman/kelola/AksesDemo').then((m) => ({ default: m.TeamsDemo })));
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -96,6 +100,9 @@ export function App() {
             <Route path="/panduan" element={<PanduanPublik />} />
             <Route path="/panduan/:bab" element={<PanduanPublik />} />
             <Route element={<Penjaga />}>
+              {import.meta.env.DEV && import.meta.env.VITE_AKSES_DEMO === '1' && (
+                <Route path="demo/teams" element={<Suspense fallback={<p role="status">Memuat Teams?</p>}><TeamsDemo /></Suspense>} />
+              )}
               <Route path="siapkan" element={<Siapkan />} />
               <Route element={<TataLetakKru />}>
                 <Route index element={<PilihBeranda kru={<Beranda />} />} />
@@ -124,6 +131,7 @@ export function App() {
               </Route>
               <Route path="kelola" element={<TataLetakKelola />}>
                 <Route index element={<BerandaKelola />} />
+                {import.meta.env.DEV && import.meta.env.VITE_AKSES_DEMO === '1' && <Route path="akses" element={<Suspense fallback={<p role="status">Memuat akses?</p>}><AksesDemo /></Suspense>} />}
                 <Route path="keputusan" element={<KotakKeputusan />} />
                 {/* The five old decision screens live in the inbox now. */}
                 <Route path="antrean" element={<Navigate to="/kelola/keputusan?jenis=absen" replace />} />

@@ -8,6 +8,8 @@ import { cekFitur, pesanFitur } from '../lib/fitur';
 import { arahAntarTab, navigasiPandangan } from '../lib/gerak';
 import { usePasang } from '../lib/pasang';
 import { perambanAplikasi } from '../lib/peramban';
+import { klien } from '../lib/api';
+import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
 import { useVersiBaru } from '../lib/versi';
 
@@ -45,11 +47,29 @@ const TAB_DW = [
   { ke: '/profil', label: 'Profil', ikon: User },
 ];
 
+const aksesDemoAktif = import.meta.env.DEV && import.meta.env.VITE_AKSES_DEMO === '1';
+const halamanDw: Record<string, string> = {
+  '/jadwal-saya': 'jadwal',
+  '/riwayat': 'riwayat',
+  '/upah-saya': 'upah',
+  '/profil': 'profil',
+};
+
 export function TataLetakKru() {
-  const { sesi } = useAuth();
+  const { sesi, keluar } = useAuth();
+  const adminDemo = aksesDemoAktif && sesi?.noHp === '080000000002';
+  const cekDemo = aksesDemoAktif && !adminDemo;
+  const akses = useQueryAman(
+    ['demo-akses'],
+    () => klien.get<{ hris: { aktif: boolean; halaman: Record<string, boolean> } }>('/account/demo-access'),
+    { enabled: cekDemo },
+  );
+  const izin = akses.data?.hris;
   const today = useToday();
   const dw = adalahDw(today.data);
-  const TAB_AKTIF = dw ? TAB_DW : TAB;
+  const TAB_AKTIF = dw
+    ? TAB_DW.filter(({ ke }) => izin?.halaman[halamanDw[ke] ?? ''] !== false)
+    : TAB;
   const { standalone, bisaPasang, pasang } = usePasang();
   const { ada, muat } = useVersiBaru();
   const masalahFitur = useMemo(() => pesanFitur(cekFitur()), []);
@@ -86,6 +106,16 @@ export function TataLetakKru() {
   }, [fokusAbsen]);
 
   // Any other crew URL sends a DW home (the server refuses those calls too).
+  if (adminDemo && beranda) return <Navigate to="/kelola/akses" replace />;
+  if (cekDemo && akses.isPending) return <p role="status" className="p-6">Memeriksa akses?</p>;
+  if (cekDemo && (!izin || !izin.aktif)) {
+    return (
+      <main className="mx-auto max-w-xl space-y-3 p-6">
+        <p role="alert">Akses HRIS dinonaktifkan atau tidak tersedia.</p>
+        <Button onPress={() => void keluar()}>Keluar</Button>
+      </main>
+    );
+  }
   if (dilarang) return <Navigate to="/" replace />;
 
   return (
@@ -145,7 +175,9 @@ export function TataLetakKru() {
       )}
 
       <main className={fokusAbsen ? 'flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas' : 'flex-1 bg-surface px-4 pb-24 pt-4'}>
-        <Outlet />
+        {izin?.halaman[halamanDw[lokasi.pathname.replace(/\/$/, '')] ?? ''] === false
+          ? <p role="alert">Akses ke halaman ini dinonaktifkan.</p>
+          : <Outlet />}
       </main>
 
       {!fokusAbsen && !formulirPengajuan && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
