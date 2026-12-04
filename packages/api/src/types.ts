@@ -1723,6 +1723,8 @@ export interface DirektoriKaryawanItem {
   nama: string;
   jabatan: string | null;
   divisi: string | null;
+  /** Phone number from the login; null when empty. The only contact field crew can see. */
+  noHp?: string | null;
 }
 
 // Payroll run approvals (parallel HR / Finance / Owner). Hand-written until
