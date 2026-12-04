@@ -49,6 +49,29 @@ describe('Beranda announcements', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Catatan untuk kru' })).getByText(/Ayu ·/)).toBeTruthy();
   });
 
+  it('puts the HRD memo right under the schedule panel and links attendance history from it', async () => {
+    localStorage.setItem('hris_token', 'test-token');
+    localStorage.setItem('hris_nama', 'Ayu');
+    global.fetch = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.endsWith('/hris/me/today')) return json({
+        tgl: '2026-10-22', shift: null, ketukanHariIni: [], perhatian: [],
+        masuk: null, pulang: null, wajahTerdaftar: false, wajahJumlah: 0, bolehKelola: false, bolehPengumuman: false,
+      });
+      if (u.includes('/hris/me/jadwal')) return json([]);
+      if (u.endsWith('/hris/balances/me')) return json({ PH: { saldo: 0, hangus_dekat: [] }, CUTI: { saldo: 0, jatah_tahunan: 12 } });
+      if (u.endsWith('/hris/pengumuman')) return json([ringkas]);
+      return json({ error: { code: 'unknown', message: 'unknown' } });
+    }) as never;
+
+    render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
+    const memo = await screen.findByRole('region', { name: 'Memo dari HRD' });
+    const menu = screen.getByRole('navigation', { name: 'Menu kru' });
+    // Memo comes before the tile menu in document order.
+    expect(memo.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Daftar kehadiran/ }).getAttribute('href')).toBe('/riwayat');
+  });
+
   it('HR contract and document reminders link to the filtered employee list', async () => {
     localStorage.setItem('hris_token', 'test-token');
     localStorage.setItem('hris_nama', 'Ayu');
