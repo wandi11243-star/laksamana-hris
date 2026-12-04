@@ -1,0 +1,167 @@
+# Manual deploy: Actions -> deploy -> Run workflow. Merging to main never
+# deploys by itself; it only runs `ci`.
+#
+# For the chosen app(s): reuse a green `ci` run for this commit or run ci now
+# (and stop if it fails), build the image, push it to GHCR (:dev +
+# :sha-<commit>), call the Dokploy redeploy webhook, then check the live site
+# actually serves the new build.
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      aplikasi:
+        description: Aplikasi yang di-deploy
+        type: choice
+        options: [semua, web, wajah]
+        default: semua
+
+permissions:
+  contents: read
+  packages: write
+  actions: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SHA: ${{ github.sha }}
+  SITE: ${{ vars.SITE_URL || 'https://hris.laksamanamuda.id' }}
+
+jobs:
+  cek-ci:
+    runs-on: ubuntu-latest
+    outputs:
+      lulus: ${{ steps.cek.outputs.lulus }}
+    steps:
+      - name: Sudah ada ci hijau untuk commit ini?
+        id: cek
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "$n" != "0" ]; then
+            echo "lulus=true" >> "$GITHUB_OUTPUT"
+            echo "ci sudah lulus untuk ${SHA:0:7}, tidak diulang." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "lulus=false" >> "$GITHUB_OUTPUT"
+            echo "Belum ada ci hijau untuk ${SHA:0:7}: ci dijalankan dulu." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ci:
+    needs: cek-ci
+    if: needs.cek-ci.outputs.lulus != 'true'
+    uses: ./.github/workflows/ci.yml
+
+  web:
+    needs: [cek-ci, ci]
+    if: >-
+      !cancelled() && needs.cek-ci.result == 'success' &&
+      (needs.cek-ci.outputs.lulus == 'true' || needs.ci.result == 'success') &&
+      (inputs.aplikasi == 'semua' || inputs.aplikasi == 'web')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nama image
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+        env:
+          VITE_API_BASE_URL: ${{ vars.WEB_API_BASE_URL || 'https://dev-api.laksamanamuda.id/api/v1' }}
+      - name: Catat bundle hasil build
+        run: |
+          bundle=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' apps/web/dist/index.html | head -1)
+          echo "BUNDLE=$bundle" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/web
+          file: apps/web/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:dev
+            ${{ env.IMAGE }}:sha-${{ env.SHA }}
+      - name: Panggil webhook Dokploy
+        env:
+          HOOK: ${{ secrets.DOKPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "Secret DOKPLOY_WEBHOOK_URL kosong: image ${IMAGE}:dev sudah di GHCR, redeploy manual di Dokploy." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if ! curl -fsS --connect-timeout 20 --max-time 60 -X POST "$HOOK"; then
+            echo "Dokploy tidak bisa dihubungi dari GitHub. Image ${IMAGE}:dev sudah di GHCR: tekan Redeploy di Dokploy, atau buka akses ke alamat webhook." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Verifikasi situs memuat build ini
+        run: |
+          for i in $(seq 1 18); do
+            live=$(curl -s --max-time 15 "$SITE/?v=$(date +%s)" | grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' | head -1)
+            if [ "$live" = "$BUNDLE" ]; then
+              echo "Web ${SHA:0:7} live di $SITE ($BUNDLE)." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "percobaan $i: live=${live:-<kosong>} harap=$BUNDLE"; sleep 10
+          done
+          echo "Situs belum memuat $BUNDLE setelah 3 menit (masih ${live:-<kosong>}). Cek image di Dokploy: harus ${IMAGE}:dev." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+  wajah:
+    needs: [cek-ci, ci]
+    if: >-
+      !cancelled() && needs.cek-ci.result == 'success' &&
+      (needs.cek-ci.outputs.lulus == 'true' || needs.ci.result == 'success') &&
+      (inputs.aplikasi == 'semua' || inputs.aplikasi == 'wajah')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nama image
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-wajah" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/wajah/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:dev
+            ${{ env.IMAGE }}:sha-${{ env.SHA }}
+      - name: Panggil webhook Dokploy
+        env:
+          HOOK: ${{ secrets.DOKPLOY_WAJAH_WEBHOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "Secret DOKPLOY_WAJAH_WEBHOOK_URL kosong: image ${IMAGE}:dev sudah di GHCR, redeploy manual di Dokploy." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if ! curl -fsS --connect-timeout 20 --max-time 60 -X POST "$HOOK"; then
+            echo "Dokploy tidak bisa dihubungi dari GitHub. Image ${IMAGE}:dev sudah di GHCR: tekan Redeploy di Dokploy, atau buka akses ke alamat webhook." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Verifikasi layanan wajah hidup
+        run: |
+          for i in $(seq 1 18); do
+            if curl -fs --max-time 10 "$SITE/face/healthz" | grep -q '"ok":true'; then
+              echo "Wajah ${SHA:0:7} di-deploy; $SITE/face/healthz ok." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "$SITE/face/healthz tidak ok setelah 3 menit." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1

@@ -1,8 +1,8 @@
 # Deploy HRIS web (langkah manual pemilik)
 
-CI (`.github/workflows/deploy-web.yml`) membangun `dist` lalu mendorong image
-`ghcr.io/wandi11243-star/laksamana-hris:dev` (+ `:sha-<commit>`) ke GHCR setiap push
-`main`. Sisa langkah di bawah dikerjakan manusia di Dokploy, DNS, dan server API.
+Workflow `deploy` (`.github/workflows/deploy.yml`, dijalankan manual dari tab
+Actions) membangun `dist` lalu mendorong image
+`ghcr.io/wandi11243-star/laksamana-hris:dev` (+ `:sha-<commit>`) ke GHCR. Sisa langkah di bawah dikerjakan manusia di Dokploy, DNS, dan server API.
 
 ## 1. Dokploy: aplikasi dari Docker image
 
@@ -21,9 +21,9 @@ CI (`.github/workflows/deploy-web.yml`) membangun `dist` lalu mendorong image
 1. Dokploy → aplikasi → Webhooks → salin URL redeploy.
 2. GitHub → repo `laksamana-hris` → Settings → Secrets → Actions →
    tambah secret `DOKPLOY_WEBHOOK_URL` berisi URL itu.
-3. Tanpa secret ini CI tetap hijau dan menulis "Dokploy belum disetel,
-   image sudah di GHCR" ke ringkasan; dengan secret, push `main`
-   otomatis redeploy.
+3. Workflow `deploy` memanggil URL ini setelah image terkirim. Tanpa secret
+   ini, atau bila Dokploy tidak bisa dihubungi dari GitHub, run gagal dengan
+   pesan "redeploy manual di Dokploy" (image tetap sudah di GHCR).
 
 ## 4. CORS di server API
 
