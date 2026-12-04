@@ -67,7 +67,7 @@ export function PenandaTahap({ tahapAktif, tahapTerbuka, onPilihTahap, run, terk
             const selesai = t.no < tahapAktif;
             const berjalan = t.no === tahapAktif;
             const bulatan = berjalan
-              ? 'bg-brand-yellow text-ink'
+              ? 'bg-gold-soft text-gold-deep'
               : selesai
                 ? 'bg-mint-light text-moss-dark'
                 : 'border border-hairline-strong bg-canvas text-slate';
@@ -79,7 +79,7 @@ export function PenandaTahap({ tahapAktif, tahapTerbuka, onPilihTahap, run, terk
                   onClick={() => onPilihTahap(t.no)}
                   aria-label={`Tahap ${t.no}: ${t.judul}`}
                   aria-current={dibuka ? 'step' : undefined}
-                  className={`flex min-h-11 w-full flex-col items-start gap-1.5 rounded-lg border-b-2 px-2 pt-1 pb-2 text-left hover:bg-surface ${dibuka ? 'border-ink' : 'border-transparent'}`}
+                  className={`flex min-h-11 w-full flex-col items-start gap-1.5 rounded-lg border-b-2 px-2 pt-1 pb-2 text-left hover:bg-surface ${dibuka ? 'border-gold' : 'border-transparent'}`}
                 >
                   <span className="flex w-full items-center gap-2">
                     <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${bulatan}`}>

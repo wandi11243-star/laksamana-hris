@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 const labelVariants = cva('text-sm text-ink', {
   variants: {
     tata: {
-      tumpuk: 'flex flex-col gap-1 font-medium',
+      tumpuk: 'flex flex-col gap-1 font-semibold',
       baris: 'flex min-h-11 cursor-pointer items-center gap-3',
     },
   },

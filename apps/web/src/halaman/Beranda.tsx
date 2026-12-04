@@ -31,6 +31,7 @@ import { StatusAsync } from '../komponen/StatusAsync';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { TautanLayar } from '../komponen/TautanLayar';
 import { geserHari, ringkasShift, tanggalKini } from './jadwal';
+import { tertutup } from '../lib/halaman-akses';
 
 function labelShift(shift: TodayResponse['shift']): string {
   if (shift === false) return 'Jadwal tidak terbaca.';
@@ -141,12 +142,12 @@ export function Beranda() {
     // team tiles below keep depending on lingkup alone.
     ...(t.lingkup === 'divisi' || (t.mewakili ?? []).length > 0 ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
     ...(t.lingkup === 'divisi' || t.bolehSetujuRekrutmen ? [{ ke: '/permintaan-tenaga', label: t.bolehSetujuRekrutmen ? 'Persetujuan rekrutmen' : 'Permintaan tenaga', Ikon: Users }] : []),
-  ];
+  ].filter((m) => !tertutup(m.ke, t.halamanDitutup));
 
   return (
     <div className="flex flex-col gap-4">
-      <section aria-label="Jadwal shift hari ini" className="rounded-2xl border border-hairline-soft bg-canvas text-ink">
-        <header className="flex items-center justify-center gap-3 rounded-t-2xl bg-brand-yellow px-4 py-3">
+      <section aria-label="Jadwal shift hari ini" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel text-ink">
+        <header className="flex items-center justify-center gap-3 rounded-t-2xl bg-gold-soft px-4 py-3">
           <CalendarDots size={24} aria-hidden className="shrink-0" />
           <div className="min-w-0">
             <h2 className="text-sm font-semibold">{new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(`${t.tgl}T12:00:00+07:00`))}</h2>
@@ -177,7 +178,7 @@ export function Beranda() {
                 const telat = p.masuk?.status === 'VALID' && (p.masuk.telat_menit ?? 0) > 0;
                 return (
                   <li key={nomor}>
-                    <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-xl border px-3 py-2.5 ${kerja.blok === nomor && !kerja.selesai ? 'border-brand-yellow bg-yellow-light' : 'border-hairline-soft'}`}>
+                    <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 rounded-xl border px-3 py-2.5 ${kerja.blok === nomor && !kerja.selesai ? 'border-gold bg-yellow-light' : 'border-hairline-soft'}`}>
                     <div className="border-r border-hairline-soft pr-3">
                       <p className="font-semibold">Blok {nomor}</p>
                       <p className="mt-0.5 text-xs text-charcoal">{p.masuk && p.pulang ? 'Selesai' : kerja.blok === nomor && !kerja.selesai ? 'Aktif' : nomor < kerja.blok ? 'Terlewat' : 'Berikutnya'}</p>
@@ -299,7 +300,7 @@ export function Beranda() {
         </section>
       )}
 
-      <nav aria-label="Menu kru" className="grid grid-cols-4 gap-x-1 gap-y-2 rounded-2xl border border-hairline-soft bg-canvas px-2 py-3 sm:gap-x-2 sm:px-3">
+      <nav aria-label="Menu kru" className="grid grid-cols-4 gap-x-1 gap-y-2 rounded-panel border border-hairline-soft bg-canvas shadow-panel px-2 py-3 sm:gap-x-2 sm:px-3">
         {menu.map((m, i) => (
           <TautanLayar
             key={m.ke + m.label}
@@ -335,7 +336,7 @@ export function Beranda() {
                   {p.kode === 'roster_bulan_depan' || p.kode === 'draf_gaji_menunggu' || p.kode === 'draf_gaji_dikembalikan' || KODE_KARYAWAN.has(p.kode) || KODE_DELEGASI.has(p.kode) ? (
                     <TautanLayar
                       ke={p.layar || (KODE_KARYAWAN.has(p.kode) ? '/kelola/karyawan' : p.kode === 'mewakili_kepala' ? '/persetujuan' : p.kode === 'kepala_cuti_tanpa_wakil' ? '/kelola/delegasi' : '/kelola/roster')}
-                      className="block min-h-11 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+                      className="block min-h-11 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep"
                     >
                       {isi}
                     </TautanLayar>
@@ -357,7 +358,7 @@ export function Beranda() {
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
             {pengumuman.data?.map((p) => (
               <li key={p.id} className="py-3 first:pt-1 last:pb-0">
-                <button type="button" onClick={() => setPilihPengumuman(p.id)} className="min-h-11 w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">
+                <button type="button" onClick={() => setPilihPengumuman(p.id)} className="min-h-11 w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep">
                   <span className="block whitespace-normal break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">{p.judul}</span>
                   <span className="mt-0.5 block line-clamp-2 whitespace-normal break-words text-sm text-steel [overflow-wrap:anywhere]">{p.cuplikan}</span>
                   <span className="mt-1 block text-xs text-steel">{p.author_name} · {p.published_at ? new Date(p.published_at).toLocaleDateString('id-ID') : ''}</span>

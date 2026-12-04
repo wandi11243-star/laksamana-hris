@@ -4,31 +4,34 @@ import { Button as ButtonPrimitive, type ButtonProps as ButtonPrimitiveProps } f
 import { Sisip } from '@/lib/sisip';
 import { cn } from '@/lib/utils';
 
-// DESIGN.md buttons on the shadcn React Aria base: pill CTAs (owner
-// override of R-11, see token.css), a rectangular ghost and an inline
-// link. Every size keeps the 44px tap target. `tombol` marks anything
-// styled as a button (route links too) for the press feedback in
-// gaya/gerak.css.
+// Office buttons on the shadcn React Aria base: 10px corners, capitalised
+// words, one gold action; `outline` and `bahaya` stay quiet. Heights follow
+// the fields: 44px tap targets on phones, compact on desktop. `tombol` marks anything styled as a button (route
+// links too) for the press feedback in gaya/gerak.css.
+// `kuning` and `biru` are older call-site names for the same gold action.
+const kelasUtama =
+  'bg-primary text-primary-foreground shadow-md shadow-gold/25 hover:bg-gold-hover data-disabled:bg-hairline data-disabled:text-steel';
+
 const buttonVariants = cva(
-  'tombol inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm leading-[1.3] font-medium whitespace-nowrap select-none data-disabled:pointer-events-none aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'tombol inline-flex shrink-0 items-center justify-center gap-2 rounded-field text-sm leading-[1.3] font-semibold whitespace-nowrap capitalize select-none data-disabled:pointer-events-none data-disabled:shadow-none aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-charcoal data-disabled:bg-hairline data-disabled:text-steel',
-        kuning: 'bg-brand-yellow text-primary hover:bg-yellow-deep data-disabled:bg-hairline data-disabled:text-steel',
-        biru: 'bg-brand-blue text-on-primary hover:bg-blue-pressed data-disabled:bg-hairline data-disabled:text-steel',
-        putih: 'bg-on-dark text-primary hover:bg-surface data-disabled:bg-hairline data-disabled:text-steel',
+        default: kelasUtama,
+        kuning: kelasUtama,
+        biru: kelasUtama,
+        putih: 'bg-canvas text-gold-deep shadow-panel hover:bg-surface data-disabled:bg-hairline data-disabled:text-steel',
         outline:
-          'border border-input bg-transparent text-ink hover:bg-accent data-disabled:border-transparent data-disabled:bg-hairline data-disabled:text-steel',
+          'border border-hairline-strong bg-canvas text-ink hover:border-gold hover:bg-surface data-disabled:border-transparent data-disabled:bg-hairline data-disabled:text-steel',
         bahaya:
-          'border border-input bg-transparent text-destructive hover:bg-coral-light/40 data-disabled:border-transparent data-disabled:bg-hairline data-disabled:text-steel',
-        ghost: 'rounded-lg bg-transparent text-ink hover:bg-accent data-disabled:text-steel',
-        link: 'min-h-0 rounded-sm p-0 text-left whitespace-normal text-brand-blue hover:underline data-disabled:text-steel',
+          'border border-hairline-strong bg-canvas text-destructive hover:bg-coral-light/40 data-disabled:border-transparent data-disabled:bg-hairline data-disabled:text-steel',
+        ghost: 'bg-transparent text-ink hover:bg-shell data-disabled:text-steel',
+        link: 'min-h-0 rounded-sm p-0 text-left whitespace-normal text-gold-deep normal-case hover:underline data-disabled:text-steel',
       },
       size: {
-        default: 'min-h-11 px-6 py-3',
-        sm: 'min-h-11 px-4 py-2',
-        icon: 'size-11 p-0',
+        default: 'tinggi-isian px-4 py-2 lg:py-1.5',
+        sm: 'tinggi-segmen px-3.5 py-2 lg:py-1',
+        icon: 'ukur-ikon p-0',
       },
     },
     compoundVariants: [

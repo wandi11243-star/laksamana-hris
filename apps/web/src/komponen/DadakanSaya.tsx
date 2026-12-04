@@ -8,7 +8,7 @@ export function DadakanSaya({ baris }: { baris: DwDadakanSaya[] }) {
   if (baris.length === 0) return null;
   return (
     <section aria-label="Absen tanpa penugasan" className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold text-ink">Absen tanpa penugasan</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">Absen tanpa penugasan</h2>
       <ul className="flex flex-col gap-2">
         {baris.map((d) => (
           <li key={d.tgl} className="flex flex-col gap-1.5 rounded-xl border border-hairline p-3">

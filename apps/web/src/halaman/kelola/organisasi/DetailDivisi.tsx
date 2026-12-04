@@ -187,7 +187,7 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
       <header className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-steel">Detail divisi</p>
-          <h2 id="judul-detail-divisi" className="mt-1 text-xl font-semibold text-ink">
+          <h2 id="judul-detail-divisi" className="mt-1 text-ink text-lg font-bold lg:text-xl">
             {divisi.nama}
           </h2>
         </div>
@@ -211,7 +211,7 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
                   className={
                     'min-h-11 text-left text-sm font-medium text-ink underline-offset-2 ' +
                     'hover:underline focus-visible:outline focus-visible:outline-2 ' +
-                    'focus-visible:outline-brand-blue'
+                    'focus-visible:outline-gold-deep'
                   }
                   onClick={() => pilihOrang(k.user_id)}
                 >
@@ -251,7 +251,7 @@ export function DetailDivisi({ divisiId, tutup, berubah, pilihOrang }: PropsDeta
                   className={
                     'flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left ' +
                     'hover:bg-surface focus-visible:outline focus-visible:outline-2 ' +
-                    'focus-visible:outline-brand-blue'
+                    'focus-visible:outline-gold-deep'
                   }
                 >
                   <span

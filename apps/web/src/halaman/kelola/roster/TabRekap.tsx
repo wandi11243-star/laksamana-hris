@@ -31,7 +31,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
   const r = dw ? ringkasDwDivisi(dw.ajuan, divisiKunci ?? [], bulan) : null;
   const bagianDw = dw && r && r.perOrang.length > 0 ? (
     <section aria-label="Jam DW" className="flex flex-col gap-2">
-      <h2 className="text-base font-semibold text-ink">Pekerja harian (DW) · {r.jam} jam · {r.perOrang.reduce((n, o) => n + o.shift, 0)} shift</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">Pekerja harian (DW) · {r.jam} jam · {r.perOrang.reduce((n, o) => n + o.shift, 0)} shift</h2>
       <div className="w-full max-w-full overflow-x-auto rounded-xl border border-hairline bg-canvas">
         <Table className="min-w-[24rem]">
           <TableHeader>

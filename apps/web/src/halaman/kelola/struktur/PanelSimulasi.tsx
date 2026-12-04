@@ -108,7 +108,7 @@ export function PanelSimulasi({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
         <div>
-          <h2 className="text-base font-bold text-ink">Simulasi Slip Gaji</h2>
+          <h2 className="text-ink text-lg font-bold lg:text-xl">Simulasi Slip Gaji</h2>
           <p className="text-xs text-steel">Cek perkiraan THP dengan skenario kehadiran.</p>
         </div>
         <Button
@@ -132,7 +132,7 @@ export function PanelSimulasi({
 
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <div>
-            <label htmlFor="sim-hk" className="block text-[11px] font-medium text-steel">
+            <label htmlFor="sim-hk" className="block text-[11px] font-semibold text-steel">
               Hari Kerja
             </label>
             <Input
@@ -147,7 +147,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-hadir" className="block text-[11px] font-medium text-steel">
+            <label htmlFor="sim-hadir" className="block text-[11px] font-semibold text-steel">
               Hadir
             </label>
             <Input
@@ -162,7 +162,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-cuti" className="block text-[11px] font-medium text-steel">
+            <label htmlFor="sim-cuti" className="block text-[11px] font-semibold text-steel">
               Cuti (Hari)
             </label>
             <Input
@@ -177,7 +177,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-ph" className="block text-[11px] font-medium text-steel">
+            <label htmlFor="sim-ph" className="block text-[11px] font-semibold text-steel">
               PH (hari)
             </label>
             <Input
@@ -192,7 +192,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-izin-dibayar" className="block text-[11px] font-medium text-steel">
+            <label htmlFor="sim-izin-dibayar" className="block text-[11px] font-semibold text-steel">
               Izin Dibayar
             </label>
             <Input
@@ -207,7 +207,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-izin-tak-dibayar" className="block text-[11px] font-medium text-steel">
+            <label htmlFor="sim-izin-tak-dibayar" className="block text-[11px] font-semibold text-steel">
               Izin Tak Dibayar
             </label>
             <Input
@@ -222,7 +222,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-alpa" className="block text-[11px] font-medium text-coral-dark">
+            <label htmlFor="sim-alpa" className="block text-[11px] font-semibold text-coral-dark">
               Alpa (Hari)
             </label>
             <Input

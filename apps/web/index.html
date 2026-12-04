@@ -4,19 +4,68 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Absen, pengajuan, dan skor kru Laksamana Muda." />
-    <meta name="theme-color" content="#ffd02f" />
+    <meta name="theme-color" content="#f7f6f4" />
     <link rel="icon" type="image/png" href="/ikon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="/fonts/noto-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <title>Laksamana HRIS</title>
   </head>
   <body>
-    <div id="akar"></div>
+    <div id="akar">
+      <!-- Boot splash, the same busy screen as komponen/Proses; React replaces it. -->
+      <div id="lm-boot" role="status">
+        <img src="/ikon-192.png" alt="" width="72" height="72" />
+        <div class="lm-bar" aria-hidden="true"></div>
+        <p>Memuat HRIS…</p>
+        <style>
+          #lm-boot {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: #f7f6f4;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+          }
+          #lm-boot .lm-bar {
+            position: relative;
+            width: 64px;
+            height: 3px;
+            overflow: hidden;
+            border-radius: 9999px;
+            background: #c7cad5;
+          }
+          #lm-boot .lm-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: -50%;
+            width: 50%;
+            border-radius: 9999px;
+            background: #555a6a;
+            animation: lm-geser 1.2s ease-in-out infinite;
+          }
+          #lm-boot p {
+            margin: 0;
+            font-size: 13px;
+            color: #555a6a;
+          }
+          @keyframes lm-geser {
+            0% { left: -50%; }
+            100% { left: 100%; }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            #lm-boot .lm-bar::after {
+              animation: none;
+              left: 25%;
+            }
+          }
+        </style>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -34,7 +34,7 @@ function Dialog({
     <ModalOverlayPrimitive
       data-slot="dialog-overlay"
       isDismissable={isDismissable}
-      className={cn('fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/40 p-4', kelasLuar)}
+      className={cn('fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/55 p-4 backdrop-blur-[2px]', kelasLuar)}
       {...props}
     >
       <ModalPrimitive className="max-w-full outline-none">
@@ -43,13 +43,13 @@ function Dialog({
           data-slot="dialog-content"
           aria-label={ariaLabel}
           className={cn(
-            'relative w-[min(28rem,calc(100vw-2rem))] rounded-2xl bg-canvas p-6 text-ink shadow-[0_16px_48px_rgb(0_0_0/0.18)] outline-none',
+            'relative w-[min(28rem,calc(100vw-2rem))] rounded-panel bg-canvas p-6 text-ink shadow-2xl shadow-ink/30 outline-none',
             className,
           )}
         >
           {children}
           {tombolTutup && (
-            <Button slot="close" variant="ghost" size="icon" aria-label="Tutup" className="absolute top-3 right-3 rounded-full text-steel">
+            <Button slot="close" variant="ghost" size="icon" aria-label="Tutup" className="absolute top-3 right-3 text-steel">
               <X size={20} aria-hidden />
             </Button>
           )}
@@ -74,7 +74,7 @@ function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
 
 function DialogTitle({ className, ...props }: Omit<ComponentProps<typeof Heading>, 'slot' | 'className'> & { className?: string }) {
   return (
-    <Heading slot="title" data-slot="dialog-title" className={cn('text-lg font-medium tracking-tight text-ink', className)} {...props} />
+    <Heading slot="title" data-slot="dialog-title" className={cn('text-xl font-bold text-ink', className)} {...props} />
   );
 }
 

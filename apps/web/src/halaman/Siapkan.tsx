@@ -68,8 +68,8 @@ export function Siapkan() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
       <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Unduh data</h1>
-        <p className="mt-1 text-sm text-steel">
+        <h1 className="judul-halaman text-ink">Unduh data</h1>
+        <p className="mt-1 text-base text-steel">
           Pengenalan wajah berjalan di server. Unduhan di bawah ini ({data.totalByte > 0 ? formatMB(data.totalByte) : 'sekitar 24 MB'})
           hanya cadangan untuk kalibrasi dan pemakaian offline.
         </p>

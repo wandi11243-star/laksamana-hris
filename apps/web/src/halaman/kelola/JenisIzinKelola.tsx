@@ -242,7 +242,7 @@ function BarisJenis({
   const ubah = (patch: Partial<IsiJenis>) => setDraf({ ...isi, ...patch });
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-hairline-soft bg-card p-4">
+    <li className="flex flex-col gap-3 rounded-panel border border-hairline-soft bg-card shadow-panel p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink">{jenis.nama}</p>

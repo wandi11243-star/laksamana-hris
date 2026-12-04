@@ -132,7 +132,7 @@ export function FormKoreksi() {
               <Input type="date" value={tanggal} min={minTanggal} max={maksTanggal} onChange={(e) => gantiTanggal(e.target.value)} />
             </Label>
             {tanggal && <section aria-label="Ringkasan absensi" className="rounded-xl border border-hairline p-4">
-              <h2 className="font-semibold text-ink">Ringkasan absensi</h2>
+              <h2 className="text-ink text-lg font-bold lg:text-xl">Ringkasan absensi</h2>
               <p className="mt-1 text-sm text-steel">{tanggalRingkas}</p>
               <ol className="mt-3 flex flex-col gap-3">
                 {blokTampil.map((nomor) => {

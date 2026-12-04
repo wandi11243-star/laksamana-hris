@@ -21,7 +21,7 @@ export function Onboarding() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Onboarding</h1>
+        <h1 className="judul-halaman text-ink">Onboarding</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -37,7 +37,7 @@ export function Onboarding() {
   if (!aktif) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Onboarding</h1>
+        <h1 className="judul-halaman text-ink">Onboarding</h1>
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             Tidak ada onboarding aktif.
@@ -49,7 +49,7 @@ export function Onboarding() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Onboarding</h1>
+      <h1 className="judul-halaman text-ink">Onboarding</h1>
       <Card>
         <p className="text-sm text-steel">Selesai {aktif.maju[0]} dari {aktif.maju[1]} langkah.</p>
         <ul className="mt-3 flex flex-col gap-2">

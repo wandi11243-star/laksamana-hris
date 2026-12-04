@@ -51,7 +51,7 @@ function Simpanan({ item }: { item: RosterSimpanItem }) {
     <article className={cardVariants()}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-semibold text-ink">
+          <h2 className="text-ink text-lg font-bold lg:text-xl">
             {item.aktor} <span className="font-normal text-steel">· {item.peran === 'HR' ? 'HR' : 'Kepala Divisi'}</span>
           </h2>
           <p className="mt-1 text-sm text-steel">
@@ -137,11 +137,11 @@ export function AktivitasRoster() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Aktivitas roster</h1>
-        <p className="mt-1 text-sm text-steel">Roster terbit langsung. HR memantau di sini, tanpa persetujuan.</p>
-      </div>
       <TabNavRoster aktifId="aktivitas" />
+      <div>
+        <h1 className="judul-halaman text-ink">Aktivitas roster</h1>
+        <p className="mt-1 text-base text-steel">Roster terbit langsung. HR memantau di sini, tanpa persetujuan.</p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Label>
           Bulan

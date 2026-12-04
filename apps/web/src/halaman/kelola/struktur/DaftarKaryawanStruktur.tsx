@@ -6,6 +6,8 @@ import { Badge } from '@/komponen/ui/badge';
 import { Input } from '@/komponen/ui/input';
 import { labelStatusKerja } from './helpers';
 import type { KaryawanStrukturItem, TabKaryawan } from './types';
+import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
+import { cn } from '@/lib/utils';
 
 interface DaftarKaryawanStrukturProps {
   daftar: KaryawanStrukturItem[];
@@ -41,17 +43,15 @@ export function DaftarKaryawanStruktur({
   jumlahSudah,
 }: DaftarKaryawanStrukturProps) {
   return (
-    <aside aria-label="Daftar Karyawan" className="flex flex-col gap-3 rounded-2xl border border-hairline-soft bg-card p-4">
+    <aside aria-label="Daftar Karyawan" className="flex flex-col gap-3 rounded-panel border border-hairline-soft bg-card shadow-panel p-4">
       {/* Status tabs */}
-      <div role="tablist" aria-label="Filter status struktur" className="flex items-center gap-1 rounded-xl bg-surface p-1">
+      <div role="tablist" aria-label="Filter status struktur" className={cn(kelasRel, 'flex-nowrap self-stretch')}>
         <button
           type="button"
           role="tab"
           aria-selected={tabAktif === 'semua'}
           onClick={() => onGantiTab('semua')}
-          className={`min-h-11 flex-1 rounded-lg px-2 text-xs font-semibold transition-colors ${
-            tabAktif === 'semua' ? 'bg-canvas text-ink shadow-sm' : 'text-steel hover:text-ink'
-          }`}
+          className={cn(kelasSegmen(tabAktif === 'semua'), 'flex-1 px-2 text-xs whitespace-normal')}
         >
           Semua ({jumlahSemua})
         </button>
@@ -60,9 +60,7 @@ export function DaftarKaryawanStruktur({
           role="tab"
           aria-selected={tabAktif === 'belum'}
           onClick={() => onGantiTab('belum')}
-          className={`min-h-11 flex-1 rounded-lg px-2 text-xs font-semibold transition-colors ${
-            tabAktif === 'belum' ? 'bg-canvas text-ink shadow-sm' : 'text-steel hover:text-ink'
-          }`}
+          className={cn(kelasSegmen(tabAktif === 'belum'), 'flex-1 px-2 text-xs whitespace-normal')}
         >
           Belum diisi ({jumlahBelum})
         </button>
@@ -71,9 +69,7 @@ export function DaftarKaryawanStruktur({
           role="tab"
           aria-selected={tabAktif === 'sudah'}
           onClick={() => onGantiTab('sudah')}
-          className={`min-h-11 flex-1 rounded-lg px-2 text-xs font-semibold transition-colors ${
-            tabAktif === 'sudah' ? 'bg-canvas text-ink shadow-sm' : 'text-steel hover:text-ink'
-          }`}
+          className={cn(kelasSegmen(tabAktif === 'sudah'), 'flex-1 px-2 text-xs whitespace-normal')}
         >
           Sudah ({jumlahSudah})
         </button>

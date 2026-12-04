@@ -234,7 +234,7 @@ export function Lokasi() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Lokasi absen</h1>
+        <h1 className="judul-halaman text-ink">Lokasi absen</h1>
         <Button
           onClick={() => {
             setSalah('');

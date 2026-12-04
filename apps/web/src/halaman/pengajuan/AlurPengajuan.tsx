@@ -28,7 +28,7 @@ export function AlurPengajuan({
         <button type="button" aria-label="Kembali" onClick={mundur} className="grid size-11 place-items-center rounded-full text-ink hover:bg-surface">
           <CaretLeft size={24} aria-hidden />
         </button>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{judul}</h1>
+        <h1 className="judul-halaman text-ink">{judul}</h1>
       </header>
       <ol aria-label="Langkah pengajuan" className="flex items-start">
         {namaLangkah.map((nama, indeks) => {
@@ -43,7 +43,7 @@ export function AlurPengajuan({
                 aria-label={nama}
                 disabled={!selesai}
                 onClick={() => keLangkah(nomor)}
-                className={`grid size-11 place-items-center rounded-full font-semibold ${aktif ? 'bg-brand-yellow text-ink' : selesai ? 'bg-teal-light text-moss-dark' : 'bg-surface text-steel'}`}
+                className={`grid size-11 place-items-center rounded-full font-semibold ${aktif ? 'bg-gold-soft text-gold-deep' : selesai ? 'bg-teal-light text-moss-dark' : 'bg-surface text-steel'}`}
               >
                 {selesai ? <Check size={18} weight="bold" aria-hidden /> : nomor}
               </button>
@@ -55,7 +55,7 @@ export function AlurPengajuan({
       {children}
       {lanjut && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] md:static md:border-0 md:bg-transparent md:px-0 md:py-0">
-          <button type="button" onClick={lanjut} className="min-h-12 w-full rounded-full bg-ink px-6 py-3 font-semibold text-white">
+          <button type="button" onClick={lanjut} className="min-h-12 w-full rounded-field bg-primary px-6 py-3 font-semibold text-on-primary shadow-md shadow-gold/25">
             {labelLanjut}
           </button>
         </div>

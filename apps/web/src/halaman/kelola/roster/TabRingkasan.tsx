@@ -31,7 +31,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-xl font-semibold tracking-tight text-ink">
+        <h2 className="text-ink text-lg font-bold lg:text-xl">
           Kelengkapan {new Intl.DateTimeFormat('id-ID', {
             month: 'long',
             year: 'numeric',
@@ -54,7 +54,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
               Pastikan seluruh divisi menyelesaikan pengisian roster sebelum tenggat waktu.
             </p>
           </div>
-          <span className="rounded-full bg-brand-yellow px-4 py-2 text-sm font-semibold text-ink">
+          <span className="rounded-field bg-gold-soft px-4 py-2 text-sm font-semibold text-ink">
             {data.divisi.filter((d) => !d.selesai && d.sel_wajib > 0).length} divisi belum selesai
           </span>
         </div>
@@ -106,7 +106,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
                         aria-valuemin={0}
                         aria-valuemax={100}
                       >
-                        <span className="block h-full bg-brand-yellow" style={{ width: `${d.persen}%` }} />
+                        <span className="block h-full bg-gold" style={{ width: `${d.persen}%` }} />
                       </div>
                       <p className="mt-1 text-xs text-steel">{d.persen}% · {d.sel_terisi}/{d.sel_wajib} shift</p>
                     </div>
@@ -128,8 +128,8 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
                     <TableCell>
                       {r.shift === 0 && r.menunggu === 0 ? <span className="text-steel">–</span> : (
                         <span className="flex flex-col gap-1">
-                          <span className="inline-flex w-fit rounded-full bg-surface-pricing px-2.5 py-0.5 text-xs font-medium text-blue-pressed">{r.shift} shift DW</span>
-                          {r.menunggu > 0 && <span className="inline-flex w-fit rounded-full bg-surface-yellow px-2.5 py-0.5 text-xs font-medium text-yellow-dark">{r.menunggu} menunggu</span>}
+                          <span className="inline-flex w-fit rounded-md bg-surface-pricing px-2.5 py-0.5 text-xs font-medium text-blue-pressed">{r.shift} shift DW</span>
+                          {r.menunggu > 0 && <span className="inline-flex w-fit rounded-md bg-surface-yellow px-2.5 py-0.5 text-xs font-medium text-yellow-dark">{r.menunggu} menunggu</span>}
                         </span>
                       )}
                     </TableCell>
@@ -145,11 +145,11 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
                 </TableCell>
                 <TableCell>
                   {tanpaPosisi ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-steel">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-steel">
                       Belum ada posisi
                     </span>
                   ) : (
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${!data.terkunci && !d.selesai && tglHariIni != null && tglHariIni > data.tenggat ? 'bg-coral-light text-coral-dark' : d.selesai ? 'bg-teal-light text-moss-dark' : 'bg-surface-yellow text-yellow-dark'}`}>
+                    <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${!data.terkunci && !d.selesai && tglHariIni != null && tglHariIni > data.tenggat ? 'bg-coral-light text-coral-dark' : d.selesai ? 'bg-teal-light text-moss-dark' : 'bg-surface-yellow text-yellow-dark'}`}>
                       {d.selesai ? (
                         <CheckCircle size={16} aria-hidden />
                       ) : !data.terkunci && tglHariIni != null && tglHariIni > data.tenggat ? (

@@ -2,12 +2,11 @@ import type { ComponentProps } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-// Status pills, dark text on a pastel tint so every pair passes AA as text
-// (checked with the contrast script). The badge always carries a word;
-// color is never the only signal. `info` uses blue-pressed: brand blue on
-// the lilac tint is 4.33:1 and fails.
+// Status tags as in Office: a coloured word on a quiet tint of itself, every
+// pair AA as text. The badge always carries a word; colour is never the only
+// signal.
 const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[13px] leading-[1.4] font-semibold whitespace-nowrap [&>svg]:pointer-events-none',
+  'inline-flex w-fit shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[13px] leading-[1.4] font-semibold whitespace-nowrap [&>svg]:pointer-events-none',
   {
     variants: {
       variant: {

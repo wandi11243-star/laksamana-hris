@@ -191,8 +191,8 @@ export function PayrollStrukturMassal() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Isi struktur sekaligus" className={cardVariants({ variant: 'teal' })}>
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">Isi struktur gaji sekaligus</h1>
-        <p className="mt-1 max-w-prose text-sm text-steel">
+        <h1 className="judul-halaman text-ink">Isi struktur gaji sekaligus</h1>
+        <p className="mt-1 max-w-prose text-base text-steel">
           {memuat ? 'Memuat karyawan.' : `${belum} dari ${karyawan.length} karyawan aktif belum punya struktur gaji.`}{' '}
           NPWP, PTKP, dan rincian lain diisi di <Link className="underline" to="/kelola/payroll/struktur">Struktur gaji</Link>.
         </p>

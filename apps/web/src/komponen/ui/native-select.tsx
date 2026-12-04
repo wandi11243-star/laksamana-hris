@@ -8,7 +8,7 @@ import { kelasIsian } from './input';
 function NativeSelect({ className, ...props }: ComponentProps<'select'>) {
   return (
     <div data-slot="native-select-wrapper" className={cn('relative w-full', className)}>
-      <select data-slot="native-select" className={cn(kelasIsian, 'min-h-11 appearance-none pr-10')} {...props} />
+      <select data-slot="native-select" className={cn(kelasIsian, 'tinggi-isian appearance-none pr-10 lg:py-1.5')} {...props} />
       <CaretDown
         size={16}
         aria-hidden

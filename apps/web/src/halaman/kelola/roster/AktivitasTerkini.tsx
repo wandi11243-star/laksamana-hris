@@ -9,7 +9,7 @@ import { StatusAsync } from '../../../komponen/StatusAsync';
 export function AktivitasTerkini({ data, loading, error, retry }: { data: RosterSimpanItem[]; loading: boolean; error: boolean; retry: () => void }) {
   return (
     <section className={cn(cardVariants(), 'flex flex-col gap-3')}>
-      <div><h2 className="text-lg font-semibold text-ink">Aktivitas terbaru</h2><p className="text-sm text-steel">Perubahan tersimpan di divisi ini.</p></div>
+      <div><h2 className="text-ink text-lg font-bold lg:text-xl">Aktivitas terbaru</h2><p className="text-sm text-steel">Perubahan tersimpan di divisi ini.</p></div>
       {loading || error ? <StatusAsync
         status={loading ? 'memuat' : 'gagal'}
         kosong={false}
@@ -30,7 +30,7 @@ export function AktivitasTerkini({ data, loading, error, retry }: { data: Roster
               {new Date(item.waktu).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
           </li>)}</ul>}
-      <Link className="flex min-h-11 items-center text-sm font-medium text-brand-blue underline" to="/kelola/roster/aktivitas">Lihat semua aktivitas</Link>
+      <Link className="flex min-h-11 items-center text-sm font-medium text-gold-deep underline" to="/kelola/roster/aktivitas">Lihat semua aktivitas</Link>
     </section>
   );
 }

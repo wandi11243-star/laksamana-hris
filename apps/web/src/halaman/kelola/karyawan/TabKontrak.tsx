@@ -110,7 +110,7 @@ export function TabKontrak({ userId, nama, statusKerja, mulaiKeluar }: {
 
   return <div className="flex flex-col gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold text-ink">Kontrak kerja</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">Kontrak kerja</h2>
       <Button variant="outline" onClick={() => { setKabar(null); setSheet({ tipe: 'baru', judul: 'Tambah kontrak', jenis: 'PKWT', mulai: '' }); }}>
         <Plus aria-hidden size={18} />Tambah kontrak</Button>
     </div>

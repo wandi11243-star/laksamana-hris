@@ -56,7 +56,7 @@ function RingkasanAbsenDw() {
   // The /absen route is full-bleed (the crew punch screen paints its own edges), so pad here.
   return (
     <div className="flex flex-col gap-4 p-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Absen</h1>
+      <h1 className="judul-halaman text-ink">Absen</h1>
       <StatusAsync
         status={q.isPending ? 'memuat' : q.isError ? 'gagal' : 'siap'}
         kosong={false}
@@ -75,7 +75,7 @@ function RingkasanAbsenDw() {
             )}
 
             <section aria-label="Shift hari ini" className="flex flex-col gap-3">
-              <h2 className="text-base font-semibold text-ink">Shift hari ini</h2>
+              <h2 className="text-ink text-lg font-bold lg:text-xl">Shift hari ini</h2>
               {dadakan ? (
                 <Card className="flex flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
@@ -100,7 +100,7 @@ function RingkasanAbsenDw() {
                         <Card className="flex flex-col gap-2 p-4">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                             <span className="font-semibold tabular-nums text-ink">{a.mulai}–{a.selesai}</span>
-                            <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(a.divisi))}>{labelDivisiDw(a.divisi)}</span>
+                            <span className={cn('rounded-md px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(a.divisi))}>{labelDivisiDw(a.divisi)}</span>
                             {a.posisi && <span className="text-slate">{a.posisi}</span>}
                             <span className="ml-auto"><LencanaHadirSaya hadir={a.hadir} /></span>
                           </div>

@@ -134,8 +134,8 @@ export function AturanIzin() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[28px] font-medium tracking-tight text-ink">Aturan izin</h1>
-        <p className="mt-1 text-sm text-steel">
+        <h1 className="judul-halaman text-ink">Aturan izin</h1>
+        <p className="mt-1 text-base text-steel">
           Susun tahap persetujuan per jenis pengajuan. Pengajuan yang sudah berjalan memakai aturan lama.
         </p>
       </div>
@@ -169,7 +169,7 @@ export function AturanIzin() {
       </Card>
 
       <section aria-label="Pratinjau jalur" className={cardVariants()}>
-        <h2 className="text-base font-semibold text-ink">Pratinjau jalur</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Pratinjau jalur</h2>
         <p className="mt-0.5 text-sm text-steel">
           {judulJenis} · {hariUji} hari · {jalur.length} tahap
         </p>
@@ -188,7 +188,7 @@ export function AturanIzin() {
 
       <section aria-label="Tahap persetujuan" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-ink">
+          <h2 className="text-ink text-lg font-bold lg:text-xl">
             Tahap persetujuan <span className="font-normal text-steel">· {baris.length} tahap</span>
           </h2>
           <Button variant="outline" size="sm" onClick={tambah}>

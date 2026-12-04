@@ -77,7 +77,7 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
   return (
     <section aria-labelledby="judul-daftar-divisi" className="border-b border-hairline pb-3">
       <div className="flex min-h-11 items-center justify-between gap-2 px-3">
-        <h2 id="judul-daftar-divisi" className="text-base font-semibold text-ink">
+        <h2 id="judul-daftar-divisi" className="text-ink text-lg font-bold lg:text-xl">
           Divisi
         </h2>
         {bolehTulis && (
@@ -114,7 +114,7 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
                   className={
                     'flex min-h-[52px] w-full items-center gap-3 rounded-lg px-3 text-left ' +
                     'transition-colors focus-visible:outline focus-visible:outline-2 ' +
-                    'focus-visible:outline-brand-blue ' +
+                    'focus-visible:outline-gold-deep ' +
                     (terpilih === d.id ? 'bg-yellow-light ring-1 ring-yellow-deep' : 'hover:bg-surface')
                   }
                 >
@@ -162,7 +162,7 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
                 className={
                   'flex min-h-11 w-full items-center justify-between text-sm font-medium ' +
                   'text-steel focus-visible:outline focus-visible:outline-2 ' +
-                  'focus-visible:outline-brand-blue'
+                  'focus-visible:outline-gold-deep'
                 }
               >
                 {'Nonaktif '}
@@ -179,7 +179,7 @@ export function DaftarDivisi({ terpilih, pilih, berubah }: PropsDaftarDivisi) {
                         className={
                           'flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left ' +
                           'text-sm text-steel hover:bg-surface focus-visible:outline ' +
-                          'focus-visible:outline-2 focus-visible:outline-brand-blue'
+                          'focus-visible:outline-2 focus-visible:outline-gold-deep'
                         }
                       >
                         <span>{d.nama}</span>

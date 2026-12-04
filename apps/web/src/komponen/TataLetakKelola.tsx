@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
-import { ArrowLeft, BookOpenText, CalendarCheck, CaretDown, ClipboardText, FileText, House, List, Money, Tray, Users } from '@phosphor-icons/react';
+import { BookOpenText, CalendarCheck, ClipboardText, FileText, House, List, Money, Power, Tray, Users } from '@phosphor-icons/react';
 import { menungguDw, useDw } from '../lib/dw';
 import { useJumlahKeputusan } from '../lib/keputusan';
 import { useQueryAman } from '../lib/query-aman';
 import { klien } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { useSuperadmin } from '../lib/akses';
+import { grupHalamanKelola, tertutup } from '../lib/halaman-akses';
+import { HalamanDitutup } from './HalamanDitutup';
 import { ringkasKarir as ambilRingkasKarir } from '@laksamana/api';
 import { useToday } from '../lib/today';
 import { GRUP_KELOLA, itemAktif, type GrupMenu, type MenuItem } from './hubKelola';
@@ -20,16 +24,14 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
 } from './ui/sidebar';
 
-// Kelola shell: a desktop sidebar and a role-specific mobile bottom bar.
-// Groups read top to bottom in the order HR works (decide, team,
-// attendance, payroll, settings); rarely used screens fold into "Lainnya".
+// Kelola shell, laid out like Office: a sidebar on the left, a top bar with
+// the menu button over the content, and on phones a bottom bar plus drawer.
+// Groups read top to bottom in the order HR works.
 
 function BarisMenu({
   m,
@@ -43,57 +45,27 @@ function BarisMenu({
   onNavigasi?: () => void;
 }) {
   const Ikon = m.Ikon;
-  const aktif = itemAktif(m, pathname);
-  const anak = m.anak ?? [];
-  // Sub-items fold open while one of them is the current page; a manual
-  // toggle lasts until the next navigation.
-  const [manual, setManual] = useState<boolean | null>(null);
-  useEffect(() => setManual(null), [pathname]);
-  const { ciut } = useSidebar();
-  const buka = anak.length > 0 && (manual ?? aktif);
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         ke={m.ke}
         label={m.label}
-        ikon={<Ikon size={20} weight="duotone" aria-hidden />}
-        // The parent stays marked when its open sub-list shows the exact page,
-        // except on the icon rail, which has no sub-list.
-        aktif={aktif && (ciut || !buka)}
+        ikon={<Ikon size={20} aria-hidden />}
+        aktif={itemAktif(m, pathname)}
         akhir={m.akhir}
         lencana={jumlah}
         onNavigasi={onNavigasi}
       />
-      {anak.length > 0 && !ciut && (
-        <button
-          type="button"
-          aria-expanded={buka}
-          aria-label={`${buka ? 'Tutup' : 'Buka'} submenu ${m.label}`}
-          onClick={() => setManual(!buka)}
-          className="baris-tekan absolute top-0 right-0 grid size-11 place-items-center rounded-lg text-steel hover:bg-surface"
-        >
-          <CaretDown size={16} weight="bold" aria-hidden className={`transition-transform ${buka ? 'rotate-180' : ''}`} />
-        </button>
-      )}
-      {buka && (
-        <SidebarMenuSub aria-label={m.label} className="mt-1">
-          {anak.map((s) => (
-            <li key={s.ke}>
-              <SidebarMenuSubButton ke={s.ke} label={s.label} aktif={itemAktif(s, pathname)} onNavigasi={onNavigasi} />
-            </li>
-          ))}
-        </SidebarMenuSub>
-      )}
     </SidebarMenuItem>
   );
 }
 
-// A folding group ("Lainnya"): closed by default, open while it holds the
-// current route. Manual folds reset on navigation for the same reason.
 function Grup({
   grup,
   item,
   pathname,
+  tertutup,
+  alihkan,
   jumlahKeputusan,
   jumlahKarir,
   onNavigasi,
@@ -101,36 +73,26 @@ function Grup({
   grup: GrupMenu;
   item: MenuItem[];
   pathname: string;
+  tertutup: boolean;
+  alihkan: () => void;
   jumlahKeputusan?: number;
   jumlahKarir?: number;
   onNavigasi?: () => void;
 }) {
-  const berisiAktif = item.some((m) => itemAktif(m, pathname));
-  const [manual, setManual] = useState<boolean | null>(null);
   const { ciut } = useSidebar();
-  useEffect(() => setManual(null), [pathname]);
   if (item.length === 0) return null;
   // The icon rail has no room for a fold header, so it always lists items.
-  const buka = ciut || !grup.lipat || (manual ?? berisiAktif);
+  const buka = ciut || !tertutup;
   const id = `grup-${grup.id}`;
   return (
     <SidebarGroup>
-      {grup.lipat && !ciut ? (
-        <button
-          type="button"
-          aria-expanded={buka}
-          aria-controls={id}
-          onClick={() => setManual((x) => !(x ?? berisiAktif))}
-          className="baris-tekan flex min-h-11 items-center justify-between rounded-lg px-3 text-sm font-semibold text-slate"
-        >
+      {!ciut && (
+        <SidebarGroupLabel buka={buka} aria-controls={id} onClick={alihkan}>
           {grup.judul}
-          <CaretDown size={16} weight="bold" aria-hidden className={`transition-transform ${buka ? 'rotate-180' : ''}`} />
-        </button>
-      ) : (
-        grup.judul !== '' && <SidebarGroupLabel>{grup.judul}</SidebarGroupLabel>
+        </SidebarGroupLabel>
       )}
       {buka && (
-        <SidebarMenu id={id} aria-label={grup.judul || undefined}>
+        <SidebarMenu id={id} aria-label={grup.judul}>
           {item.map((m) => (
             <BarisMenu
               key={m.ke}
@@ -146,6 +108,36 @@ function Grup({
   );
 }
 
+// Every group starts open; the ones a person folds are remembered per user, as
+// in Office. Arriving on a screen reopens its group.
+function useGrupTertutup(pengguna: string, pathname: string) {
+  const kunci = `kelola-nav-grup:${pengguna}`;
+  const grupAktif = GRUP_KELOLA.find((g) => g.item.some((i) => itemAktif(i, pathname)))?.id;
+  const [tutup, setTutup] = useState<string[]>(() => bacaGrupTutup(kunci).filter((id) => id !== grupAktif));
+  useEffect(() => {
+    if (grupAktif) setTutup((lama) => (lama.includes(grupAktif) ? lama.filter((id) => id !== grupAktif) : lama));
+  }, [pathname, grupAktif]);
+  const alihkan = (id: string) => {
+    const baru = tutup.includes(id) ? tutup.filter((x) => x !== id) : [...tutup, id];
+    setTutup(baru);
+    try {
+      window.localStorage.setItem(kunci, JSON.stringify(baru));
+    } catch {
+      // Private mode or blocked storage: the menu still works for this visit.
+    }
+  };
+  return { tutup, alihkan };
+}
+
+function bacaGrupTutup(kunci: string): string[] {
+  try {
+    const nilai: unknown = JSON.parse(window.localStorage.getItem(kunci) ?? '[]');
+    return Array.isArray(nilai) ? nilai.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function DaftarMenu({
   bolehPeran,
   hr,
@@ -153,6 +145,9 @@ function DaftarMenu({
   hrRekrutmenSaja,
   kepalaRosterSaja,
   pathname,
+  pengguna,
+  ditutup,
+  superadmin,
   onNavigasi,
 }: {
   bolehPeran: boolean;
@@ -161,8 +156,12 @@ function DaftarMenu({
   hrRekrutmenSaja: boolean;
   kepalaRosterSaja: boolean;
   pathname: string;
+  pengguna: string;
+  ditutup: string[];
+  superadmin: boolean;
   onNavigasi?: () => void;
 }) {
+  const { tutup, alihkan } = useGrupTertutup(pengguna, pathname);
   // Finance-only users never see the decision inbox, so its HR-only count
   // requests must not fire for them either.
   const jumlahKeputusan = useJumlahKeputusan(!financeSaja && !hrRekrutmenSaja && !kepalaRosterSaja);
@@ -183,12 +182,14 @@ function DaftarMenu({
         <Grup
           key={g.id}
           grup={g}
-          item={g.item.filter((i) => hrRekrutmenSaja
+          item={g.item.filter((i) => !ditutup.includes(i.ke) && (!i.hanyaSuper || superadmin)).filter((i) => hrRekrutmenSaja
             ? g.id === 'tim' && i.ke === '/kelola/rekrutmen'
             : kepalaRosterSaja
               ? g.id === 'kehadiran' && i.ke === '/kelola/roster'
             : (!i.perluPeran || bolehPeran) && (!i.hanyaHr || hr) && (!i.perluDw || dwAda) && (!financeSaja || i.finance === true))}
           pathname={pathname}
+          tertutup={tutup.includes(g.id)}
+          alihkan={() => alihkan(g.id)}
           jumlahKeputusan={jumlahBadge}
           jumlahKarir={ringkasKarir.isSuccess && ringkasKarir.data.lamaran_baru > 0 ? ringkasKarir.data.lamaran_baru : undefined}
           onNavigasi={onNavigasi}
@@ -201,43 +202,72 @@ function DaftarMenu({
 function KepalaSidebar() {
   const { ciut } = useSidebar();
   return (
-    <SidebarHeader className={ciut ? 'justify-center px-0' : 'justify-between'}>
-      {!ciut && (
-        <div className="min-w-0">
-          <p className="text-base font-semibold text-ink">Kelola</p>
-          <p className="truncate text-xs text-steel">HRIS Laksamana Muda</p>
-        </div>
-      )}
-      <SidebarTrigger />
+    <SidebarHeader>
+      <Link to="/kelola" aria-label="Laksamana HRIS, beranda Kelola" className={`flex min-w-0 items-center gap-3 rounded-field ${ciut ? 'size-11 justify-center' : ''}`}>
+        <img src="/ikon-192.png" alt="" width={44} height={44} className={`shrink-0 object-contain ${ciut ? 'size-9' : 'size-11'}`} />
+        {!ciut && (
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate font-display text-lg font-extrabold tracking-tight text-gold-deep">Laksamana HRIS</span>
+            <span className="mt-0.5 block truncate text-[10px] font-semibold tracking-[0.18em] text-slate uppercase">Kelola</span>
+          </span>
+        )}
+      </Link>
     </SidebarHeader>
   );
 }
 
-function KakiMenu({ nama, onNavigasi }: { nama?: string; onNavigasi?: () => void }) {
+function TautanKaki({ ke, label, ikon, onNavigasi }: { ke: string; label: string; ikon: ReactNode; onNavigasi?: () => void }) {
+  const { ciut } = useSidebar();
+  return (
+    <NavLink
+      to={ke}
+      end
+      onClick={onNavigasi}
+      aria-label={ciut ? label : undefined}
+      title={ciut ? label : undefined}
+      className={`baris-tekan flex min-h-11 items-center rounded-field text-sm font-semibold capitalize text-slate hover:bg-canvas/60 hover:text-ink md:min-h-10 ${ciut ? 'mx-auto size-11 justify-center' : 'gap-2.5 px-4'}`}
+    >
+      {ikon}
+      {!ciut && label}
+    </NavLink>
+  );
+}
+
+// The user at the foot of the menu, as in Office: initials, name, role and the
+// power button.
+function Akun({ nama, peran, onNavigasi }: { nama: string; peran: string; onNavigasi?: () => void }) {
+  const { ciut } = useSidebar();
+  const { keluar } = useAuth();
+  const inisial = nama.split(/\s+/).map((k) => k[0]).join('').slice(0, 2).toUpperCase();
+  const profil = (
+    <Link to="/profil" onClick={onNavigasi} aria-label={`Profil ${nama}`} title={ciut ? nama : undefined} className={`flex min-h-11 min-w-0 items-center gap-2.5 rounded-field ${ciut ? 'justify-center' : 'flex-1'}`}>
+      <span aria-hidden className={`grid shrink-0 place-items-center rounded-field bg-ink text-[13px] font-bold text-white ${ciut ? 'size-11' : 'size-9'}`}>{inisial}</span>
+      {!ciut && (
+        <span className="min-w-0 leading-tight">
+          <span className="block truncate text-sm font-semibold text-ink">{nama}</span>
+          <span className="block truncate text-xs text-slate">{peran}</span>
+        </span>
+      )}
+    </Link>
+  );
+  return (
+    <div className={`flex items-center border-t border-ink/5 ${ciut ? 'justify-center p-2.5' : 'gap-2.5 p-4'}`}>
+      {profil}
+      {!ciut && <button type="button" onClick={() => void keluar()} aria-label="Keluar" title="Keluar" className="baris-tekan relative grid size-7 shrink-0 place-items-center rounded-field bg-canvas text-ink ring-1 ring-hairline ring-inset before:absolute before:-inset-2 hover:bg-surface">
+        <Power size={16} aria-hidden />
+      </button>}
+    </div>
+  );
+}
+
+function KakiMenu({ nama, peran, onNavigasi }: { nama?: string; peran: string; onNavigasi?: () => void }) {
   const { ciut } = useSidebar();
   return (
     <>
-      {nama && !ciut && <p className="truncate px-3 pt-1 text-xs text-steel">Masuk sebagai <span className="font-semibold text-ink">{nama}</span></p>}
-      <NavLink
-        to="/panduan"
-        onClick={onNavigasi}
-        aria-label={ciut ? 'Panduan penggunaan' : undefined}
-        title={ciut ? 'Panduan penggunaan' : undefined}
-        className={`baris-tekan flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate hover:bg-surface ${ciut ? 'justify-center' : 'px-3'}`}
-      >
-        <BookOpenText size={20} weight="duotone" aria-hidden />
-        {!ciut && 'Panduan penggunaan'}
-      </NavLink>
-      <NavLink
-        to="/"
-        onClick={onNavigasi}
-        aria-label={ciut ? 'Kembali ke layar kru' : undefined}
-        title={ciut ? 'Kembali ke layar kru' : undefined}
-        className={`baris-tekan flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate hover:bg-surface ${ciut ? 'justify-center' : 'px-3'}`}
-      >
-        <ArrowLeft size={20} aria-hidden />
-        {!ciut && 'Kembali ke layar kru'}
-      </NavLink>
+      <div className={`flex flex-col pt-2 pb-3 ${ciut ? 'gap-1 px-2.5' : 'px-4'}`}>
+        <TautanKaki ke="/panduan" label="Panduan penggunaan" ikon={<BookOpenText size={ciut ? 20 : 16} aria-hidden />} onNavigasi={onNavigasi} />
+      </div>
+      {nama && <Akun nama={nama} peran={peran} onNavigasi={onNavigasi} />}
     </>
   );
 }
@@ -248,6 +278,7 @@ export function TataLetakKelola() {
   // HR settings membership grants access to Rekrutmen only. Finance sees Run
   // and Laporan, while HRIS module admins and superadmins manage all Kelola screens.
   const today = useToday();
+  const { superadmin } = useSuperadmin(today.data?.bolehKelola === true);
   const financeSaja = today.data?.bolehFinance === true && today.data.bolehKelola !== true;
   const hrRekrutmenSaja = today.data?.lingkup === 'semua' && today.data.bolehKelola !== true && !financeSaja;
   const kepalaRosterSaja = today.data?.lingkup === 'divisi' && today.data.bolehKelola !== true && !financeSaja;
@@ -266,34 +297,47 @@ export function TataLetakKelola() {
   if (hrRekrutmenSaja && !ruteRekrutmen) return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
   if (kepalaRosterSaja && !ruteRoster) return <Navigate to="/kelola/roster" replace />;
   const nama = today.data?.siapa?.nama;
-  const menu = { bolehPeran, hr: today.data?.lingkup === 'semua', financeSaja, hrRekrutmenSaja, kepalaRosterSaja, pathname };
+  const peran = financeSaja ? 'Finance' : hrRekrutmenSaja ? 'HR Rekrutmen' : kepalaRosterSaja ? 'Kepala Divisi' : today.data?.lingkup === 'semua' ? 'HR' : 'Admin HRIS';
+  const menu = { bolehPeran, hr: today.data?.lingkup === 'semua', financeSaja, hrRekrutmenSaja, kepalaRosterSaja, pathname, pengguna: today.data?.siapa?.id ?? 'anon', ditutup: today.data?.halamanDitutup ?? [], superadmin };
+  const halamanTutup = tertutup(pathname, menu.ditutup);
+  // A closed Beranda sends the person on to the first page still open.
+  const pertama = grupHalamanKelola().flatMap((g) => g.halaman).find((h) => !menu.ditutup.includes(h.kunci))?.kunci;
+  if (halamanTutup && pathname === '/kelola' && pertama) return <Navigate to={pertama} replace />;
   return (
     <SidebarProvider>
-      <div className="flex min-h-dvh w-full flex-col bg-canvas [--tinggi-nav-kelola:calc(4rem+1px+env(safe-area-inset-bottom))] md:flex-row md:[--tinggi-nav-kelola:0px]">
-        <div className="flex items-center justify-between gap-2 border-b border-hairline bg-canvas px-4 py-2 md:hidden">
-          <p className="text-sm font-semibold text-ink">Kelola</p>
-          {nama && <p className="truncate text-xs text-steel">{nama}</p>}
-        </div>
+      <div className="flex min-h-dvh w-full flex-col bg-surface [--tinggi-nav-kelola:calc(4rem+1px+env(safe-area-inset-bottom))] md:flex-row md:[--tinggi-nav-kelola:0px]">
         <Sidebar aria-label="Kelola" className="sticky top-0 hidden md:flex">
           <KepalaSidebar />
           <SidebarContent>
             <DaftarMenu {...menu} />
           </SidebarContent>
           <SidebarFooter>
-            <KakiMenu nama={nama} />
+            <KakiMenu nama={nama} peran={peran} />
           </SidebarFooter>
         </Sidebar>
-        {/* Desktop-first area: content crossfades 150ms, never slides. */}
-        <main key={pathname} className="kelola-pudar min-w-0 flex-1 bg-surface px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-6 md:pb-4">
-          <Outlet />
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex items-center gap-2.5 bg-surface/90 px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 backdrop-blur-sm md:px-5 md:pt-3 md:pb-2">
+            <SidebarTrigger className="hidden md:grid" />
+            <Link to="/kelola" aria-label="Beranda Kelola" className="grid size-11 shrink-0 place-items-center rounded-field md:hidden">
+              <img src="/ikon-192.png" alt="" width={32} height={32} className="size-8" />
+            </Link>
+            <p className="min-w-0 flex-1 truncate font-display text-base font-extrabold text-gold-deep md:hidden">Laksamana HRIS</p>
+            {nama && <p className="max-w-[40%] truncate text-xs text-slate md:hidden">{nama}</p>}
+          </header>
+          {/* Desktop-first area: content crossfades 150ms, never slides. */}
+          <Suspense fallback={<main className="min-w-0 flex-1" />}>
+            <main key={pathname} className="kelola-pudar min-w-0 flex-1 px-4 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pt-2 md:pb-12">
+              {halamanTutup ? <HalamanDitutup /> : <Outlet />}
+            </main>
+          </Suspense>
+        </div>
         <NavigasiKelolaMobile {...menu} menuBuka={menuBuka} bukaMenu={() => setMenuBuka(true)} />
         <LembarBawah sisi="kanan" terbuka={menuBuka} tutup={tutupMenu} judul="Menu Kelola" tutupLuar>
           <SidebarLebar>
             <nav aria-label="Menu Kelola" className="flex flex-col gap-2 pb-4">
               <DaftarMenu {...menu} onNavigasi={tutupMenu} />
-              <div className="border-t border-hairline-soft pt-2">
-                <KakiMenu nama={nama} onNavigasi={tutupMenu} />
+              <div className="pt-3">
+                <KakiMenu nama={nama} peran={peran} onNavigasi={tutupMenu} />
               </div>
             </nav>
           </SidebarLebar>
@@ -311,6 +355,7 @@ function NavigasiKelolaMobile({
   pathname,
   menuBuka,
   bukaMenu,
+  ditutup,
 }: {
   bolehPeran: boolean;
   financeSaja: boolean;
@@ -319,8 +364,9 @@ function NavigasiKelolaMobile({
   pathname: string;
   menuBuka: boolean;
   bukaMenu: () => void;
+  ditutup: string[];
 }) {
-  const tab: MenuItem[] = kepalaRosterSaja
+  const semuaTab: MenuItem[] = kepalaRosterSaja
     ? [{ ke: '/kelola/roster', label: 'Roster', Ikon: CalendarCheck, akhir: true }]
     : financeSaja
     ? [
@@ -337,11 +383,12 @@ function NavigasiKelolaMobile({
         { ke: '/kelola/keputusan', label: 'Persetujuan', Ikon: Tray, juga: ['/kelola/riwayat'] },
         ...(bolehPeran ? [{ ke: '/kelola/karyawan', label: 'Tim', Ikon: Users, juga: ['/kelola/organisasi', '/kelola/delegasi', '/kelola/dw', '/kelola/roster', '/kelola/shift'] }] : []),
       ];
+  const tab = semuaTab.filter((t) => !ditutup.includes(t.ke));
   const menuAktif = menuBuka || !tab.some((t) => itemAktif(t, pathname));
-  const kelas = (aktif: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] leading-none font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${aktif ? 'bg-primary text-on-primary' : 'text-steel hover:bg-surface'}`;
+  const kelas = (aktif: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-field px-1 py-1.5 text-[11px] leading-none font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${aktif ? 'bg-gold-soft font-semibold text-gold-deep' : 'text-steel hover:bg-surface'}`;
   return (
     <nav aria-label="Navigasi Kelola" className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden">
-      <div className={`mx-auto grid max-w-xl gap-1 px-2 py-2 ${tab.length === 1 ? 'grid-cols-2' : tab.length === 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className="mx-auto grid max-w-xl gap-1 px-2 py-2" style={{ gridTemplateColumns: `repeat(${tab.length + 1}, minmax(0, 1fr))` }}>
         {tab.map((t) => {
           const aktif = !menuBuka && itemAktif(t, pathname);
           return (

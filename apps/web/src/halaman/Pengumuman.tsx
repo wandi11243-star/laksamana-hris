@@ -149,7 +149,7 @@ export function Pengumuman() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-sm text-steel">Beranda kru</p><h1 className="text-2xl font-semibold tracking-tight text-ink">Pengumuman</h1></div>
+        <div><p className="text-sm text-steel">Beranda kru</p><h1 className="judul-halaman text-ink">Pengumuman</h1></div>
         <Button onClick={reset}>Tulis pengumuman</Button>
       </header>
 
@@ -159,7 +159,7 @@ export function Pengumuman() {
         <CardTitle>{pilihan === null ? 'Pengumuman Anda' : detailData?.judul ?? 'Memuat pengumuman'}</CardTitle>
         {daftar.data?.length ? <ul className="mt-3 divide-y divide-hairline-soft">
           {daftar.data.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-            <button type="button" onClick={() => { setPilihan(p.id); setGalat(''); }} className="min-h-11 min-w-0 flex-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">
+            <button type="button" onClick={() => { setPilihan(p.id); setGalat(''); }} className="min-h-11 min-w-0 flex-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep">
               <span className="block whitespace-normal break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">{p.judul}</span>
               <span className="mt-0.5 block text-xs text-steel">{p.status === 'published' ? `Terbit ${waktu(p.published_at)}` : p.status === 'draft' ? 'Draf' : 'Diarsipkan'}</span>
             </button>

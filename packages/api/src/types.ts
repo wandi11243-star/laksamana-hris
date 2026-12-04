@@ -135,6 +135,8 @@ export interface TodayResponse {
   bolehSetujuRekrutmen?: boolean;
   /** True when the user is allowed to manage salary components. */
   bolehAturKomponen?: boolean;
+  /** HRIS pages Kelola Akses closed for this login; absent on old servers. */
+  halamanDitutup?: string[];
   // A10-A26 fields: absent on old servers, always read with fallbacks.
   aturan?: AturanAbsen;
   targetMenit?: number | null;

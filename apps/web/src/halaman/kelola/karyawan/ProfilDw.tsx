@@ -139,7 +139,7 @@ export function ProfilDw() {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold text-ink">{p.nama}</h1>
+            <h1 className="judul-halaman text-ink">{p.nama}</h1>
             <Badge variant="info">DW</Badge>
             <Badge variant={aktif ? 'sukses' : 'netral'}>{aktif ? 'Aktif' : 'Nonaktif'}</Badge>
           </div>
@@ -166,7 +166,7 @@ export function ProfilDw() {
             {divisi.length === 0 ? kosong : (
               <span className="flex flex-wrap gap-2">
                 {divisi.map((d, i) => (
-                  <span key={d} className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(d))}>
+                  <span key={d} className={cn('rounded-md px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(d))}>
                     {labelDivisiDw(d)}{i === 0 && divisi.length > 1 ? ' · utama' : ''}
                   </span>
                 ))}

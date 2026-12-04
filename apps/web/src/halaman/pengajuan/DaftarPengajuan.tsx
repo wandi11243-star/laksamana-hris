@@ -21,6 +21,7 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { KonfirmasiBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { kodeSnapshot, segarkanRiwayat, waktuKeTanggal } from './bersama';
+import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 
 type BarisRiwayat =
   | { macam: 'izin'; p: Pengajuan }
@@ -129,19 +130,19 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
   return (
     <section aria-label="Riwayat pengajuan" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight text-ink">{tampilkanSemua ? 'Pengajuan saya' : 'Pengajuan terakhir'}</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">{tampilkanSemua ? 'Pengajuan saya' : 'Pengajuan terakhir'}</h2>
         <Button variant="link" onClick={() => setTampilkanSemua((v) => !v)}>
           {tampilkanSemua ? 'Tampilkan terbaru' : 'Lihat semua'}
         </Button>
       </div>
       {tampilkanSemua && <>
-      <div className="flex gap-2" role="group" aria-label="Filter status">
+      <div className={kelasRel} role="group" aria-label="Filter status">
         {[
           { label: 'Semua', value: '' },
           { label: 'Menunggu', value: 'MENUNGGU' },
           { label: 'Selesai', value: 'SELESAI' },
-        ].map((opsi) => <Button key={opsi.value || 'semua'} type="button" size="sm" variant={statusFilter === opsi.value ? 'default' : 'outline'}
-          aria-pressed={statusFilter === opsi.value} onClick={() => setStatusFilter(opsi.value)}>{opsi.label}</Button>)}
+        ].map((opsi) => <button key={opsi.value || 'semua'} type="button" className={kelasSegmen(statusFilter === opsi.value)}
+          aria-pressed={statusFilter === opsi.value} onClick={() => setStatusFilter(opsi.value)}>{opsi.label}</button>)}
       </div>
       <Label>Jenis<NativeSelect value={jenisFilter} onChange={(e) => setJenisFilter(e.target.value)}>
         <option value="">Semua jenis</option><option value="CUTI">Cuti</option><option value="PH">Libur pengganti</option>
@@ -161,7 +162,7 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
             const bisaBatal = b.p.status === 'MENUNGGU'
               || (b.macam === 'izin' && b.p.status === 'MENUNGGU_HRD');
             return <li key={`${b.macam}-${b.p.id}`}>
-              <article className="rounded-2xl border border-hairline bg-canvas p-4">
+              <article className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-4">
                 <div className="flex items-start gap-3">
                   <IkonJenis baris={b} />
                   <div className="min-w-0 flex-1">
@@ -178,7 +179,7 @@ export function DaftarPengajuan({ awalSemua = false }: { awalSemua?: boolean }) 
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">
                         <LencanaStatus status={b.p.status} />
-                        {bisaBatal && <Button variant="outline" size="sm" onClick={() => setTanyaBatal(b)} className="border-ink text-ink">Batalkan</Button>}
+                        {bisaBatal && <Button variant="outline" size="sm" onClick={() => setTanyaBatal(b)}>Batalkan</Button>}
                         {putusan?.wakil && <p className="text-right text-xs text-steel">{putusan.wakil}</p>}
                         {putusan && putusan.nama !== '' && <p className="text-right text-xs text-steel">Diputus {putusan.nama}{putusan.waktu && <><br />{putusan.waktu}</>}</p>}
                       </div>

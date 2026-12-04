@@ -51,7 +51,7 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
       className={cn(
         'relative w-[232px] rounded-2xl border bg-canvas transition-opacity',
         virtual && 'border-hairline-strong bg-surface shadow-sm',
-        data.terpilih ? 'border-yellow-deep bg-surface-yellow ring-2 ring-brand-yellow' : 'border-hairline',
+        data.terpilih ? 'border-yellow-deep bg-surface-yellow ring-2 ring-gold' : 'border-hairline',
         data.disorot && !data.terpilih && 'border-yellow-deep',
         data.target === 'sah' && 'border-moss-dark ring-2 ring-teal-light',
         data.target === 'tolak' && 'border-coral-dark',
@@ -73,7 +73,7 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
           <span className="block truncate text-sm font-semibold text-ink">{o.nama}</span>
           <span className="block truncate text-xs text-slate">{o.jabatan ?? 'Tanpa jabatan'}</span>
           {virtual ? <span className="block truncate text-xs text-slate">{data.jumlahBawahan} orang</span> : o.divisi && (
-            <span className={cn('mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>
+            <span className={cn('mt-1 inline-block rounded-md px-2 py-0.5 text-[11px] font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>
               {o.divisi}
             </span>
           )}
@@ -100,7 +100,7 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
         <p
           role="status"
           className={cn(
-            'absolute -top-8 left-0 right-0 mx-auto w-max max-w-[260px] rounded-full px-3 py-1 text-center text-xs font-medium',
+            'absolute -top-8 left-0 right-0 mx-auto w-max max-w-[260px] rounded-md px-3 py-1 text-center text-xs font-medium',
             data.target === 'sah' ? 'bg-teal-light text-moss-dark' : 'bg-coral-light text-coral-dark',
           )}
         >
@@ -252,7 +252,7 @@ export function BaganOrganisasi(props: PropsBagan) {
         <Kanvas {...props} />
       </ReactFlowProvider>
       {props.bolehUbah && (
-        <p className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-hairline bg-canvas/90 px-3 py-1 text-xs text-slate">
+        <p className="pointer-events-none absolute left-3 top-3 z-10 rounded-md border border-hairline bg-canvas/90 px-3 py-1 text-xs text-slate">
           Seret orang ke atasan baru
         </p>
       )}

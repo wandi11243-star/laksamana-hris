@@ -10,6 +10,7 @@ import {
   Hourglass,
   House,
   IdentificationCard,
+  Key,
   Money,
   Stack,
   Star,
@@ -21,7 +22,6 @@ import {
   UsersThree,
   Warning,
 } from '@phosphor-icons/react';
-import { DAFTAR_TOPIK } from '../halaman/kelola/pengaturan/topik';
 
 export type MenuItem = {
   ke: string;
@@ -33,6 +33,8 @@ export type MenuItem = {
   perluPeran?: boolean;
   /** Hanya HR penuh (lingkup 'semua'); kepala divisi tidak melihat item ini. */
   hanyaHr?: boolean;
+  /** Hanya superadmin (Kelola Akses). */
+  hanyaSuper?: boolean;
   /** Hanya untuk akun dengan akses modul DW (kunci `dw`): disaring TataLetakKelola. */
   perluDw?: boolean;
   /** Rute yang juga terbuka untuk pengguna Finance-saja. */
@@ -41,24 +43,18 @@ export type MenuItem = {
   juga?: string[];
   /** Lencana jumlah: diisi TataLetakKelola untuk Kotak keputusan. */
   lencana?: 'keputusan' | 'karir';
-  /** Sub-pages listed under this item in the sidebar (folds open while active). */
-  anak?: MenuItem[];
 };
 
 export type GrupMenu = {
   id: string;
-  /** Group heading; empty for a group shown without a label. */
   judul: string;
   item: MenuItem[];
-  /** Grup jarang dipakai: tertutup sampai dibuka atau berisi rute aktif. */
-  lipat?: boolean;
 };
 
 // Single source of truth for Kelola navigation. HR starts at decisions
-// waiting for them, then routine work; rarely used screens fold into
-// "Lainnya". Pages with their own tabs (Roster, Rekrutmen) keep the tabs on
-// the page and get no sidebar sub-items, so each place has one nav only.
-// Pengaturan topics are sub-items here instead of a second in-page sidebar.
+// waiting for them, then routine work. As in Office, a screen with several
+// parts (Roster, Rekrutmen, Pengaturan) gets one sidebar row and shows its
+// parts as tabs on the page.
 export const GRUP_KELOLA: GrupMenu[] = [
   {
     id: 'mulai',
@@ -103,21 +99,20 @@ export const GRUP_KELOLA: GrupMenu[] = [
   },
   {
     id: 'aturan',
-    judul: '',
+    judul: 'Kontrol',
     item: [
+      { ke: '/kelola/akses', label: 'Kelola akses', Ikon: Key, hanyaSuper: true },
       {
         ke: '/kelola/pengaturan',
         label: 'Pengaturan',
         Ikon: Gear,
         juga: ['/kelola/payroll/pengaturan', '/kelola/aturan-izin', '/kelola/lokasi', '/kelola/kalender'],
-        anak: DAFTAR_TOPIK.map((t) => ({ ke: `/kelola/pengaturan/${t.kunci}`, label: t.label, Ikon: t.Ikon })),
       },
     ],
   },
   {
     id: 'lainnya',
     judul: 'Lainnya',
-    lipat: true,
     item: [
       { ke: '/kelola/tiket', label: 'Tiket', Ikon: Ticket },
       { ke: '/kelola/disiplin', label: 'Disiplin', Ikon: Warning },

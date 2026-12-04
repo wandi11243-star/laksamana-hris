@@ -86,7 +86,7 @@ export function PengaturanCuti() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[20px] font-semibold tracking-tight text-ink">Cuti dan izin</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Cuti dan izin</h2>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -195,7 +195,7 @@ export function PengaturanCuti() {
   return (
     <div className="flex max-w-3xl flex-col gap-6 xl:max-w-none">
       <div>
-        <h2 className="text-[20px] font-semibold tracking-tight text-ink">Cuti dan izin</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Cuti dan izin</h2>
         <p className="mt-1 text-sm text-steel">
           Kebijakan penambahan saldo otomatis, pencairan sisa cuti di akhir tahun, dan alur persetujuan izin.
         </p>
@@ -233,7 +233,7 @@ export function PengaturanCuti() {
             </p>
             <p className="mt-1 text-steel">
               Isi saldo awal lewat layar{' '}
-              <Link to="/kelola/saldo" className="text-brand-blue underline">
+              <Link to="/kelola/saldo" className="text-gold-deep underline">
                 Saldo cuti
               </Link>{' '}
               sebelum menyalakan ini.
@@ -343,7 +343,7 @@ export function PengaturanCuti() {
 
               <div className="rounded-xl border border-yellow-deep/30 bg-surface-yellow p-3 text-xs text-ink">
                 <strong>Penting:</strong> Pastikan saldo awal kru lama sudah diisi lewat menu{' '}
-                <Link to="/kelola/saldo" className="underline font-semibold text-brand-blue">
+                <Link to="/kelola/saldo" className="underline font-semibold text-gold-deep">
                   Saldo cuti
                 </Link>{' '}
                 sebelum menyalakan setelan ini agar saldo tidak terhitung ganda.

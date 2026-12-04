@@ -304,7 +304,7 @@ export function TambahLamaran({
             </label>
             <p className="text-sm">
               CV terakhir ikut dipakai{' '}
-              <label htmlFor="cv-arsip" className="cursor-pointer rounded-full border border-input px-3 py-1 underline">
+              <label htmlFor="cv-arsip" className="cursor-pointer rounded-field border border-input px-3 py-1 underline">
                 Ganti CV
               </label>
               <input
@@ -419,7 +419,7 @@ function PilSumber({
             type="button"
             aria-pressed={sumber === item.nilai}
             onClick={() => ubah(item.nilai)}
-            className={`min-h-10 rounded-full border px-3 text-sm ${sumber === item.nilai ? 'border-primary bg-primary text-on-primary' : 'border-hairline'}`}
+            className={`min-h-10 rounded-field border px-3 text-sm ${sumber === item.nilai ? 'border-primary bg-primary text-on-primary' : 'border-hairline'}`}
           >
             {item.label}
           </button>
@@ -504,7 +504,7 @@ function FormOrangBaru({
       <label className="grid gap-1 text-sm">
         Lampirkan CV (boleh kosong; PDF, DOCX, TXT, JPG, PNG; maks 10 MB)
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="cv-orang-baru" className="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-input px-4 text-sm">
+          <label htmlFor="cv-orang-baru" className="inline-flex min-h-10 cursor-pointer items-center rounded-field border border-input px-4 text-sm">
             Pilih berkas CV
           </label>
           <input

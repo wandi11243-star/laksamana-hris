@@ -12,8 +12,8 @@ const polaKosong: React.CSSProperties = {
   backgroundImage: 'repeating-linear-gradient(45deg, var(--color-hairline-strong) 0 3px, var(--color-hairline-soft) 3px 6px)',
 };
 
-const warnaGender = ['bg-brand-blue', 'bg-brand-coral'];
-const warnaStatus = ['bg-moss-dark', 'bg-brand-blue', 'bg-brand-yellow', 'bg-brand-coral', 'bg-stone'];
+const warnaGender = ['bg-gold-deep', 'bg-brand-coral'];
+const warnaStatus = ['bg-moss-dark', 'bg-blue-pressed', 'bg-gold-bright', 'bg-brand-coral', 'bg-stone'];
 const formatJumlah = new Intl.NumberFormat('id-ID');
 const formatPersen = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -126,7 +126,7 @@ function KartuGender({ data, kelompok }: { data: DasborTim; kelompok: KelompokDa
       <div className="flex items-baseline justify-between gap-2"><h3 className="text-base font-semibold text-ink">Gender</h3><span className="text-xs text-steel">{formatJumlah.format(data.aktif.total)} orang</span></div>
       <BatangTumpuk kelompok={kelompok} total={data.aktif.total} jenis="gender" />
       <Legenda kelompok={kelompok} total={data.aktif.total} jenis="gender" />
-      {belum > 0 && <Link to="/kelola/karyawan" className="min-h-11 self-start pt-2 text-[13px] text-brand-blue underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Lengkapi {formatJumlah.format(belum)} data</Link>}
+      {belum > 0 && <Link to="/kelola/karyawan" className="min-h-11 self-start pt-2 text-[13px] text-gold-deep underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Lengkapi {formatJumlah.format(belum)} data</Link>}
     </Card>
   );
 }
@@ -147,7 +147,7 @@ function KartuLevel({ data, kelompok }: { data: DasborTim; kelompok: KelompokDas
   return (
     <Card className="flex flex-col gap-3 p-5">
       <div className="flex items-baseline justify-between gap-2"><h3 className="text-base font-semibold text-ink">Job level</h3><span className="text-xs text-steel">{formatJumlah.format(data.aktif.total)} orang</span></div>
-      <BarisBatang kelompok={kelompok} warnaAksen="bg-blue-450" />
+      <BarisBatang kelompok={kelompok} warnaAksen="bg-gold-hover" />
       <p className="mt-auto border-t border-hairline-soft pt-2 text-xs text-steel">Level diambil dari Jabatan di Organisasi. Nama level mengikuti data jabatan.</p>
     </Card>
   );
@@ -176,7 +176,7 @@ export function BagianTim() {
   if (query.isError) {
     return (
       <section aria-labelledby="judul-tim" className="flex flex-col gap-3">
-        <h2 id="judul-tim" className="text-[22px] font-medium tracking-tight text-ink">Tim</h2>
+        <h2 id="judul-tim" className="text-ink text-lg font-bold lg:text-xl">Tim</h2>
         <Card role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4">
           <p className="text-sm text-coral-dark">Data Tim gagal dimuat.</p>
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>Coba lagi</Button>
@@ -190,7 +190,7 @@ export function BagianTim() {
   if (!Array.isArray(data.pilihan_divisi) || !Array.isArray(data.gender) || !Array.isArray(data.job_level) || !Array.isArray(data.status_kerja) || !Array.isArray(data.lama_kerja?.kelompok)) {
     return (
       <section aria-labelledby="judul-tim" className="flex flex-col gap-3">
-        <h2 id="judul-tim" className="text-[22px] font-medium tracking-tight text-ink">Tim</h2>
+        <h2 id="judul-tim" className="text-ink text-lg font-bold lg:text-xl">Tim</h2>
         <Card role="alert" className="p-4 text-sm text-coral-dark">Data Tim gagal dimuat.</Card>
       </section>
     );
@@ -209,7 +209,7 @@ export function BagianTim() {
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 id="judul-tim" className="text-[22px] font-medium leading-tight tracking-tight text-ink">Tim</h2>
+            <h2 id="judul-tim" className="text-ink text-lg font-bold lg:text-xl">Tim</h2>
             <p className="text-[13px] text-steel">Orang aktif per hari ini. Angka mengikuti saringan yang dipilih.</p>
           </div>
           <div className="w-full sm:w-64">
@@ -224,7 +224,7 @@ export function BagianTim() {
                 type="button"
                 aria-pressed={divisi === opsi.kode}
                 onClick={() => setDivisi(opsi.kode)}
-                className={`min-h-11 shrink-0 rounded-full border px-4 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${divisi === opsi.kode ? 'border-ink bg-ink text-on-dark' : 'border-hairline-strong bg-canvas text-slate hover:bg-surface'}`}
+                className={`min-h-11 shrink-0 rounded-field border px-4 text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${divisi === opsi.kode ? 'border-gold bg-gold-soft text-gold-deep' : 'border-hairline-strong bg-canvas text-slate hover:bg-surface'}`}
               >{opsi.nama}</button>
             ))}
           </div>

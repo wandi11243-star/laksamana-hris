@@ -72,7 +72,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
   if (milikOrang) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">{judul}</h1>
+        <h1 className="judul-halaman text-ink">{judul}</h1>
         <div role="alert" className={cardVariants({ variant: 'coral' })}>
           <CardTitle>Akses ditolak (403)</CardTitle>
           <p className="mt-1 text-sm text-steel">Slip gaji hanya bisa dibuka oleh pemiliknya. Anda masuk sebagai {saya === '' ? 'tanpa nama' : saya}.</p>
@@ -102,7 +102,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">{judul}</h1>
+        <h1 className="judul-halaman text-ink">{judul}</h1>
         <Badge variant="netral">{bulan}</Badge>
         {terkunci ? (
           <Badge variant="sukses"><Lock size={14} aria-hidden /> Terkunci</Badge>

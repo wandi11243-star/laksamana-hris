@@ -7,10 +7,11 @@ import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Pilih } from '@/komponen/Pilih';
-import { cn } from '@/lib/utils';
 import { daftarCsv, hariMingguDw, hrdDw, labelDivisiDw, NAMA_HARI_DW, pilihanDivisiDw } from '../../../lib/dw';
 import { FormDw } from '../karyawan/FormDw';
 import { ChipDivisiDw } from './TabelPenugasan';
+import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
+import { cn } from '@/lib/utils';
 
 // "Orang DW": the pool as a table, and a week matrix (name x day) that shows
 // who is already placed and who is free. Read-only except Tambah DW (HRD).
@@ -56,20 +57,20 @@ export function TabOrangDw({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm font-medium text-ink">
+        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm font-semibold text-ink">
           Cari
           <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama atau HP" />
         </label>
         <div className="w-36"><Pilih label="Status" nilai={status} ubah={setStatus} opsi={[{ kunci: 'AKTIF', label: 'Aktif' }, { kunci: 'NONAKTIF', label: 'Nonaktif' }, { kunci: '', label: 'Semua' }]} /></div>
         <div className="w-36"><Pilih label="Divisi" nilai={divisi} ubah={setDivisi} opsi={[{ kunci: '', label: 'Semua divisi' }, ...pilihanDivisiDw(data.setting).map((d) => ({ kunci: d, label: labelDivisiDw(d) }))]} /></div>
-        <div role="group" aria-label="Tampilan" className="flex gap-1">
+        <div role="group" aria-label="Tampilan" className={cn(kelasRel, 'self-auto')}>
           {(['daftar', 'lembar'] as const).map((t) => (
             <button
               key={t}
               type="button"
               aria-pressed={tampil === t}
               onClick={() => setTampil(t)}
-              className={cn('min-h-11 rounded-full border px-4 text-sm font-medium', tampil === t ? 'border-primary bg-primary text-primary-foreground' : 'border-hairline bg-canvas text-steel')}
+              className={kelasSegmen(tampil === t)}
             >
               {t === 'daftar' ? 'Daftar' : 'Lembar mingguan'}
             </button>
@@ -81,7 +82,7 @@ export function TabOrangDw({
       {baris.length === 0 ? (
         <Card asChild><p role="status" className="text-sm text-steel">Tidak ada DW yang cocok.</p></Card>
       ) : tampil === 'daftar' ? (
-        <div className="rounded-2xl border border-hairline bg-canvas">
+        <div className="rounded-panel border border-hairline-soft bg-canvas shadow-panel">
           <table className="w-full border-collapse text-sm text-ink max-md:block">
             <thead className="text-left max-md:hidden">
               <tr className="border-b border-hairline">
@@ -112,7 +113,7 @@ export function TabOrangDw({
           </table>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-hairline bg-canvas">
+        <div className="overflow-x-auto rounded-panel border border-hairline-soft bg-canvas shadow-panel">
           <table aria-label="Lembar mingguan" className="w-full min-w-[40rem] border-collapse text-sm text-ink">
             <thead>
               <tr className="border-b border-hairline">

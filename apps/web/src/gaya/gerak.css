@@ -333,8 +333,8 @@
   bottom: 8px;
   left: 8px;
   width: calc((100% - 16px) / 5);
-  border-radius: 9999px;
-  background: var(--color-primary);
+  border-radius: var(--radius-field);
+  background: var(--color-gold-soft);
   transition:
     transform var(--gerak-sedang) var(--kurva-standar),
     opacity var(--gerak-sedang) ease-out;
@@ -523,5 +523,91 @@ html[data-arah-pandangan='pudar']::view-transition-new(root) {
   html[data-arah-pandangan]::view-transition-old(root),
   html[data-arah-pandangan]::view-transition-new(root) {
     animation: gerak-pudar 150ms ease-out;
+  }
+}
+
+/* Page change (komponen/Proses): the gold line grows while the change runs
+ * and fades once it is done; the busy screen blurs the page behind it. */
+.garis-pindah {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 210;
+  width: 100%;
+  height: 3px;
+  pointer-events: none;
+  background: var(--color-gold);
+  opacity: 0;
+  transform: scaleX(1);
+  transform-origin: left;
+  transition: opacity 300ms ease-out 100ms;
+}
+
+.garis-pindah[data-jalan] {
+  opacity: 1;
+  transition: none;
+  animation: gerak-garis 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes gerak-garis {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
+.layar-sibuk {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgb(255 255 255 / 0.4);
+  backdrop-filter: blur(4px);
+  animation: gerak-pudar 150ms ease-out;
+}
+
+.muat-bar {
+  position: relative;
+  width: 64px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--color-hairline-strong);
+}
+
+.muat-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -50%;
+  width: 50%;
+  border-radius: 9999px;
+  background: var(--color-slate);
+  animation: gerak-geser 1.2s ease-in-out infinite;
+}
+
+@keyframes gerak-geser {
+  from {
+    left: -50%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garis-pindah[data-jalan] {
+    animation: none;
+  }
+  .muat-bar::after {
+    animation: none;
+    left: 25%;
   }
 }

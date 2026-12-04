@@ -424,7 +424,7 @@ export function PayrollRun() {
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Gaji bulanan</h1>
+        <h1 className="judul-halaman text-ink">Gaji bulanan</h1>
         <StatusAsync
           status={pengaturanQ.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -485,7 +485,7 @@ export function PayrollRun() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-[26px] font-semibold tracking-tight text-ink">Gaji bulanan</h1>
+            <h1 className="judul-halaman text-ink">Gaji bulanan</h1>
             <Badge variant={status.varian}>{status.teks}</Badge>
           </div>
           <p className="mt-1 max-w-prose text-sm text-slate">
@@ -533,7 +533,7 @@ export function PayrollRun() {
             {URUTAN_PERAN.map((p) => {
               const sudah = run?.persetujuan[p] != null;
               return (
-                <li key={p} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${sudah ? 'bg-mint-light text-moss-dark' : 'bg-surface text-slate'}`}>
+                <li key={p} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium ${sudah ? 'bg-mint-light text-moss-dark' : 'bg-surface text-slate'}`}>
                   {sudah ? <Check size={14} weight="bold" aria-hidden /> : <span aria-hidden className="size-1.5 rounded-full bg-stone" />}
                   {LABEL_PERAN[p]}
                   <span className="sr-only">{sudah ? 'sudah menyetujui' : 'belum menyetujui'}</span>
@@ -558,7 +558,7 @@ export function PayrollRun() {
           days the draft handles in a way HR may not want. */}
       {jumlahPerhatian > 0 && (
         <section aria-labelledby="judul-perhatian" className={`${cardVariants()} flex flex-col gap-3`}>
-          <h2 id="judul-perhatian" className="font-semibold text-ink">Perlu perhatian ({jumlahPerhatian})</h2>
+          <h2 id="judul-perhatian" className="text-ink text-lg font-bold lg:text-xl">Perlu perhatian ({jumlahPerhatian})</h2>
           <ul className="flex flex-col divide-y divide-hairline-soft">
             {(run?.catatan_finance ?? '') !== '' && (
               <li role="alert" className="flex gap-3 py-3 first:pt-0">
@@ -583,7 +583,7 @@ export function PayrollRun() {
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="font-semibold text-ink">{tanpaStruktur.length} karyawan belum punya struktur gaji, jadi tidak ikut gaji bulan ini</p>
                     <button type="button" aria-expanded={lihatTanpaStruktur} onClick={() => setLihatTanpaStruktur((v) => !v)}
-                      className="mt-0.5 inline-flex min-h-11 items-center gap-1 text-brand-blue hover:underline sm:min-h-0">
+                      className="mt-0.5 inline-flex min-h-11 items-center gap-1 text-gold-deep hover:underline sm:min-h-0">
                       {lihatTanpaStruktur ? 'Sembunyikan nama' : `Lihat ${tanpaStruktur.length} nama`}
                       <CaretDown size={14} className={lihatTanpaStruktur ? 'rotate-180' : ''} aria-hidden />
                     </button>
@@ -596,7 +596,7 @@ export function PayrollRun() {
                   <ul className="grid gap-x-4 gap-y-1 pl-8 text-sm sm:grid-cols-2 lg:grid-cols-4">
                     {tanpaStruktur.map((o) => (
                       <li key={o.user_id}>
-                        <Link className="text-brand-blue hover:underline" to={`/kelola/payroll/struktur?id=${encodeURIComponent(o.user_id)}`}>{o.nama}</Link>
+                        <Link className="text-gold-deep hover:underline" to={`/kelola/payroll/struktur?id=${encodeURIComponent(o.user_id)}`}>{o.nama}</Link>
                       </li>
                     ))}
                   </ul>

@@ -98,7 +98,7 @@ export function AturanRoster() {
           <CalendarCheck size={20} weight="duotone" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold tracking-tight text-ink">Kapan roster diberi peringatan?</h2>
+          <h2 className="text-ink text-lg font-bold lg:text-xl">Kapan roster diberi peringatan?</h2>
           <p className="text-sm text-steel">Peringatan jadwal tidak menghalangi penyimpanan.</p>
         </div>
         <Button variant="outline" size="sm" onClick={bukaEditor} disabled={!bolehTulis}>Ubah</Button>

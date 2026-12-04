@@ -93,7 +93,7 @@ function KartuDw({ x, data, ubah, batalkan }: { x: DwPermintaan; data: NonNullab
     <li className={`${cardVariants()} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+          <h2 className="flex flex-wrap items-center gap-2 text-ink text-lg font-bold lg:text-xl">
             {x.posisi || 'Posisi bebas'}
             <Badge variant="info">DW</Badge>
           </h2>
@@ -564,7 +564,7 @@ export function PermintaanTenaga() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h2 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                      <h2 className="flex flex-wrap items-center gap-2 text-ink text-lg font-bold lg:text-xl">
                         {m.posisi}
                         <Badge variant="netral">Rekrutmen</Badge>
                       </h2>
@@ -680,7 +680,7 @@ export function PermintaanTenaga() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h2 className="font-semibold text-ink">{m.posisi}</h2>
+                      <h2 className="text-ink text-lg font-bold lg:text-xl">{m.posisi}</h2>
                       <p className="flex items-center gap-1 text-sm text-steel">
                         <Briefcase aria-hidden size={14} />
                         {m.divisi_nama ?? m.divisi} ·{' '}
@@ -848,7 +848,7 @@ export function PermintaanTenaga() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-lg font-semibold text-ink">
+                <h2 className="text-ink text-lg font-bold lg:text-xl">
                   {fokus.posisi}
                 </h2>
                 <p className="flex items-center gap-1 text-sm text-steel">

@@ -365,8 +365,8 @@ export function PayrollStruktur() {
       {/* Page Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[22px] font-medium tracking-tight text-ink">Struktur gaji</h1>
-          <p className="mt-0.5 text-sm text-steel">
+          <h1 className="judul-halaman text-ink">Struktur gaji</h1>
+          <p className="mt-0.5 text-base text-steel">
             Atur gaji pokok, komponen tunjangan aktif, uang makan per hadir, dan nomor rekening per karyawan.
           </p>
         </div>
@@ -465,14 +465,14 @@ export function PayrollStruktur() {
                 />
 
                 {/* Scheduled Salary Revisions in folding section */}
-                <details className="group rounded-2xl border border-hairline-soft bg-card p-4 sm:p-5 transition-colors">
+                <details className="group rounded-panel border border-hairline-soft bg-card shadow-panel p-4 sm:p-5 transition-colors">
                   <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-ink text-sm sm:text-base">
                     <span className="flex items-center gap-2">
                       <CaretDown size={16} weight="bold" aria-hidden className="transition-transform group-open:rotate-180" />
                       Perubahan Gaji Terjadwal
                     </span>
                     {(perubahanQ.data ?? []).length > 0 ? (
-                      <span className="rounded-full bg-yellow-light px-2.5 py-0.5 text-xs font-semibold text-yellow-dark">
+                      <span className="rounded-md bg-yellow-light px-2.5 py-0.5 text-xs font-semibold text-yellow-dark">
                         {(perubahanQ.data ?? []).length} terjadwal
                       </span>
                     ) : (
@@ -498,7 +498,7 @@ export function PayrollStruktur() {
                 </details>
 
                 {/* Simulator Panel in folding section */}
-                <details className="group rounded-2xl border border-hairline-soft bg-card p-4 sm:p-5 transition-colors">
+                <details className="group rounded-panel border border-hairline-soft bg-card shadow-panel p-4 sm:p-5 transition-colors">
                   <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-ink text-sm sm:text-base">
                     <span className="flex items-center gap-2">
                       <CaretDown size={16} weight="bold" aria-hidden className="transition-transform group-open:rotate-180" />

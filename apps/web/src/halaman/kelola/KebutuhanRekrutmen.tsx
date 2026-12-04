@@ -258,7 +258,7 @@ export function KebutuhanRekrutmen() {
         </section>
       ) : (
         <>
-          <div className="hidden overflow-hidden rounded-2xl border border-hairline bg-canvas md:block">
+          <div className="hidden overflow-hidden rounded-panel border border-hairline-soft bg-canvas shadow-panel md:block">
             <div className="grid grid-cols-[minmax(12rem,1fr)_4rem_4rem_8rem_12rem_15rem] gap-3 border-b border-hairline bg-surface px-4 py-3 text-xs font-semibold text-slate">
               <span>Posisi</span>
               <span className="text-right">Diminta</span>
@@ -334,7 +334,7 @@ export function KebutuhanRekrutmen() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="font-semibold text-ink">{m.posisi}</h2>
+                    <h2 className="text-ink text-lg font-bold lg:text-xl">{m.posisi}</h2>
                     <p className="text-sm text-steel">
                       {m.divisi_nama ?? m.divisi} ·{' '}
                       {m.jenis_kerja === 'PEKERJA_HARIAN'
@@ -401,7 +401,7 @@ export function KebutuhanRekrutmen() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-lg font-semibold text-ink">
+                <h2 className="text-ink text-lg font-bold lg:text-xl">
                   {fokus.posisi}
                 </h2>
                 <p className="text-sm text-steel">

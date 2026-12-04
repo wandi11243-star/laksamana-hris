@@ -124,13 +124,13 @@ export function FormUbahShift() {
         <CardContent className="flex flex-col gap-4">
           {langkah === 1 && <>
             <div>
-              <h2 className="text-xl font-semibold text-ink">Jadwal mana yang mau diubah?</h2>
+              <h2 className="text-ink text-lg font-bold lg:text-xl">Jadwal mana yang mau diubah?</h2>
               <p className="mt-1 text-sm text-steel">Shift kerjamu {rentangHari} hari ke depan. Hari libur dan hari yang belum dijadwalkan tidak bisa diubah di sini.</p>
             </div>
             {jadwal.isPending ? <p role="status" className="text-sm text-steel">Memuat jadwalmu…</p>
               : jadwal.isError ? <div role="alert" className="flex flex-col items-start gap-2">
                 <p className="text-sm text-coral-dark">Jadwalmu gagal dimuat.</p>
-                <button type="button" onClick={() => void jadwal.refetch()} className="min-h-11 rounded-full border border-hairline px-4 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Muat ulang</button>
+                <button type="button" onClick={() => void jadwal.refetch()} className="min-h-11 rounded-field border border-hairline px-4 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Muat ulang</button>
               </div>
               : hariKerja.length === 0 ? <p className="rounded-xl bg-surface p-4 text-sm text-steel">
                 Belum ada shift kerja dalam {rentangHari} hari ke depan. Hubungi kepala divisi kalau jadwalmu belum diisi.
@@ -156,8 +156,8 @@ export function FormUbahShift() {
                         </span>
                         <span className="block text-sm text-steel">{sudahMulai ? 'Sudah mulai, hubungi HR' : jamRingkas(j)}</span>
                       </span>
-                      {!sudahMulai && <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full border ${dipilih ? 'border-yellow-deep bg-brand-yellow' : 'border-stone'}`}>
-                        {dipilih && <span className="size-2.5 rounded-full bg-ink" />}
+                      {!sudahMulai && <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full border ${dipilih ? 'border-yellow-deep bg-gold-soft' : 'border-stone'}`}>
+                        {dipilih && <span className="size-2.5 rounded-full bg-gold-deep" />}
                       </span>}
                     </button>
                   </li>;
@@ -165,7 +165,7 @@ export function FormUbahShift() {
               </ul>}
             {!jadwal.isPending && !jadwal.isError && rentangHari < HARI_MAKS && (
               <button type="button" onClick={() => setRentangHari((n) => Math.min(HARI_MAKS, n + HARI_AWAL))}
-                className="min-h-11 self-start rounded-full border border-hairline px-4 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                className="min-h-11 self-start rounded-field border border-hairline px-4 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 Tampilkan 2 minggu berikutnya
               </button>
             )}
@@ -175,7 +175,7 @@ export function FormUbahShift() {
               <span className="block font-semibold text-ink">{formatHari(shiftLama.tanggal)}</span>
               Sekarang {shiftLama.nama}, {jamRingkas(shiftLama)}
             </p>}
-            <h2 className="text-xl font-semibold text-ink">Pilih shift baru</h2>
+            <h2 className="text-ink text-lg font-bold lg:text-xl">Pilih shift baru</h2>
             {opsi.map((shift) => {
               const dipilih = tujuan === shift.kode;
               return <button key={shift.kode} type="button" aria-pressed={dipilih} onClick={() => setTujuan(shift.kode)}
@@ -186,8 +186,8 @@ export function FormUbahShift() {
                     {shift.blok.map((b, i) => <span key={`${b.mulai}-${b.selesai}`}>Blok {i + 1} · {b.mulai}–{b.selesai}</span>)}
                   </span> : <span className="text-sm text-steel">{jamPratinjau(shift.mulai, shift.selesai)}</span>}
                 </span>
-                <span aria-hidden className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full border ${dipilih ? 'border-yellow-deep bg-brand-yellow' : 'border-stone'}`}>
-                  {dipilih && <span className="size-2.5 rounded-full bg-ink" />}
+                <span aria-hidden className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full border ${dipilih ? 'border-yellow-deep bg-gold-soft' : 'border-stone'}`}>
+                  {dipilih && <span className="size-2.5 rounded-full bg-gold-deep" />}
                 </span>
               </button>;
             })}

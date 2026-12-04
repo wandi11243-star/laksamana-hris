@@ -63,7 +63,7 @@ export function Disiplin() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Disiplin</h1>
+      <h1 className="judul-halaman text-ink">Disiplin</h1>
       <Label className="max-w-48">
         Bulan
         <Input type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} />

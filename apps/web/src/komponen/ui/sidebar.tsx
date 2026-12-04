@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { SidebarSimple } from '@phosphor-icons/react';
+import { CaretDown, List } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
-// Sidebar building blocks after the shadcn/ui Sidebar anatomy (Provider,
-// Sidebar, Header, Content, Group, Menu, MenuSub, Footer, Trigger), kept
-// small: plain landmarks and router links, no extra primitive library.
+// The Office sidebar (laksamana-office-vue AppSidebar) on the shadcn/ui
+// anatomy: brand, folding groups, white active card, user at the foot. Plain
+// landmarks and router links, no extra primitive library.
 // Only the desktop sidebar collapses to an icon rail; the phone drawer
 // renders the same menu through <SidebarLebar> so it is always full width.
 
@@ -51,8 +51,8 @@ export function Sidebar({ className, ...props }: ComponentProps<'nav'>) {
   const { ciut } = useSidebar();
   const { pathname } = useLocation();
   const ref = useRef<HTMLElement | null>(null);
-  // Keep the current page visible in a long menu (e.g. a Pengaturan topic
-  // below the fold) after navigating or opening a deep link.
+  // Keep the current page visible in a long menu after navigating or
+  // opening a deep link.
   useEffect(() => {
     ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
   }, [pathname, ciut]);
@@ -61,8 +61,8 @@ export function Sidebar({ className, ...props }: ComponentProps<'nav'>) {
       ref={ref}
       data-ciut={ciut || undefined}
       className={cn(
-        'flex h-dvh shrink-0 flex-col border-r border-hairline bg-canvas transition-[width] duration-150',
-        ciut ? 'w-[72px]' : 'w-64',
+        'flex h-dvh shrink-0 flex-col bg-shell transition-[width] duration-200',
+        ciut ? 'w-[76px]' : 'w-[248px]',
         className,
       )}
       {...props}
@@ -71,25 +71,37 @@ export function Sidebar({ className, ...props }: ComponentProps<'nav'>) {
 }
 
 export function SidebarHeader({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex min-h-16 shrink-0 items-center gap-2 border-b border-hairline-soft px-3', className)} {...props} />;
+  const { ciut } = useSidebar();
+  return <div className={cn('flex shrink-0 items-center', ciut ? 'justify-center px-2.5 pt-5 pb-4' : 'px-5 pt-6 pb-3', className)} {...props} />;
 }
 
 export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-2 py-3', className)} {...props} />;
+  const { ciut } = useSidebar();
+  return <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-3', ciut ? 'px-2.5' : 'px-4', className)} {...props} />;
 }
 
 export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex shrink-0 flex-col gap-1 border-t border-hairline-soft px-2 py-2', className)} {...props} />;
+  return <div className={cn('flex shrink-0 flex-col', className)} {...props} />;
 }
 
 export function SidebarGroup({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex min-w-0 flex-col gap-1 border-t border-hairline-soft pt-2 first:border-t-0 first:pt-0', className)} {...props} />;
+  const { ciut } = useSidebar();
+  return <div className={cn('flex min-w-0 flex-col', ciut && 'border-t border-hairline py-2 first:border-t-0 first:pt-0', className)} {...props} />;
 }
 
-export function SidebarGroupLabel({ className, ...props }: ComponentProps<'p'>) {
-  const { ciut } = useSidebar();
-  if (ciut) return null;
-  return <p className={cn('px-3 pt-1 text-xs font-semibold text-steel', className)} {...props} />;
+/** The small capital heading of a group; it folds the group. */
+export function SidebarGroupLabel({ buka, className, children, ...props }: ComponentProps<'button'> & { buka: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={buka}
+      className={cn('flex min-h-11 w-full items-end justify-between gap-2 rounded-xl px-4 pt-4 pb-2 text-left text-[11px] font-bold tracking-wider text-stone uppercase hover:text-slate', className)}
+      {...props}
+    >
+      <span>{children}</span>
+      <CaretDown size={16} aria-hidden className={cn('shrink-0 transition-transform duration-200', buka && 'rotate-180')} />
+    </button>
+  );
 }
 
 export function SidebarMenu({ className, ...props }: ComponentProps<'ul'>) {
@@ -110,7 +122,9 @@ type PropsTombolMenu = {
   onNavigasi?: () => void;
 };
 
-/** One top-level menu row. Collapsed, it shows the icon with the label as its accessible name and tooltip. */
+const kelasLencana = 'grid min-h-5 min-w-5 place-items-center rounded-full bg-coral-dark px-1 text-[11px] leading-none font-bold text-white';
+
+/** One menu row. Collapsed, it shows the icon with the label as its accessible name and tooltip. */
 export function SidebarMenuButton({ ke, label, ikon, aktif, akhir, lencana, onNavigasi }: PropsTombolMenu) {
   const { ciut } = useSidebar();
   const adaLencana = lencana !== undefined && lencana > 0;
@@ -123,55 +137,23 @@ export function SidebarMenuButton({ ke, label, ikon, aktif, akhir, lencana, onNa
       aria-label={ciut ? (adaLencana ? `${label}, ${lencana} menunggu` : label) : undefined}
       title={ciut ? label : undefined}
       className={cn(
-        'baris-tekan relative flex min-h-11 items-center gap-2 rounded-lg border-l-4 text-sm font-medium md:min-h-10',
-        ciut ? 'justify-center px-0' : 'px-3',
-        aktif ? 'border-brand-yellow bg-yellow-light text-ink' : 'border-transparent text-slate hover:bg-surface',
+        'baris-tekan relative flex items-center rounded-xl text-[14px] leading-snug capitalize text-slate',
+        ciut ? 'mx-auto size-11 justify-center' : 'min-h-11 gap-3 px-4 py-2.5 md:min-h-10',
+        aktif ? 'bg-canvas font-semibold shadow-panel' : 'font-medium hover:bg-canvas/60 hover:text-ink',
       )}
     >
-      {ikon}
-      {!ciut && <span className="min-w-0 flex-1 truncate">{label}</span>}
+      <span className={cn('shrink-0', aktif ? 'text-gold-deep' : ciut ? 'text-slate' : 'text-stone')}>{ikon}</span>
+      {!ciut && <span className="min-w-0 flex-1">{label}</span>}
       {adaLencana &&
         (ciut ? (
-          <span aria-hidden className="absolute top-1 right-2 min-w-4 rounded-full bg-ink px-1 text-center text-[10px] leading-4 font-semibold text-on-dark">
+          <span aria-hidden className={cn(kelasLencana, 'absolute -top-0.5 -right-0.5 text-[10px]')}>
             {lencana}
           </span>
         ) : (
-          <span className="rounded-full bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink" aria-label={`${lencana} menunggu`}>
+          <span className={kelasLencana} aria-label={`${lencana} menunggu`}>
             {lencana}
           </span>
         ))}
-    </NavLink>
-  );
-}
-
-export function SidebarMenuSub({ className, ...props }: ComponentProps<'ul'>) {
-  const { ciut } = useSidebar();
-  if (ciut) return null;
-  return <ul className={cn('ml-6 flex flex-col gap-0.5 border-l border-hairline pl-2', className)} {...props} />;
-}
-
-export function SidebarMenuSubButton({
-  ke,
-  label,
-  aktif,
-  onNavigasi,
-}: {
-  ke: string;
-  label: string;
-  aktif: boolean;
-  onNavigasi?: () => void;
-}) {
-  return (
-    <NavLink
-      to={ke}
-      onClick={onNavigasi}
-      aria-current={aktif ? 'page' : false}
-      className={cn(
-        'baris-tekan flex min-h-10 items-center rounded-lg px-3 text-sm md:min-h-9',
-        aktif ? 'bg-yellow-light font-semibold text-ink' : 'text-slate hover:bg-surface',
-      )}
-    >
-      <span className="min-w-0 truncate">{label}</span>
     </NavLink>
   );
 }
@@ -185,9 +167,9 @@ export function SidebarTrigger({ className }: { className?: string }) {
       aria-expanded={!ciut}
       aria-label={ciut ? 'Lebarkan menu' : 'Ciutkan menu'}
       title={ciut ? 'Lebarkan menu' : 'Ciutkan menu'}
-      className={cn('baris-tekan grid size-11 shrink-0 place-items-center rounded-lg text-slate hover:bg-surface', className)}
+      className={cn('baris-tekan grid size-11 shrink-0 place-items-center rounded-field text-ink hover:bg-shell', className)}
     >
-      <SidebarSimple size={20} aria-hidden />
+      <List size={22} aria-hidden />
     </button>
   );
 }

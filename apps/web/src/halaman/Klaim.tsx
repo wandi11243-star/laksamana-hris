@@ -138,7 +138,7 @@ export function Klaim() {
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Klaim</h1>
+        <h1 className="judul-halaman text-ink">Klaim</h1>
         <StatusAsync
           status={pengaturanQ.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -223,7 +223,7 @@ export function Klaim() {
         <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
           <Receipt size={18} aria-hidden /> {ok !== '' ? 'Langkah 3 dari 3: terkirim' : terbuka ? 'Langkah 2 dari 3: tinjau' : 'Langkah 1 dari 3: isi pengajuan'}
         </p>
-        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Klaim</h1>
+        <h1 className="judul-halaman mt-1 text-ink">Klaim</h1>
         {info && (
           <p role="status" className="mt-3 text-sm text-steel">
             Sisa plafon bulan ini: <span className="text-[24px] font-semibold tracking-tight text-ink">{rp(info.sisa)}</span>
@@ -350,7 +350,7 @@ export function Klaim() {
           {() => (
             <ul className="mt-2 flex flex-col gap-2">
               {riwayat.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-hairline-soft bg-card shadow-panel p-4">
                   <div className="flex flex-col gap-1">
                     <span className="text-sm font-medium text-ink">
                       {r.tanggal} · {LABEL_KATEGORI[r.kategori]} · {rp(r.nominal)}

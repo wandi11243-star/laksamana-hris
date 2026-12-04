@@ -78,7 +78,7 @@ export function OnboardingKelola() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Onboarding</h1>
+      <h1 className="judul-halaman text-ink">Onboarding</h1>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
 
@@ -151,7 +151,7 @@ export function OnboardingKelola() {
       </section>
 
       <section aria-label="Progres" className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium tracking-tight text-ink">Progres</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Progres</h2>
         <Input
           value={cariUser}
           onChange={(e) => setCariUser(e.target.value)}

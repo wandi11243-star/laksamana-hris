@@ -57,12 +57,12 @@ function gabungTeksSeksi(s: SeksiPanduan): string {
   return bagian.join(' ');
 }
 
-export function cariPanduan(kueri: string, filter: FilterPeran): HasilCariPanduan[] {
+export function cariPanduan(kueri: string, filter: FilterPeran, daftar: BabPanduan[] = DAFTAR_BAB): HasilCariPanduan[] {
   const kata = kueri.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (kata.length === 0) return [];
   const hasil: HasilCariPanduan[] = [];
 
-  for (const bab of DAFTAR_BAB) {
+  for (const bab of daftar) {
     if (!cocokPeran(bab.peran, filter)) continue;
     for (const seksi of bab.seksi) {
       if (!cocokPeran(seksi.peran, filter)) continue;

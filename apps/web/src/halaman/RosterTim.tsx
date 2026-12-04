@@ -98,7 +98,7 @@ export function RosterTim() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Roster tim</h1>
+        <h1 className="judul-halaman text-ink">Roster tim</h1>
         <Button variant="outline" size="sm" asChild>
           <Link to="/jadwal"><CalendarDots size={18} aria-hidden />Jadwal saya</Link>
         </Button>
@@ -235,7 +235,7 @@ function RingkasanHari({ hari, kini }: { hari: HariTim; kini: string }) {
       {milikTerjadwal && (
         <section aria-label={`Jadwalmu ${hari.tanggal === kini ? 'hari ini' : formatTanggal(hari.tanggal)}`} className={cn(cardVariants(), 'bg-yellow-light p-3')}>
           <div className="flex items-center gap-3">
-            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-base font-semibold text-ink">
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold-soft text-base font-semibold text-ink">
               {milikTerjadwal.nama.slice(0, 1).toUpperCase()}
             </span>
             <div className="min-w-0 flex-1">
@@ -312,7 +312,7 @@ function DaftarHari({ hari, buka, dw }: { hari: HariTim; buka: (k: KruTim) => vo
       {grup.map((g) => (
         <section key={g.kunci} aria-label={`Shift ${g.judul}`} className={cn(cardVariants(), 'p-4')}>
           <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
-            <h2 className="text-base font-medium text-ink">{g.judul}</h2>
+            <h2 className="text-ink text-lg font-bold lg:text-xl">{g.judul}</h2>
             <p className="text-xs text-steel sm:text-sm">{g.jam}</p>
           </div>
           <ul className="mt-1 divide-y divide-hairline-soft">
@@ -340,7 +340,7 @@ function DaftarHari({ hari, buka, dw }: { hari: HariTim; buka: (k: KruTim) => vo
       ))}
       {dw.length > 0 && (
         <section aria-label="Pekerja harian" className={cn(cardVariants(), 'p-4')}>
-          <h2 className="text-base font-medium text-ink">Pekerja harian</h2>
+          <h2 className="text-ink text-lg font-bold lg:text-xl">Pekerja harian</h2>
           <ul className="mt-1 divide-y divide-hairline-soft">
             {dw.map((r) => (
               <li key={r.id} className="flex min-h-11 items-center justify-between gap-2 py-2">
@@ -356,7 +356,7 @@ function DaftarHari({ hari, buka, dw }: { hari: HariTim; buka: (k: KruTim) => vo
       )}
       {tidakMasuk.length > 0 && (
         <section aria-label="Tidak masuk" className={cn(cardVariants(), 'bg-surface p-4')}>
-          <h2 className="text-base font-medium text-ink">Tidak masuk</h2>
+          <h2 className="text-ink text-lg font-bold lg:text-xl">Tidak masuk</h2>
           <ul className="mt-1 divide-y divide-hairline-soft">
             {tidakMasuk.map((k) => (
               <li key={k.user_id} className="flex items-center gap-2 py-2 text-sm">

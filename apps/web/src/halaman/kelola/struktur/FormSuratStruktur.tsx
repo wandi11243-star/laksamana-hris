@@ -38,12 +38,12 @@ export function FormSuratStruktur({
     .filter(({ baris, idx }) => baris.nominal === 0 && !baris.nonaktif && !komponenTerbuka.has(idx));
 
   return (
-    <div className="flex flex-col gap-5 rounded-2xl border border-hairline-soft bg-card p-5 sm:p-6">
+    <div className="flex flex-col gap-5 rounded-panel border border-hairline-soft bg-card shadow-panel p-5 sm:p-6">
       {/* 1. Identitas dan Status Kru */}
       <section aria-label="Identitas Karyawan" className="border-b border-hairline pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">{karyawan.nama}</h2>
+            <h2 className="text-ink text-lg font-bold lg:text-xl">{karyawan.nama}</h2>
             <p className="mt-0.5 text-sm text-steel">{subtitle}</p>
           </div>
           <div>

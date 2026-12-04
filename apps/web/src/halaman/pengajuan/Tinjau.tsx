@@ -24,7 +24,7 @@ export function Tinjau({
   return (
     <section aria-label="Tinjau pengajuan" className="flex flex-col gap-4">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-ink">Pastikan detailnya benar</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Pastikan detailnya benar</h2>
         <p className="mt-1 text-steel">Periksa kembali informasi pengajuan sebelum dikirim.</p>
       </div>
       <dl className="rounded-2xl border border-hairline p-4">
@@ -45,7 +45,7 @@ export function Tinjau({
         type="button"
         onClick={() => void kirim()}
         disabled={sibuk || terkunci}
-        className="min-h-12 w-full rounded-full bg-ink px-6 py-3 font-semibold text-white disabled:opacity-60"
+        className="min-h-12 w-full rounded-field bg-primary px-6 py-3 font-semibold text-on-primary shadow-md shadow-gold/25 disabled:opacity-60"
       >
         {sibuk ? 'Mengirim…' : 'Kirim pengajuan'}
       </button>

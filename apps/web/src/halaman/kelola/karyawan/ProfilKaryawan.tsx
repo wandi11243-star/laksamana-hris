@@ -28,6 +28,8 @@ import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { ProsesKeluar, TombolBatalKeluar } from './ProsesKeluar';
 import { KUNCI_KONTRAK, TabKontrak, type AwalanKeluar } from './TabKontrak';
 import { TabDokumen } from './TabDokumen';
+import { kelasJalurHalaman, kelasTabHalaman } from '@/komponen/ui/tabs';
+import { cn } from '@/lib/utils';
 
 type TabProfilLokal = TabProfil;
 type FormProfil = Record<string, string>;
@@ -86,7 +88,7 @@ function InfoBaris({ label, nilai }: { label: string; nilai: string | null | und
 function Kartu({ judul, children, className = '' }: { judul: string; children: React.ReactNode; className?: string }) {
   return <section aria-label={judul} className={`rounded-xl border border-hairline bg-white p-4 shadow-sm ${className}`}>
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-base font-semibold text-ink">{judul}</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">{judul}</h2>
       <CalendarBlank aria-hidden="true" className="size-5 text-steel" />
     </div>
     {children}
@@ -299,10 +301,10 @@ export function ProfilKaryawan() {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold text-ink">{d.nama}</h1>
-          <span className="rounded-full bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">{labelStatusKerja(d.status_kerja)}</span>
+          <h1 className="judul-halaman text-ink">{d.nama}</h1>
+          <span className="rounded-md bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">{labelStatusKerja(d.status_kerja)}</span>
           {d.tanggal_keluar &&
-            <span className="rounded-full bg-coral-light px-3 py-1 text-xs font-semibold text-ink">Keluar</span>}</div>
+            <span className="rounded-md bg-coral-light px-3 py-1 text-xs font-semibold text-ink">Keluar</span>}</div>
         <p className="text-sm text-steel">{d.jabatan?.nama ?? (
           d.jabatan_impor ? `Impor: ${d.jabatan_impor} (perlu dipetakan)` : 'Jabatan belum dipetakan'
         )} · {d.divisi?.nama ?? (d.divisi_impor ? `Impor:
@@ -314,7 +316,7 @@ export function ProfilKaryawan() {
             void karyawan.refetch()} /> : <Button variant="outline" onClick={() => { setAwalanKeluar(undefined); setKeluarBuka(true); }}>Proses keluar</Button>}</div>}
     </header>
     {pesan && <p role="status" className="text-sm font-medium text-moss-dark">{pesan}</p>}
-    <div role="tablist" aria-label="Bagian profil" className="flex overflow-x-auto border-b border-hairline">
+    <div className="max-w-full overflow-x-auto pb-1"><div role="tablist" aria-label="Bagian profil" className={kelasJalurHalaman}>
       {TABS.map((item) => <button
         key={item.id}
         type="button"
@@ -331,11 +333,8 @@ export function ProfilKaryawan() {
             1 : -1) + TABS.length) % TABS.length;
           pindahTab(TABS[next]!.id);
           document.getElementById(`tab-${TABS[next]!.id}`)?.focus();
-        }} className={`min-h-12 shrink-0 border-b-2 px-4 text-sm font-medium focus-visible:outline focus-visible:outline-2 ${
-          'focus-visible:outline-offset-2 focus-visible:outline-brand-blue'
-        } ${tab === item.id ?
-            'border-brand-yellow text-ink' : 'border-transparent text-steel hover:text-ink'}`}>{item.label}</button>)}
-    </div>
+        }} className={cn(kelasTabHalaman(tab === item.id), 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep')}>{item.label}</button>)}
+    </div></div>
 
     <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
       {tab === 'ringkasan' && <>
@@ -439,7 +438,7 @@ export function ProfilKaryawan() {
 
       {tab === 'pekerjaan' && <>
         <section aria-label="Pekerjaan" className="rounded-xl border border-hairline bg-white p-4 shadow-sm">
-          <h2 className="mb-2 text-lg font-semibold text-ink">Pekerjaan</h2>
+          <h2 className="mb-2 text-ink text-lg font-bold lg:text-xl">Pekerjaan</h2>
           <dl>
             <InfoBaris label="Divisi" nilai={d.divisi?.nama ?? ''} />
             {d.divisi_impor && !d.divisi && <InfoBaris label="Divisi" nilai={`Impor:
@@ -484,7 +483,7 @@ export function ProfilKaryawan() {
         aria-label="Data pribadi"
         className="rounded-xl border border-hairline bg-white p-4 shadow-sm"
       >
-        <h2 className="mb-2 text-lg font-semibold text-ink">Data pribadi</h2>
+        <h2 className="mb-2 text-ink text-lg font-bold lg:text-xl">Data pribadi</h2>
         <dl>
           <InfoBaris label="NIK" nilai={d.nik} />
           <InfoBaris label="Jenis kelamin" nilai={d.jenis_kelamin === 'L' ? 'Laki-laki' : d.jenis_kelamin === 'P' ? 'Perempuan' : ''} />
@@ -711,7 +710,7 @@ function TabGaji({ userId, nama, statusKerja, menunggu, gagal, cobaLagi, data }:
   return (
     <section aria-label="Gaji" className="rounded-xl border border-hairline bg-white p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink">Gaji · {nama}</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Gaji · {nama}</h2>
         <Button variant="outline" asChild>
           <Link to={`/kelola/payroll/struktur?id=${encodeURIComponent(userId)}`}>Ubah di Struktur gaji</Link>
         </Button>
@@ -735,7 +734,7 @@ function TabGaji({ userId, nama, statusKerja, menunggu, gagal, cobaLagi, data }:
 function RiwayatDaftar({ item, judul }: { item: KaryawanDetail['riwayat']; judul: string }) {
   return (
     <section aria-label={judul} className="rounded-xl border border-hairline bg-white p-4 shadow-sm">
-      <h2 className="mb-3 text-base font-semibold text-ink">{judul}</h2>
+      <h2 className="mb-3 text-ink text-lg font-bold lg:text-xl">{judul}</h2>
       {item.length === 0 ? (
         <p className="text-sm text-steel">Belum ada perubahan tercatat.</p>
       ) : (
@@ -746,7 +745,7 @@ function RiwayatDaftar({ item, judul }: { item: KaryawanDetail['riwayat']; judul
               className="grid grid-cols-[5.5rem_1fr] gap-3 py-3 first:pt-0"
             >
               <time className="text-xs text-steel">{r.berlaku_dari}</time>
-              <div className="border-l-2 border-brand-yellow pl-3">
+              <div className="border-l-2 border-gold pl-3">
                 <p className="text-sm font-semibold text-ink">{LabelKolom(r.kolom)}</p>
                 <p className="text-sm text-ink">{r.dari ?? '-'} → {r.ke ?? '-'}</p>
                 <p className="mt-1 text-xs text-steel">

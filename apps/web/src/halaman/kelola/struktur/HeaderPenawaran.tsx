@@ -30,13 +30,13 @@ export function HeaderPenawaran({
   onKembaliMobile,
 }: HeaderPenawaranProps) {
   return (
-    <div className="sticky top-0 z-20 flex flex-col gap-3 rounded-2xl border border-hairline bg-card p-4 shadow-xs">
+    <div className="sticky top-0 z-20 flex flex-col gap-3 rounded-panel border border-hairline-soft bg-card shadow-panel p-4 shadow-xs">
       {/* Mobile back button */}
       {onKembaliMobile && (
         <button
           type="button"
           onClick={onKembaliMobile}
-          className="flex lg:hidden items-center gap-1.5 text-xs font-semibold text-brand-blue hover:underline min-h-11"
+          className="flex lg:hidden items-center gap-1.5 text-xs font-semibold text-gold-deep hover:underline min-h-11"
         >
           <ArrowLeft size={16} aria-hidden />
           Kembali ke daftar karyawan

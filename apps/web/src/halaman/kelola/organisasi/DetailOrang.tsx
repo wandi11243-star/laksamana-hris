@@ -39,7 +39,7 @@ export function DetailOrang({
   return (
     <section aria-label={`Detail ${o.nama}`} className={cn(cardVariants(), 'flex flex-col gap-4')}>
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-lg font-semibold text-ink">Detail karyawan</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Detail karyawan</h2>
         <Button variant="ghost" size="icon" onClick={tutup} aria-label="Tutup detail">
           <X size={18} aria-hidden />
         </Button>
@@ -56,7 +56,7 @@ export function DetailOrang({
         <dt className="text-slate">Divisi</dt>
         <dd>
           {o.divisi ? (
-            <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>{o.divisi}</span>
+            <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>{o.divisi}</span>
           ) : (
             <span className="text-ink">Tanpa divisi</span>
           )}

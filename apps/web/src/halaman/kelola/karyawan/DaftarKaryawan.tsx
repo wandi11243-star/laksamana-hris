@@ -58,7 +58,7 @@ function PenandaTenggat({ tgl }: { tgl: string | null }) {
     <span className="flex flex-col items-start gap-1">
       <span>{tglPendek(tgl)}</span>
       {dekat && (
-        <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', sisa < 0 ? 'bg-coral-light text-coral-dark' : 'bg-yellow-light text-yellow-dark')}>
+        <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', sisa < 0 ? 'bg-coral-light text-coral-dark' : 'bg-yellow-light text-yellow-dark')}>
           {teksSisa(sisa)}
         </span>
       )}
@@ -73,7 +73,7 @@ type Saring = keyof typeof LABEL_SARING;
 function LencanaKontrak({ sisa }: { sisa: number | null | undefined }) {
   if (sisa === null || sisa === undefined || sisa > 30) return null;
   return (
-    <span className={cn('w-fit max-w-36 whitespace-normal rounded-full px-2 py-0.5 text-xs leading-snug [overflow-wrap:anywhere]', sisa < 0 ? 'bg-coral-light text-coral-dark' : 'bg-yellow-light text-yellow-dark')}>
+    <span className={cn('w-fit max-w-36 whitespace-normal rounded-md px-2 py-0.5 text-xs leading-snug [overflow-wrap:anywhere]', sisa < 0 ? 'bg-coral-light text-coral-dark' : 'bg-yellow-light text-yellow-dark')}>
       {sisa < 0 ? `Kontrak lewat ${-sisa} hari` : sisa === 0 ? 'Kontrak berakhir hari ini' : `Kontrak ${sisa} hari lagi`}
     </span>
   );
@@ -85,7 +85,7 @@ function Kelengkapan({ k }: { k: Karyawan }) {
     <span className="flex w-24 flex-col gap-1" aria-label={`Kelengkapan data ${isi} dari ${total}`}>
       <span className="text-sm font-semibold text-ink">{isi}/{total}</span>
       <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-hairline-soft">
-        <span className={cn('block h-full rounded-full', isi === total ? 'bg-success-accent' : 'bg-brand-yellow')} style={{ width: `${(isi / total) * 100}%` }} />
+        <span className={cn('block h-full rounded-full', isi === total ? 'bg-success-accent' : 'bg-gold')} style={{ width: `${(isi / total) * 100}%` }} />
       </span>
     </span>
   );
@@ -93,7 +93,7 @@ function Kelengkapan({ k }: { k: Karyawan }) {
 
 function ChipDivisi({ nama, id }: { nama: string | null | undefined; id?: number | null }) {
   if (!nama) return <span className="text-sm text-steel">Belum dipetakan</span>;
-  return <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(nama, id))}>{nama}</span>;
+  return <span className={cn('rounded-md px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(nama, id))}>{nama}</span>;
 }
 
 // DW (Pekerja Harian) rows live in the DW module, not in HRIS. They share
@@ -211,8 +211,8 @@ export function DaftarKaryawan() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-medium tracking-tight text-ink">Karyawan</h1>
-          <p className="mt-1 text-sm text-steel">Kelola data dan tindak lanjut karyawan.</p>
+          <h1 className="judul-halaman text-ink">Karyawan</h1>
+          <p className="mt-1 text-base text-steel">Kelola data dan tindak lanjut karyawan.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {bolehTulisDw && (
@@ -243,18 +243,16 @@ export function DaftarKaryawan() {
               aria-pressed={nyala}
               onClick={() => gantiCepat(c.kunci)}
               className={cn(
-                'baris-tekan flex min-w-52 shrink-0 items-center gap-3 rounded-2xl border p-4 text-left md:min-w-0',
-                nyala ? 'border-yellow-deep bg-yellow-light' : 'border-hairline bg-canvas hover:bg-surface',
+                'baris-tekan flex min-w-52 shrink-0 flex-col items-start rounded-panel bg-canvas p-5 text-left shadow-panel md:min-w-0',
+                nyala ? 'ring-2 ring-gold ring-inset' : 'hover:shadow-panel-hover',
               )}
             >
-              <span aria-hidden className={cn('grid size-10 shrink-0 place-items-center rounded-full', nyala ? 'bg-brand-yellow' : 'bg-surface')}>
-                <c.Ikon size={20} weight="duotone" className="text-ink" />
+              <span aria-hidden className="mb-4 grid size-10 shrink-0 place-items-center rounded-lg bg-gold-soft text-gold-deep">
+                <c.Ikon size={20} />
               </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-ink">{c.label}</span>
-                <span className="block text-2xl font-semibold leading-tight text-ink">{daftar.isPending || n === null ? '…' : n}</span>
-                <span className="block text-xs text-steel">{c.bantu}</span>
-              </span>
+              <span className="block text-sm leading-snug font-medium text-slate">{c.label}</span>
+              <span className="mt-1 block font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{daftar.isPending || n === null ? '…' : n}</span>
+              <span className="mt-1 block text-sm text-slate">{c.bantu}</span>
             </button>
           );
         })}
@@ -275,7 +273,7 @@ export function DaftarKaryawan() {
 
       {saring !== '' && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate">
-          <span className="rounded-full bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">Saring: {LABEL_SARING[saring]}</span>
+          <span className="rounded-md bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">Saring: {LABEL_SARING[saring]}</span>
           <Button variant="link" onClick={hapusSaring} className="min-h-11">Hapus saringan</Button>
         </p>
       )}
@@ -327,7 +325,7 @@ export function DaftarKaryawan() {
                   <span className="flex flex-wrap gap-2">
                     <ChipDivisi nama={k.divisi?.nama} id={k.divisi?.id} />
                     {k.status_kerja && (
-                      <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
+                      <span className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
                     )}
                     <LencanaKontrak sisa={k.kontrak_sisa_hari} />
                   </span>
@@ -366,7 +364,7 @@ export function DaftarKaryawan() {
                   </span>
                   <span className="flex flex-wrap items-center gap-2">
                     <ChipDw p={p} />
-                    <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
+                    <span className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
                     <LencanaAkunDw p={p} />
                   </span>
                 </Link>
@@ -401,10 +399,10 @@ export function DaftarKaryawan() {
                   <TableCell>{k.jabatan?.nama ?? <span className="text-steel">Belum dipetakan</span>}</TableCell>
                   <TableCell>
                     {k.tanggal_keluar ? (
-                      <span className="rounded-full bg-coral-light px-2.5 py-1 text-xs font-medium text-coral-dark">Keluar</span>
+                      <span className="rounded-md bg-coral-light px-2.5 py-1 text-xs font-medium text-coral-dark">Keluar</span>
                     ) : k.status_kerja ? (
                       <span className="flex flex-col items-start gap-1">
-                        <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
+                        <span className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-slate">{LABEL_STATUS[k.status_kerja] ?? k.status_kerja}</span>
                         <LencanaKontrak sisa={k.kontrak_sisa_hari} />
                       </span>
                     ) : (
@@ -431,7 +429,7 @@ export function DaftarKaryawan() {
                   <TableCell>{daftarCsv(p.posisi).join(', ') || <span className="text-steel">Belum diisi</span>}</TableCell>
                   <TableCell>
                     <span className="flex flex-col items-start gap-1">
-                      <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
+                      <span className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
                       <LencanaAkunDw p={p} />
                     </span>
                   </TableCell>

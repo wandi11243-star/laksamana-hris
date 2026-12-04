@@ -86,7 +86,7 @@ export function Lembur() {
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Lembur</h1>
+        <h1 className="judul-halaman text-ink">Lembur</h1>
         <StatusAsync
           status={pengaturanQ.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -136,8 +136,8 @@ export function Lembur() {
         <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
           <Clock size={18} aria-hidden /> {ok !== '' ? 'Langkah 3 dari 3: terkirim' : terbuka ? 'Langkah 2 dari 3: tinjau' : 'Langkah 1 dari 3: isi pengajuan'}
         </p>
-        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">Lembur</h1>
-        <p className="mt-1 max-w-prose text-sm text-steel">
+        <h1 className="judul-halaman mt-1 text-ink">Lembur</h1>
+        <p className="mt-1 max-w-prose text-base text-steel">
           Tarif flat {rp(pengaturan.tarifLemburJam)}/jam, maks {pengaturan.maksLemburJamHari} jam per hari.
         </p>
         {kalenderQ.isError && (
@@ -221,7 +221,7 @@ export function Lembur() {
           {() => (
             <ul className="mt-2 flex flex-col gap-2">
               {riwayat.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline-soft bg-card p-4">
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-hairline-soft bg-card shadow-panel p-4">
                   <span className="text-sm font-medium text-ink">
                     {r.tanggal} · {r.mulai}–{r.selesai} · {r.jam} jam · {rp(r.nominal)}
                   </span>

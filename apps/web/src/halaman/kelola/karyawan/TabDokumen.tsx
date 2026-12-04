@@ -62,7 +62,7 @@ export function TabDokumen({ userId, nama }: { userId: string; nama: string }) {
 
   return <div className="flex flex-col gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold text-ink">Dokumen</h2>
+      <h2 className="text-ink text-lg font-bold lg:text-xl">Dokumen</h2>
       <Button variant="outline" onClick={() => { setKabar(''); setSheet({ tipe: 'baru' }); }}>
         <Plus aria-hidden size={18} />Unggah dokumen</Button>
     </div>

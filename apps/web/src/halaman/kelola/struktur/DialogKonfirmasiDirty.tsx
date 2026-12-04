@@ -26,7 +26,7 @@ export function DialogKonfirmasiDirty({
       className="max-w-md"
     >
       <div className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-ink">Perubahan belum disimpan</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Perubahan belum disimpan</h2>
         <p className="text-sm text-steel">
           Ada isian struktur gaji {namaKaryawan ? `untuk ${namaKaryawan} ` : ''}yang belum disimpan.
           Jika berpindah sekarang, perubahan yang sudah Anda ketik akan dibuang.

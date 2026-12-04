@@ -56,7 +56,7 @@ export function Penilaian() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Penilaian atasan</h1>
+      <h1 className="judul-halaman text-ink">Penilaian atasan</h1>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <PilihPengguna nilai={user} ubah={setUser} label="Orang yang dinilai" />
         <Label>

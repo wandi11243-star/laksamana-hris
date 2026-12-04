@@ -24,7 +24,7 @@ export function PengaturanFinance() {
   if (settingsQ.isPending || settingsQ.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[20px] font-semibold tracking-tight text-ink">Akses Finance</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Akses Finance</h2>
         <StatusAsync
           status={settingsQ.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -75,7 +75,7 @@ export function PengaturanFinance() {
   return (
     <div className="flex max-w-3xl flex-col gap-6 xl:max-w-none">
       <div>
-        <h2 className="text-[20px] font-semibold tracking-tight text-ink">Akses Finance</h2>
+        <h2 className="text-ink text-lg font-bold lg:text-xl">Akses Finance</h2>
         <p className="mt-1 text-sm text-steel">
           Daftar staf Finance yang berhak memeriksa, menyetujui, atau mengembalikan draf penggajian bulanan ke HR.
         </p>

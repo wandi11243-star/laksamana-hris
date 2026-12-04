@@ -95,10 +95,10 @@ export function Rekap() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-medium tracking-tight text-ink">Rekap absensi</h1>
-          <p className="mt-1 text-sm text-steel">Kehadiran harian seluruh tim untuk satu periode.</p>
+          <h1 className="judul-halaman text-ink">Rekap absensi</h1>
+          <p className="mt-1 text-base text-steel">Kehadiran harian seluruh tim untuk satu periode.</p>
         </div>
-        {rekap.data && <span className={`rounded-full border px-3 py-1.5 text-sm font-medium ${rekap.data.terkunci ? 'border-hairline bg-surface text-ink' : 'border-hairline-strong bg-canvas text-steel'}`}>
+        {rekap.data && <span className={`rounded-field border px-3 py-1.5 text-sm font-medium ${rekap.data.terkunci ? 'border-hairline bg-surface text-ink' : 'border-hairline-strong bg-canvas text-steel'}`}>
           {rekap.data.terkunci ? `Terkunci oleh ${rekap.data.dikunci_oleh ?? 'HR'} · ${tanggalLokal(rekap.data.dikunci_at)}` : 'Belum dikunci'}
         </span>}
       </div>
@@ -193,7 +193,7 @@ function SelHari({ baris, tanggal }: { baris: BarisRekapAbsensi; tanggal: string
 
 function RowPerson({ baris, tanggal, terbuka, toggle }: { baris: BarisRekapAbsensi; tanggal: string[]; terbuka: boolean; toggle: () => void }) {
   return <>
-    <TableRow><TableCell><button type="button" aria-expanded={terbuka} onClick={toggle} className="rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"><span className="font-medium text-ink">{baris.nama}</span><span className="block text-xs text-steel">{baris.divisi} · {baris.jabatan ?? 'Tanpa jabatan'}</span></button></TableCell>
+    <TableRow><TableCell><button type="button" aria-expanded={terbuka} onClick={toggle} className="rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep"><span className="font-medium text-ink">{baris.nama}</span><span className="block text-xs text-steel">{baris.divisi} · {baris.jabatan ?? 'Tanpa jabatan'}</span></button></TableCell>
       <TableCell>{baris.total.hadir}</TableCell><TableCell>{baris.total.telat}<span className="block text-xs text-steel">{baris.total.telat_menit} menit</span></TableCell>
       <TableCell>{baris.total.tidak_lengkap}</TableCell><TableCell className="font-semibold">{baris.total.alfa}</TableCell><TableCell>{baris.total.cuti}</TableCell><TableCell>{baris.total.ph}</TableCell><TableCell>{baris.total.izin}</TableCell><TableCell>{baris.total.belum_dijadwalkan}</TableCell></TableRow>
     {terbuka && <TableRow><TableCell colSpan={9}><BingkaiGeser label="Rincian harian, geser horizontal" petunjuk="Geser untuk melihat semua tanggal" bingkai="rounded-none border-0 bg-transparent"><div className="grid min-w-[64rem] grid-cols-[repeat(31,minmax(2rem,1fr))] gap-1">{tanggal.map((tgl) => <div key={tgl} className="text-center"><span className="mb-1 block text-[10px] text-steel">{tgl.slice(-2)}</span><SelHari baris={baris} tanggal={tgl} /></div>)}</div></BingkaiGeser></TableCell></TableRow>}

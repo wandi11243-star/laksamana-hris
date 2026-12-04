@@ -38,8 +38,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#ffffff',
-        theme_color: '#8B6914',
+        background_color: '#f7f6f4',
+        theme_color: '#f7f6f4',
         icons: [
           { src: 'ikon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'ikon-512.png', sizes: '512x512', type: 'image/png' },
@@ -50,7 +50,7 @@ export default defineConfig({
         // App shell only. Punching works online only: never queue requests.
         // Models + wasm are NOT precached: the app downloads them with
         // progress into hris-data-r* (see the comment above).
-        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         globIgnores: ['ort/**', 'models/**', 'panduan/**'],
         // Shell bundles stay small without the ~24 MB of models + wasm.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

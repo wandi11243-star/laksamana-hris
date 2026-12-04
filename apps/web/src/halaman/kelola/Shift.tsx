@@ -228,13 +228,13 @@ export function Shift() {
 
   return (
     <div className="flex flex-col gap-4">
+      <TabNavRoster aktifId="shift" />
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Shift</h1>
+        <h1 className="judul-halaman text-ink">Shift</h1>
         {bolehTulis && (
           <Button onClick={() => buka('tambah', null)}>Tambah shift</Button>
         )}
       </div>
-      <TabNavRoster aktifId="shift" />
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && lembar === null && tawarNonaktif === '' && (
         <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>

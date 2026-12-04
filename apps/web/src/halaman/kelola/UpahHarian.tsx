@@ -193,8 +193,8 @@ export function UpahHarian() {
     <div className="flex flex-col gap-5">
       {/* Header */}
       <section aria-label="Header upah harian">
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">Upah harian</h1>
-        <p className="mt-1 text-sm text-steel">
+        <h1 className="judul-halaman text-ink">Upah harian</h1>
+        <p className="mt-1 text-base text-steel">
           Upah Pekerja Harian per minggu, Senin sampai Minggu. Tanda transfer sama dengan halaman Pembayaran di Panel DW.
         </p>
       </section>

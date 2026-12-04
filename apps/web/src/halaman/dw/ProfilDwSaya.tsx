@@ -15,14 +15,14 @@ export function ProfilDwSaya() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Profil</h1>
+      <h1 className="judul-halaman text-ink">Profil</h1>
       <Card>
         <p className="font-semibold text-ink">{sesi?.nama ?? 'Pekerja harian'}</p>
         <p className="mt-1 text-sm text-steel">Pekerja Harian</p>
       </Card>
       <Card className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-medium tracking-tight text-ink">Wajah</h2>
+          <h2 className="text-ink text-lg font-bold lg:text-xl">Wajah</h2>
           {today.isSuccess && <Badge variant={wajah ? 'sukses' : 'tunggu'}>{wajah ? 'Sudah terdaftar' : 'Belum terdaftar'}</Badge>}
         </div>
         {today.isSuccess && !wajah && (
@@ -39,7 +39,7 @@ export function ProfilDwSaya() {
       </Card>
       <Link
         to="/panduan"
-        className={`${cardVariants()} baris-tekan flex items-center justify-between gap-3 text-ink no-underline hover:border-ink`}
+        className={`${cardVariants()} baris-tekan flex items-center justify-between gap-3 text-ink no-underline hover:border-gold`}
       >
         <span className="flex min-w-0 items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-yellow-light text-ink">

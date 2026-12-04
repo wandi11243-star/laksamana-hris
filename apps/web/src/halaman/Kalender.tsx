@@ -14,7 +14,7 @@ export function Kalender() {
   if (q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
+        <h1 className="judul-halaman text-ink">Kalender libur</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
@@ -29,7 +29,7 @@ export function Kalender() {
   if (q.data.length === 0) {
     return (
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
+        <h1 className="judul-halaman text-ink">Kalender libur</h1>
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             Belum ada hari libur tahun ini.
@@ -41,8 +41,8 @@ export function Kalender() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Kalender libur</h1>
-      <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
+      <h1 className="judul-halaman text-ink">Kalender libur</h1>
+      <ul className="flex flex-col divide-y divide-hairline-soft rounded-panel border border-hairline-soft bg-canvas shadow-panel px-4 py-1">
         {q.data.map((h) => (
           <li key={h.id} className="py-3 first:pt-2 last:pb-2">
             <p className="text-sm font-semibold text-ink">{h.tanggal} · {h.nama}</p>

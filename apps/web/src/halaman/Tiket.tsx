@@ -36,7 +36,7 @@ export function TiketLayar() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Tiket</h1>
+      <h1 className="judul-halaman text-ink">Tiket</h1>
       <Card asChild>
         <section aria-label="Buat tiket">
           <CardTitle>Buat tiket</CardTitle>
@@ -70,7 +70,7 @@ export function TiketLayar() {
           <p role="status" className="text-sm text-steel">Belum ada tiket.</p>
         </Card>
       ) : (
-        <ul className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1">
+        <ul className="flex flex-col divide-y divide-hairline-soft rounded-panel border border-hairline-soft bg-canvas shadow-panel px-4 py-1">
           {daftar.data.map((t) => (
             <li key={t.id} className="py-3 first:pt-2 last:pb-2">
               <p className="text-sm font-semibold text-ink">{t.judul}</p>

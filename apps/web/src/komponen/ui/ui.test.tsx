@@ -43,7 +43,7 @@ describe('komponen/ui', () => {
     );
     const p = screen.getByRole('status');
     expect(p.tagName).toBe('P');
-    expect(p.className).toContain('rounded-2xl');
+    expect(p.className).toContain('rounded-panel');
     expect(p.className).toContain('text-sm');
   });
 

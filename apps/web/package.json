@@ -16,6 +16,7 @@
     "@dagrejs/dagre": "3.1.2",
     "@dnd-kit/core": "6.3.1",
     "@dnd-kit/utilities": "3.2.2",
+    "@internationalized/date": "3.12.4",
     "@laksamana/api": "workspace:*",
     "@laksamana/wajah": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",

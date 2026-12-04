@@ -261,7 +261,7 @@ export function LamaranRekrutmen() {
             type="button"
             onClick={() => pilih('lowongan', '')}
             aria-pressed={!lowonganId}
-            className={`min-h-11 shrink-0 rounded-full border px-4 text-sm ${!lowonganId ? 'border-primary bg-primary text-on-primary' : 'border-hairline bg-canvas text-steel'}`}
+            className={`min-h-11 shrink-0 rounded-field border px-4 text-sm ${!lowonganId ? 'border-primary bg-primary text-on-primary' : 'border-hairline bg-canvas text-steel'}`}
           >
             Semua lowongan
           </button>
@@ -271,7 +271,7 @@ export function LamaranRekrutmen() {
               type="button"
               onClick={() => pilih('lowongan', l.id)}
               aria-pressed={lowonganId === l.id}
-              className={`min-h-11 shrink-0 rounded-full border px-4 text-sm ${lowonganId === l.id ? 'border-primary bg-primary text-on-primary' : 'border-hairline bg-canvas text-steel'}`}
+              className={`min-h-11 shrink-0 rounded-field border px-4 text-sm ${lowonganId === l.id ? 'border-primary bg-primary text-on-primary' : 'border-hairline bg-canvas text-steel'}`}
             >
               {l.posisi}
             </button>
@@ -287,7 +287,7 @@ export function LamaranRekrutmen() {
       {(jadwalHariIni.data?.length ?? 0) > 0 && (
         <section className={cardVariants()} aria-label="Wawancara hari ini">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">Wawancara hari ini · {jadwalHariIni.data?.length ?? 0}</h2>
+            <h2 className="text-lg font-bold lg:text-xl">Wawancara hari ini · {jadwalHariIni.data?.length ?? 0}</h2>
             <Button size="sm" variant="outline" onClick={() => setMingguTerbuka(true)}>Lihat minggu ini</Button>
           </div>
           <ul className="mt-3 flex flex-col divide-y divide-hairline-soft">
@@ -320,7 +320,7 @@ export function LamaranRekrutmen() {
                   <Icon
                     aria-hidden
                     size={20}
-                    className="mt-0.5 text-brand-blue"
+                    className="mt-0.5 text-gold-deep"
                   />
                   <p className="text-sm text-ink">
                     <strong>{k.n}</strong> {k.teks}
@@ -353,7 +353,7 @@ export function LamaranRekrutmen() {
               type="button"
               onClick={() => pilih('tahap', p.nilai)}
               aria-pressed={tahap === p.nilai}
-              className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${tahap === p.nilai ? 'bg-primary text-on-primary' : 'bg-surface text-steel'}`}
+              className={`min-h-11 shrink-0 rounded-field px-4 text-sm ${tahap === p.nilai ? 'bg-primary text-on-primary' : 'bg-surface text-steel'}`}
             >
               {p.label} <span className="ml-1 tabular-nums">{n}</span>
             </button>
@@ -383,7 +383,7 @@ export function LamaranRekrutmen() {
       ) : (
         <>
           <div className={bukaId ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]' : ''}>
-          <div className="hidden overflow-x-auto rounded-2xl border border-hairline bg-canvas sm:block">
+          <div className="hidden overflow-x-auto rounded-panel border border-hairline-soft bg-canvas shadow-panel sm:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-hairline text-xs text-steel">
                 <tr>

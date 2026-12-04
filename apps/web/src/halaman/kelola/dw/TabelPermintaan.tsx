@@ -35,7 +35,7 @@ export function TabelPermintaan({
   const kolom = 7;
 
   return (
-    <div className="rounded-2xl border border-hairline bg-canvas">
+    <div className="rounded-panel border border-hairline-soft bg-canvas shadow-panel">
       <table className="w-full border-collapse text-sm text-ink max-md:block">
         <thead className="text-left max-md:hidden">
           <tr className="border-b border-hairline">
@@ -85,7 +85,7 @@ export function TabelPermintaan({
                     <span className="flex flex-col gap-0.5">
                       <span className="text-xs font-semibold">{dapat}/{x.jumlah}</span>
                       <span aria-hidden className="h-1.5 w-12 overflow-hidden rounded-full bg-hairline-soft md:w-20">
-                        <span className={`block h-full ${dapat >= x.jumlah ? 'bg-teal-light' : 'bg-brand-yellow'}`} style={{ width: `${persen}%` }} />
+                        <span className={`block h-full ${dapat >= x.jumlah ? 'bg-teal-light' : 'bg-gold'}`} style={{ width: `${persen}%` }} />
                       </span>
                     </span>
                   </td>

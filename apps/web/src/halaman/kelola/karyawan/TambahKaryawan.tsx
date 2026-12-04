@@ -79,7 +79,7 @@ function Stepper({ aktif }: { aktif: number }) {
             <span
               className={cn(
                 'grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold',
-                kini ? 'bg-brand-yellow text-ink' : selesai ? 'bg-ink text-on-primary' : 'bg-surface text-slate',
+                kini ? 'bg-gold-soft text-gold-deep' : selesai ? 'bg-ink text-on-primary' : 'bg-surface text-slate',
               )}
             >
               {selesai ? <Check size={16} weight="bold" aria-hidden /> : i + 1}
@@ -203,7 +203,7 @@ export function TambahKaryawan() {
   if (hasilSimpan !== null) {
     return (
       <div className={cn(cardVariants(), 'flex max-w-2xl flex-col gap-3')}>
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Karyawan tersimpan.</h1>
+        <h1 className="judul-halaman text-ink">Karyawan tersimpan.</h1>
         <ul role="status" className="flex flex-col gap-1 rounded-xl bg-yellow-light p-3 text-sm text-ink">
           {hasilSimpan.peringatan.map((p) => (
             <li key={p}>{p}</li>
@@ -229,7 +229,7 @@ export function TambahKaryawan() {
             <ArrowLeft size={16} aria-hidden />
             Karyawan
           </Link>
-          <h1 className="text-[28px] font-medium tracking-tight text-ink">Tambah karyawan</h1>
+          <h1 className="judul-halaman text-ink">Tambah karyawan</h1>
         </div>
         <Button variant="outline" onClick={cegah.mintaTutup} disabled={sibuk}>Batal</Button>
       </div>
@@ -241,7 +241,7 @@ export function TambahKaryawan() {
         {langkah === 0 && (
           <>
             <div>
-              <h2 id="judul-langkah" className="text-[22px] font-medium tracking-tight text-ink">Pilih sumber akun</h2>
+              <h2 id="judul-langkah" className="text-ink text-lg font-bold lg:text-xl">Pilih sumber akun</h2>
               <p className="mt-1 text-sm text-slate">Pakai akun Office yang sudah ada, atau buat akun baru.</p>
             </div>
             <div role="radiogroup" aria-label="Sumber akun" className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -263,8 +263,8 @@ export function TambahKaryawan() {
                     sumber === nilai ? 'border-yellow-deep bg-yellow-light' : 'border-hairline bg-canvas hover:bg-surface',
                   )}
                 >
-                  <span aria-hidden className={cn('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2', sumber === nilai ? 'border-ink' : 'border-stone')}>
-                    {sumber === nilai && <span className="size-2.5 rounded-full bg-ink" />}
+                  <span aria-hidden className={cn('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2', sumber === nilai ? 'border-gold-deep' : 'border-stone')}>
+                    {sumber === nilai && <span className="size-2.5 rounded-full bg-gold-deep" />}
                   </span>
                   <span>
                     <span className="block text-base font-semibold text-ink">{judul}</span>
@@ -345,7 +345,7 @@ export function TambahKaryawan() {
 
         {langkah === 1 && (
           <>
-            <h2 id="judul-langkah" className="text-[22px] font-medium tracking-tight text-ink">Pekerjaan</h2>
+            <h2 id="judul-langkah" className="text-ink text-lg font-bold lg:text-xl">Pekerjaan</h2>
             <div className={cn(cardVariants(), 'grid grid-cols-1 gap-3 md:grid-cols-2')}>
               <Label>
                 Divisi
@@ -415,7 +415,7 @@ export function TambahKaryawan() {
         {langkah === 2 && (
           <>
             <div>
-              <h2 id="judul-langkah" className="text-[22px] font-medium tracking-tight text-ink">Data pribadi</h2>
+              <h2 id="judul-langkah" className="text-ink text-lg font-bold lg:text-xl">Data pribadi</h2>
               <p className="mt-1 text-sm text-slate">Boleh dilewati dan dilengkapi nanti dari profil.</p>
             </div>
             <div className={cn(cardVariants(), 'grid grid-cols-1 gap-3 md:grid-cols-2')}>
@@ -453,7 +453,7 @@ export function TambahKaryawan() {
 
         {ringkasan && (
           <>
-            <h2 id="judul-langkah" className="text-[22px] font-medium tracking-tight text-ink">Periksa sebelum menyimpan</h2>
+            <h2 id="judul-langkah" className="text-ink text-lg font-bold lg:text-xl">Periksa sebelum menyimpan</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <dl className={cardVariants()}>
                 <h3 className="mb-1 text-base font-semibold text-ink">Akun</h3>

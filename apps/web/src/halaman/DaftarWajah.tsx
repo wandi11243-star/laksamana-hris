@@ -57,7 +57,7 @@ export function DaftarWajah() {
   if (selesai) {
     return (
       <div className="flex flex-col gap-2 px-4 pt-[calc(8px+env(safe-area-inset-top))]">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
+        <h1 className="judul-halaman text-ink">Daftar wajah</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium">3 foto tersimpan dan langsung aktif.</p>
           <p className="mt-1 text-steel">Daftar ulang hanya bisa lewat HR.</p>
@@ -72,7 +72,7 @@ export function DaftarWajah() {
   return (
     <div className="daftar-layar">
       <div className="shrink-0 bg-canvas px-4 pb-3 pt-[calc(8px+env(safe-area-inset-top))]">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Daftar wajah</h1>
+        <h1 className="judul-halaman text-ink">Daftar wajah</h1>
         <ol aria-label="Kemajuan foto" className="mt-2 flex gap-2">
           {POSE_DAFTAR.map((p, i) => {
             const selesai = i < foto.length;
@@ -113,8 +113,8 @@ export function DaftarWajah() {
                     </g>
                   </g>
                 </svg>
-                {pose.pose === 'kiri' && <ArrowLeft size={18} weight="bold" className="panduan-panah absolute -left-1 top-3 rounded-full bg-brand-yellow p-0.5" />}
-                {pose.pose === 'kanan' && <ArrowRight size={18} weight="bold" className="panduan-panah absolute -right-1 top-3 rounded-full bg-brand-yellow p-0.5" />}
+                {pose.pose === 'kiri' && <ArrowLeft size={18} weight="bold" className="panduan-panah absolute -left-1 top-3 rounded-full bg-gold-bright p-0.5" />}
+                {pose.pose === 'kanan' && <ArrowRight size={18} weight="bold" className="panduan-panah absolute -right-1 top-3 rounded-full bg-gold-bright p-0.5" />}
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-steel">{pose.judul}</p>
@@ -129,7 +129,7 @@ export function DaftarWajah() {
             ) : (
               <p className="text-center text-xs text-steel">Posisikan wajah di dalam kamera.</p>
             )}
-            <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-2xl border border-hairline-soft bg-canvas p-3">
+            <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3">
               <span>
                 Saya setuju wajah saya disimpan untuk absen. Data hanya dibuka HR bila ada
                 kecocokan ganda. Persetujuan ini tampil sekali.
@@ -144,7 +144,7 @@ export function DaftarWajah() {
         </div>
       ) : (
         <div className="flex flex-col gap-2 px-4 pt-3">
-          <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-2xl border border-hairline-soft bg-canvas p-3">
+          <Checkbox isSelected={setuju} onChange={setSetuju} className="items-start rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3">
             <span>
               Saya setuju wajah saya disimpan untuk absen. Data hanya dibuka HR bila ada
               kecocokan ganda. Persetujuan ini tampil sekali.

@@ -35,7 +35,7 @@ export function JadwalSaya() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Jadwal shift saya</h1>
+      <h1 className="judul-halaman text-ink">Jadwal shift saya</h1>
       {perluWajah && (
         <Card variant="kuning" role="status" className="flex flex-col gap-2">
           <p className="font-semibold text-ink">Daftarkan wajahmu dulu</p>
@@ -68,10 +68,10 @@ export function JadwalSaya() {
                 <li key={h.tgl}>
                   <Card
                     asChild
-                    className={cn('flex flex-col gap-3 p-4', ini && 'border-2 border-ink', lewat && 'opacity-70')}
+                    className={cn('flex flex-col gap-3 p-4', ini && 'border-2 border-gold', lewat && 'opacity-70')}
                   >
                     <section aria-label={labelTanggalPanjang(h.tgl)} aria-current={ini ? 'date' : undefined}>
-                      <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-ink">
+                      <h2 className="flex flex-wrap items-center gap-2 text-ink text-lg font-bold lg:text-xl">
                         <CalendarBlank size={18} aria-hidden />
                         {namaHari(h.tgl)}, {labelTanggalPanjang(h.tgl)}
                         {ini && <Badge variant="tunggu">Hari ini</Badge>}
@@ -81,7 +81,7 @@ export function JadwalSaya() {
                           <li key={b.id} className="flex flex-col gap-1.5">
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                               <span className="font-semibold tabular-nums text-ink">{b.mulai}–{b.selesai}</span>
-                              <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(b.divisi))}>
+                              <span className={cn('rounded-md px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(b.divisi))}>
                                 {labelDivisiDw(b.divisi)}
                               </span>
                               {b.posisi && <span className="text-slate">{b.posisi}</span>}

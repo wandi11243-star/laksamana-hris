@@ -81,7 +81,7 @@ export function AlatIsi(props: AlatIsiProps) {
                   onClick={() => props.setIsiCepat(s.kode)}
                   aria-pressed={aktif}
                   className={cn(
-                    'tombol flex min-h-11 items-center gap-2 rounded-full border px-3 py-2 text-left text-sm transition-colors',
+                    'tombol flex min-h-11 items-center gap-2 rounded-field border px-3 py-2 text-left text-sm transition-colors',
                     aktif
                       ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-input bg-transparent text-ink hover:bg-accent',
@@ -108,7 +108,7 @@ export function AlatIsi(props: AlatIsiProps) {
               aria-label="Kosongkan jadwal"
               aria-pressed={props.isiCepat === KOSONGKAN_ROSTER}
               className={cn(
-                'tombol flex min-h-11 items-center gap-2 rounded-full border px-3 py-2 text-left text-sm transition-colors',
+                'tombol flex min-h-11 items-center gap-2 rounded-field border px-3 py-2 text-left text-sm transition-colors',
                 props.isiCepat === KOSONGKAN_ROSTER ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-transparent text-ink hover:bg-accent',
               )}
             >
@@ -123,7 +123,7 @@ export function AlatIsi(props: AlatIsiProps) {
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.duplikat}>Duplikat</Button>
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.undo} disabled={props.langkahUndo === 0}>Urungkan</Button>
         <Button className="min-h-11 px-1 text-xs" variant="outline" onClick={props.redo} disabled={props.langkahRedo === 0}>Ulangi</Button>
-        <Button className="min-h-11 bg-brand-yellow px-1 text-xs text-ink" onClick={props.simpan} disabled={props.sibuk || props.perubahan === 0}>Simpan</Button>
+        <Button className="min-h-11 bg-gold-soft px-1 text-xs text-ink" onClick={props.simpan} disabled={props.sibuk || props.perubahan === 0}>Simpan</Button>
       </div>
     </>
   );

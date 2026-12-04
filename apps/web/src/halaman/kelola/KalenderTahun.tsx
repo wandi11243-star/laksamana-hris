@@ -113,7 +113,7 @@ export function KalenderTahun({
                     onKeyDown={(e) => pindah(e, iso)}
                     onFocus={() => setAktif(iso)}
                     onClick={() => pilih(iso)}
-                    className={`m-px grid aspect-square min-h-9 place-items-center rounded-lg text-[13px] tabular-nums ${warna} ${iso === hariIni ? 'ring-2 ring-ink ring-inset' : ''}`}
+                    className={`m-px grid aspect-square min-h-9 place-items-center rounded-lg text-[13px] tabular-nums ${warna} ${iso === hariIni ? 'ring-2 ring-gold ring-inset' : ''}`}
                   >
                     {i + 1}
                   </button>

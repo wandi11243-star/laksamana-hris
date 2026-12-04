@@ -38,7 +38,7 @@ export function Direktori() {
   if (!daring || q.isPending || q.isError) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Direktori karyawan</h1>
+        <h1 className="judul-halaman text-ink">Direktori karyawan</h1>
         <StatusAsync
           status={q.isPending ? 'memuat' : q.isError ? 'gagal' : 'siap'}
           kosong={false}
@@ -53,7 +53,7 @@ export function Direktori() {
   if (semua.length === 0) {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className="text-[22px] font-medium tracking-tight text-ink">Direktori karyawan</h1>
+        <h1 className="judul-halaman text-ink">Direktori karyawan</h1>
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             Belum ada karyawan.
@@ -65,7 +65,7 @@ export function Direktori() {
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-[22px] font-medium tracking-tight text-ink">Direktori karyawan</h1>
+      <h1 className="judul-halaman text-ink">Direktori karyawan</h1>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Label>
@@ -89,7 +89,7 @@ export function Direktori() {
       ) : (
         <ul
           aria-label="Daftar karyawan"
-          className="flex flex-col divide-y divide-hairline-soft rounded-2xl border border-hairline-soft bg-canvas px-4 py-1"
+          className="flex flex-col divide-y divide-hairline-soft rounded-panel border border-hairline-soft bg-canvas shadow-panel px-4 py-1"
         >
           {baris.map((k) => {
             const info = [k.jabatan, k.divisi]

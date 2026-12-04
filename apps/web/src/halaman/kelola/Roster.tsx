@@ -681,12 +681,12 @@ export function Roster() {
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
     <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-[22px] font-medium tracking-tight text-ink">Roster</h1>
-        <p className="mt-1 text-sm text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p></div>
-        {(today.data?.bolehKelola || (data != null && data.bolehDivisi !== null)) && <Link to="/kelola/roster/impor" className="inline-flex min-h-11 items-center rounded-full border border-hairline px-4 text-sm font-medium text-ink hover:bg-surface">Impor Talenta</Link>}</div>
-      </div>
       <TabNavRoster aktifId={tab} onGantiTabRoster={setTab} />
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="judul-halaman text-ink">Roster</h1>
+        <p className="mt-1 text-base text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p></div>
+        {(today.data?.bolehKelola || (data != null && data.bolehDivisi !== null)) && <Button asChild variant="outline"><Link to="/kelola/roster/impor">Impor Talenta</Link></Button>}</div>
+      </div>
 
       {tab !== 'ringkasan' && <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">
         <Label>
@@ -743,7 +743,7 @@ export function Roster() {
           <Card className="mb-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-ink">{ringkasanTerpilih.divisi} · {ringkasanTerpilih.persen}% terisi</h2>
+                <h2 className="text-ink text-lg font-bold lg:text-xl">{ringkasanTerpilih.divisi} · {ringkasanTerpilih.persen}% terisi</h2>
                 <p className="text-sm text-steel">
                   {ringkasanTerpilih.sel_terisi}/{ringkasanTerpilih.sel_wajib} shift · {ringkasanTerpilih.sel_kosong} sel kosong
                 </p>
@@ -834,14 +834,14 @@ export function Roster() {
             {/* Week pager: phones only; desktop shows the whole month. */}
             {!HR && ringkasanTerpilih && <Card className="mb-1 flex flex-col gap-2 md:hidden">
               <div className="flex items-baseline gap-2">
-                <h2 className="font-semibold text-ink">
+                <h2 className="text-ink text-lg font-bold lg:text-xl">
                   {new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 'UTC' }).format(new Date(`${bulanAktif}-01T12:00:00Z`))}
                 </h2>
                 <strong className="text-xl text-ink">{ringkasanTerpilih.persen}%</strong>
                 <span className="text-steel">terisi</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-surface">
-                <span className="block h-full bg-brand-yellow" style={{ width: `${ringkasanTerpilih.persen}%` }} />
+                <span className="block h-full bg-gold" style={{ width: `${ringkasanTerpilih.persen}%` }} />
               </div>
               <p className="text-right text-xs text-steel">{ringkasanTerpilih.sel_terisi} / {ringkasanTerpilih.sel_wajib} shift</p>
             </Card>}
@@ -866,7 +866,7 @@ export function Roster() {
               </div>
             )}
             <p className="rounded-xl bg-surface-yellow p-3 text-sm text-ink md:hidden">Pilih sel, lalu pilih tujuan untuk pindah atau tukar.</p>
-            {sedangCat && jejakIsi.size > 0 && <p role="status" className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-on-primary md:bottom-6">{jejakIsi.size} sel dipilih · {isiCepat === KOSONGKAN_ROSTER ? 'Lepaskan untuk mengosongkan' : `Lepaskan untuk mengisi ${isiCepat}`}</p>}
+            {sedangCat && jejakIsi.size > 0 && <p role="status" className="pointer-events-none fixed bottom-24 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-field bg-primary px-4 py-2 text-sm font-medium text-on-primary md:bottom-6">{jejakIsi.size} sel dipilih · {isiCepat === KOSONGKAN_ROSTER ? 'Lepaskan untuk mengosongkan' : `Lepaskan untuk mengisi ${isiCepat}`}</p>}
             <GridRoster
               data={data}
               dw={dwData ? dwBaris : undefined}
@@ -994,7 +994,7 @@ export function Roster() {
                       {shift.libur ? 'Libur' : `${shift.mulai}–${shift.selesai}`}
                     </span>
                     {terkunci && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-surface-soft px-2 py-0.5 text-[11px] font-medium text-steel">
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-surface-soft px-2 py-0.5 text-[11px] font-medium text-steel">
                         <SealCheck size={12} aria-hidden />via pengajuan
                       </span>
                     )}

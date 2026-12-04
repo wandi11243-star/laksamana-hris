@@ -147,7 +147,7 @@ export function LembarPutusanUbah({
               <p className="text-xs text-steel">Diajukan {item.diajukan_oleh} · {item.tanggal_kerja}</p>
             </div>
             {sedangMenerapkan
-              ? <span role="status" className="shrink-0 rounded-full border border-yellow-dark bg-yellow-light px-2.5 py-1 text-xs font-medium text-ink">Sedang diterapkan</span>
+              ? <span role="status" className="shrink-0 rounded-md border border-yellow-dark bg-yellow-light px-2.5 py-1 text-xs font-medium text-ink">Sedang diterapkan</span>
               : <LencanaStatus status={item.status} />}
           </div>
 
