@@ -143,6 +143,8 @@ export function Beranda() {
     ...(t.lingkup === 'divisi' || (t.mewakili ?? []).length > 0 ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
     ...(t.lingkup === 'divisi' || t.bolehSetujuRekrutmen ? [{ ke: '/permintaan-tenaga', label: t.bolehSetujuRekrutmen ? 'Persetujuan rekrutmen' : 'Permintaan tenaga', Ikon: Users }] : []),
   ].filter((m) => !tertutup(m.ke, t.halamanDitutup));
+  // Attendance history moved out of the bottom bar into the schedule panel.
+  const riwayatBuka = !tertutup('/riwayat', t.halamanDitutup);
 
   return (
     <div className="flex flex-col gap-4">
@@ -269,9 +271,16 @@ export function Beranda() {
         )}
         </div>
         <footer className="border-t border-hairline-soft">
-          <TautanLayar ke="/jadwal" className="flex min-h-12 items-center justify-center gap-3 rounded-b-2xl px-4 py-3 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            Lihat semua jadwal <CaretRight size={18} aria-hidden />
-          </TautanLayar>
+          <div className={riwayatBuka ? 'grid grid-cols-2 divide-x divide-hairline-soft' : ''}>
+            <TautanLayar ke="/jadwal" className={`flex min-h-12 items-center justify-center gap-2 px-3 py-3 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${riwayatBuka ? 'rounded-bl-2xl' : 'rounded-b-2xl'}`}>
+              Lihat semua jadwal <CaretRight size={18} aria-hidden />
+            </TautanLayar>
+            {riwayatBuka && (
+              <TautanLayar ke="/riwayat" className="flex min-h-12 items-center justify-center gap-2 rounded-br-2xl px-3 py-3 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                Daftar kehadiran <CaretRight size={18} aria-hidden />
+              </TautanLayar>
+            )}
+          </div>
           {teksBesok !== '' && <p className="px-4 pb-3 text-center text-xs text-charcoal">{teksBesok}</p>}
         </footer>
       </section>
@@ -297,6 +306,25 @@ export function Beranda() {
           <Button asChild className="mt-3 w-full">
             <TautanLayar ke="/lengkapi-wajah"><CameraPlus size={18} aria-hidden />Tambah foto</TautanLayar>
           </Button>
+        </section>
+      )}
+
+      {(pengumuman.isPending || pengumuman.isError || (pengumuman.data?.length ?? 0) > 0) && (
+        <section aria-label="Memo dari HRD" className={cardVariants()}>
+          <CardTitle>Memo dari HRD</CardTitle>
+          {pengumuman.isPending && <p role="status" className="mt-2 text-sm text-steel">Memuat memo…</p>}
+          {pengumuman.isError && <div className="mt-2 flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Memo tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void pengumuman.refetch()}><ArrowClockwise size={18} aria-hidden />Coba lagi</Button></div>}
+          <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
+            {pengumuman.data?.map((p) => (
+              <li key={p.id} className="py-3 first:pt-1 last:pb-0">
+                <button type="button" onClick={() => setPilihPengumuman(p.id)} className="min-h-11 w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep">
+                  <span className="block whitespace-normal break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">{p.judul}</span>
+                  <span className="mt-0.5 block line-clamp-2 whitespace-normal break-words text-sm text-steel [overflow-wrap:anywhere]">{p.cuplikan}</span>
+                  <span className="mt-1 block text-xs text-steel">{p.author_name} · {p.published_at ? new Date(p.published_at).toLocaleDateString('id-ID') : ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -346,25 +374,6 @@ export function Beranda() {
                 </li>
               );
             })}
-          </ul>
-        </section>
-      )}
-
-      {(pengumuman.isPending || pengumuman.isError || (pengumuman.data?.length ?? 0) > 0) && (
-        <section aria-label="Pengumuman terbaru" className={cardVariants()}>
-          <CardTitle>Pengumuman</CardTitle>
-          {pengumuman.isPending && <p role="status" className="mt-2 text-sm text-steel">Memuat pengumuman…</p>}
-          {pengumuman.isError && <div className="mt-2 flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Pengumuman tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void pengumuman.refetch()}><ArrowClockwise size={18} aria-hidden />Coba lagi</Button></div>}
-          <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
-            {pengumuman.data?.map((p) => (
-              <li key={p.id} className="py-3 first:pt-1 last:pb-0">
-                <button type="button" onClick={() => setPilihPengumuman(p.id)} className="min-h-11 w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep">
-                  <span className="block whitespace-normal break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">{p.judul}</span>
-                  <span className="mt-0.5 block line-clamp-2 whitespace-normal break-words text-sm text-steel [overflow-wrap:anywhere]">{p.cuplikan}</span>
-                  <span className="mt-1 block text-xs text-steel">{p.author_name} · {p.published_at ? new Date(p.published_at).toLocaleDateString('id-ID') : ''}</span>
-                </button>
-              </li>
-            ))}
           </ul>
         </section>
       )}

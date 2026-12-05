@@ -27,13 +27,13 @@ function inisial(nama: string): string {
   return nama.trim().charAt(0).toUpperCase() || 'K';
 }
 
-// Five tabs, each pointing at a real crew route (R-24): Beranda, Absen,
-// Pengajuan, Riwayat, Akun.
+// Four tabs for now, each pointing at a real crew route (R-24): Beranda,
+// Absen, Pengajuan, Akun. Riwayat moved into the schedule panel on Beranda;
+// the Inbox tab takes its place later.
 const TAB = [
   { ke: '/', label: 'Beranda', ikon: House },
   { ke: '/absen', label: 'Absen', ikon: Clock },
   { ke: '/pengajuan', label: 'Pengajuan', ikon: FileText },
-  { ke: '/riwayat', label: 'Riwayat', ikon: ListBullets },
   { ke: '/profil', label: 'Akun', ikon: User },
 ];
 

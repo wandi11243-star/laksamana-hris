@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TataLetakKru } from './TataLetakKru';
@@ -44,10 +44,11 @@ describe('TataLetakKru', () => {
     expect(screen.queryByText('Halaman kru')).toBeNull();
   });
 
-  it('karyawan tetap melihat lima tab', () => {
+  it('karyawan melihat empat tab, Riwayat pindah ke panel Beranda', () => {
     dataToday = { jenis: 'KARYAWAN' };
     tampil('/riwayat');
     expect(screen.getByRole('link', { name: 'Pengajuan' })).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'Utama' })).queryByRole('link', { name: 'Riwayat' })).toBeNull();
   });
 
   it('sapaan ringkas hanya di beranda dan hilang ketika pindah tab', () => {
