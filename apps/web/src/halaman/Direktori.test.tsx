@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -17,7 +17,7 @@ vi.mock('../lib/api', async (impor) => {
 });
 
 const contohData: DirektoriKaryawanItem[] = [
-  { id: 'k-1', nama: 'Adit Pratama', jabatan: 'Head Barista', divisi: 'Bar' },
+  { id: 'k-1', nama: 'Adit Pratama', jabatan: 'Head Barista', divisi: 'Bar', noHp: '081234567890' },
   { id: 'k-2', nama: 'Bima Saputra', jabatan: null, divisi: 'Kitchen' },
   { id: 'k-3', nama: 'Citra Lestari', jabatan: 'Kasir', divisi: null },
   { id: 'k-4', nama: 'Dewi Anggraini', jabatan: null, divisi: null },
@@ -68,6 +68,25 @@ describe('Direktori', () => {
     // Tanpa jabatan maupun divisi: hanya nama yang tampil.
     const barisDewi = screen.getByText('Dewi Anggraini').closest('li');
     expect(barisDewi?.textContent).toBe('Dewi Anggraini');
+  });
+
+  it('membuka detail dengan tombol Telepon dan WhatsApp, atau pesan bila nomor kosong', async () => {
+    const ambil = klien.get as Mock;
+    ambil.mockResolvedValue(contohData);
+    tampil();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Adit Pratama/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adit Pratama' });
+    expect(within(dialog).getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toBe('https://wa.me/6281234567890');
+    expect(within(dialog).getByRole('link', { name: 'Telepon' }).getAttribute('href')).toBe('tel:+6281234567890');
+    cleanup();
+
+    ambil.mockResolvedValue(contohData);
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: /Bima Saputra/ }));
+    const tanpaNomor = await screen.findByRole('dialog', { name: 'Bima Saputra' });
+    expect(within(tanpaNomor).getByText('Nomor HP belum tercatat.')).toBeTruthy();
+    expect(within(tanpaNomor).queryByRole('link', { name: 'WhatsApp' })).toBeNull();
   });
 
   it('mencari nama secara tidak peka huruf besar dan menampilkan pesan saat tidak ada yang cocok', async () => {

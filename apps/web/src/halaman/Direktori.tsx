@@ -1,20 +1,26 @@
 import { useMemo, useState } from 'react';
 import { pesanError, type DirektoriKaryawanItem } from '@laksamana/api';
+import { Phone, WhatsappLogo } from '@phosphor-icons/react';
+import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { LembarBawah } from '@/komponen/LembarBawah';
 import { Pilih } from '@/komponen/Pilih';
 import { StatusAsync, useDaring } from '../komponen/StatusAsync';
 import { klien } from '../lib/api';
+import { tautanTelepon, tautanWhatsApp } from '../lib/kontak';
+import { formatHpIndonesia } from './kelola/format-hp';
 import { useQueryAman } from '../lib/query-aman';
 import { saringTeks } from '../lib/saring';
 
-// Crew employee directory (F17): read-only list of active employees showing
-// only name, position, and division. Missing position or division renders
-// without a dangling separator or placeholder text.
+// Crew employee directory (F17): read-only list of active employees. The row
+// shows name, position, and division (missing ones render without a dangling
+// separator); tapping it opens the person with call and WhatsApp buttons.
 export function Direktori() {
   const daring = useDaring();
   const [cari, setCari] = useState('');
+  const [pilih, setPilih] = useState<DirektoriKaryawanItem | null>(null);
   const [divisi, setDivisi] = useState('');
   const q = useQueryAman(['direktori'], () =>
     klien.get<DirektoriKaryawanItem[]>('/hris/direktori'),
@@ -97,15 +103,52 @@ export function Direktori() {
               .filter((v) => v !== '')
               .join(' · ');
             return (
-              <li key={k.id} className="min-w-0 py-3 first:pt-2 last:pb-2">
-                <p className="break-words text-sm font-semibold text-ink [overflow-wrap:anywhere]">{k.nama}</p>
-                {info !== '' && (
-                  <p className="mt-0.5 break-words text-xs text-steel [overflow-wrap:anywhere]">{info}</p>
-                )}
+              <li key={k.id} className="min-w-0 first:pt-1 last:pb-1">
+                <button
+                  type="button"
+                  onClick={() => setPilih(k)}
+                  className="min-h-11 w-full rounded-md py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep"
+                >
+                  <span className="block break-words text-sm font-semibold text-ink [overflow-wrap:anywhere]">{k.nama}</span>
+                  {info !== '' && (
+                    <span className="mt-0.5 block break-words text-xs text-steel [overflow-wrap:anywhere]">{info}</span>
+                  )}
+                </button>
               </li>
             );
           })}
         </ul>
+      )}
+
+      <LembarBawah sisi="kanan" terbuka={pilih !== null} tutup={() => setPilih(null)} judul={pilih?.nama ?? 'Karyawan'} tutupLuar>
+        {pilih && <KontakKaryawan k={pilih} />}
+      </LembarBawah>
+    </div>
+  );
+}
+
+function KontakKaryawan({ k }: { k: DirektoriKaryawanItem }) {
+  const hp = (k.noHp ?? '').trim();
+  const wa = tautanWhatsApp(hp);
+  const telp = tautanTelepon(hp);
+  const info = [k.jabatan, k.divisi].map((v) => (v ?? '').trim()).filter((v) => v !== '').join(' · ');
+  return (
+    <div className="flex flex-col gap-4">
+      {info !== '' && <p className="break-words text-sm text-steel [overflow-wrap:anywhere]">{info}</p>}
+      {wa && telp ? (
+        <>
+          <p className="text-sm text-ink">{formatHpIndonesia(hp)}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button asChild variant="outline">
+              <a href={telp}><Phone size={18} aria-hidden />Telepon</a>
+            </Button>
+            <Button asChild>
+              <a href={wa} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={18} aria-hidden />WhatsApp</a>
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p role="status" className="text-sm text-steel">Nomor HP belum tercatat.</p>
       )}
     </div>
   );
