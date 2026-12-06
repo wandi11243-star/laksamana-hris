@@ -178,7 +178,6 @@ export function ProfilDw() {
           {peran?.lihat === 1 && <Baris label="No. HP">{p.hp || kosong}</Baris>}
           <Baris label="Gender">{p.gender || kosong}</Baris>
           <Baris label="Area tinggal">{p.area || kosong}</Baris>
-          <Baris label="Skill">{p.skill || kosong}</Baris>
           <Baris label="Kerja bulan ini">{p.kerjaBulanIni} shift</Baris>
           <Baris label="Terakhir kerja">{p.terakhirKerja ? tglPendek(p.terakhirKerja) : <span className="text-steel">Belum pernah</span>}</Baris>
           {peran?.lihat === 1 && <Baris label="Catatan HR">{p.catatan || kosong}</Baris>}

@@ -191,10 +191,6 @@ export function FormDw({
           </Label>
         </div>
         <Label>
-          Skill
-          <Input value={isian.skill} maxLength={255} placeholder="Dipisah koma: Bar, Runner" onChange={(e) => ubah('skill', e.target.value)} />
-        </Label>
-        <Label>
           Status
           <NativeSelect value={isian.status} onChange={(e) => ubah('status', e.target.value)}>
             <option value="AKTIF">Aktif</option>

@@ -97,6 +97,21 @@ export function DaftarWajah() {
         <div className="daftar-foto">
           <div className="daftar-pratinjau">
             <Kamera videoRef={videoRef} aktif onSiap={setKameraSiap} className="absolute inset-0 rounded-none" kelasVideo="h-full aspect-auto" />
+            <div aria-hidden className="tengah-pose pointer-events-none absolute inset-0 grid place-items-center" data-pose={pose.pose} data-sibuk={sibuk}>
+              <div className="tengah-bingkai">
+                <svg viewBox="0 0 160 200" className="tengah-kepala-svg" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                  <path d="M30 196c6-30 28-40 50-40s44 10 50 40" strokeOpacity=".6" />
+                  <g className="tengah-kepala">
+                    <ellipse cx="80" cy="82" rx="40" ry="54" />
+                    <g className="tengah-muka">
+                      <path d="M64 74h2m28 0h2M80 78v18h6M66 108q14 9 28 0" />
+                    </g>
+                  </g>
+                </svg>
+                {pose.pose === 'kiri' && <ArrowLeft size={34} weight="bold" className="tengah-panah tengah-panah-kiri" />}
+                {pose.pose === 'kanan' && <ArrowRight size={34} weight="bold" className="tengah-panah tengah-panah-kanan" />}
+              </div>
+            </div>
             <div
               key={salahArah ? salah : pose.pose}
               className="panduan-pose absolute inset-x-3 top-3 flex items-center gap-3 rounded-2xl bg-yellow-light p-2.5 text-ink shadow"
