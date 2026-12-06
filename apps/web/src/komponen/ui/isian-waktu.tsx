@@ -313,7 +313,7 @@ function KolomJam({ judul, daftar, terpilih, pilih }: { judul: string; daftar: n
   }, []);
   return (
     <div>
-      <p className="mb-1 text-center text-[10px] font-bold tracking-wider text-slate uppercase">{judul}</p>
+      <p className="mb-1 text-center text-[12px] font-bold tracking-wider text-slate uppercase">{judul}</p>
       <div ref={ref} role="group" aria-label={judul} className="flex max-h-48 flex-col gap-0.5 overflow-y-auto overscroll-contain pr-0.5">
         {daftar.map((n) => (
           <button

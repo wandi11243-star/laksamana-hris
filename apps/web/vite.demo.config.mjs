@@ -157,6 +157,11 @@ function demoApi() {
           data = { ...data, halamanDitutup: ditutup[idDw] ?? [] };
         }
         if (data !== undefined) return send(200, { data });
+        const tandai = /^\/hris\/upah-harian\/[^/]+\/tandai$/.exec(pathname);
+        if (req.method === 'POST' && isAdmin && tandai) {
+          const { kunci, nyala } = await readJson(req);
+          return send(200, { data: { kunci, nyala: nyala === true, lunas: nyala === true ? { at: Date.now(), oleh: admin.name } : null } });
+        }
         if (req.method === 'POST' && isAdmin) {
           const hitung = hitungContoh(pathname, await readJson(req));
           if (hitung) return send(200, { data: hitung });

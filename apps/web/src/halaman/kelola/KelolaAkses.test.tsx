@@ -84,7 +84,8 @@ describe('Kelola Akses', () => {
     fireEvent.click(within(kru).getByRole('switch', { name: 'Riwayat' }));
     await waitFor(() => expect(within(lembar).getByRole('status').textContent).toBe('Riwayat ditutup.'));
     expect(kiriman[0]).toEqual({ url: expect.stringContaining('/hris/akses-halaman'), body: { userId: 'u-budi', halaman: '/riwayat', boleh: false } });
-    fireEvent.click(within(lembar).getByRole('switch', { name: 'Stock' }));
+    expect(within(lembar).queryByRole('switch', { name: 'Stock' })).toBeNull();
+    fireEvent.click(within(lembar).getByRole('switch', { name: 'Akses Teams' }));
     await waitFor(() => expect(kiriman).toHaveLength(2));
     expect(kiriman[1]).toEqual({ url: expect.stringContaining('/account/users/u-budi/access'), body: { module: 'stock', access: true } });
   });

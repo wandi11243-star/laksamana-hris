@@ -94,7 +94,7 @@ export function KalenderTahun({
             <h3 className="mb-1 text-sm font-semibold capitalize text-ink">{namaBulan}</h3>
             <div className="grid grid-cols-7 text-center">
               {HARI.map((h, i) => (
-                <span key={h} aria-hidden className={`py-1 text-[11px] ${i >= 5 ? 'text-steel' : 'text-slate'}`}>{h}</span>
+                <span key={h} aria-hidden className={`py-1 text-[12.5px] ${i >= 5 ? 'text-steel' : 'text-slate'}`}>{h}</span>
               ))}
               {Array.from({ length: geserAwal }, (_, i) => <span key={`k${i}`} aria-hidden />)}
               {Array.from({ length: jumlah }, (_, i) => {

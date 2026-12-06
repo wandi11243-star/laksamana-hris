@@ -136,16 +136,16 @@ export function DaftarKaryawanStruktur({
                     <span className="block truncate text-xs text-steel">{subtitle}</span>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       {k.sudahDiisi ? (
-                        <Badge variant="sukses" className="text-[11px] py-0.5 px-2">
+                        <Badge variant="sukses" className="text-[12.5px] py-0.5 px-2">
                           ✓ Sudah
                         </Badge>
                       ) : (
-                        <Badge variant="tunggu" className="text-[11px] py-0.5 px-2">
+                        <Badge variant="tunggu" className="text-[12.5px] py-0.5 px-2">
                           ● Belum diisi
                         </Badge>
                       )}
                       {isProbation && (
-                        <Badge variant="info" className="text-[11px] py-0.5 px-2">
+                        <Badge variant="info" className="text-[12.5px] py-0.5 px-2">
                           {labelStatusKerja(k.status_kerja)}
                         </Badge>
                       )}

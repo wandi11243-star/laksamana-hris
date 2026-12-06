@@ -15,6 +15,7 @@ import { FormDw } from './FormDw';
 import { SeksiWajah } from '../../../komponen/SeksiWajah';
 import { useToday } from '../../../lib/today';
 import { KartuAkunDw } from './KartuAkunDw';
+import { RiwayatAbsenManual } from './RiwayatAbsenManual';
 
 // DW profile: the DW module's own data, nothing from HRIS (no salary,
 // contract or leave). Bank/rekening and every write are HRD only; a
@@ -185,6 +186,7 @@ export function ProfilDw() {
       </Card>
 
       {hrd && <KartuAkunDw p={p} />}
+      {hrd && <RiwayatAbsenManual dwId={p.id} />}
       {hrd && bolehWajah && <SeksiWajah userId={`dw:${p.id}`} nama={p.nama} />}
 
       {hrd && (

@@ -208,7 +208,7 @@ function KepalaSidebar() {
         {!ciut && (
           <span className="min-w-0 leading-tight">
             <span className="block truncate font-display text-lg font-extrabold tracking-tight text-gold-deep">Laksamana HRIS</span>
-            <span className="mt-0.5 block truncate text-[10px] font-semibold tracking-[0.18em] text-slate uppercase">Kelola</span>
+            <span className="mt-0.5 block truncate text-[12px] font-semibold tracking-[0.18em] text-slate uppercase">Kelola</span>
           </span>
         )}
       </Link>
@@ -385,7 +385,7 @@ function NavigasiKelolaMobile({
       ];
   const tab = semuaTab.filter((t) => !ditutup.includes(t.ke));
   const menuAktif = menuBuka || !tab.some((t) => itemAktif(t, pathname));
-  const kelas = (aktif: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-field px-1 py-1.5 text-[11px] leading-none font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${aktif ? 'bg-gold-soft font-semibold text-gold-deep' : 'text-steel hover:bg-surface'}`;
+  const kelas = (aktif: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-field px-1 py-1.5 text-[12.5px] leading-none font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${aktif ? 'bg-gold-soft font-semibold text-gold-deep' : 'text-steel hover:bg-surface'}`;
   return (
     <nav aria-label="Navigasi Kelola" className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden">
       <div className="mx-auto grid max-w-xl gap-1 px-2 py-2" style={{ gridTemplateColumns: `repeat(${tab.length + 1}, minmax(0, 1fr))` }}>

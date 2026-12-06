@@ -17,12 +17,12 @@ import {
   ubahAktifAkun,
   ubahHalamanAkun,
   ubahModulAkun,
+  useModulOffice,
+  type ModulOffice,
   useAkunOffice,
   useHalamanDitutup,
-  useModulOffice,
   useSuperadmin,
   type AkunOffice,
-  type ModulOffice,
 } from '@/lib/akses';
 import { useDw } from '@/lib/dw';
 import { grupHalamanKelola, HALAMAN_DW, HALAMAN_KRU, type GrupHalaman } from '@/lib/halaman-akses';
@@ -178,6 +178,9 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
   const [pesan, setPesan] = useState<{ gagal: boolean; teks: string } | null>(null);
   const akun = orang.akun;
   const superadmin = akun?.adminModules.includes('*') === true;
+  const modulTeams = modul.filter((m) => m.active && m.key !== 'hris');
+  const punyaTeams = akun ? modulTeams.some((m) => akun.modules.includes(m.key)) : false;
+  const punyaHris = orang.dw ? true : akun ? akun.modules.includes('hris') : false;
 
   async function simpan(kunci: string, kerja: () => Promise<unknown>, berhasil: string) {
     setSibuk(kunci);
@@ -210,12 +213,27 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
               <Switch isSelected={akun.active} isDisabled={sibuk !== ''} onChange={(v) => void simpan('aktif', () => ubahAktifAkun(akun.id, v), v ? 'Akun diaktifkan.' : 'Akun dinonaktifkan.')}>
                 Akun aktif (bisa masuk Teams dan HRIS)
               </Switch>
+              <Switch
+                isSelected={punyaTeams}
+                isDisabled={sibuk !== '' || modulTeams.length === 0}
+                onChange={(v) =>
+                  void simpan('teams', async () => {
+                    for (const m of modulTeams) {
+                      if (akun.modules.includes(m.key) !== v) await ubahModulAkun(akun.id, m.key, v);
+                    }
+                  }, v ? 'Akses Teams dibuka.' : 'Akses Teams ditutup.')
+                }
+              >
+                Akses Teams
+              </Switch>
               <Switch isSelected={akun.modules.includes('hris')} isDisabled={sibuk !== ''} onChange={(v) => void simpan('hris', () => ubahModulAkun(akun.id, 'hris', v), v ? 'Akses HRIS dibuka.' : 'Akses HRIS ditutup.')}>
                 Akses HRIS
               </Switch>
+              {akun.modules.includes('hris') && (
               <Switch isSelected={superadmin || akun.adminModules.includes('hris')} isDisabled={sibuk !== '' || superadmin} onChange={(v) => void simpan('admin', () => ubahAdminAkun(akun.id, 'hris', v), v ? 'Dijadikan admin HRIS.' : 'Admin HRIS dicabut.')}>
                 Admin HRIS (boleh membuka Kelola)
               </Switch>
+              )}
               {superadmin && <p className="text-xs text-slate">Superadmin selalu admin di semua modul.</p>}
             </>
           ) : (
@@ -226,6 +244,7 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
           )}
         </section>
 
+        {punyaHris && (
         <section className="flex flex-col gap-3">
           <div>
             <h3 className="text-base font-bold text-ink">Halaman HRIS</h3>
@@ -235,7 +254,7 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
           {!halamanBelumAda && !halamanSiap && <p role="status" className="text-sm text-slate">Memuat akses halaman…</p>}
           {halamanSiap && grup.map((g) => (
             <div key={g.judul} role="group" aria-label={g.judul} className="rounded-xl bg-surface p-3">
-              <p className="text-[11px] font-bold tracking-wider text-slate uppercase">{g.judul}</p>
+              <p className="text-[12.5px] font-bold tracking-wider text-slate uppercase">{g.judul}</p>
               <div className="grid gap-x-4 sm:grid-cols-2">
                 {g.halaman.map((p) => (
                   <Switch
@@ -251,27 +270,8 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
             </div>
           ))}
         </section>
-
-        {akun && (
-          <section className="flex flex-col gap-2">
-            <div>
-              <h3 className="text-base font-bold text-ink">Modul Teams</h3>
-              <p className="text-sm text-slate">Sama dengan Kelola Akses di Office: modul yang dimatikan hilang dari menu Teams.</p>
-            </div>
-            <div className="grid gap-x-4 sm:grid-cols-2">
-              {modul.filter((m) => m.active && m.key !== 'hris').map((m) => (
-                <Switch
-                  key={m.key}
-                  isSelected={akun.modules.includes(m.key)}
-                  isDisabled={sibuk !== ''}
-                  onChange={(v) => void simpan(`modul:${m.key}`, () => ubahModulAkun(akun.id, m.key, v), `${m.label || m.key} ${v ? 'dibuka' : 'ditutup'}.`)}
-                >
-                  {m.label || m.key}
-                </Switch>
-              ))}
-            </div>
-          </section>
         )}
+
       </div>
     </LembarBawah>
   );

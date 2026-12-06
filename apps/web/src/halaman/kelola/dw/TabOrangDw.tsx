@@ -142,7 +142,7 @@ export function TabOrangDw({
                           <span
                             key={a.id}
                             title={`${labelDivisiDw(a.divisi)} ${a.posisi}`}
-                            className={cn('mb-0.5 block rounded-md px-1 py-0.5 text-[11px] leading-tight', a.hadir === 'ALFA' ? 'bg-coral-light text-coral-dark' : WARNA_SEL[a.status])}
+                            className={cn('mb-0.5 block rounded-md px-1 py-0.5 text-[12.5px] leading-tight', a.hadir === 'ALFA' ? 'bg-coral-light text-coral-dark' : WARNA_SEL[a.status])}
                           >
                             {a.m}–{a.s}
                           </span>

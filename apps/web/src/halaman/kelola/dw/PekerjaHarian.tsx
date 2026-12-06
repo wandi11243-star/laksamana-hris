@@ -17,6 +17,7 @@ import { geserBulanWib, rentangBulanWib, tanggalKalenderBulan } from '../../../l
 import { tolakDadakan, useDadakan } from '../../../lib/dw-dadakan';
 import { putusKoreksi, useKoreksiHrd } from '../../../lib/dw-riwayat';
 import { hariIniWib, labelTanggalPanjang } from '../../../lib/tanggal-wib';
+import { FormAbsenManual } from './FormAbsenManual';
 import { FormAjukan } from './FormAjukan';
 import { FormMinta } from './FormMinta';
 import { SheetPutus } from './SheetPutus';
@@ -75,6 +76,7 @@ export function PekerjaHarian() {
   const [sibuk, setSibuk] = useState('');
   const [minta, setMinta] = useState<{ awal?: DwPermintaan } | null>(null);
   const [ajukan, setAjukan] = useState(false);
+  const [manual, setManual] = useState(false);
   const [tunjuk, setTunjuk] = useState<DwPermintaan | null>(null);
   const [putus, setPutus] = useState<Putus>(null);
   const [shift, setShift] = useState<{ mode: 'hadir' | 'ganti'; a: DwAjuan } | null>(null);
@@ -226,10 +228,15 @@ export function PekerjaHarian() {
             <p className="mt-1 text-sm text-steel">Minta DW lewat <Link to="/permintaan-tenaga" className="text-gold-deep underline">Permintaan tenaga</Link>. Di sini Anda memantau divisi Anda.</p>
           )}
         </div>
-        {bisaMinta && (
+        {(bisaMinta || hrd) && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setAjukan(true)}><Plus size={18} weight="bold" aria-hidden />Ajukan DW</Button>
-            <Button onClick={() => setMinta({})}><Plus size={18} weight="bold" aria-hidden />Minta DW</Button>
+            {hrd && <Button variant="outline" onClick={() => setManual(true)}><Plus size={18} weight="bold" aria-hidden />Tambah absen manual</Button>}
+            {bisaMinta && (
+              <>
+                <Button variant="outline" onClick={() => setAjukan(true)}><Plus size={18} weight="bold" aria-hidden />Ajukan DW</Button>
+                <Button onClick={() => setMinta({})}><Plus size={18} weight="bold" aria-hidden />Minta DW</Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -280,7 +287,7 @@ export function PekerjaHarian() {
                 )}
               >
                 <span className="text-sm font-semibold">{Number(tanggal.slice(8))}</span>
-                {n !== null && <span className="text-[10px] leading-none">{n} shift</span>}
+                {n !== null && <span className="text-[12px] leading-none">{n} shift</span>}
               </button>
             );
           })}
@@ -372,6 +379,7 @@ export function PekerjaHarian() {
       )}
 
       <FormMinta terbuka={minta !== null} tutup={() => setMinta(null)} data={umum} awal={minta?.awal} selesai={selesai} />
+      <FormAbsenManual terbuka={manual} tutup={() => setManual(false)} data={umum} selesai={(t) => { setManual(false); selesai(t); }} />
       <FormAjukan terbuka={ajukan} tutup={() => setAjukan(false)} data={umum} selesai={selesai} />
       <SheetTunjuk permintaan={tunjuk} data={umum} tutup={() => setTunjuk(null)} selesai={selesai} />
       <SheetShift mode={shift?.mode ?? 'hadir'} ajuan={shift?.a ?? null} pekerja={data.pekerja} tutup={() => setShift(null)} selesai={selesai} />

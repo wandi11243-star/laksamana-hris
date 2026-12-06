@@ -225,7 +225,7 @@ export function Jadwal() {
         <Card className="p-3">
           <div role="group" aria-label={`Jadwal ${labelBulan(bulanDari(acuan))}`} className="grid grid-cols-7 gap-1">
             {HARI_KOLOM.map((h) => (
-              <span key={h} aria-hidden className="pb-1 text-center text-[11px] font-medium text-steel">
+              <span key={h} aria-hidden className="pb-1 text-center text-[12.5px] font-medium text-steel">
                 {h}
               </span>
             ))}
@@ -254,14 +254,14 @@ export function Jadwal() {
                   <span
                     className={
                       hariIni
-                        ? 'rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-on-primary'
+                        ? 'rounded-full bg-primary px-1.5 text-[12.5px] font-semibold leading-5 text-on-primary'
                         : 'text-sm leading-5 text-ink'
                     }
                   >
                     {Number(tgl.slice(8))}
                   </span>
                   {isi !== '' && (
-                    <span className="mt-0.5 max-w-full truncate text-[10px] leading-tight text-charcoal">{isi}</span>
+                    <span className="mt-0.5 max-w-full truncate text-[12px] leading-tight text-charcoal">{isi}</span>
                   )}
                 </button>
               );

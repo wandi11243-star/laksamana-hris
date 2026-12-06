@@ -184,7 +184,7 @@ export function TataLetakKru({ children }: { children?: ReactNode } = {}) {
                 navigasiPandangan(navigasi, t.ke, arahAntarTab(indeksAktif, i));
               }}
               className={({ isActive }) =>
-                `tab-tombol relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-field px-1 py-1.5 text-[11px] font-medium ${
+                `tab-tombol relative z-10 flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-field px-1 py-1.5 text-[12.5px] font-medium ${
                   isActive ? 'text-gold-deep' : 'text-steel'
                 }`
               }

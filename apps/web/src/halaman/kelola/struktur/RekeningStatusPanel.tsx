@@ -46,7 +46,7 @@ export function RekeningStatusPanel({
             <span className="text-sm font-bold text-ink mt-0.5">
               {labelStatusKerja(statusKerjaKaryawan)}
             </span>
-            <span className="mt-1 text-[11px] text-steel">
+            <span className="mt-1 text-[12.5px] text-steel">
               Mengikuti data karyawan. Denda telat dan alpa hanya untuk probation.
             </span>
           </div>
@@ -61,7 +61,7 @@ export function RekeningStatusPanel({
               <option value="probation">Training (probation)</option>
               <option value="tetap">Lulus (tetap)</option>
             </NativeSelect>
-            <span className="text-[11px] font-normal text-steel">
+            <span className="text-[12.5px] font-normal text-steel">
               Denda telat/alpa hanya untuk probation.
             </span>
           </Label>
@@ -118,7 +118,7 @@ export function RekeningStatusPanel({
                   </option>
                 ))}
               </NativeSelect>
-              <span className="text-[11px] font-normal text-steel">
+              <span className="text-[12.5px] font-normal text-steel">
                 Kategori TER mengikuti PTKP: {kategoriTer}.
               </span>
             </Label>

@@ -6,6 +6,13 @@ export interface UpahHarianLunas {
   oleh: string;
 }
 
+export interface KetukanShift {
+  id: string;
+  jam: string;
+  status: string;
+  foto_url: string | null;
+}
+
 export interface ShiftRincian {
   id: string;
   tgl: string;
@@ -19,6 +26,14 @@ export interface ShiftRincian {
   upah: number;
   hadir: string;
   dibayar: boolean;
+  /** Who requested the shift. Empty on older servers. */
+  diminta_oleh?: string;
+  /** Minutes clocked in after the shift start. */
+  telat_menit?: number;
+  /** Minutes between clock-in and clock-out, null until both exist. */
+  kerja_menit?: number | null;
+  masuk?: KetukanShift | null;
+  pulang?: KetukanShift | null;
 }
 
 export interface WorkerUpah {

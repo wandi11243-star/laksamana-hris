@@ -73,14 +73,14 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
           <span className="block truncate text-sm font-semibold text-ink">{o.nama}</span>
           <span className="block truncate text-xs text-slate">{o.jabatan ?? 'Tanpa jabatan'}</span>
           {virtual ? <span className="block truncate text-xs text-slate">{data.jumlahBawahan} orang</span> : o.divisi && (
-            <span className={cn('mt-1 inline-block rounded-md px-2 py-0.5 text-[11px] font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>
+            <span className={cn('mt-1 inline-block rounded-md px-2 py-0.5 text-[12.5px] font-medium text-ink', tintDivisi(o.divisi, o.divisi_id))}>
               {o.divisi}
             </span>
           )}
         </span>
       </button>
       {o.atasan_otomatis && (
-        <p className="-mt-1 flex items-center gap-1 px-3 pb-2 text-[11px] text-slate">
+        <p className="-mt-1 flex items-center gap-1 px-3 pb-2 text-[12.5px] text-slate">
           <Lightning size={12} weight="fill" aria-hidden />
           Atasan otomatis
         </p>

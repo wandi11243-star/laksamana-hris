@@ -106,13 +106,13 @@ export function FormSuratStruktur({
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-ink">{baris.nama}</span>
                     {baris.nonaktif && (
-                      <Badge variant="tolak" className="text-[10px]">
+                      <Badge variant="tolak" className="text-[12px]">
                         Nonaktif
                       </Badge>
                     )}
                   </div>
                   {baris.aturanCuti.includes('Hanya') ? (
-                    <Badge variant="tunggu" className="text-[11px] font-semibold">
+                    <Badge variant="tunggu" className="text-[12.5px] font-semibold">
                       {baris.aturanCuti}
                     </Badge>
                   ) : (
@@ -218,7 +218,7 @@ export function FormSuratStruktur({
               Dihitung berdasarkan jumlah hari hadir. Kosong berarti memakai tarif bawaan divisi.
             </p>
           </div>
-          <Badge variant="tunggu" className="text-[11px]">
+          <Badge variant="tunggu" className="text-[12.5px]">
             Hanya per hari hadir
           </Badge>
         </div>

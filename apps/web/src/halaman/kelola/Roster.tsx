@@ -994,7 +994,7 @@ export function Roster() {
                       {shift.libur ? 'Libur' : `${shift.mulai}–${shift.selesai}`}
                     </span>
                     {terkunci && (
-                      <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-surface-soft px-2 py-0.5 text-[11px] font-medium text-steel">
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-surface-soft px-2 py-0.5 text-[12.5px] font-medium text-steel">
                         <SealCheck size={12} aria-hidden />via pengajuan
                       </span>
                     )}

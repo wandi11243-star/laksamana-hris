@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -6,6 +6,7 @@ import {
   CaretLeft,
   CaretRight,
   CaretUp,
+  Check,
   Download,
   WarningCircle,
 } from '@phosphor-icons/react';
@@ -28,6 +29,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/komponen/ui/table';
+import { DialogFoto } from '../../komponen/DialogFoto';
+import { pratinjauTerlindungi } from '../../lib/unduh';
 import { useQueryAman } from '../../lib/query-aman';
 import {
   bacaUpahHarian,
@@ -38,6 +41,7 @@ import {
   seninDari,
   tandaiUpahHarian,
   unduhUpahHarian,
+  type KetukanShift,
   type ShiftRincian,
   type TujuanTransfer,
   type UpahHarianData,
@@ -193,7 +197,7 @@ export function UpahHarian() {
     <div className="flex flex-col gap-5">
       {/* Header */}
       <section aria-label="Header upah harian">
-        <h1 className="judul-halaman text-ink">Upah harian</h1>
+        <h1 className="judul-halaman text-ink">Upah Parttime</h1>
         <p className="mt-1 text-base text-steel">
           Upah Pekerja Harian per minggu, Senin sampai Minggu. Tanda transfer sama dengan halaman Pembayaran di Panel DW.
         </p>
@@ -522,18 +526,22 @@ function TombolTransfer({
       : `Sudah ditransfer pada ${tgl}. Tekan untuk membatalkan tanda.`;
     return (
       <div className={cn('flex flex-col items-end', className?.includes('w-full') && 'items-center', className)}>
-        <Button
-          size="sm"
-          variant="default"
-          aria-label={ariaLabel}
-          onClick={() => onTandai(false)}
-          className={className?.includes('w-full') ? 'w-full' : undefined}
-        >
+        <Badge variant="sukses" className="gap-1">
+          <Check size={14} weight="bold" aria-hidden />
           Sudah ditransfer
-        </Button>
+        </Badge>
         <span className={cn('mt-1 text-xs text-steel', className?.includes('w-full') && 'text-center')}>
           {oleh ? `${oleh} · ${tgl}` : tgl}
         </span>
+        <Button
+          size="sm"
+          variant="link"
+          aria-label={ariaLabel}
+          onClick={() => onTandai(false)}
+          className="mt-0.5 h-auto min-h-0 px-0 text-xs text-coral-dark"
+        >
+          Batalkan tanda
+        </Button>
       </div>
     );
   }
@@ -571,6 +579,52 @@ function LabelTujuan({ tujuan }: { tujuan: TujuanTransfer }) {
   );
 }
 
+// One punch (in or out) of a shift: the time, plus its audit photo on tap.
+function KetukanSel({ arah, k, tgl }: { arah: 'masuk' | 'pulang'; k: KetukanShift | null | undefined; tgl: string }) {
+  const [foto, setFoto] = useState<{ url: string; nama: string } | null>(null);
+  const [jalan, setJalan] = useState(false);
+  const [salah, setSalah] = useState('');
+  useEffect(
+    () => () => {
+      if (foto) URL.revokeObjectURL(foto.url);
+    },
+    [foto],
+  );
+  if (!k) return <span className="text-slate">Belum {arah === 'masuk' ? 'masuk' : 'pulang'}</span>;
+  const buka = async () => {
+    if (!k.foto_url) return;
+    setJalan(true);
+    setSalah('');
+    try {
+      setFoto({ url: await pratinjauTerlindungi(k.foto_url), nama: `absen ${arah} ${tgl}` });
+    } catch (e) {
+      setSalah(e instanceof Error ? e.message : 'Foto gagal dimuat.');
+    } finally {
+      setJalan(false);
+    }
+  };
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <span className="font-medium tabular-nums">{k.jam} WIB</span>
+      {k.foto_url ? (
+        <Button variant="outline" size="sm" onClick={() => void buka()} disabled={jalan} aria-label={`Lihat foto ${arah} ${tgl}`}>
+          {jalan ? 'Memuat…' : 'Lihat foto'}
+        </Button>
+      ) : (
+        <span className="text-[12.5px] text-slate">Tanpa foto</span>
+      )}
+      {salah !== '' && <span role="alert" className="text-[12.5px] text-coral-dark">{salah}</span>}
+      <DialogFoto foto={foto} alt="Foto" tutup={() => setFoto(null)} />
+    </div>
+  );
+}
+
+function durasiTeks(menit: number): string {
+  const j = Math.floor(menit / 60);
+  const m = menit % 60;
+  return j > 0 ? `${j} j ${m} mnt` : `${m} mnt`;
+}
+
 function RincianShiftList({ rincian }: { rincian: ShiftRincian[] }) {
   return (
     <div className="mt-2 overflow-x-auto rounded-xl border border-hairline-soft bg-surface/40 p-2">
@@ -580,6 +634,11 @@ function RincianShiftList({ rincian }: { rincian: ShiftRincian[] }) {
             <th className="py-1 px-2 font-medium">Tanggal</th>
             <th className="py-1 px-2 font-medium">Jam</th>
             <th className="py-1 px-2 font-medium">Posisi</th>
+            <th className="py-1 px-2 font-medium">Masuk</th>
+            <th className="py-1 px-2 font-medium">Pulang</th>
+            <th className="py-1 px-2 font-medium">Jam kerja</th>
+            <th className="py-1 px-2 font-medium">Terlambat</th>
+            <th className="py-1 px-2 font-medium">Diminta oleh</th>
             <th className="py-1 px-2 font-medium">Kehadiran</th>
             <th className="py-1 px-2 text-right font-medium">Upah</th>
           </tr>
@@ -592,8 +651,15 @@ function RincianShiftList({ rincian }: { rincian: ShiftRincian[] }) {
                 <td className="py-1.5 px-2">{formatTglShift(s.tgl)}</td>
                 <td className="py-1.5 px-2">{s.m}–{s.s}</td>
                 <td className="py-1.5 px-2">{s.posisi}</td>
+                <td className="py-1.5 px-2"><KetukanSel arah="masuk" k={s.masuk} tgl={s.tgl} /></td>
+                <td className="py-1.5 px-2"><KetukanSel arah="pulang" k={s.pulang} tgl={s.tgl} /></td>
+                <td className="py-1.5 px-2 tabular-nums">{s.kerja_menit != null ? durasiTeks(s.kerja_menit) : '–'}</td>
                 <td className="py-1.5 px-2">
-                  <Badge variant={status.variant} className="text-[11px] px-2 py-0.5">
+                  {(s.telat_menit ?? 0) > 0 ? <Badge variant="tunggu" className="text-[12.5px] px-2 py-0.5">Telat {durasiTeks(s.telat_menit ?? 0)}</Badge> : s.masuk ? 'Tepat waktu' : '–'}
+                </td>
+                <td className="py-1.5 px-2">{s.diminta_oleh && s.diminta_oleh !== '' ? s.diminta_oleh : '–'}</td>
+                <td className="py-1.5 px-2">
+                  <Badge variant={status.variant} className="text-[12.5px] px-2 py-0.5">
                     {status.teks}
                   </Badge>
                 </td>
@@ -601,7 +667,7 @@ function RincianShiftList({ rincian }: { rincian: ShiftRincian[] }) {
                   <div className="flex flex-col items-end">
                     <span className="font-medium">{rp(s.upah)}</span>
                     {s.tambahan > 0 && (
-                      <span className="text-[11px] text-teal-dark font-medium">
+                      <span className="text-[12.5px] text-teal-dark font-medium">
                         + {rp(s.tambahan)} shift panjang
                       </span>
                     )}
