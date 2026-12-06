@@ -20,6 +20,14 @@ import { FormKoreksiDw } from './FormKoreksiDw';
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const namaHari = (tgl: string) => HARI[new Date(`${tgl}T00:00:00Z`).getUTCDay()] ?? '';
 
+// A coloured rail on each day, matching its outcome badge.
+const REL: Record<string, string> = {
+  ALFA: 'border-l-coral-dark',
+  TELAT: 'border-l-gold-bright',
+  '': 'border-l-hairline',
+};
+const relHadir = (hadir: string | undefined) => REL[hadir ?? ''] ?? 'border-l-moss-dark';
+
 // "Riwayat absen" of a Pekerja Harian: one month of shifts with the outcome
 // of each, a summary, and the way to ask HRD to fix a wrong record.
 export function RiwayatDw() {
@@ -54,8 +62,11 @@ export function RiwayatDw() {
   const r = q.data?.ringkasan;
   const chip = r
     ? [
-      { k: 'Hadir', n: r.hadir }, { k: 'Telat', n: r.telat }, { k: 'Tidak hadir', n: r.alfa },
-      { k: 'Lupa pulang', n: r.lupa_pulang }, { k: 'Dadakan', n: r.dadakan },
+      { k: 'Hadir', n: r.hadir, kelas: 'bg-teal-light text-moss-dark', titik: 'bg-moss-dark' },
+      { k: 'Telat', n: r.telat, kelas: 'bg-yellow-light text-yellow-dark', titik: 'bg-gold-bright' },
+      { k: 'Tidak hadir', n: r.alfa, kelas: 'bg-coral-light text-coral-dark', titik: 'bg-coral-dark' },
+      { k: 'Lupa pulang', n: r.lupa_pulang, kelas: 'bg-lilac-light text-blue-pressed', titik: 'bg-blue-pressed' },
+      { k: 'Dadakan', n: r.dadakan, kelas: 'bg-sky-light text-ink', titik: 'bg-steel' },
     ]
     : [];
 
@@ -83,8 +94,9 @@ export function RiwayatDw() {
           <>
             <ul aria-label="Ringkasan bulan ini" className="flex flex-wrap gap-2">
               {chip.map((c) => (
-                <li key={c.k} className="inline-flex min-h-9 items-center gap-1.5 rounded-field bg-surface px-3 text-sm text-ink">
-                  {c.k} <span className="font-semibold tabular-nums">{c.n}</span>
+                <li key={c.k} className={cn('inline-flex min-h-9 items-center gap-1.5 rounded-field px-3 text-sm font-medium', c.kelas)}>
+                  <span aria-hidden className={cn('size-2 rounded-full', c.titik)} />
+                  {c.k} <span className="font-bold tabular-nums">{c.n}</span>
                 </li>
               ))}
             </ul>
@@ -122,13 +134,13 @@ function BarisRiwayat({ b, ajukan }: { b: DwRiwayatBaris; ajukan: () => void }) 
   const jenis = jenisKoreksiBaris(b);
   return (
     <li>
-      <Card className="flex flex-col gap-2 p-4">
+      <Card className={cn('flex flex-col gap-2 border-l-4 p-4', relHadir(b.hadir))}>
         <h2 className="text-ink text-lg font-bold lg:text-xl">{namaHari(b.tgl)}, {labelTanggalPanjang(b.tgl)}</h2>
         {b.ajuan_id !== null && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-semibold tabular-nums text-ink">{jamPendek(b.mulai)}–{jamPendek(b.selesai)}</span>
             <span className="text-slate">{labelDivisiDw(b.divisi)}{b.posisi ? ` · ${b.posisi}` : ''}</span>
-            <span className="ml-auto"><LencanaHadirSaya hadir={b.hadir} /></span>
+            <span className="ml-auto"><LencanaHadirSaya hadir={b.hadir} tegas /></span>
           </div>
         )}
         <RincianAbsenDw absen={b.absen} />

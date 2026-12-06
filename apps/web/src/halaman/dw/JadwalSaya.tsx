@@ -1,18 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarBlank, Camera } from '@phosphor-icons/react';
+import { CalendarBlank, Camera, ListBullets } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { DadakanSaya } from '../../komponen/DadakanSaya';
-import { LencanaHadirSaya, RincianAbsenDw } from '../../komponen/KehadiranDw';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { kelompokkanJadwal, useJadwalSaya } from '../../lib/akun-dw';
-import { labelDivisiDw, pesanAbsenDw } from '../../lib/dw';
+import { pesanAbsenDw } from '../../lib/dw';
 import { labelTanggalPanjang } from '../../lib/tanggal-wib';
 import { useToday } from '../../lib/today';
-import { tintDivisi } from '../kelola/organisasi/warna';
+import { BarisShift, KalenderJadwal } from './KalenderJadwal';
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
@@ -25,6 +25,7 @@ function namaHari(tgl: string): string {
 // this person's DISETUJUI rows.
 export function JadwalSaya() {
   const q = useJadwalSaya(true);
+  const [tampil, setTampil] = useState<'kalender' | 'daftar'>('kalender');
   const hari = q.data ? kelompokkanJadwal(q.data.rows) : [];
   const hariIni = q.data?.hari_ini ?? '';
   const pesanAbsen = pesanAbsenDw(q.data?.absen_dw);
@@ -46,6 +47,20 @@ export function JadwalSaya() {
         </Card>
       )}
       {pesanAbsen !== '' && <p role="status" className="text-sm text-steel">{pesanAbsen}</p>}
+      <div role="group" aria-label="Tampilan jadwal" className="grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1">
+        {([['kalender', 'Kalender', CalendarBlank], ['daftar', 'Daftar', ListBullets]] as const).map(([k, label, Ikon]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={tampil === k}
+            onClick={() => setTampil(k)}
+            className={cn('flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', tampil === k ? 'bg-ink text-on-dark' : 'text-slate')}
+          >
+            <Ikon size={18} aria-hidden />
+            {label}
+          </button>
+        ))}
+      </div>
       <StatusAsync
         status={q.isPending ? 'memuat' : q.isError ? 'gagal' : 'siap'}
         kosong={false}
@@ -60,6 +75,7 @@ export function JadwalSaya() {
           </Card>
         ) : (
           <>
+          {tampil === 'kalender' ? <KalenderJadwal hari={hari} hariIni={hariIni} /> : (
           <ol className="flex flex-col gap-3">
             {hari.map((h) => {
               const ini = h.tgl === hariIni;
@@ -77,19 +93,7 @@ export function JadwalSaya() {
                         {ini && <Badge variant="tunggu">Hari ini</Badge>}
                       </h2>
                       <ul className="flex flex-col gap-2">
-                        {h.baris.map((b) => (
-                          <li key={b.id} className="flex flex-col gap-1.5">
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                              <span className="font-semibold tabular-nums text-ink">{b.mulai}–{b.selesai}</span>
-                              <span className={cn('rounded-md px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(b.divisi))}>
-                                {labelDivisiDw(b.divisi)}
-                              </span>
-                              {b.posisi && <span className="text-slate">{b.posisi}</span>}
-                              <span className="ml-auto"><LencanaHadirSaya hadir={b.hadir} /></span>
-                            </div>
-                            <RincianAbsenDw absen={b.absen} />
-                          </li>
-                        ))}
+                        {h.baris.map((b) => <BarisShift key={b.id} b={b} />)}
                       </ul>
                     </section>
                   </Card>
@@ -97,6 +101,7 @@ export function JadwalSaya() {
               );
             })}
           </ol>
+          )}
           <DadakanSaya baris={dadakan} />
           </>
         )}

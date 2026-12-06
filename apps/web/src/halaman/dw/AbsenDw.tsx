@@ -53,9 +53,8 @@ function RingkasanAbsenDw() {
   const bukaPulang = dadakan ? !!dadakan.masuk && !dadakan.pulang : ajuan.some((a) => keadaanAbsenDw(a.absen) === 'sudah_masuk');
   const semuaSelesai = dadakan ? !!dadakan.pulang : ajuan.length > 0 && ajuan.every((a) => keadaanAbsenDw(a.absen) === 'sudah_pulang');
 
-  // The /absen route is full-bleed (the crew punch screen paints its own edges), so pad here.
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col gap-4">
       <h1 className="judul-halaman text-ink">Absen</h1>
       <StatusAsync
         status={q.isPending ? 'memuat' : q.isError ? 'gagal' : 'siap'}

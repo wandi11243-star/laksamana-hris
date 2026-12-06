@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { BookOpenText, CalendarBlank, Clock, Eye, EyeSlash, NoteBlank, SignIn } from '@phosphor-icons/react';
+import type { Icon } from '@phosphor-icons/react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { ApiError, pesanError } from '../lib/api';
 import { useAuth } from '../lib/auth';
+
+const FITUR: { ikon: Icon; judul: string; isi: string }[] = [
+  { ikon: Clock, judul: 'Absen', isi: 'Masuk dan pulang dengan wajah, di lokasi kerja.' },
+  { ikon: CalendarBlank, judul: 'Lihat jadwal', isi: 'Shift dan libur kamu, selalu terbaru.' },
+  { ikon: NoteBlank, judul: 'Ajukan izin', isi: 'Cuti, izin, dan koreksi tanpa kertas.' },
+];
 
 export function Masuk() {
   const { sesi, masuk } = useAuth();
@@ -52,11 +59,19 @@ export function Masuk() {
             Lihat jadwal.<br />
             Ajukan izin.
           </p>
-          <div aria-hidden className="flex items-end gap-6 text-ink">
-            <CalendarBlank size={64} weight="light" />
-            <Clock size={52} weight="light" className="mb-5" />
-            <NoteBlank size={56} weight="light" />
-          </div>
+          <ul className="flex max-w-md flex-col gap-4">
+            {FITUR.map(({ ikon: Ikon, judul, isi }) => (
+              <li key={judul} className="flex items-start gap-4">
+                <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-canvas text-gold-deep shadow-panel">
+                  <Ikon size={24} weight="duotone" />
+                </span>
+                <span className="text-sm leading-relaxed text-slate">
+                  <strong className="block text-base font-semibold text-ink">{judul}</strong>
+                  {isi}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </aside>
 

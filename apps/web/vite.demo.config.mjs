@@ -41,19 +41,37 @@ const date = (offset = 0, from = Date.now()) => new Date(from + (offset * 864000
 function sampleData(path, query) {
   const today = date();
   const shift = { id: 'shift-demo', tgl: today, mulai: '09:00', selesai: '17:00', divisi: 'Operasional', posisi: 'Kru Acara' };
-  const schedule = { ...shift, status: 'DISETUJUI', catatan: 'Jadwal contoh demo lokal' };
-  const attendance = { ...shift, ajuan_id: shift.id, hadir: 'HADIR', hadir_sumber: 'ABSEN', absen: { masuk: '09:00', pulang: '17:00', lupa_pulang: false }, dadakan: false, status_dadakan: null, koreksi: null, boleh_koreksi: false };
-  const absenDw = { aktif: false, alasan: 'belum_aktif', mulai: '' };
+  const absenDw = { aktif: true, alasan: '', mulai: '' };
+  // A fortnight of sample days: past ones carry an outcome, today and later are still open.
+  const hasil = [
+    ['HADIR', '09:00', '17:02'], ['TELAT', '09:25', '17:00'], ['HADIR', '08:58', '17:10'], ['ALFA', null, null],
+    ['HADIR', '09:01', '16:58'], ['TELAT', '09:12', null], ['HADIR', '09:00', '17:00'],
+  ];
+  const hariKerja = [-7, -6, -5, -3, -2, -1, 0, 1, 2, 4, 5, 8, 9, 11];
+  const contoh = hariKerja.map((o, i) => {
+    const lewat = o < 0;
+    const [hadir, masuk, pulang] = lewat ? hasil[i % hasil.length] : ['', null, null];
+    const mulai = i % 3 === 2 ? '13:00' : '09:00';
+    const selesai = i % 3 === 2 ? '21:00' : '17:00';
+    return {
+      id: `shift-demo-${o}`, ajuan_id: `shift-demo-${o}`, tgl: date(o), mulai, selesai, divisi: i % 4 === 3 ? 'kitchen' : 'floor', posisi: i % 4 === 3 ? 'Helper' : 'Waiter',
+      status: 'DISETUJUI', catatan: '', hadir, hadir_sumber: lewat ? 'ABSEN' : undefined,
+      absen: masuk ? { masuk, pulang, lupa_pulang: pulang === null } : null,
+      dadakan: false, status_dadakan: null, koreksi: null, boleh_koreksi: lewat && (hadir === 'ALFA' || (masuk && !pulang)),
+    };
+  });
+  const barisHariIni = contoh.filter((c) => c.tgl === today);
 
   switch (path) {
     case '/hris/me/today':
-      return { siapa: { id: user.id, nama: user.name }, jenis: 'DW', dw_id: user.id, tgl: today, jam: '09:00', waktuServer: Date.now(), shift: null, masuk: null, pulang: null, wajahTerdaftar: true, lokasi: [], perhatian: [], lingkup: '', absen_dw: absenDw };
+      return { siapa: { id: user.id, nama: user.name }, jenis: 'DW', dw_id: user.id, tgl: today, jam: '09:00', waktuServer: Date.now(), shift: null, masuk: null, pulang: null, wajahTerdaftar: true, lokasi: [], perhatian: [], lingkup: '', absen_dw: absenDw, ajuan_hari_ini: barisHariIni };
     case '/hris/me/dw-jadwal':
-      return { dw_id: user.id, hari_ini: today, dari: today, sampai: date(1), absen_dw: absenDw, rows: [schedule, { ...schedule, id: 'shift-demo-2', tgl: date(1) }] };
+      return { dw_id: user.id, hari_ini: today, dari: date(-7), sampai: date(30), absen_dw: absenDw, rows: contoh };
     case '/hris/me/dw-riwayat': {
       const bulan = query.get('bulan') ?? today.slice(0, 7);
-      const count = Number(today.startsWith(bulan));
-      return { bulan, rows: count ? [attendance] : [], ringkasan: { shift: count, hadir: count, telat: 0, alfa: 0, belum: 0, lupa_pulang: 0, dadakan: 0 } };
+      const rows = contoh.filter((c) => c.tgl.startsWith(bulan) && c.tgl <= today);
+      const hitung = (h) => rows.filter((r) => r.hadir === h).length;
+      return { bulan, rows, ringkasan: { shift: rows.length, hadir: hitung('HADIR'), telat: hitung('TELAT'), alfa: hitung('ALFA'), belum: hitung(''), lupa_pulang: rows.filter((r) => r.absen && !r.absen.pulang).length, dadakan: 0 } };
     }
     case '/hris/me/dw-upah': {
       const selected = Date.parse(query.get('minggu') ?? today);

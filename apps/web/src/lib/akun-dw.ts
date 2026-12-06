@@ -47,7 +47,9 @@ export const adalahDw = (today: Pick<TodayResponse, 'jenis'> | undefined): boole
 /** Routes a DW login may open; every other crew URL goes home. */
 const RUTE_DW = ['/', '/absen', '/jadwal-saya', '/riwayat', '/upah-saya', '/profil', '/daftar-wajah', '/lengkapi-wajah'];
 export function ruteBolehDw(path: string): boolean {
-  return RUTE_DW.includes(path.length > 1 ? path.replace(/\/+$/, '') : path);
+  const bersih = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  // The guide opens inside the DW shell (same page, mobile layout).
+  return RUTE_DW.includes(bersih) || bersih === '/panduan' || bersih.startsWith('/panduan/');
 }
 
 export function useJadwalSaya(aktif: boolean) {
