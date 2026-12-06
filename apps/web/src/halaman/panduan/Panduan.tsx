@@ -122,7 +122,7 @@ function BlokSeksi({ seksi }: { seksi: SeksiPanduan }) {
             {seksi.rute.map((r) => (
               <code
                 key={r}
-                className="rounded-md border border-hairline-soft bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink"
+                className="rounded-md border border-hairline-soft bg-surface px-1.5 py-0.5 font-mono text-[12.5px] text-ink"
               >
                 {r}
               </code>
@@ -474,7 +474,7 @@ function IsiPanduan({ daftar, peranSaya, ringkas = false }: { daftar: BabPanduan
             <DaftarBabSidebar daftar={babTerfilter} slugAktif={babAktif?.slug} />
             {babAktif && !sedangCari && seksiBabAktif.length > 1 && (
               <div className="border-t border-hairline-soft pt-3">
-                <p className="px-3 text-[11px] font-semibold uppercase tracking-wide text-steel">Di bab ini</p>
+                <p className="px-3 text-[12.5px] font-semibold uppercase tracking-wide text-steel">Di bab ini</p>
                 <ul className="mt-1.5 flex flex-col gap-0.5">
                   {seksiBabAktif.map((s) => (
                     <li key={s.id}>
@@ -605,7 +605,7 @@ function IsiPanduan({ daftar, peranSaya, ringkas = false }: { daftar: BabPanduan
                           {b.peran.map((p) => (
                             <span
                               key={p}
-                              className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-steel"
+                              className="rounded-md bg-surface px-2 py-0.5 text-[12.5px] font-medium text-steel"
                             >
                               {LABEL_PERAN[p]}
                             </span>

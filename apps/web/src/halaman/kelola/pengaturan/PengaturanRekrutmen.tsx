@@ -1019,12 +1019,12 @@ function EditorTemplatePesan({
                   <p className="text-xs font-semibold text-ink">
                     Pratinjau pesan WhatsApp
                   </p>
-                  <p className="text-[11px] text-steel">
+                  <p className="text-[12.5px] text-steel">
                     Simulasi: Rina Safitri (Kandidat)
                   </p>
                 </div>
               </div>
-              <span className="rounded-md bg-mint-light px-2 py-0.5 text-[10px] font-semibold text-ink">
+              <span className="rounded-md bg-mint-light px-2 py-0.5 text-[12px] font-semibold text-ink">
                 Simulasi
               </span>
             </div>
@@ -1042,14 +1042,14 @@ function EditorTemplatePesan({
                     melihat simulasi tampilan WhatsApp kandidat.
                   </p>
                 )}
-                <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-steel">
+                <div className="mt-1 flex items-center justify-end gap-1 text-[12px] text-steel">
                   <span>10.00</span>
                   <Check size={12} weight="bold" className="text-moss-dark" />
                 </div>
               </div>
             </div>
 
-            <p className="mt-3 text-[11px] leading-snug text-steel">
+            <p className="mt-3 text-[12.5px] leading-snug text-steel">
               Nilai placeholder seperti{' '}
               <code className="rounded-sm bg-canvas px-1 font-mono text-ink">
                 {'{nama}'}
@@ -1120,7 +1120,7 @@ function EditorKriteria({
                   placeholder="Satu kriteria per baris..."
                 />
               </label>
-              <p className="text-[11px] text-steel">
+              <p className="text-[12.5px] text-steel">
                 {hitungKriteria(draft[key])} kriteria aktif
               </p>
             </div>

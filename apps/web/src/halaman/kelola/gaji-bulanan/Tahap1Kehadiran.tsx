@@ -119,7 +119,7 @@ export function Tahap1Kehadiran({
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           {manual && <Badge variant="info">Diubah manual</Badge>}
                           {b.sumberHadir === 'absensi' && !manual && (
-                            <span className="text-[11px] text-steel">Absensi</span>
+                            <span className="text-[12.5px] text-steel">Absensi</span>
                           )}
                           {tanpaJadwal && <Badge variant="tolak">Tanpa jadwal</Badge>}
                           {belumAdaStruktur && <Badge variant="tolak">Tanpa struktur</Badge>}
@@ -231,7 +231,7 @@ export function Tahap1Kehadiran({
                   value={nilai(diedit).hariDibayar}
                   onChange={(e) => ubahHadir(diedit.kru, { hariDibayar: Math.max(0, Number(e.target.value) || 0) })}
                 />
-                <span className="text-[11px] text-steel">Isi 0 untuk unpaid training saat mundur di minggu pertama.</span>
+                <span className="text-[12.5px] text-steel">Isi 0 untuk unpaid training saat mundur di minggu pertama.</span>
               </Label>
               <Label>
                 Hari Alpa
@@ -271,7 +271,7 @@ export function Tahap1Kehadiran({
                 onChange={(e) => ubahHadir(diedit.kru, { thrManual: e.target.value.replace(/[^0-9]/g, '') })}
                 placeholder="Kosongkan untuk mengikuti THR otomatis"
               />
-              <span className="text-[11px] text-steel">Isi angka bila nominal THR ingin ditentukan manual untuk kru ini.</span>
+              <span className="text-[12.5px] text-steel">Isi angka bila nominal THR ingin ditentukan manual untuk kru ini.</span>
             </Label>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">

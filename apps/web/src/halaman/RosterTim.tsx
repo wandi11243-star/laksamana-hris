@@ -265,7 +265,7 @@ function RingkasanJumlah({ label, nilai, kelas }: { label: string; nilai: number
   return (
     <div className={`flex min-h-16 min-w-0 flex-col justify-center rounded-xl border px-2 py-2 text-center ${kelas}`}>
       <span className="text-lg font-semibold leading-5">{nilai}</span>
-      <span className="mt-1 text-[10px] font-medium leading-3 sm:text-xs sm:leading-4">{label}</span>
+      <span className="mt-1 text-[12px] font-medium leading-3 sm:text-xs sm:leading-4">{label}</span>
     </div>
   );
 }
@@ -378,7 +378,7 @@ function ShiftChip({ shift }: { shift: NonNullable<KruTim['shift']> }) {
   const palet = warnaShift(shift.warna);
   return (
     <span
-      className="max-w-24 truncate rounded-md border-l-[3px] px-2 py-1 text-[11px] font-semibold leading-4 text-ink"
+      className="max-w-24 truncate rounded-md border-l-[3px] px-2 py-1 text-[12.5px] font-semibold leading-4 text-ink"
       style={palet ? { borderLeftColor: palet.warna, backgroundColor: palet.tinta } : { backgroundColor: '#f1f2f4' }}
       title={shift.nama}
     >

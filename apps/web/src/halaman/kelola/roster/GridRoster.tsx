@@ -112,10 +112,10 @@ export function GridRoster(props: GridRosterProps) {
               >
                 <span className="block text-xs text-steel">{HARI_NAMA[date.getDay()]}</span>
                 <span className="block text-sm font-semibold text-ink">{date.getDate()}</span>
-                <span className="block text-[11px] text-steel">{date.toLocaleDateString('id-ID', { month: 'short' })}</span>
+                <span className="block text-[12.5px] text-steel">{date.toLocaleDateString('id-ID', { month: 'short' })}</span>
                 {isToday && <span className="sr-only">Hari ini</span>}
                 {props.locked(day) && (
-                  <span className="flex items-center justify-center gap-1 text-[10px] text-steel">
+                  <span className="flex items-center justify-center gap-1 text-[12px] text-steel">
                     <Lock size={12} aria-hidden />Terkunci
                   </span>
                 )}
@@ -125,7 +125,7 @@ export function GridRoster(props: GridRosterProps) {
           <TableRow aria-label="Cakupan per shift">
             {cakupan.map(({ hari, jumlah }) => <TableHead
               key={hari}
-              className={cn('min-w-20 px-1 text-center text-[11px] font-medium text-steel', !props.visibleDays.includes(hari) && 'hidden md:table-cell')}
+              className={cn('min-w-20 px-1 text-center text-[12.5px] font-medium text-steel', !props.visibleDays.includes(hari) && 'hidden md:table-cell')}
             >
               {jumlah.filter((j) => j.jumlah > 0).map((j, index) => <span key={j.kode}>{index > 0 ? ' · ' : ''}{j.kode.slice(0, 1)} {j.jumlah}</span>)}
             </TableHead>)}
@@ -134,7 +134,7 @@ export function GridRoster(props: GridRosterProps) {
             <TableRow aria-label="Total per hari">
               {cakupan.map(({ hari, jumlah }) => <TableHead
                 key={hari}
-                className={cn('min-w-20 px-1 pb-2 text-center text-[11px] font-semibold text-ink', !props.visibleDays.includes(hari) && 'hidden md:table-cell')}
+                className={cn('min-w-20 px-1 pb-2 text-center text-[12.5px] font-semibold text-ink', !props.visibleDays.includes(hari) && 'hidden md:table-cell')}
               >
                 Kru {jumlah.reduce((n, j) => n + j.jumlah, 0)} + DW {(props.dw ?? []).filter((r) => r.tgl === hari).length}
               </TableHead>)}
@@ -165,7 +165,7 @@ export function GridRoster(props: GridRosterProps) {
                 }, 0);
                 const hours = (minutes / 60).toLocaleString('id-ID', { maximumFractionDigits: 1 });
                 const days = assignments.filter((cell) => !shifts.get(cell.t)?.libur).length;
-                return <span className="block pl-11 text-[10px] font-normal text-steel">{hours} jam · {days} hari</span>;
+                return <span className="block pl-11 text-[12px] font-normal text-steel">{hours} jam · {days} hari</span>;
               })()}
               <div className="flex items-center gap-2">
                 <span className={cn('grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold', tintDivisi(props.data.divisi))}>
@@ -243,7 +243,7 @@ export function GridRoster(props: GridRosterProps) {
                       <span className="max-w-20 truncate">{cell?.n || cell?.t}</span>
                     </>
                   ) : !bolehTanggal ? (
-                    <span className="max-w-20 text-[10px]">{cell?.t ? `${cell.t} · Divisi lain` : 'Divisi lain'}</span>
+                    <span className="max-w-20 text-[12px]">{cell?.t ? `${cell.t} · Divisi lain` : 'Divisi lain'}</span>
                   ) : cell ? (
                     <>
                       <span className="text-base font-bold leading-none">
@@ -251,8 +251,8 @@ export function GridRoster(props: GridRosterProps) {
                       </span>
                       {jam && (
                         <>
-                          <span className="mt-1 hidden max-w-20 truncate text-[10px] md:block">{jam}</span>
-                          <span className="mt-1 max-w-20 truncate text-[10px] md:hidden">
+                          <span className="mt-1 hidden max-w-20 truncate text-[12px] md:block">{jam}</span>
+                          <span className="mt-1 max-w-20 truncate text-[12px] md:hidden">
                             {jam.replace(/:00/g, '')}
                           </span>
                         </>
@@ -260,7 +260,7 @@ export function GridRoster(props: GridRosterProps) {
                       {cell.n && <span className="sr-only">{cell.n}</span>}
                     </>
                   ) : (
-                    <span className="text-[10px]">kosong</span>
+                    <span className="text-[12px]">kosong</span>
                   )}
                 </button>
                 </TargetCell>
@@ -277,7 +277,7 @@ export function GridRoster(props: GridRosterProps) {
               {dwPerOrang.map((o) => <TableRow key={o.dwId}>
                 <TableHead scope="row" className={cn('sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink', !diAwal && 'drop-shadow-sm')}>
                   <Link to={`/kelola/karyawan/dw/${o.dwId}`} className="flex items-center gap-2">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-ink bg-surface text-[10px] font-semibold text-ink">DW</span>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-ink bg-surface text-[12px] font-semibold text-ink">DW</span>
                     <span>
                       {o.nama}
                       <span className="block text-xs font-normal text-steel">{o.posisi}</span>
@@ -293,7 +293,7 @@ export function GridRoster(props: GridRosterProps) {
                         <DialogTrigger key={r.id}>
                           <TombolRac
                             aria-label={`${o.nama}, DW, ${r.m} sampai ${r.s}`}
-                            className={cn('relative mb-0.5 grid h-14 w-full min-w-16 place-content-center rounded-lg border border-dashed border-ink px-1 text-[10px] leading-tight outline-none focus-visible:outline-2 focus-visible:outline-ring', tint.latar, tint.teks)}
+                            className={cn('relative mb-0.5 grid h-14 w-full min-w-16 place-content-center rounded-lg border border-dashed border-ink px-1 text-[12px] leading-tight outline-none focus-visible:outline-2 focus-visible:outline-ring', tint.latar, tint.teks)}
                           >
                             <span className="absolute right-0.5 top-0.5 rounded bg-primary px-1 text-[9px] font-bold text-on-primary">DW</span>
                             <span className="max-w-20 truncate font-semibold">{r.m}–{r.s}</span>

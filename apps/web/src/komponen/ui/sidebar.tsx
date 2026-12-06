@@ -95,7 +95,7 @@ export function SidebarGroupLabel({ buka, className, children, ...props }: Compo
     <button
       type="button"
       aria-expanded={buka}
-      className={cn('flex min-h-11 w-full items-end justify-between gap-2 rounded-xl px-4 pt-4 pb-2 text-left text-[11px] font-bold tracking-wider text-stone uppercase hover:text-slate', className)}
+      className={cn('flex min-h-11 w-full items-end justify-between gap-2 rounded-xl px-4 pt-4 pb-2 text-left text-[12.5px] font-bold tracking-wider text-stone uppercase hover:text-slate', className)}
       {...props}
     >
       <span>{children}</span>
@@ -122,7 +122,7 @@ type PropsTombolMenu = {
   onNavigasi?: () => void;
 };
 
-const kelasLencana = 'grid min-h-5 min-w-5 place-items-center rounded-full bg-coral-dark px-1 text-[11px] leading-none font-bold text-white';
+const kelasLencana = 'grid min-h-5 min-w-5 place-items-center rounded-full bg-coral-dark px-1 text-[12.5px] leading-none font-bold text-white';
 
 /** One menu row. Collapsed, it shows the icon with the label as its accessible name and tooltip. */
 export function SidebarMenuButton({ ke, label, ikon, aktif, akhir, lencana, onNavigasi }: PropsTombolMenu) {
@@ -146,7 +146,7 @@ export function SidebarMenuButton({ ke, label, ikon, aktif, akhir, lencana, onNa
       {!ciut && <span className="min-w-0 flex-1">{label}</span>}
       {adaLencana &&
         (ciut ? (
-          <span aria-hidden className={cn(kelasLencana, 'absolute -top-0.5 -right-0.5 text-[10px]')}>
+          <span aria-hidden className={cn(kelasLencana, 'absolute -top-0.5 -right-0.5 text-[12px]')}>
             {lencana}
           </span>
         ) : (

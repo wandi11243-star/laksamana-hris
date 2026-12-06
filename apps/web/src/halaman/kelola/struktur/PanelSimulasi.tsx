@@ -132,7 +132,7 @@ export function PanelSimulasi({
 
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <div>
-            <label htmlFor="sim-hk" className="block text-[11px] font-semibold text-steel">
+            <label htmlFor="sim-hk" className="block text-[12.5px] font-semibold text-steel">
               Hari Kerja
             </label>
             <Input
@@ -147,7 +147,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-hadir" className="block text-[11px] font-semibold text-steel">
+            <label htmlFor="sim-hadir" className="block text-[12.5px] font-semibold text-steel">
               Hadir
             </label>
             <Input
@@ -162,7 +162,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-cuti" className="block text-[11px] font-semibold text-steel">
+            <label htmlFor="sim-cuti" className="block text-[12.5px] font-semibold text-steel">
               Cuti (Hari)
             </label>
             <Input
@@ -177,7 +177,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-ph" className="block text-[11px] font-semibold text-steel">
+            <label htmlFor="sim-ph" className="block text-[12.5px] font-semibold text-steel">
               PH (hari)
             </label>
             <Input
@@ -192,7 +192,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-izin-dibayar" className="block text-[11px] font-semibold text-steel">
+            <label htmlFor="sim-izin-dibayar" className="block text-[12.5px] font-semibold text-steel">
               Izin Dibayar
             </label>
             <Input
@@ -207,7 +207,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-izin-tak-dibayar" className="block text-[11px] font-semibold text-steel">
+            <label htmlFor="sim-izin-tak-dibayar" className="block text-[12.5px] font-semibold text-steel">
               Izin Tak Dibayar
             </label>
             <Input
@@ -222,7 +222,7 @@ export function PanelSimulasi({
           </div>
 
           <div>
-            <label htmlFor="sim-alpa" className="block text-[11px] font-semibold text-coral-dark">
+            <label htmlFor="sim-alpa" className="block text-[12.5px] font-semibold text-coral-dark">
               Alpa (Hari)
             </label>
             <Input
@@ -237,7 +237,7 @@ export function PanelSimulasi({
           </div>
         </div>
 
-        <p className="mt-2.5 text-[11px] text-stone">
+        <p className="mt-2.5 text-[12.5px] text-stone">
           Total hari sah dibayar: {presensi.hadir} hadir + {presensi.cuti} cuti + {presensi.ph} PH +{' '}
           {presensi.izinDibayar} izin = <strong>{totalHariSah} hari</strong>.
         </p>
@@ -274,7 +274,7 @@ export function PanelSimulasi({
 
           {/* Rincian Komponen */}
           <div className="border-t border-hairline-soft pt-3">
-            <span className="block text-[11px] font-bold text-steel uppercase">
+            <span className="block text-[12.5px] font-bold text-steel uppercase">
               Pendapatan Efektif
             </span>
             <ul className="mt-1.5 flex flex-col gap-1 text-xs text-ink">
@@ -293,7 +293,7 @@ export function PanelSimulasi({
 
           {/* Potongan */}
           <div className="border-t border-hairline-soft pt-3">
-            <span className="block text-[11px] font-bold text-steel uppercase">Potongan</span>
+            <span className="block text-[12.5px] font-bold text-steel uppercase">Potongan</span>
             <ul className="mt-1.5 flex flex-col gap-1 text-xs text-ink">
               {hasil.potongan.bpjs_karyawan.total > 0 && (
                 <li className="flex justify-between text-steel">
@@ -329,10 +329,10 @@ export function PanelSimulasi({
       )}
 
       {/* Notice */}
-      <p className="text-[11px] text-stone">
+      <p className="text-[12.5px] text-stone">
         Simulasi ini hanya perkiraan hitungan dan tidak menyimpan data apa pun.
       </p>
-      <p className="text-[11px] text-stone">
+      <p className="text-[12.5px] text-stone">
         Simulasi menghitung satu paket gaji saja. Perubahan gaji di tengah bulan tidak dibagi per tanggal di sini.
       </p>
     </aside>

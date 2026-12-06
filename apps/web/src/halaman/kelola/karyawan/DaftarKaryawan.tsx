@@ -17,6 +17,7 @@ import { daftarCsv, hrdDw, labelDivisiDw, saringDw, useDw } from '../../../lib/d
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { inisial, tintDivisi } from '../organisasi/warna';
+import { formatHpIndonesia } from '../format-hp';
 import { FormDw } from './FormDw';
 import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } from './kontrak';
 
@@ -91,6 +92,30 @@ function Kelengkapan({ k }: { k: Karyawan }) {
   );
 }
 
+// A DW has no contract, so completeness counts the profile fields HRD fills in.
+function kelengkapanDw(p: DwPekerja): { isi: number; total: number } {
+  const bidang = [p.hp, p.gender, p.area, p.divisi, p.posisi, p.skill];
+  return { isi: bidang.filter((v) => (v ?? '').trim() !== '').length, total: bidang.length };
+}
+
+function KelengkapanDw({ p }: { p: DwPekerja }) {
+  const { isi, total } = kelengkapanDw(p);
+  return (
+    <span className="flex w-24 flex-col gap-1" aria-label={`Kelengkapan data ${isi} dari ${total}`}>
+      <span className="text-sm font-semibold text-ink">{isi}/{total}</span>
+      <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-hairline-soft">
+        <span className={cn('block h-full rounded-full', isi === total ? 'bg-success-accent' : 'bg-gold')} style={{ width: `${(isi / total) * 100}%` }} />
+      </span>
+    </span>
+  );
+}
+
+const kerjaBulanIni = (p: DwPekerja) => `${p.kerjaBulanIni}× bulan ini`;
+
+/** "Pekanbaru · 0812 3456 7890": the two facts HRD looks for first under a DW's name. */
+const kontakDw = (p: DwPekerja) => [p.area, p.hp ? formatHpIndonesia(p.hp) : ''].filter((v) => v !== '').join(' · ');
+const terakhirKerja = (p: DwPekerja) => (p.terakhirKerja ? `Terakhir ${tglPendek(p.terakhirKerja)}` : 'Belum pernah kerja');
+
 function ChipDivisi({ nama, id }: { nama: string | null | undefined; id?: number | null }) {
   if (!nama) return <span className="text-sm text-steel">Belum dipetakan</span>;
   return <span className={cn('rounded-md px-2.5 py-1 text-xs font-medium text-ink', tintDivisi(nama, id))}>{nama}</span>;
@@ -144,6 +169,8 @@ export function DaftarKaryawan() {
   const daftar = useQueryAman([...KUNCI_KARYAWAN.daftar, lingkup, divisiFilter, q, saring], () =>
     klien.get<Karyawan[]>(`/hris/kelola/karyawan?${param.toString()}`),
   );
+  // Same key as the unfiltered list, so the total never moves with the search box.
+  const semuaAktif = useQueryAman([...KUNCI_KARYAWAN.daftar, 'aktif', '', '', ''], () => klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'));
   const divisi = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
   const wajah = useQueryAman(['kelola-wajah'], () => klien.get<FaceRow[]>('/hris/faces'), { enabled: bolehTulis });
 
@@ -178,6 +205,7 @@ export function DaftarKaryawan() {
     () => (dwTampil && dwData ? saringDw(dwData.pekerja, { lingkup, divisi: divisiDipilih, q }) : []),
     [dwTampil, dwData, lingkup, divisiDipilih, q],
   );
+  const totalDwAktif = dwData ? dwData.pekerja.filter((p) => p.status === 'AKTIF').length : null;
   const baris = jenis === 'dw' ? [] : barisKaryawan;
   const nBaris = baris.length + barisDw.length;
   const hanyaDw = jenis === 'dw';
@@ -232,31 +260,63 @@ export function DaftarKaryawan() {
         </div>
       </div>
 
-      <div role="group" aria-label="Filter cepat" className="flex gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-4 md:overflow-visible">
-        {KARTU.map((c) => {
-          const nyala = cepat === c.kunci;
-          const n = c.kunci === 'wajah' && !wajah.data ? null : per[c.kunci].length;
-          return (
-            <button
-              key={c.kunci}
-              type="button"
-              aria-pressed={nyala}
-              onClick={() => gantiCepat(c.kunci)}
-              className={cn(
-                'baris-tekan flex min-w-52 shrink-0 flex-col items-start rounded-panel bg-canvas p-5 text-left shadow-panel md:min-w-0',
-                nyala ? 'ring-2 ring-gold ring-inset' : 'hover:shadow-panel-hover',
-              )}
-            >
-              <span aria-hidden className="mb-4 grid size-10 shrink-0 place-items-center rounded-lg bg-gold-soft text-gold-deep">
-                <c.Ikon size={20} />
-              </span>
-              <span className="block text-sm leading-snug font-medium text-slate">{c.label}</span>
-              <span className="mt-1 block font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{daftar.isPending || n === null ? '…' : n}</span>
-              <span className="mt-1 block text-sm text-slate">{c.bantu}</span>
-            </button>
-          );
-        })}
+      <div aria-label="Ringkasan" role="group" className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col rounded-panel bg-canvas p-5 shadow-panel">
+          <span className="text-sm font-medium text-slate">Total karyawan</span>
+          <span className="mt-1 font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{semuaAktif.data ? semuaAktif.data.length : '…'}</span>
+          <span className="text-sm text-slate">Aktif</span>
+        </div>
+        {dwData && (
+          <button
+            type="button"
+            aria-pressed={jenis === 'dw'}
+            onClick={() => {
+              setJenis(jenis === 'dw' ? 'semua' : 'dw');
+              setLingkup('aktif');
+            }}
+            className={cn(
+              'baris-tekan flex flex-col rounded-panel bg-canvas p-5 text-left shadow-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              jenis === 'dw' && 'ring-2 ring-gold ring-inset',
+            )}
+          >
+            <span className="text-sm font-medium text-slate">Total anggota DW</span>
+            <span className="mt-1 font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{totalDwAktif}</span>
+            <span className="text-sm text-slate">{jenis === 'dw' ? 'Menampilkan anggota DW' : 'Pekerja harian aktif · ketuk untuk melihat'}</span>
+          </button>
+        )}
       </div>
+
+      {/* Follow-ups show only while something needs doing; a clean count removes its notice. */}
+      {KARTU.some((c) => cepat === c.kunci || (c.kunci === 'wajah' && !wajah.data ? false : per[c.kunci].length > 0)) && (
+        <div role="group" aria-label="Perlu tindak lanjut" className="flex flex-col gap-2">
+          {KARTU.map((c) => {
+            const nyala = cepat === c.kunci;
+            const n = c.kunci === 'wajah' && !wajah.data ? null : per[c.kunci].length;
+            if (!nyala && (n === null || n === 0)) return null;
+            return (
+              <button
+                key={c.kunci}
+                type="button"
+                aria-pressed={nyala}
+                onClick={() => gantiCepat(c.kunci)}
+                className={cn(
+                  'baris-tekan flex min-h-14 w-full items-center gap-3 rounded-xl border bg-surface-yellow px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  nyala ? 'border-gold ring-2 ring-gold ring-inset' : 'border-gold/40 hover:border-gold',
+                )}
+              >
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-gold-soft text-gold-deep">
+                  <c.Ikon size={20} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink">{c.label}</span>
+                  <span className="block text-sm text-slate">{c.bantu}</span>
+                </span>
+                <span className="font-display text-2xl font-extrabold tabular-nums text-ink">{n}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className={`grid grid-cols-2 gap-2 md:items-end ${dwData ? 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr]' : 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]'}`}>
         <Label className="col-span-2 md:col-span-1">
@@ -358,6 +418,7 @@ export function DaftarKaryawan() {
                         <span className="truncate text-base font-semibold text-ink">{p.nama}</span>
                         <Badge variant="info">DW</Badge>
                       </span>
+                      <span className="block truncate text-sm text-slate">{kontakDw(p) || 'Nomor HP belum tercatat'}</span>
                       <span className="block truncate text-sm text-slate">{daftarCsv(p.posisi).join(', ') || 'Posisi belum diisi'}</span>
                     </span>
                     <CaretRight size={18} aria-hidden className="shrink-0 text-steel" />
@@ -366,6 +427,20 @@ export function DaftarKaryawan() {
                     <ChipDw p={p} />
                     <span className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-slate">{p.status === 'AKTIF' ? 'Aktif' : 'Nonaktif'}</span>
                     <LencanaAkunDw p={p} />
+                  </span>
+                  <span className="grid grid-cols-2 gap-2 border-t border-hairline-soft pt-2 text-sm text-ink">
+                    <span>
+                      <span className="block text-xs text-steel">Kerja</span>
+                      {kerjaBulanIni(p)}
+                    </span>
+                    <span>
+                      <span className="block text-xs text-steel">Terakhir kerja</span>
+                      {terakhirKerja(p)}
+                    </span>
+                  </span>
+                  <span className="flex items-center justify-between border-t border-hairline-soft pt-2 text-sm text-slate">
+                    Kelengkapan data
+                    <KelengkapanDw p={p} />
                   </span>
                 </Link>
               </li>
@@ -421,8 +496,10 @@ export function DaftarKaryawan() {
                       <span aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-ink', tintDivisi(daftarCsv(p.divisi)[0] ?? null))}>
                         {inisial(p.nama)}
                       </span>
-                      {p.nama}
-                      <Badge variant="info">DW</Badge>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="flex items-center gap-2">{p.nama}<Badge variant="info">DW</Badge></span>
+                        <span className="text-sm font-normal text-slate">{kontakDw(p) || 'Nomor HP belum tercatat'}</span>
+                      </span>
                     </Link>
                   </TableCell>
                   <TableCell><ChipDw p={p} /></TableCell>
@@ -433,9 +510,9 @@ export function DaftarKaryawan() {
                       <LencanaAkunDw p={p} />
                     </span>
                   </TableCell>
-                  <TableCell><span className="text-steel">–</span></TableCell>
-                  <TableCell><span className="text-steel">–</span></TableCell>
-                  <TableCell><span className="text-steel">–</span></TableCell>
+                  <TableCell>{kerjaBulanIni(p)}</TableCell>
+                  <TableCell>{terakhirKerja(p)}</TableCell>
+                  <TableCell><KelengkapanDw p={p} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>

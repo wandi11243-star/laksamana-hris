@@ -41,7 +41,7 @@ export function DiagramAlur({ alur }: { alur: AlurPanduan }) {
                     {idx + 1}
                   </span>
                   {step.peran && (
-                    <span className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${badgeCls}`}>
+                    <span className={`rounded-md px-2.5 py-0.5 text-[12.5px] font-semibold ${badgeCls}`}>
                       {step.peran}
                     </span>
                   )}
@@ -49,7 +49,7 @@ export function DiagramAlur({ alur }: { alur: AlurPanduan }) {
                 <p className="mt-2.5 text-sm font-semibold leading-snug text-ink">{step.judul}</p>
                 <p className="mt-1 text-xs leading-relaxed text-slate">{step.keterangan}</p>
                 {step.hasil && (
-                  <p className="mt-auto pt-2.5 text-[11px] font-medium text-moss-dark">
+                  <p className="mt-auto pt-2.5 text-[12.5px] font-medium text-moss-dark">
                     → {step.hasil}
                   </p>
                 )}

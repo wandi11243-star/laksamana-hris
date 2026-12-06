@@ -23,6 +23,7 @@ import { pasanganBlok, pulangTerlewat } from '../lib/absen';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
 import { LencanaStatus } from '../komponen/LencanaStatus';
+import { DialogFoto } from '../komponen/DialogFoto';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { pratinjauTerlindungi, unduhTerlindungi } from '../lib/unduh';
@@ -167,6 +168,7 @@ function FotoKetukan({ punch, judul }: { punch: PunchItem; judul: string }) {
   const [src, setSrc] = useState<string | null>(null);
   const [salah, setSalah] = useState('');
   const [jalan, setJalan] = useState(false);
+  const [besar, setBesar] = useState(false);
   useEffect(
     () => () => {
       if (src) URL.revokeObjectURL(src);
@@ -205,7 +207,19 @@ function FotoKetukan({ punch, judul }: { punch: PunchItem; judul: string }) {
         </Button>
       </div>
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      {src && <img src={src} alt={`Foto audit ${punch.arah === 'MASUK' ? 'absen masuk' : 'absen pulang'} ${punch.tanggal_kerja}`} className="w-full rounded-2xl border border-hairline-soft" />}
+      {src && (
+        <>
+          <button type="button" onClick={() => setBesar(true)} aria-label="Perbesar foto" className="block w-full cursor-zoom-in rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <img src={src} alt={`Foto audit ${punch.arah === 'MASUK' ? 'absen masuk' : 'absen pulang'} ${punch.tanggal_kerja}`} className="w-full rounded-2xl border border-hairline-soft" />
+          </button>
+          <p className="text-xs text-slate">Ketuk foto untuk memperbesar dan melihat detail wajah.</p>
+          <DialogFoto
+            foto={besar ? { url: src, nama: `${punch.arah === 'MASUK' ? 'absen masuk' : 'absen pulang'} ${punch.tanggal_kerja}` } : null}
+            alt="Foto"
+            tutup={() => setBesar(false)}
+          />
+        </>
+      )}
     </div>
   );
 }

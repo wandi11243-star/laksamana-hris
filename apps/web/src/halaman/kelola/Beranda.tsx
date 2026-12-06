@@ -192,7 +192,7 @@ export function BerandaKelola() {
                         : 'border border-dashed border-hairline bg-canvas/40 opacity-70'
                   }`}
                 >
-                  <div className="flex items-center gap-1 text-[11px] font-semibold">
+                  <div className="flex items-center gap-1 text-[12.5px] font-semibold">
                     {sudah ? (
                       <CheckCircle size={14} weight="fill" className="text-moss-dark shrink-0" aria-hidden />
                     ) : aktif ? (
@@ -276,7 +276,7 @@ export function BerandaKelola() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[12px] font-medium leading-tight text-slate truncate">
+                    <span className="text-[13.5px] font-medium leading-tight text-slate truncate">
                       {j.label}
                     </span>
                     {adaTindakan && (

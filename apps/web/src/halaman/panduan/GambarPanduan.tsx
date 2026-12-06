@@ -41,7 +41,7 @@ export function GaleriGambar({ gambar }: { gambar: TipeGambar[] }) {
                 <span className="truncate">{item.judul}</span>
               </div>
               {item.rute && (
-                <code className="shrink-0 rounded-md bg-canvas px-1.5 py-0.5 text-[11px] text-steel border border-hairline-soft">
+                <code className="shrink-0 rounded-md bg-canvas px-1.5 py-0.5 text-[12.5px] text-steel border border-hairline-soft">
                   {item.rute}
                 </code>
               )}
@@ -67,7 +67,7 @@ export function GaleriGambar({ gambar }: { gambar: TipeGambar[] }) {
                   className="block h-auto w-full object-cover object-top"
                 />
               </div>
-              <span className="panduan-no-print absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-md bg-primary/90 px-2.5 py-1 text-[11px] font-medium text-on-primary opacity-90 shadow-sm transition-opacity group-hover:opacity-100">
+              <span className="panduan-no-print absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-md bg-primary/90 px-2.5 py-1 text-[12.5px] font-medium text-on-primary opacity-90 shadow-sm transition-opacity group-hover:opacity-100">
                 <MagnifyingGlassPlus size={14} weight="bold" aria-hidden />
                 Perbesar
               </span>
@@ -80,7 +80,7 @@ export function GaleriGambar({ gambar }: { gambar: TipeGambar[] }) {
                   {item.sorotan.map((s) => (
                     <li
                       key={s}
-                      className="rounded-md bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink border border-hairline-soft"
+                      className="rounded-md bg-surface px-2.5 py-0.5 text-[12.5px] font-medium text-ink border border-hairline-soft"
                     >
                       {s}
                     </li>

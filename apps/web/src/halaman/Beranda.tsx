@@ -339,7 +339,7 @@ export function Beranda() {
             <span className={`grid size-10 shrink-0 place-items-center rounded-full text-ink ${TINTA[i % TINTA.length]}`}>
               <m.Ikon size={24} weight="duotone" aria-hidden />
             </span>
-            <span className="w-full text-[11px] font-medium leading-4 text-ink sm:text-xs">{m.label}</span>
+            <span className="w-full text-[12.5px] font-medium leading-4 text-ink sm:text-xs">{m.label}</span>
           </TautanLayar>
         ))}
       </nav>

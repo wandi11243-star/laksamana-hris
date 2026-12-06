@@ -93,7 +93,7 @@ function Simpul({
             <span className="block truncate text-xs text-steel">{node.jabatan ?? 'Tanpa jabatan'}</span>
           </span>
           {node.divisi != null && node.divisi !== '' && (
-            <span className="shrink-0 rounded-md bg-surface px-2.5 py-1 text-[11px] font-medium text-slate">
+            <span className="shrink-0 rounded-md bg-surface px-2.5 py-1 text-[12.5px] font-medium text-slate">
               {node.divisi}
             </span>
           )}

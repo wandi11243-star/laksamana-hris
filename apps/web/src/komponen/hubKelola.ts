@@ -92,7 +92,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     judul: 'Payroll',
     item: [
       { ke: '/kelola/payroll/run', label: 'Gaji bulanan', Ikon: Money, perluPeran: true, finance: true, juga: ['/kelola/payroll/slip', '/kelola/payroll/lembur', '/kelola/payroll/klaim'] },
-      { ke: '/kelola/payroll/upah-harian', label: 'Upah harian', Ikon: CalendarCheck, perluPeran: true },
+      { ke: '/kelola/payroll/upah-harian', label: 'Upah Parttime', Ikon: CalendarCheck, perluPeran: true },
       { ke: '/kelola/payroll/struktur', label: 'Struktur gaji', Ikon: Stack, perluPeran: true },
       { ke: '/kelola/payroll/laporan', label: 'Laporan gaji', Ikon: FileText, perluPeran: true, finance: true },
     ],

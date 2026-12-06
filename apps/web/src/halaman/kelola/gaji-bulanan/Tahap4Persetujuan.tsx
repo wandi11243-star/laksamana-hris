@@ -172,7 +172,7 @@ export function Tahap4Persetujuan({
           Total THP yang disetujui: <strong className="text-sm font-bold text-ink">{rp(run?.total_thp ?? 0)}</strong>{' '}
           ({run?.baris.length ?? 0} kru)
         </span>
-        {run?.sidik_draf && <span className="font-mono text-[11px] text-stone">Sidik: {run.sidik_draf.slice(0, 12)}…</span>}
+        {run?.sidik_draf && <span className="font-mono text-[12.5px] text-stone">Sidik: {run.sidik_draf.slice(0, 12)}…</span>}
       </div>
 
       {!terkunci && bolehKembalikan && (
