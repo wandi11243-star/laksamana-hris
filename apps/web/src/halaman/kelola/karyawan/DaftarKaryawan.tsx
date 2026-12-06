@@ -80,10 +80,13 @@ function LencanaKontrak({ sisa }: { sisa: number | null | undefined }) {
   );
 }
 
+// What is still empty, shown on hover (title) and read by screen readers.
+const teksKurang = (kurang: string[]): string => (kurang.length === 0 ? 'Data sudah lengkap' : `Belum lengkap: ${kurang.join(', ')}`);
+
 function Kelengkapan({ k }: { k: Karyawan }) {
-  const { isi, total } = kelengkapan(k);
+  const { isi, total, kurang } = kelengkapan(k);
   return (
-    <span className="flex w-24 flex-col gap-1" aria-label={`Kelengkapan data ${isi} dari ${total}`}>
+    <span className="flex w-24 flex-col gap-1" title={teksKurang(kurang.map((x) => x.label))} aria-label={`Kelengkapan data ${isi} dari ${total}. ${teksKurang(kurang.map((x) => x.label))}`}>
       <span className="text-sm font-semibold text-ink">{isi}/{total}</span>
       <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-hairline-soft">
         <span className={cn('block h-full rounded-full', isi === total ? 'bg-success-accent' : 'bg-gold')} style={{ width: `${(isi / total) * 100}%` }} />
@@ -93,15 +96,16 @@ function Kelengkapan({ k }: { k: Karyawan }) {
 }
 
 // A DW has no contract, so completeness counts the profile fields HRD fills in.
-function kelengkapanDw(p: DwPekerja): { isi: number; total: number } {
-  const bidang = [p.hp, p.gender, p.area, p.divisi, p.posisi, p.skill];
-  return { isi: bidang.filter((v) => (v ?? '').trim() !== '').length, total: bidang.length };
+function kelengkapanDw(p: DwPekerja): { isi: number; total: number; kurang: string[] } {
+  const bidang: [string, string | null | undefined][] = [['No. HP', p.hp], ['Gender', p.gender], ['Area tinggal', p.area], ['Divisi', p.divisi], ['Posisi', p.posisi]];
+  const kurang = bidang.filter(([, v]) => (v ?? '').trim() === '').map(([label]) => label);
+  return { isi: bidang.length - kurang.length, total: bidang.length, kurang };
 }
 
 function KelengkapanDw({ p }: { p: DwPekerja }) {
-  const { isi, total } = kelengkapanDw(p);
+  const { isi, total, kurang } = kelengkapanDw(p);
   return (
-    <span className="flex w-24 flex-col gap-1" aria-label={`Kelengkapan data ${isi} dari ${total}`}>
+    <span className="flex w-24 flex-col gap-1" title={teksKurang(kurang)} aria-label={`Kelengkapan data ${isi} dari ${total}. ${teksKurang(kurang)}`}>
       <span className="text-sm font-semibold text-ink">{isi}/{total}</span>
       <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-hairline-soft">
         <span className={cn('block h-full rounded-full', isi === total ? 'bg-success-accent' : 'bg-gold')} style={{ width: `${(isi / total) * 100}%` }} />
@@ -261,11 +265,22 @@ export function DaftarKaryawan() {
       </div>
 
       <div aria-label="Ringkasan" role="group" className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col rounded-panel bg-canvas p-5 shadow-panel">
+        <button
+          type="button"
+          aria-pressed={jenis === 'karyawan'}
+          onClick={() => {
+            setJenis(jenis === 'karyawan' ? 'semua' : 'karyawan');
+            setLingkup('aktif');
+          }}
+          className={cn(
+            'baris-tekan flex flex-col rounded-panel bg-canvas p-5 text-left shadow-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            jenis === 'karyawan' && 'ring-2 ring-gold ring-inset',
+          )}
+        >
           <span className="text-sm font-medium text-slate">Total karyawan</span>
           <span className="mt-1 font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{semuaAktif.data ? semuaAktif.data.length : '…'}</span>
-          <span className="text-sm text-slate">Aktif</span>
-        </div>
+          <span className="text-sm text-slate">{jenis === 'karyawan' ? 'Menampilkan karyawan' : 'Karyawan aktif · ketuk untuk melihat'}</span>
+        </button>
         {dwData && (
           <button
             type="button"

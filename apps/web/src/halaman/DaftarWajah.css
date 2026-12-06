@@ -86,3 +86,104 @@
   background: var(--color-canvas);
   padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
 }
+
+/* Big head guide in the middle of the camera: turns toward the asked side and
+ * back, looping until the photo is taken. */
+.tengah-pose {
+  --arah-pose: 0;
+  color: rgb(255 255 255 / 0.92);
+}
+
+.tengah-pose[data-pose='kiri'] {
+  --arah-pose: -1;
+}
+
+.tengah-pose[data-pose='kanan'] {
+  --arah-pose: 1;
+}
+
+.tengah-bingkai {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(62vw, 15rem);
+  aspect-ratio: 4 / 5;
+  border: 3px dashed rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.18);
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.5));
+}
+
+.tengah-kepala-svg {
+  width: 78%;
+}
+
+.tengah-kepala {
+  transform-origin: 80px 82px;
+  transform: perspective(240px) rotateY(calc(var(--arah-pose) * 28deg));
+}
+
+.tengah-muka {
+  transform: translateX(calc(var(--arah-pose) * 12px));
+}
+
+.tengah-panah {
+  position: absolute;
+  top: 42%;
+  padding: 2px;
+  border-radius: 9999px;
+  background: var(--color-gold-bright, #f5b800);
+  color: #1c1c1e;
+}
+
+.tengah-panah-kiri {
+  left: -1.1rem;
+}
+
+.tengah-panah-kanan {
+  right: -1.1rem;
+}
+
+@keyframes tengah-toleh {
+  0%, 12% { transform: perspective(240px) rotateY(0); }
+  50%, 70% { transform: perspective(240px) rotateY(calc(var(--arah-pose) * 28deg)); }
+  100% { transform: perspective(240px) rotateY(0); }
+}
+
+@keyframes tengah-muka-geser {
+  0%, 12% { transform: translateX(0); }
+  50%, 70% { transform: translateX(calc(var(--arah-pose) * 12px)); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes tengah-panah-gerak {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(calc(var(--arah-pose) * 8px)); }
+}
+
+@keyframes tengah-napas {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tengah-pose:not([data-pose='lurus']) .tengah-kepala {
+    animation: tengah-toleh 2.6s ease-in-out infinite;
+  }
+
+  .tengah-pose:not([data-pose='lurus']) .tengah-muka {
+    animation: tengah-muka-geser 2.6s ease-in-out infinite;
+  }
+
+  .tengah-pose:not([data-pose='lurus']) .tengah-panah {
+    animation: tengah-panah-gerak 1.3s ease-in-out infinite;
+  }
+
+  .tengah-pose[data-pose='lurus'] .tengah-bingkai {
+    animation: tengah-napas 2.6s ease-in-out infinite;
+  }
+}
+
+.tengah-pose[data-sibuk='true'] :is(.tengah-kepala, .tengah-muka, .tengah-panah, .tengah-bingkai) {
+  animation-play-state: paused;
+}
