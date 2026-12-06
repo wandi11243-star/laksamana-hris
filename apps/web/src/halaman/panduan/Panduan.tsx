@@ -26,6 +26,8 @@ import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { useAuth } from '../../lib/auth';
+import { adalahDw } from '../../lib/akun-dw';
+import { TataLetakKru } from '../../komponen/TataLetakKru';
 import { useToday } from '../../lib/today';
 import { panduanUntuk } from './akses';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -287,10 +289,12 @@ function PanduanAkun() {
   // Offline or an old session: the full public guide is better than nothing.
   if (!today.data) return <IsiPanduan daftar={DAFTAR_BAB} peranSaya={null} />;
   const { daftar, peran } = panduanUntuk(DAFTAR_BAB, today.data);
+  // A Pekerja Harian reads the guide inside the app shell: phone layout, bottom nav kept.
+  if (adalahDw(today.data)) return <TataLetakKru><IsiPanduan daftar={daftar} peranSaya={peran} ringkas /></TataLetakKru>;
   return <IsiPanduan daftar={daftar} peranSaya={peran} />;
 }
 
-function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: PeranPanduan[] | null }) {
+function IsiPanduan({ daftar, peranSaya, ringkas = false }: { daftar: BabPanduan[]; peranSaya: PeranPanduan[] | null; ringkas?: boolean }) {
   const { bab: slugParam } = useParams();
   const navigasi = useNavigate();
   const { sesi } = useAuth();
@@ -334,7 +338,7 @@ function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: Pe
   };
 
   return (
-    <div className="min-h-dvh bg-surface text-ink">
+    <div className={ringkas ? '-mx-4 -mt-4 bg-surface text-ink' : 'min-h-dvh bg-surface text-ink'}>
       {/* Top sticky bar */}
       <header className="panduan-no-print sticky top-0 z-30 border-b border-hairline bg-canvas/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-6xl items-center gap-2.5 px-4 py-2.5 sm:px-6">
@@ -342,7 +346,7 @@ function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: Pe
             type="button"
             onClick={() => setMenuBuka(true)}
             aria-label="Buka daftar bab panduan"
-            className="grid size-11 shrink-0 place-items-center rounded-full border border-hairline text-ink hover:bg-surface lg:hidden"
+            className={`grid size-11 shrink-0 place-items-center rounded-full border border-hairline text-ink hover:bg-surface${ringkas ? '' : ' lg:hidden'}`}
           >
             <List size={20} weight="bold" aria-hidden />
           </button>
@@ -355,7 +359,7 @@ function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: Pe
             </div>
           </Link>
 
-          <div className="relative ml-auto hidden w-full max-w-xs md:block">
+          <div className={`relative ml-auto hidden w-full max-w-xs ${ringkas ? '' : 'md:block'}`}>
             <MagnifyingGlass
               size={17}
               aria-hidden
@@ -387,7 +391,7 @@ function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: Pe
               size="sm"
               onClick={() => window.print()}
               aria-label="Cetak atau simpan halaman sebagai PDF"
-              className="hidden sm:inline-flex"
+              className={ringkas ? 'hidden' : 'hidden sm:inline-flex'}
             >
               <Printer size={17} aria-hidden />
               Cetak / PDF
@@ -402,7 +406,7 @@ function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: Pe
         </div>
 
         {/* Mobile search bar */}
-        <div className="border-t border-hairline-soft px-4 py-2 md:hidden">
+        <div className={`border-t border-hairline-soft px-4 py-2${ringkas ? '' : ' md:hidden'}`}>
           <div className="relative">
             <MagnifyingGlass
               size={17}
@@ -463,9 +467,9 @@ function IsiPanduan({ daftar, peranSaya }: { daftar: BabPanduan[]; peranSaya: Pe
       </header>
 
       {/* Main layout */}
-      <div className="panduan-cetak-penuh mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+      <div className={`panduan-cetak-penuh mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 sm:px-6${ringkas ? '' : ' lg:grid-cols-[16.5rem_minmax(0,1fr)]'}`}>
         {/* Desktop left sidebar */}
-        <aside className="panduan-no-print hidden lg:block">
+        <aside className={`panduan-no-print hidden${ringkas ? '' : ' lg:block'}`}>
           <div className="sticky top-32 flex max-h-[calc(100dvh-9rem)] flex-col gap-4 overflow-y-auto rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3">
             <DaftarBabSidebar daftar={babTerfilter} slugAktif={babAktif?.slug} />
             {babAktif && !sedangCari && seksiBabAktif.length > 1 && (

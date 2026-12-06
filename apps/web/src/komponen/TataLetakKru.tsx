@@ -1,5 +1,5 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { CalendarBlank, Clock, FileText, House, ListBullets, User, Wallet } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { HalamanDitutup } from './HalamanDitutup';
@@ -50,7 +50,9 @@ const TAB_DW = [
 // The local demo signs its admin straight into Kelola Akses.
 const aksesDemoAktif = import.meta.env.DEV && import.meta.env.VITE_AKSES_DEMO === '1';
 
-export function TataLetakKru() {
+// `children` lets a page (the guide) sit inside this shell, bottom nav included,
+// without being a nested route.
+export function TataLetakKru({ children }: { children?: ReactNode } = {}) {
   const { sesi } = useAuth();
   const adminDemo = aksesDemoAktif && sesi?.noHp === '080000000002';
   const today = useToday();
@@ -64,7 +66,9 @@ export function TataLetakKru() {
   const navigasi = useNavigate();
   const lokasi = useLocation();
   const beranda = lokasi.pathname === '/';
-  const fokusAbsen = lokasi.pathname === '/absen' || lokasi.pathname === '/daftar-wajah';
+  // A DW's /absen is a plain summary that keeps the nav; only the punch flow (?arah=) is full-bleed.
+  const ringkasanDw = dw && lokasi.pathname === '/absen' && !new URLSearchParams(lokasi.search).has('arah');
+  const fokusAbsen = (lokasi.pathname === '/absen' && !ringkasanDw) || lokasi.pathname === '/daftar-wajah';
   const formulirPengajuan = /^\/pengajuan\/(izin|cuti|ph|ubah-shift|koreksi)$/.test(lokasi.pathname);
   // Active tab by path: the sliding pill follows this index, and the
   // transition direction comes from index order (right = from the right).
@@ -154,7 +158,7 @@ export function TataLetakKru() {
       <main className={fokusAbsen ? 'flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas' : 'flex-1 bg-surface px-4 pb-24 pt-4'}>
         {tertutup(lokasi.pathname, ditutup)
           ? <HalamanDitutup ke="/profil" />
-          : <Suspense fallback={null}><Outlet /></Suspense>}
+          : <Suspense fallback={null}>{children ?? <Outlet />}</Suspense>}
       </main>
 
       {!fokusAbsen && !formulirPengajuan && <nav ref={navRef} aria-label="Utama" className="nav-statis fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]">
