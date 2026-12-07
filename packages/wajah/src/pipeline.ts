@@ -3,6 +3,7 @@ import { DESCRIPTOR_DIM, assertDescriptor } from './matematika.js';
 import { resizeBilinear, toArcfaceNchw, toBgrNchw, type RgbImage } from './piksel.js';
 import { YUNET_INPUT, decodeAll, type YunetFace, type YunetOutputs } from './yunet.js';
 import { estimateSimilarity, l2Normalize, warpCrop } from './sface.js';
+import { LIVENESS_SKALA, masukanLiveness } from './liveness.js';
 
 // Shared face pipeline (web + face service run the same code): YuNet
 // detection + 5 landmarks (MIT) + AuraFace v1 (ResNet100 ArcFace,
@@ -33,6 +34,11 @@ export interface PelariSesi {
   yunet(bgrNchw: Float32Array): Promise<KeluaranYunet>;
   /** Recognizer on one aligned 112x112 crop, RGB NCHW scaled to -1..1. */
   kenali(rgbNchw: Float32Array): Promise<ArrayLike<number>>;
+  /**
+   * Optional liveness model for one crop scale (2.7 or 4.0), BGR NCHW
+   * 80x80, 0..255; returns softmax [fake, real, fake]. Absent = not checked.
+   */
+  liveness?(skala: number, bgrNchw: Float32Array): Promise<ArrayLike<number>>;
 }
 
 /** Group YuNet outputs by stride: names cls/obj/bbox/kps *_8|16|32, else positional. */
@@ -164,6 +170,22 @@ export async function embedDariPiksel(foto: RgbImage, pelari: PelariSesi): Promi
 export interface HasilSidik {
   descriptor: number[];
   arah: ArahPose;
+  /** Mean real-face probability 0..1; null when the runner has no liveness. */
+  asli: number | null;
+}
+
+/** Mean real probability over the liveness scales, on the detection photo. */
+export async function skorAsli(kecil: RgbImage, wajah: YunetFace, pelari: PelariSesi): Promise<number | null> {
+  if (!pelari.liveness) return null;
+  const sx = kecil.width / YUNET_INPUT;
+  const sy = kecil.height / YUNET_INPUT;
+  const kotak = { x: wajah.x * sx, y: wajah.y * sy, w: wajah.w * sx, h: wajah.h * sy };
+  let jumlah = 0;
+  for (const skala of LIVENESS_SKALA) {
+    const p = await pelari.liveness(skala, masukanLiveness(kecil, kotak, skala));
+    jumlah += p[1] ?? 0;
+  }
+  return jumlah / LIVENESS_SKALA.length;
 }
 
 /**
@@ -187,7 +209,7 @@ export async function sidikDariPiksel(foto: RgbImage, pelari: PelariSesi): Promi
   if (descriptor.length !== DESCRIPTOR_DIM) {
     throw new Error(`Model mengeluarkan ${descriptor.length} dimensi, harus ${DESCRIPTOR_DIM}.`);
   }
-  return { descriptor, arah };
+  return { descriptor, arah, asli: await skorAsli(kecil, wajah, pelari) };
 }
 
 /** Detect exactly one face in the pixels and read its pose. */

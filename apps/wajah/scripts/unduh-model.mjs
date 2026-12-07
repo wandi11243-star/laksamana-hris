@@ -1,6 +1,6 @@
 // Fetch the AuraFace v1 recognizer (Apache-2.0, ~260 MB, too big for git)
 // into the model folder, verify its sha256, and copy YuNet next to it so
-// one folder holds both models. Usage: node scripts/unduh-model.mjs [dir]
+// one folder holds every model, plus the liveness models (in git). Usage: node scripts/unduh-model.mjs [dir]
 import { createHash } from 'node:crypto';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, renameSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
@@ -35,4 +35,14 @@ if (!existsSync(tujuan) || (await sha256(tujuan)) !== SHA) {
 }
 const yunetAsal = resolve(AKAR, '../../web/public/models', YUNET);
 if (existsSync(yunetAsal) && resolve(dir, YUNET) !== yunetAsal) copyFileSync(yunetAsal, resolve(dir, YUNET));
+// Liveness (MiniFASNet, Apache-2.0): small, committed, verified here.
+const LIVENESS = {
+  'minifasnet_v2_2.7_80x80.onnx': '8ef3cfe615722a5428a7216547e412a90d9958d47556801dc0e97b065ab22131',
+  'minifasnet_v1se_4.0_80x80.onnx': '92052af8fc3587f272c78e1d3918344cfb919634ccb4118b1218f8f1a896ca5b',
+};
+for (const [nama, sha] of Object.entries(LIVENESS)) {
+  const asal = resolve(AKAR, '../model-liveness', nama);
+  if ((await sha256(asal)) !== sha) throw new Error(`sha256 ${nama} tidak cocok.`);
+  copyFileSync(asal, resolve(dir, nama));
+}
 console.log(`Model siap di ${dir}`);

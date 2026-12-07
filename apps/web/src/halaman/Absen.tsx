@@ -360,6 +360,21 @@ export function Absen() {
       }
       setTahap('Memotret…');
       const p = await siapkanPayload(videoRef.current, arah, alasan, posisi);
+      if (p.wajahPalsu) {
+        // Liveness refused: retake first; from the second refusal on, the
+        // photo may go to HR with a note (HR sees it in the queue).
+        const n = gagalWajah + 1;
+        setGagalWajah(n);
+        if (n < 2) {
+          setPayload(null);
+          setPeringatanWajah('Wajah belum terbaca asli. Hadap kamera langsung di tempat terang, jangan memakai foto atau layar, lalu foto ulang.');
+          return;
+        }
+        setPayload(p);
+        setPerluCatatanUlang(true);
+        setSalah('Wajah masih belum terbaca asli. Tulis catatan lalu kirim, absen akan diperiksa HR.');
+        return;
+      }
       setPayload(p);
       if (p.tanpaWajah) {
         // S7: the face service is unreachable. The photo stays in the

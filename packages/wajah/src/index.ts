@@ -34,6 +34,7 @@ export {
   type Similarity,
 } from './sface.js';
 export { arahWajah, type ArahPose } from './arah.js';
+export { LIVENESS_INPUT, LIVENESS_SKALA, masukanLiveness, potongLiveness, type KotakWajah } from './liveness.js';
 export {
   DETEKSI_LEBAR,
   arahDariPiksel,
@@ -42,6 +43,7 @@ export {
   kelompokYunet,
   selaraskan,
   sidikDariPiksel,
+  skorAsli,
   vektorWajah,
   type HasilSidik,
   type KeluaranYunet,

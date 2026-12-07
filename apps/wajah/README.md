@@ -11,7 +11,7 @@ diteruskan HP ke `laksamana-api`.
   → `200 {descriptor: number[512], arah: "lurus"|"kiri"|"kanan", buktiWajah}`.
   Galat `{"error":{"code","message"}}` (pesan Indonesia): `tidak_ada_wajah`
   (422), `banyak_wajah` (422), `foto_tidak_valid` (422),
-  `model_tidak_dikenal` (400), `terlalu_besar` (413), `sibuk` (503),
+  `wajah_palsu` (422, liveness), `model_tidak_dikenal` (400), `terlalu_besar` (413), `sibuk` (503),
   `terlalu_sering` (429).
 - `GET /face/healthz` → `{ok: true, model, rev}` (tanpa rahasia).
 
@@ -23,6 +23,13 @@ Model: YuNet (MIT, OpenCV Zoo) dan AuraFace v1 `glintr100.onnx`
 (Apache-2.0, fal/AuraFace-v1 di Hugging Face, boleh komersial). AuraFace
 ±260 MB tidak masuk git: `node scripts/unduh-model.mjs` mengunduhnya ke
 `models/` dan mencocokkan sha256.
+
+Liveness pasif (anti foto/layar): MiniFASNetV2 (skala 2,7) + MiniFASNetV1SE
+(skala 4,0) dari minivision-ai/Silent-Face-Anti-Spoofing (Apache-2.0),
+dikonversi ke ONNX oleh `scripts/ekspor-liveness.py` (±1,7 MB tiap model,
+disimpan di `model-liveness/`). Skor asli < `WAJAH_LIVENESS_AMBANG` (bawaan
+0,5) → `wajah_palsu`, tanpa bukti. Daftar wajah ditolak; absen boleh foto
+ulang, dan sejak penolakan kedua dikirim ke antrean HR dengan catatan.
 
 `buktiWajah` = `base64url(payload JSON) + "." + base64url(HMAC-SHA256(secret,
 byte payload JSON))`, payload `{v:1, kid, model, descriptor, fotoSha256,
@@ -45,6 +52,8 @@ disimpan; log hanya durasi + kode hasil.
 | `HRIS_FACE_KID` | tidak | `utama` | id kunci, ikut di payload |
 | `PORT` | tidak | `8080` | port dengar |
 | `WAJAH_WORKER` | tidak | `2` | jumlah worker (satu inferensi per worker) |
+| `WAJAH_LIVENESS` | tidak | `1` | `0` mematikan liveness (darurat) |
+| `WAJAH_LIVENESS_AMBANG` | tidak | `0.5` | skor asli minimal 0..1 |
 | `WAJAH_MODEL_DIR` | tidak | `models/` | folder kedua `.onnx` (isi lewat `scripts/unduh-model.mjs`) |
 
 ## Lokal

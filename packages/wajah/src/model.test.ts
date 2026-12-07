@@ -9,6 +9,8 @@
 //   domain), same person, different capture.
 // - merkel-b.jpg: Armin Linnartz, CC BY-SA 3.0 de ("Angela Merkel, Juli
 //   2010", Wikimedia Commons).
+// - palsu-minivision-f2.jpg: spoof sample of minivision-ai/
+//   Silent-Face-Anti-Spoofing (Apache-2.0), images/sample/image_F2.jpg.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,5 +122,17 @@ describe('model wajah', () => {
     expect(intra).toBeLessThan(0.4);
     expect(inter).toBeGreaterThan(0.5);
     expect(intra).toBeLessThan(inter);
+  });
+});
+
+describe('liveness', () => {
+  it('foto asli lolos, contoh palsu ditolak', { timeout: 120000 }, async () => {
+    const { muatSesi } = await import('../../../apps/wajah/src/sidik-node.js');
+    const { sidikDariPiksel } = await import('./pipeline.js');
+    const sesi = await muatSesi(MODEL);
+    const asli = await sidikDariPiksel(baca('obama-a.jpg'), sesi.pelari);
+    const palsu = await sidikDariPiksel(baca('palsu-minivision-f2.jpg'), sesi.pelari);
+    expect(asli.asli).toBeGreaterThan(0.9);
+    expect(palsu.asli).toBeLessThan(0.2);
   });
 });
