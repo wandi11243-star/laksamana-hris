@@ -8,6 +8,8 @@ export { humanAlasan } from '@laksamana/api';
 export const klien = createClient({
   baseUrl: apiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
+  // Long enough for a photo on a slow phone, short enough that a stuck call shows "Coba lagi" instead of a blank page.
+  timeoutMs: 45_000,
   onError: (e) => {
     if (e.status === 403 && e.code === 'pin_wajib_ganti') window.dispatchEvent(new Event(PERISTIWA_PIN_WAJIB));
   },

@@ -80,3 +80,44 @@ describe('login: PIN wajib diganti', () => {
     window.removeEventListener(PERISTIWA_PIN_WAJIB, dengar);
   });
 });
+
+describe('batas waktu panggilan', () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  const macet = () =>
+    vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<never>((_ok, gagal) => {
+          init?.signal?.addEventListener('abort', () => gagal(Object.assign(new Error('Aborted'), { name: 'AbortError' })));
+        }),
+    );
+
+  it('panggilan yang tidak dijawab menjadi ApiError timeout, bukan menunggu selamanya', async () => {
+    global.fetch = macet() as never;
+    const c = createClient({ baseUrl: 'https://x', timeoutMs: 20 });
+    await expect(c.get('/hris/me/today')).rejects.toMatchObject({ code: 'timeout', status: 0 });
+    expect(pesanError('timeout')).toMatch(/terlalu lama/);
+  });
+
+  it('daftar berhalaman juga kena batas waktu', async () => {
+    global.fetch = macet() as never;
+    const c = createClient({ baseUrl: 'https://x', timeoutMs: 20 });
+    await expect(c.halaman('/a')).rejects.toMatchObject({ code: 'timeout' });
+  });
+
+  it('jawaban yang datang tepat waktu tidak terpengaruh', async () => {
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(200, { data: { ok: 1 } })) as never;
+    const c = createClient({ baseUrl: 'https://x', timeoutMs: 5000 });
+    await expect(c.get('/a')).resolves.toEqual({ ok: 1 });
+  });
+
+  it('tanpa timeoutMs perilaku lama: fetch dipanggil tanpa signal', async () => {
+    const f = vi.fn().mockResolvedValue(jsonResponse(200, { data: 1 }));
+    global.fetch = f as never;
+    await createClient({ baseUrl: 'https://x' }).get('/a');
+    expect((f.mock.calls[0] as [string, RequestInit])[1].signal).toBeUndefined();
+  });
+});

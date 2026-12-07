@@ -23,6 +23,34 @@ export interface ClientOptions {
   getToken?: () => string | null | Promise<string | null>;
   /** Called with every failed answer just before it is thrown (the caller still gets the throw). */
   onError?: (e: ApiError) => void;
+  /**
+   * Gives up on a call that gets no answer in this many ms, as ApiError code `timeout`.
+   * Without it a hung connection leaves the screen waiting forever.
+   */
+  timeoutMs?: number;
+}
+
+/** fetch + read of the body under one deadline; a dead deadline becomes ApiError `timeout`. */
+async function ambilDenganBatas(
+  url: string, init: RequestInit, batasMs: number | undefined,
+): Promise<{ res: Response; json: unknown }> {
+  const kontrol = new AbortController();
+  const timer = batasMs ? setTimeout(() => kontrol.abort(), batasMs) : undefined;
+  try {
+    const res = await fetch(url, batasMs ? { ...init, signal: kontrol.signal } : init);
+    const json = await res.json().catch((e: unknown) => {
+      if (kontrol.signal.aborted) throw e;
+      return null;
+    });
+    return { res, json };
+  } catch (e) {
+    if (kontrol.signal.aborted) {
+      throw new ApiError(0, { code: 'timeout', message: 'Server terlalu lama menjawab. Periksa koneksi lalu coba lagi.' });
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function createClient(opts: ClientOptions) {
@@ -34,8 +62,8 @@ export function createClient(opts: ClientOptions) {
     if (!isForm && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
-    const res = await fetch(`${opts.baseUrl}${path}`, { ...init, headers });
-    const json = (await res.json().catch(() => null)) as {
+    const { res, json: mentah } = await ambilDenganBatas(`${opts.baseUrl}${path}`, { ...init, headers }, opts.timeoutMs);
+    const json = mentah as {
       data?: T;
       meta?: Record<string, number | string>;
       error?: ApiErrorShape;
@@ -55,8 +83,8 @@ export function createClient(opts: ClientOptions) {
     const headers = new Headers();
     if (token) headers.set('Authorization', `Bearer ${token}`);
     headers.set('Content-Type', 'application/json');
-    const res = await fetch(`${opts.baseUrl}${path}`, { headers });
-    const json = (await res.json().catch(() => null)) as {
+    const { res, json: mentah } = await ambilDenganBatas(`${opts.baseUrl}${path}`, { headers }, opts.timeoutMs);
+    const json = mentah as {
       data?: T;
       meta?: M;
       error?: ApiErrorShape;

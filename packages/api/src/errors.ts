@@ -1,6 +1,7 @@
 // Maps backend error codes to human Indonesian messages.
 const MESSAGES: Record<string, string> = {
   unauthenticated: 'Sesi berakhir. Silakan masuk lagi.',
+  timeout: 'Server terlalu lama menjawab. Periksa koneksi lalu coba lagi.',
   module_not_granted: 'Akun ini tidak punya akses HRIS.',
   not_found: 'Data tidak ditemukan.',
   validation_failed: 'Periksa kembali isian formulir.',
