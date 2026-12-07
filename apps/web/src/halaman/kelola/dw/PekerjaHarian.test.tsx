@@ -100,13 +100,13 @@ describe('Header: kalender, hari, ringkasan', () => {
     expect(screen.getByText(/Est\. biaya Rp/)).toBeInTheDocument();
   });
 
-  it('kepala divisi tidak melihat Est. biaya, Minta DW, atau Ajukan DW, hanya tautan ke Permintaan tenaga', async () => {
+  it('kepala divisi tidak melihat Est. biaya, Minta DW, atau Tambah shift, hanya tautan ke Permintaan tenaga', async () => {
     pasang(kepalaBar);
     tampil();
     await screen.findByRole('group', { name: /Kalender/ });
     expect(screen.queryByText(/Est\. biaya/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Minta DW/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Ajukan DW/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tambah shift/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Permintaan tenaga' }).getAttribute('href')).toBe('/permintaan-tenaga');
   });
 
@@ -281,16 +281,63 @@ describe('Penugasan', () => {
       return body.timpa ? json({ saved: true }) : galat('overlap', 'Shift bertindih', 409, { saved: false, bentrok: { nama: 'Rina', tgl: '2099-01-03', divisi: 'bar', m: '10:00', s: '18:00', status: 'DISETUJUI' } });
     });
     tampil('?tab=penugasan');
-    fireEvent.click(await screen.findByRole('button', { name: /Ajukan DW/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Tambah shift/ }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Daily worker'), { target: { value: 'DW1' } });
     fireEvent.change(within(dialog).getByLabelText('Tanggal'), { target: { value: '2099-01-03' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Ajukan' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah shift' }));
     expect(await within(dialog).findByText('Jam bertabrakan dengan shift lain')).toBeInTheDocument();
     expect(n).toBe(1);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ganti shift lama' }));
     await waitFor(() => expect(n).toBe(2));
     expect(bodyKe('/dw/assignments', 1)).toMatchObject({ dwId: 'DW1', timpa: true });
+  });
+});
+
+describe('Tambah shift (HRD)', () => {
+  it('shift jauh di depan langsung disetujui oleh HRD yang menambahkannya', async () => {
+    pasang(hrd, (u) => (u.endsWith('/dw/assignments') ? json({ saved: true, row: { id: 'AJBARU' } }) : json({ saved: true })));
+    tampil('?tab=penugasan');
+    fireEvent.click(await screen.findByRole('button', { name: /^Tambah shift/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Daily worker'), { target: { value: 'DW1' } });
+    fireEvent.change(within(dialog).getByLabelText('Tanggal'), { target: { value: '2099-06-01' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah shift' }));
+    await waitFor(() => expect(kirimanKe('/dw/assignments/AJBARU/decision')).toHaveLength(1));
+    expect(bodyKe('/dw/assignments', 0)).toMatchObject({ dwId: 'DW1', tgl: '2099-06-01' });
+    expect(bodyKe('/dw/assignments/AJBARU/decision')).toMatchObject({ status: 'DISETUJUI' });
+    expect(await screen.findByText(/Rina dijadwalkan/)).toBeInTheDocument();
+  });
+
+  it('tanggal yang sudah lewat ditolak sebelum dikirim', async () => {
+    pasang(hrd);
+    tampil('?tab=penugasan');
+    fireEvent.click(await screen.findByRole('button', { name: /^Tambah shift/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Daily worker'), { target: { value: 'DW1' } });
+    fireEvent.change(within(dialog).getByLabelText('Tanggal'), { target: { value: '2020-01-01' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah shift' }));
+    expect(await within(dialog).findByText(/sudah lewat/)).toBeInTheDocument();
+    expect(kirimanKe('/dw/assignments')).toHaveLength(0);
+  });
+
+  it('tombol + di sel kosong lembar mingguan membuka sheet dengan orang dan tanggalnya', async () => {
+    pasang({ ...hrd, ajuan: [] });
+    tampil('?tab=orang');
+    fireEvent.click(await screen.findByRole('button', { name: 'Lembar mingguan' }));
+    const plus = (await screen.findAllByRole('button', { name: /^Tambah shift Rina / }))[0]!;
+    fireEvent.click(plus);
+    const dialog = await screen.findByRole('dialog');
+    expect((within(dialog).getByLabelText('Daily worker') as HTMLSelectElement).value).toBe('DW1');
+    expect((within(dialog).getByLabelText('Tanggal') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('kepala divisi tidak melihat tombol + di lembar mingguan', async () => {
+    pasang({ ...kepalaBar, ajuan: [] });
+    tampil('?tab=orang');
+    fireEvent.click(await screen.findByRole('button', { name: 'Lembar mingguan' }));
+    await screen.findByRole('table', { name: 'Lembar mingguan' });
+    expect(screen.queryByRole('button', { name: /^Tambah shift Rina / })).toBeNull();
   });
 });
 
@@ -378,7 +425,8 @@ describe('Orang DW', () => {
     const lembar = await screen.findByRole('table', { name: 'Lembar mingguan' });
     const barisRina = within(lembar).getByRole('link', { name: 'Rina' }).closest('tr') as HTMLElement;
     expect(within(barisRina).getByText('10:00–18:00')).toBeInTheDocument();
-    expect(within(barisRina).getAllByLabelText('Kosong')).toHaveLength(6);
+    // Empty days are a dot when past (nothing to add) and a + for HRD from today on.
+    expect(within(barisRina).queryAllByLabelText('Kosong').length + within(barisRina).queryAllByRole('button', { name: /^Tambah shift Rina / }).length).toBe(6);
     expect(within(lembar).getAllByRole('columnheader')).toHaveLength(8);
   });
 });

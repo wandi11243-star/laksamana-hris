@@ -28,7 +28,7 @@ export const BAB_1_4: BabPanduan[] = [
             ['Kru (Staf)', 'Layar Kru (HP)', 'Absen wajah + GPS, Jadwal saya, Roster tim, Pengajuan (Izin/Cuti/PH/Ubah shift/Koreksi), Lembur, Klaim, Slip gaji, Tiket, Profil & Kontrak.'],
             ['Pekerja Harian (DW)', 'Layar DW (HP)', 'Masuk pakai Nomor HP + PIN. 5 tab ringkas: Absen, Jadwal, Riwayat, Upah mingguan, dan Profil/Daftar wajah.'],
             ['Kepala Divisi', 'Layar Kru + Kelola terbatas', 'Persetujuan tim (/persetujuan), Permintaan tenaga (/permintaan-tenaga), Roster & DW divisinya, penilaian bulanan tim, dan persetujuan lembur/klaim divisi.'],
-            ['HR & Admin', 'Area Kelola (Desktop)', 'Kotak keputusan terpadu, Karyawan, Organisasi, Pekerja harian, Rekrutmen, Roster, Rekap, Saldo cuti, Payroll, Delegasi, Disiplin, Onboarding, KPI, Penilaian, Skor, Tiket, dan Pengaturan sistem.'],
+            ['HR & Admin', 'Area Kelola (Desktop)', 'Kotak keputusan terpadu, Karyawan, Organisasi, Jadwal Parttime, Rekrutmen, Roster, Rekap, Saldo cuti, Payroll, Delegasi, Disiplin, Onboarding, KPI, Penilaian, Skor, Tiket, dan Pengaturan sistem.'],
             ['Finance', 'Kelola Payroll', 'Memeriksa & menyetujui draf Gaji bulanan (/kelola/payroll/run), mengunduh file transfer bank & Laporan gaji (/kelola/payroll/laporan), serta melihat slip gaji.'],
           ],
         },

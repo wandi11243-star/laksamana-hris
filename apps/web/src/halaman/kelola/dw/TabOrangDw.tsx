@@ -27,7 +27,7 @@ function tglPendek(tgl: string) {
 }
 
 export function TabOrangDw({
-  data, ajuan, senin, tanggalHariIni, segarkan,
+  data, ajuan, senin, tanggalHariIni, segarkan, tambahShift,
 }: {
   data: DwOverview;
   /** Assignments of the shown week (the matrix reads them). */
@@ -35,6 +35,8 @@ export function TabOrangDw({
   senin: string;
   tanggalHariIni: string;
   segarkan: () => void;
+  /** Opens the add-shift sheet for one worker and day; omitted when the caller may not add shifts. */
+  tambahShift?: (dwId: string, tgl: string) => void;
 }) {
   const navigasi = useNavigate();
   const [tampil, setTampil] = useState<'daftar' | 'lembar'>('daftar');
@@ -137,7 +139,18 @@ export function TabOrangDw({
                     return (
                       <td key={h} className="px-1 py-1 text-center align-middle">
                         {sel.length === 0 ? (
-                          <span className="text-xs text-steel" aria-label="Kosong">·</span>
+                          tambahShift && p.status === 'AKTIF' && h >= tanggalHariIni ? (
+                            <button
+                              type="button"
+                              aria-label={`Tambah shift ${p.nama} ${tglPendek(h)}`}
+                              onClick={() => tambahShift(p.id, h)}
+                              className="mx-auto grid size-8 place-items-center rounded-md text-steel hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <Plus size={14} weight="bold" aria-hidden />
+                            </button>
+                          ) : (
+                            <span className="text-xs text-steel" aria-label="Kosong">·</span>
+                          )
                         ) : sel.map((a) => (
                           <span
                             key={a.id}
@@ -157,7 +170,7 @@ export function TabOrangDw({
         </div>
       )}
       {tampil === 'lembar' && (
-        <p className="text-xs text-steel">Kuning menunggu HRD, biru disetujui, merah tidak hadir. Sel kosong berarti orangnya masih bebas.</p>
+        <p className="text-xs text-steel">Kuning menunggu HRD, biru disetujui, merah tidak hadir. Sel kosong berarti orangnya masih bebas{tambahShift ? '; tekan + untuk menambah shift.' : '.'}</p>
       )}
 
       <FormDw

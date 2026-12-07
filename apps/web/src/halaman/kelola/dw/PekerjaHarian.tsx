@@ -32,7 +32,7 @@ import { TabOrangDw } from './TabOrangDw';
 import { kelasJalurHalaman, kelasTabHalaman } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
 
-// Pekerja harian (DW): one dense page. The data and every rule stay in the
+// Jadwal Parttime (Pekerja Harian / DW): one dense page. The data and every rule stay in the
 // DW module; this page reads /dw/overview for the shown month and writes the
 // granular /dw/* endpoints. A head sees only their own divisions and never
 // sees money; HRD sees everything.
@@ -75,7 +75,7 @@ export function PekerjaHarian() {
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState('');
   const [minta, setMinta] = useState<{ awal?: DwPermintaan } | null>(null);
-  const [ajukan, setAjukan] = useState(false);
+  const [ajukan, setAjukan] = useState<{ dwId?: string; tgl?: string } | null>(null);
   const [manual, setManual] = useState(false);
   const [tunjuk, setTunjuk] = useState<DwPermintaan | null>(null);
   const [putus, setPutus] = useState<Putus>(null);
@@ -107,7 +107,7 @@ export function PekerjaHarian() {
     setPesan(teks);
     setSalah('');
     setMinta(null);
-    setAjukan(false);
+    setAjukan(null);
     setTunjuk(null);
     setShift(null);
     setSahkan(null);
@@ -223,7 +223,7 @@ export function PekerjaHarian() {
     <div className="flex min-w-0 max-w-full flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="judul-halaman text-ink">Pekerja harian</h1>
+          <h1 className="judul-halaman text-ink">Jadwal Parttime</h1>
           {!hrd && peran.head === 1 && (
             <p className="mt-1 text-sm text-steel">Minta DW lewat <Link to="/permintaan-tenaga" className="text-gold-deep underline">Permintaan tenaga</Link>. Di sini Anda memantau divisi Anda.</p>
           )}
@@ -233,7 +233,7 @@ export function PekerjaHarian() {
             {hrd && <Button variant="outline" onClick={() => setManual(true)}><Plus size={18} weight="bold" aria-hidden />Tambah absen manual</Button>}
             {bisaMinta && (
               <>
-                <Button variant="outline" onClick={() => setAjukan(true)}><Plus size={18} weight="bold" aria-hidden />Ajukan DW</Button>
+                <Button variant="outline" onClick={() => setAjukan({})}><Plus size={18} weight="bold" aria-hidden />Tambah shift</Button>
                 <Button onClick={() => setMinta({})}><Plus size={18} weight="bold" aria-hidden />Minta DW</Button>
               </>
             )}
@@ -257,7 +257,7 @@ export function PekerjaHarian() {
         </div>
       </div>
 
-      <section aria-label="Kalender pekerja harian" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3 sm:p-4">
+      <section aria-label="Kalender jadwal parttime" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-3 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" aria-label="Bulan sebelumnya" onClick={() => pilihTanggal(geserBulanWib(tgl, -1))}><CaretLeft size={16} aria-hidden /></Button>
@@ -375,12 +375,12 @@ export function PekerjaHarian() {
       {tab === 'koreksi' && hrd && <TabKoreksi setuju={(b) => setPutusBaris({ baris: b, keputusan: 'SETUJU' })} tolak={(b) => setPutusBaris({ baris: b, keputusan: 'TOLAK' })} />}
 
       {tab === 'orang' && (
-        <TabOrangDw data={umum} ajuan={semuaAjuan} senin={senin} tanggalHariIni={hari} segarkan={() => void segarkan()} />
+        <TabOrangDw data={umum} ajuan={semuaAjuan} senin={senin} tanggalHariIni={hari} segarkan={() => void segarkan()} tambahShift={bisaMinta ? (dwId, tanggal) => setAjukan({ dwId, tgl: tanggal }) : undefined} />
       )}
 
       <FormMinta terbuka={minta !== null} tutup={() => setMinta(null)} data={umum} awal={minta?.awal} selesai={selesai} />
       <FormAbsenManual terbuka={manual} tutup={() => setManual(false)} data={umum} selesai={(t) => { setManual(false); selesai(t); }} />
-      <FormAjukan terbuka={ajukan} tutup={() => setAjukan(false)} data={umum} selesai={selesai} />
+      <FormAjukan terbuka={ajukan !== null} awal={ajukan} tutup={() => setAjukan(null)} data={umum} selesai={selesai} />
       <SheetTunjuk permintaan={tunjuk} data={umum} tutup={() => setTunjuk(null)} selesai={selesai} />
       <SheetShift mode={shift?.mode ?? 'hadir'} ajuan={shift?.a ?? null} pekerja={data.pekerja} tutup={() => setShift(null)} selesai={selesai} />
       <SheetSahkan baris={sahkan} data={umum} tutup={() => setSahkan(null)} selesai={selesai} />

@@ -50,3 +50,33 @@ describe('client envelope', () => {
     expect(headers.get('Authorization')).toBe('Bearer abc');
   });
 });
+
+describe('login: PIN wajib diganti', () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+    localStorage.clear();
+  });
+
+  it('meneruskan harusGantiPin dari jawaban login ke sesi', async () => {
+    const { masuk } = await import('./api');
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(200, { data: { token: 't', user: { id: 'u1', name: 'Rani', harusGantiPin: true } } }));
+    expect((await masuk('rani', '1111')).harusGantiPin).toBe(true);
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(200, { data: { token: 't', user: { id: 'u1', name: 'Rani', harusGantiPin: false } } }));
+    expect((await masuk('rani', '4829')).harusGantiPin).toBeUndefined();
+  });
+
+  it('403 pin_wajib_ganti membunyikan peristiwa, error lain tidak', async () => {
+    const { klien } = await import('./api');
+    const { PERISTIWA_PIN_WAJIB } = await import('./peristiwa');
+    const dengar = vi.fn();
+    window.addEventListener(PERISTIWA_PIN_WAJIB, dengar);
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(403, { error: { code: 'forbidden', message: 'x' } }));
+    await expect(klien.get('/a')).rejects.toBeInstanceOf(ApiError);
+    expect(dengar).not.toHaveBeenCalled();
+    global.fetch = vi.fn().mockResolvedValue(jsonResponse(403, { error: { code: 'pin_wajib_ganti', message: 'x' } }));
+    await expect(klien.get('/a')).rejects.toBeInstanceOf(ApiError);
+    expect(dengar).toHaveBeenCalledTimes(1);
+    window.removeEventListener(PERISTIWA_PIN_WAJIB, dengar);
+  });
+});

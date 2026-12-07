@@ -21,6 +21,8 @@ export class ApiError extends Error {
 export interface ClientOptions {
   baseUrl: string;
   getToken?: () => string | null | Promise<string | null>;
+  /** Called with every failed answer just before it is thrown (the caller still gets the throw). */
+  onError?: (e: ApiError) => void;
 }
 
 export function createClient(opts: ClientOptions) {
@@ -40,7 +42,9 @@ export function createClient(opts: ClientOptions) {
     } | null;
     if (!res.ok || !json || 'error' in (json ?? {})) {
       const shape = json?.error ?? { code: 'unknown', message: `HTTP ${res.status}` };
-      throw new ApiError(res.status, shape);
+      const galat = new ApiError(res.status, shape);
+      opts.onError?.(galat);
+      throw galat;
     }
     return (json as { data: T }).data;
   }

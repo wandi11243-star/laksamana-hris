@@ -1,11 +1,14 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { keluar as apiKeluar, masuk as apiMasuk, type Sesi } from './api';
+import { PERISTIWA_PIN_WAJIB } from './peristiwa';
 import { queryClient } from './query';
 
 interface Auth {
   sesi: Sesi | null;
   masuk: (login: string, pin: string) => Promise<void>;
   keluar: () => Promise<void>;
+  /** The PIN was changed: lifts the "change your PIN first" gate. */
+  pinSudahGanti: () => void;
 }
 
 const Konteks = createContext<Auth | null>(null);
@@ -13,6 +16,16 @@ const Konteks = createContext<Auth | null>(null);
 const NAMA_KEY = 'hris_nama';
 const EMAIL_KEY = 'hris_email';
 const NOHP_KEY = 'hris_nohp';
+const GANTI_PIN_KEY = 'hris_ganti_pin';
+
+function tandaGantiPin(nilai: boolean) {
+  try {
+    if (nilai) localStorage.setItem(GANTI_PIN_KEY, '1');
+    else localStorage.removeItem(GANTI_PIN_KEY);
+  } catch {
+    // The gate still works for this tab without storage.
+  }
+}
 
 function sesiAwal(): Sesi | null {
   const token = localStorage.getItem('hris_token');
@@ -20,7 +33,7 @@ function sesiAwal(): Sesi | null {
   if (!token || !nama) return null;
   const email = localStorage.getItem(EMAIL_KEY) ?? '';
   const noHp = localStorage.getItem(NOHP_KEY) ?? '';
-  return { id: nama, nama, email, noHp, no_hp: noHp };
+  return { id: nama, nama, email, noHp, no_hp: noHp, ...(localStorage.getItem(GANTI_PIN_KEY) === '1' ? { harusGantiPin: true } : {}) };
 }
 
 export function PenyediaAuth({ children }: { children: React.ReactNode }) {
@@ -31,8 +44,30 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
     localStorage.setItem(NAMA_KEY, s.nama);
     localStorage.setItem(EMAIL_KEY, s.email ?? '');
     localStorage.setItem(NOHP_KEY, s.noHp ?? s.no_hp ?? '');
+    tandaGantiPin(s.harusGantiPin === true);
     queryClient.clear();
     setSesi(s);
+  }, []);
+
+  // A session that started before the PIN became weak (or was reset) learns it
+  // from the first call the server refuses with pin_wajib_ganti.
+  useEffect(() => {
+    const wajib = () => {
+      tandaGantiPin(true);
+      setSesi((s) => (s && !s.harusGantiPin ? { ...s, harusGantiPin: true } : s));
+    };
+    window.addEventListener(PERISTIWA_PIN_WAJIB, wajib);
+    return () => window.removeEventListener(PERISTIWA_PIN_WAJIB, wajib);
+  }, []);
+
+  const pinSudahGanti = useCallback(() => {
+    tandaGantiPin(false);
+    setSesi((s) => {
+      if (!s) return s;
+      const sisa = { ...s };
+      delete sisa.harusGantiPin;
+      return sisa;
+    });
   }, []);
 
   const keluar = useCallback(async () => {
@@ -40,11 +75,12 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(NAMA_KEY);
     localStorage.removeItem(EMAIL_KEY);
     localStorage.removeItem(NOHP_KEY);
+    tandaGantiPin(false);
     queryClient.clear();
     setSesi(null);
   }, []);
 
-  return <Konteks.Provider value={{ sesi, masuk, keluar }}>{children}</Konteks.Provider>;
+  return <Konteks.Provider value={{ sesi, masuk, keluar, pinSudahGanti }}>{children}</Konteks.Provider>;
 }
 
 export function useAuth(): Auth {

@@ -90,8 +90,11 @@ export const BAB_5_9: BabPanduan[] = [
           ],
         },
         langkah: [
-          'Buka Tim → Pekerja harian (/kelola/dw). Tab "Hari ini" menampilkan kalender bulanan berisi jumlah shift DW tiap tanggal dan chip ringkasan status (Menunggu, Disetujui, Hadir, Alfa) beserta estimasi biaya.',
+          'Buka Tim → Jadwal Parttime (/kelola/dw). Tab "Hari ini" menampilkan kalender bulanan berisi jumlah shift DW tiap tanggal dan chip ringkasan status (Menunggu, Disetujui, Hadir, Alfa) beserta estimasi biaya.',
           'Untuk mendaftarkan pekerja harian baru: buka tab "Orang DW", tambah data pekerja (No. HP, divisi yang bisa diisi, tujuan transfer Bank/GoPay/DANA), lalu aktifkan akun agar mendapat PIN sekali lihat yang dikirimkan ke pekerja.',
+          'Atur dulu shift untuk pekerja harian di Kehadiran → Roster → Shift, bagian "Shift Jadwal Parttime" (nama, jam mulai, jam selesai). Shift itu muncul sebagai tombol cepat saat menambah shift.',
+          'Untuk menaruh orang yang sudah dikenal ke sebuah shift (HRD): tekan "+ Tambah shift", atau tekan + di sel kosong pada "Lembar mingguan" tab "Orang DW". Tanggal boleh jauh ke depan, tapi tidak boleh sudah lewat. Shift dari HRD langsung disetujui.',
+          'Absen manual (HRD) hanya untuk hari ini atau hari yang sudah lewat. Hari yang belum terjadi tidak bisa diberi absensi.',
           'Untuk meminta tenaga bantuan (Kepala Divisi / HR): tekan "+ Minta DW", isi tanggal, jam mulai–selesai, divisi, posisi, jumlah orang, dan catatan kegiatan.',
           'Untuk memproses permintaan (HRD): buka tab "Permintaan", pilih permintaan yang berstatus Menunggu, lalu tekan "Tunjuk" untuk menetapkan orang dari Pool DW (atau Tolak dengan alasan).',
           'Periksa tab "Perlu disahkan" bila ada DW yang masuk kerja mendadak tanpa jadwal di sistem, lalu sahkan shift & tarifnya atau tolak.',
@@ -526,12 +529,12 @@ export const BAB_5_9: BabPanduan[] = [
           },
           {
             tanya: 'Bagaimana cara HR mengaktifkan akun login untuk Pekerja Harian (DW)?',
-            jawab: 'Buka Kelola → Pekerja harian → tab Orang DW, buka detail pekerja tersebut (atau saat menambah baru), pastikan Nomor HP valid, lalu aktifkan akun. Salin PIN sekali lihat yang tampil dan kirimkan langsung ke pekerja yang bersangkutan.',
+            jawab: 'Buka Kelola → Jadwal Parttime → tab Orang DW, buka detail pekerja tersebut (atau saat menambah baru), pastikan Nomor HP valid, lalu aktifkan akun. Salin PIN sekali lihat yang tampil dan kirimkan langsung ke pekerja yang bersangkutan.',
             peran: ['hr', 'dw'],
           },
           {
             tanya: 'Apa yang terjadi jika DW datang bekerja mendadak tanpa jadwal di sistem?',
-            jawab: 'DW tetap bisa absen masuk & pulang seperti biasa. Ketukannya otomatis masuk ke tab "Perlu disahkan" (Dadakan) di halaman Kelola → Pekerja harian agar HRD dapat memverifikasi dan mengesahkan upahnya.',
+            jawab: 'DW tetap bisa absen masuk & pulang seperti biasa. Ketukannya otomatis masuk ke tab "Perlu disahkan" (Dadakan) di halaman Kelola → Jadwal Parttime agar HRD dapat memverifikasi dan mengesahkan upahnya.',
             peran: ['dw', 'hr'],
           },
           {

@@ -5,20 +5,22 @@ import { Label } from '@/komponen/ui/label';
 
 // Date and hours of a DW shift, with the setting's hour presets as quick picks.
 export function KolomWaktu({
-  tgl, m, s, setting, ubah,
+  tgl, m, s, setting, ubah, min,
 }: {
   tgl: string;
   m: string;
   s: string;
   setting: DwSetting | null;
   ubah: (k: 'tgl' | 'm' | 's', v: string) => void;
+  /** Earliest date the picker offers (YYYY-MM-DD). */
+  min?: string;
 }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Label>
           Tanggal
-          <Input type="date" value={tgl} onChange={(e) => ubah('tgl', e.target.value)} />
+          <Input type="date" value={tgl} {...(min ? { min } : {})} onChange={(e) => ubah('tgl', e.target.value)} />
         </Label>
         <Label>
           Jam mulai
