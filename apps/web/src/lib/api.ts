@@ -1,5 +1,6 @@
 import { ApiError, createClient, pesanError } from '@laksamana/api';
 import { apiBaseUrl, TOKEN_KEY } from './konfig';
+import { PERISTIWA_PIN_WAJIB } from './peristiwa';
 
 export { ApiError, pesanError };
 export { humanAlasan } from '@laksamana/api';
@@ -7,6 +8,9 @@ export { humanAlasan } from '@laksamana/api';
 export const klien = createClient({
   baseUrl: apiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
+  onError: (e) => {
+    if (e.status === 403 && e.code === 'pin_wajib_ganti') window.dispatchEvent(new Event(PERISTIWA_PIN_WAJIB));
+  },
 });
 
 export interface Sesi {
@@ -16,6 +20,8 @@ export interface Sesi {
   noHp?: string;
   no_hp?: string;
   talentaId?: string;
+  /** The PIN is the default 1111, a weak one, or was set by someone else: it must be changed before anything else. */
+  harusGantiPin?: boolean;
 }
 
 interface LoginUser {
@@ -27,6 +33,7 @@ interface LoginUser {
   no_hp?: unknown;
   talentaId?: unknown;
   talenta_id?: unknown;
+  harusGantiPin?: unknown;
 }
 
 interface LoginData {
@@ -57,7 +64,13 @@ export async function masuk(login: string, pin: string): Promise<Sesi> {
     noHp,
     no_hp: noHp,
     ...(talenta === undefined || talenta === null || talenta === '' ? {} : { talentaId: String(talenta) }),
+    ...(u.harusGantiPin === true ? { harusGantiPin: true } : {}),
   };
+}
+
+/** PUT /me/pin: the current PIN is checked by the server, and weak or default PINs are refused. */
+export async function gantiPin(pinLama: string, pinBaru: string): Promise<void> {
+  await klien.put('/me/pin', { currentPin: pinLama, newPin: pinBaru });
 }
 
 export async function keluar(): Promise<void> {

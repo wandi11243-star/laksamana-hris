@@ -56,7 +56,7 @@ describe('GridRoster dengan DW', () => {
     const popover = await screen.findByRole('dialog', { name: 'Shift DW Rina' });
     expect(within(popover).getByText(/16:00–23:00/)).toBeInTheDocument();
     expect(within(popover).getByText(/Disetujui · Telat/)).toBeInTheDocument();
-    expect(within(popover).getByRole('link', { name: 'Buka di Pekerja harian' }).getAttribute('href')).toBe('/kelola/dw?tgl=2099-01-02');
+    expect(within(popover).getByRole('link', { name: 'Buka di Jadwal Parttime' }).getAttribute('href')).toBe('/kelola/dw?tgl=2099-01-02');
     expect(diam).not.toHaveBeenCalled();
   });
 

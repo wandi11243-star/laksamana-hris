@@ -17,6 +17,7 @@ import { LembarBawah } from '../../komponen/LembarBawah';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabNavRoster } from '../../komponen/TabNavRoster';
 import { validasiBlok, validasiWarna, type BlokForm } from './shift-blok';
+import { ShiftParttimeBagian } from './ShiftParttime';
 
 // Shift master data (ADR-0012 J1-J4): list with color sample and per-block
 // hours, add/edit with 1-3 validated blocks, shift-division scoping, libur,
@@ -311,6 +312,8 @@ export function Shift() {
           ))}
         </ul>
       )}
+
+      <ShiftParttimeBagian />
 
       <LembarBawah pusat ukuran="lebar" sibuk={sibuk} terbuka={lembar !== null} tutup={cegah.mintaTutup} judul={lembar === 'tambah' ? 'Tambah shift' : `Ubah ${fokus?.nama ?? ''}`}>
         <div className="flex flex-col gap-3">

@@ -241,17 +241,17 @@ describe('TataLetakKelola menu', () => {
     peran: { hrd: 1, head: 0, lihat: 1, admin: 0, nama: 'HR', divisi: [] },
   };
 
-  it('Pekerja harian hanya ada di menu Tim untuk akun dengan akses DW', async () => {
+  it('Jadwal Parttime hanya ada di menu Tim untuk akun dengan akses DW', async () => {
     pasangMock(true);
     tampil();
     const nav = await screen.findByRole('navigation', { name: 'Kelola' });
     await waitFor(() => expect(urlDipanggil().some((u) => u.includes('/dw/overview'))).toBe(true));
-    expect(within(nav).queryByRole('link', { name: 'Pekerja harian' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Jadwal Parttime' })).toBeNull();
     cleanup();
     pasangMock(true, false, undefined, dwHrd);
     tampil();
     const nav2 = await screen.findByRole('navigation', { name: 'Kelola' });
-    expect(await within(nav2).findByRole('link', { name: 'Pekerja harian' })).toBeTruthy();
+    expect(await within(nav2).findByRole('link', { name: 'Jadwal Parttime' })).toBeTruthy();
   });
 
   it('lencana Kotak keputusan menambah DW yang menunggu HRD dari data DW yang sama', async () => {

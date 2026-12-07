@@ -6,21 +6,26 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { Textarea } from '@/komponen/ui/textarea';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { ApiError, klien } from '../../../lib/api';
-import { bentrokDari, catatanWajibDw, daftarCsv, divisiKuasaDw, labelDivisiDw, pilihanPosisiDw } from '../../../lib/dw';
+import { bentrokDari, catatanWajibDw, daftarCsv, divisiKuasaDw, hrdDw, labelDivisiDw, pilihanPosisiDw } from '../../../lib/dw';
 import { hariIniWib, labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { KolomWaktu } from './KolomWaktu';
 
-// Ask for one named worker ("saya sudah tahu orangnya"). The row always
-// lands MENUNGGU; only HRD makes it DISETUJUI. An overlap comes back as 409
-// with the clashing shift: it is shown first, and only a second, explicit
-// press sends `timpa` to replace it.
+// Put one named worker on a shift ("saya sudah tahu orangnya"). The server
+// always stores the row MENUNGGU; HRD, who is the only one to reach this sheet,
+// approves it right after, so the shift counts at once. The date may be as far
+// ahead as needed but never in the past (attendance is the other way round: it
+// is entered after the day, never before). An overlap comes back as 409 with
+// the clashing shift: it is shown first, and only a second, explicit press
+// sends `timpa` to replace it.
 
 const KOSONG = { dwId: '', divisi: '', posisi: '', tgl: '', m: '', s: '', catatan: '' };
 
 export function FormAjukan({
-  terbuka, tutup, data, selesai,
+  terbuka, awal, tutup, data, selesai,
 }: {
   terbuka: boolean;
+  /** Worker and date to start from (the "+" in the week sheet). */
+  awal?: { dwId?: string; tgl?: string } | null;
   tutup: () => void;
   data: DwOverview;
   selesai: (pesan: string) => void;
@@ -37,7 +42,14 @@ export function FormAjukan({
   useEffect(() => {
     if (!terbuka) return;
     const jam = setting?.jam?.[0];
-    setF({ ...KOSONG, tgl: hariIniWib(), m: jam?.m ?? '16:00', s: jam?.s ?? '23:00' });
+    const p = awal?.dwId ? pekerja.find((x) => x.id === awal.dwId) : undefined;
+    const divisi = p ? (daftarCsv(p.divisi).find((d) => kuasa.includes(d)) ?? '') : '';
+    const sah = pilihanPosisiDw(setting, [divisi]);
+    const posisiAwal = p ? (daftarCsv(p.posisi).find((x) => sah.includes(x)) ?? sah[0] ?? '') : '';
+    setF({
+      ...KOSONG, tgl: awal?.tgl && awal.tgl >= hariIniWib() ? awal.tgl : hariIniWib(), m: jam?.m ?? '16:00', s: jam?.s ?? '23:00',
+      ...(p ? { dwId: p.id, divisi, posisi: posisiAwal } : {}),
+    });
     setBentrok(null);
     setSalah('');
     // Resets only when the sheet opens.
@@ -63,12 +75,21 @@ export function FormAjukan({
     if (f.dwId === '') return setSalah('Pilih daily worker dulu.');
     if (f.tgl === '') return setSalah('Tanggal kerja wajib diisi.');
     if (f.m === '' || f.s === '') return setSalah('Jam mulai dan jam selesai wajib diisi');
-    if (f.tgl < hariIniWib()) return setSalah('Tanggal ini sudah lewat dan tidak bisa diajukan lagi.');
+    if (f.tgl < hariIniWib()) return setSalah('Tanggal ini sudah lewat. Shift hanya bisa ditambah untuk hari ini atau sesudahnya.');
     if (catatanWajibDw(peran) && f.catatan.trim() === '') return setSalah('Isi dulu keterangannya.');
     setSibuk(true);
     setSalah('');
     try {
-      await klien.post('/dw/assignments', { dwId: f.dwId, tgl: f.tgl, m: f.m, s: f.s, divisi: f.divisi, posisi: f.posisi, catatan: f.catatan.trim(), ...(timpa ? { timpa: true } : {}) });
+      const hasil = await klien.post<{ saved?: boolean; row?: { id?: string } | null }>('/dw/assignments', { dwId: f.dwId, tgl: f.tgl, m: f.m, s: f.s, divisi: f.divisi, posisi: f.posisi, catatan: f.catatan.trim(), ...(timpa ? { timpa: true } : {}) });
+      const id = hasil?.row?.id;
+      if (hrdDw(peran) && id) {
+        try {
+          await klien.post(`/dw/assignments/${encodeURIComponent(id)}/decision`, { status: 'DISETUJUI', nota: '' });
+        } catch (e) {
+          return selesai(`Shift ${dipilih?.nama ?? 'DW'} tersimpan untuk ${labelTanggalPanjang(f.tgl)}, tapi belum disetujui: ${e instanceof ApiError ? pesanError(e.code, e.message) : 'coba setujui dari tab Penugasan.'}`);
+        }
+        return selesai(`${dipilih?.nama ?? 'DW'} dijadwalkan ${labelTanggalPanjang(f.tgl)}, ${f.m}–${f.s}.`);
+      }
       selesai(`${dipilih?.nama ?? 'DW'} diajukan untuk ${labelTanggalPanjang(f.tgl)} dan menunggu HRD.`);
     } catch (e) {
       const b = bentrokDari(e);
@@ -86,20 +107,20 @@ export function FormAjukan({
       terbuka={terbuka}
       tutup={tutup}
       sibuk={sibuk}
-      judul="Ajukan DW"
+      judul="Tambah shift"
       kaki={
         <>
           <Button variant="outline" onClick={tutup} disabled={sibuk}>Batal</Button>
           {bentrok ? (
             <Button variant="bahaya" onClick={() => void kirim(true)} disabled={sibuk}>Ganti shift lama</Button>
           ) : (
-            <Button onClick={() => void kirim(false)} disabled={sibuk || kuasa.length === 0}>{sibuk ? 'Mengirim…' : 'Ajukan'}</Button>
+            <Button onClick={() => void kirim(false)} disabled={sibuk || kuasa.length === 0}>{sibuk ? 'Menyimpan…' : 'Tambah shift'}</Button>
           )}
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        {kuasa.length === 0 && <p role="status" className="text-sm text-steel">Akun ini bukan kepala divisi, jadi belum bisa mengajukan DW.</p>}
+        {kuasa.length === 0 && <p role="status" className="text-sm text-steel">Akun ini bukan kepala divisi, jadi belum bisa menambah shift.</p>}
         <Label>
           Daily worker
           <NativeSelect value={f.dwId} onChange={(e) => pilihOrang(e.target.value)}>
@@ -121,7 +142,7 @@ export function FormAjukan({
             </NativeSelect>
           </Label>
         </div>
-        <KolomWaktu tgl={f.tgl} m={f.m} s={f.s} setting={setting} ubah={ubah} />
+        <KolomWaktu tgl={f.tgl} m={f.m} s={f.s} setting={setting} ubah={ubah} min={hariIniWib()} />
         <Label>
           Keterangan{catatanWajibDw(peran) ? '' : ' (opsional)'}
           <Textarea value={f.catatan} maxLength={255} rows={2} onChange={(e) => ubah('catatan', e.target.value)} />

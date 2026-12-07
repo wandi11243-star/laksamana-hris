@@ -271,7 +271,7 @@ export function GridRoster(props: GridRosterProps) {
             <>
               <TableRow>
                 <TableHead colSpan={props.data.hari.length + 1} className="bg-surface text-left text-xs font-semibold">
-                  Pekerja harian · hanya dibaca, kelola di Pekerja harian
+                  Pekerja harian · hanya dibaca, kelola di Jadwal Parttime
                 </TableHead>
               </TableRow>
               {dwPerOrang.map((o) => <TableRow key={o.dwId}>
@@ -303,7 +303,7 @@ export function GridRoster(props: GridRosterProps) {
                               <p className="font-semibold text-ink">{o.nama}</p>
                               <p className="text-steel">{r.m}–{r.s} · {labelDivisiDw(r.divisi)}{r.posisi ? ` · ${r.posisi}` : ''}</p>
                               <p className="text-ink">Disetujui · {r.hadir ? HADIR_DW[r.hadir] ?? r.hadir : 'Belum dikonfirmasi'}</p>
-                              <Link to={`/kelola/dw?tgl=${r.tgl}`} className="mt-1 text-gold-deep underline">Buka di Pekerja harian</Link>
+                              <Link to={`/kelola/dw?tgl=${r.tgl}`} className="mt-1 text-gold-deep underline">Buka di Jadwal Parttime</Link>
                             </Dialog>
                           </Popover>
                         </DialogTrigger>
