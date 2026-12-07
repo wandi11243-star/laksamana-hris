@@ -28,6 +28,9 @@ import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { ProsesKeluar, TombolBatalKeluar } from './ProsesKeluar';
 import { KUNCI_KONTRAK, TabKontrak, type AwalanKeluar } from './TabKontrak';
 import { TabDokumen } from './TabDokumen';
+import {
+  KOLOM_TAMBAHAN, OPSI_AGAMA, OPSI_GOLONGAN_DARAH, OPSI_STATUS_NIKAH, dukungProfilTambahan, labelOpsi, nilaiAwalTambahan,
+} from './profil-tambahan';
 import { kelasJalurHalaman, kelasTabHalaman } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
 
@@ -74,6 +77,7 @@ function nilaiAwal(d: KaryawanDetail, bagian: FormBagian): FormProfil {
     nik: d.nik ?? '', jenis_kelamin: d.jenis_kelamin ?? '', tanggal_lahir: d.tanggal_lahir ?? '',
     alamat: d.alamat ?? '', kontak_darurat_nama: d.kontak_darurat_nama ?? '',
     kontak_darurat_hp: d.kontak_darurat_hp ?? '', no_hp: d.no_hp ?? '', email: d.email ?? '',
+    ...(dukungProfilTambahan(d) ? nilaiAwalTambahan(d) : {}),
   };
 }
 
@@ -235,7 +239,8 @@ export function ProfilKaryawan() {
     setPesan('');
     const pekerjaan = ['divisi_id', 'jabatan_id', 'atasan_user_id', 'status_kerja', 'tanggal_gabung',
       'akhir_percobaan', 'akhir_kontrak', 'shift_bawaan'];
-    const personal = ['nik', 'jenis_kelamin', 'tanggal_lahir', 'alamat', 'kontak_darurat_nama', 'kontak_darurat_hp', 'no_hp', 'email'];
+    const personal: string[] = ['nik', 'jenis_kelamin', 'tanggal_lahir', 'alamat', 'kontak_darurat_nama', 'kontak_darurat_hp', 'no_hp', 'email',
+      ...(dukungProfilTambahan(d) ? KOLOM_TAMBAHAN : [])];
     const keys = editor === 'pekerjaan' ? pekerjaan : personal;
     const body: Record<string, string | number> = { berubah: d.berubah };
     // With contract rows the server rejects changes to these three; leave them out.
@@ -488,7 +493,14 @@ export function ProfilKaryawan() {
           <InfoBaris label="NIK" nilai={d.nik} />
           <InfoBaris label="Jenis kelamin" nilai={d.jenis_kelamin === 'L' ? 'Laki-laki' : d.jenis_kelamin === 'P' ? 'Perempuan' : ''} />
           <InfoBaris label="Tanggal lahir" nilai={d.tanggal_lahir ? labelTanggalPanjang(d.tanggal_lahir) : d.tanggal_lahir} />
+          <InfoBaris label="Tempat lahir" nilai={d.tempat_lahir} />
+          <InfoBaris label="Agama" nilai={labelOpsi(OPSI_AGAMA, d.agama)} />
+          <InfoBaris label="Status nikah" nilai={labelOpsi(OPSI_STATUS_NIKAH, d.status_nikah)} />
+          <InfoBaris label="Golongan darah" nilai={labelOpsi(OPSI_GOLONGAN_DARAH, d.golongan_darah)} />
           <InfoBaris label="Alamat" nilai={d.alamat} />
+          <InfoBaris label="Alamat KTP" nilai={d.alamat_ktp} />
+          <InfoBaris label="BPJS Ketenagakerjaan" nilai={d.bpjs_tk} />
+          <InfoBaris label="BPJS Kesehatan" nilai={d.bpjs_kes} />
           <InfoBaris label="Kontak darurat" nilai={[d.kontak_darurat_nama, d.kontak_darurat_hp].filter(Boolean).join(' · ')} />
           <InfoBaris label="Nomor HP" nilai={d.no_hp} />
           <InfoBaris label="Email" nilai={d.email} />
@@ -644,6 +656,38 @@ export function ProfilKaryawan() {
                 alamat: e.target.value
               })} />
             </Label>
+            {dukungProfilTambahan(d) && <>
+              <Label>Tempat lahir<Input id="profil-tempat_lahir" value={form.tempat_lahir ?? ''} onChange={(e) =>
+                setForm({ ...form, tempat_lahir: e.target.value })} />
+              </Label>
+              <Label>Agama<NativeSelect id="profil-agama" value={form.agama ?? ''} onChange={(e) =>
+                setForm({ ...form, agama: e.target.value })}>
+                <option value="">Pilih</option>
+                {OPSI_AGAMA.map(([kode, label]) => <option key={kode} value={kode}>{label}</option>)}
+              </NativeSelect>
+              </Label>
+              <Label>Status nikah<NativeSelect id="profil-status_nikah" value={form.status_nikah ?? ''} onChange={(e) =>
+                setForm({ ...form, status_nikah: e.target.value })}>
+                <option value="">Pilih</option>
+                {OPSI_STATUS_NIKAH.map(([kode, label]) => <option key={kode} value={kode}>{label}</option>)}
+              </NativeSelect>
+              </Label>
+              <Label>Golongan darah<NativeSelect id="profil-golongan_darah" value={form.golongan_darah ?? ''} onChange={(e) =>
+                setForm({ ...form, golongan_darah: e.target.value })}>
+                <option value="">Pilih</option>
+                {OPSI_GOLONGAN_DARAH.map(([kode, label]) => <option key={kode} value={kode}>{label}</option>)}
+              </NativeSelect>
+              </Label>
+              <Label className="sm:col-span-2">Alamat KTP<Textarea id="profil-alamat_ktp" value={form.alamat_ktp ?? ''} onChange={(e) =>
+                setForm({ ...form, alamat_ktp: e.target.value })} />
+              </Label>
+              <Label>BPJS Ketenagakerjaan<Input id="profil-bpjs_tk" inputMode="numeric" value={form.bpjs_tk ?? ''} onChange={(e) =>
+                setForm({ ...form, bpjs_tk: e.target.value })} />
+              </Label>
+              <Label>BPJS Kesehatan<Input id="profil-bpjs_kes" inputMode="numeric" value={form.bpjs_kes ?? ''} onChange={(e) =>
+                setForm({ ...form, bpjs_kes: e.target.value })} />
+              </Label>
+            </>}
           </>}
         </div>
         {editor === 'pekerjaan' && <section className="border-t border-hairline pt-4">
