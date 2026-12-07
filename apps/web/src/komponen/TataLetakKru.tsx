@@ -1,6 +1,6 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { CalendarBlank, Clock, FileText, House, ListBullets, User, Wallet } from '@phosphor-icons/react';
+import { Bell, CalendarBlank, Clock, FileText, House, ListBullets, User, Wallet } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { HalamanDitutup } from './HalamanDitutup';
 import { tertutup } from '../lib/halaman-akses';
@@ -10,6 +10,7 @@ import { cekFitur, pesanFitur } from '../lib/fitur';
 import { arahAntarTab, navigasiPandangan } from '../lib/gerak';
 import { usePasang } from '../lib/pasang';
 import { perambanAplikasi } from '../lib/peramban';
+import { useJumlahInbox } from '../lib/inbox';
 import { useToday } from '../lib/today';
 import { useVersiBaru } from '../lib/versi';
 
@@ -27,13 +28,13 @@ function inisial(nama: string): string {
   return nama.trim().charAt(0).toUpperCase() || 'K';
 }
 
-// Four tabs for now, each pointing at a real crew route (R-24): Beranda,
-// Absen, Pengajuan, Akun. Riwayat moved into the schedule panel on Beranda;
-// the Inbox tab takes its place later.
+// Five tabs, each a real crew route (R-24). Riwayat lives in the schedule
+// panel on Beranda; Inbox carries request updates and pending approvals.
 const TAB = [
   { ke: '/', label: 'Beranda', ikon: House },
   { ke: '/absen', label: 'Absen', ikon: Clock },
   { ke: '/pengajuan', label: 'Pengajuan', ikon: FileText },
+  { ke: '/inbox', label: 'Inbox', ikon: Bell },
   { ke: '/profil', label: 'Akun', ikon: User },
 ];
 
@@ -58,6 +59,7 @@ export function TataLetakKru({ children }: { children?: ReactNode } = {}) {
   const today = useToday();
   const dw = adalahDw(today.data);
   const ditutup = today.data?.halamanDitutup;
+  const jumlahInbox = useJumlahInbox(today.data != null && !dw);
   const TAB_AKTIF = (dw ? TAB_DW : TAB).filter(({ ke }) => !tertutup(ke, ditutup));
   const { standalone, bisaPasang, pasang } = usePasang();
   const { ada, muat } = useVersiBaru();
@@ -189,7 +191,15 @@ export function TataLetakKru({ children }: { children?: ReactNode } = {}) {
                 }`
               }
             >
-              <t.ikon size={22} weight="duotone" aria-hidden />
+              <span className="relative">
+                <t.ikon size={22} weight="duotone" aria-hidden />
+                {t.ke === '/inbox' && jumlahInbox > 0 && (
+                  <span className="absolute -right-2 -top-1 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-4 text-white">
+                    {jumlahInbox > 99 ? '99+' : jumlahInbox}
+                    <span className="sr-only"> baru</span>
+                  </span>
+                )}
+              </span>
               {t.label}
             </NavLink>
           ))}

@@ -46,6 +46,7 @@ const LengkapiWajah = halaman(() => import('./halaman/LengkapiWajah').then((m) =
 const Kalibrasi = halaman(() => import('./halaman/Kalibrasi').then((m) => m.Kalibrasi));
 const Kalender = halaman(() => import('./halaman/Kalender').then((m) => m.Kalender));
 const Onboarding = halaman(() => import('./halaman/Onboarding').then((m) => m.Onboarding));
+const Inbox = halaman(() => import('./halaman/Inbox').then((m) => m.Inbox));
 const Persetujuan = halaman(() => import('./halaman/Persetujuan').then((m) => m.Persetujuan));
 const Pengumuman = halaman(() => import('./halaman/Pengumuman').then((m) => m.Pengumuman));
 const RosterTim = halaman(() => import('./halaman/RosterTim').then((m) => m.RosterTim));
@@ -121,6 +122,7 @@ export function App() {
                     <Route path="roster" element={<RosterTim />} />
                     <Route path="direktori" element={<Direktori />} />
                     <Route path="persetujuan" element={<Persetujuan />} />
+                    <Route path="inbox" element={<Inbox />} />
                     <Route path="permintaan-tenaga" element={<PermintaanTenaga />} />
                     <Route path="skor" element={<Skor />} />
                     <Route path="tiket" element={<TiketLayar />} />
