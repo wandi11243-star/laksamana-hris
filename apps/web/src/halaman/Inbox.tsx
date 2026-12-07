@@ -52,12 +52,12 @@ export function Inbox() {
               <Button onClick={notif.muatUlang}>Coba lagi</Button>
             </div>
           ) : notif.daftar.length === 0 ? (
-            <p className="text-steel">Belum ada notifikasi. Kabar persetujuan pengajuanmu akan muncul di sini.</p>
+            <p role="status" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel p-4 text-sm text-steel">Belum ada notifikasi. Kabar persetujuan pengajuanmu akan muncul di sini.</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-hairline rounded-card border border-hairline bg-canvas">
+            <ul className="flex flex-col gap-2">
               {notif.daftar.map((n) => (
                 <li key={n.id}>
-                  <Link to={n.ke} className="flex gap-3 px-4 py-3">
+                  <Link to={n.ke} className="rounded-panel border border-hairline-soft bg-canvas shadow-panel flex gap-3 p-4">
                     <span
                       aria-hidden
                       className={`mt-2 size-2 shrink-0 rounded-full ${n.waktu > notif.dibaca ? 'bg-red-600' : 'bg-transparent'}`}
@@ -79,10 +79,10 @@ export function Inbox() {
 
         {setuju.bolehMenyetujui && (
           <TabsContent id="setuju">
-            <ul className="flex flex-col divide-y divide-hairline rounded-card border border-hairline bg-canvas">
+            <ul className="flex flex-col gap-2">
               {setuju.kategori.map((k) => (
                 <li key={k.kunci}>
-                  <Link to={k.ke} className="flex min-h-12 items-center gap-3 px-4 py-3">
+                  <Link to={k.ke} className="rounded-panel border border-hairline-soft bg-canvas shadow-panel flex min-h-12 items-center gap-3 p-4">
                     <span className="flex-1 font-medium text-ink">{k.label}</span>
                     <span className={k.jumlah > 0 ? 'font-bold text-ink' : 'text-steel'}>{k.jumlah}</span>
                     <CaretRight size={18} className="text-steel" aria-hidden />

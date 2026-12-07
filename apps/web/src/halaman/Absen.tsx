@@ -482,7 +482,7 @@ export function Absen() {
 
   if (terkunci) {
     return (
-      <div className="flex flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col gap-2 bg-surface p-4">
         {kembaliBeranda}
         <h1 className="judul-halaman text-ink">Absen</h1>
         <Card role="status" className="text-sm">
@@ -537,7 +537,7 @@ export function Absen() {
 
   if (!t.wajahTerdaftar) {
     return (
-      <div className="flex flex-col gap-2 p-4">
+      <div className="flex flex-1 flex-col gap-2 bg-surface p-4">
         {kembaliBeranda}
         <h1 className="judul-halaman text-ink">Absen</h1>
         <Card role="status" className="text-sm">
