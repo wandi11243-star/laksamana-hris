@@ -210,13 +210,13 @@ describe('Regresi Pengaturan per kategori', () => {
       ...settingsAwal,
       wajahAmbang: {
         default: { metric: 'cosine', ambang: 0.7 },
-        'sface-2021dec-int8': { metric: 'euclidean', ambang: 0.637 },
+        'auraface-v1': { metric: 'euclidean', ambang: 0.637 },
       },
     });
     tampil();
     expect((await screen.findByText('Pengaturan teknis')).closest('details')).not.toHaveAttribute('open');
     const lanjutan = await bukaLanjutan();
-    expect(within(lanjutan).getByText('sface-2021dec-int8')).toBeVisible();
+    expect(within(lanjutan).getByText('auraface-v1')).toBeVisible();
     expect(within(lanjutan).getByText('euclidean')).toBeVisible();
     expect(within(lanjutan).getByText('0.637 dari 1')).toBeVisible();
   });

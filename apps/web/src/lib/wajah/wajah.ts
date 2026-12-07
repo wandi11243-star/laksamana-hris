@@ -2,9 +2,7 @@ import type { InferenceSession, Tensor } from 'onnxruntime-web/wasm';
 import { muatManifes, namaCache } from '../data';
 import {
   deteksiWajah as deteksiBersama,
-  embedDariPiksel as embedBersama,
   selaraskan as selaraskanBersama,
-  vektorSface as vektorBersama,
   type PelariSesi,
   type RgbImage,
   type YunetFace,
@@ -20,15 +18,12 @@ export {
   type RgbImage,
 } from '@laksamana/wajah';
 
-// On-device face pipeline on the web (A2, kept for /dev/kalibrasi after
-// the crew flow moved to the face service): YuNet (detection + 5
-// landmarks, MIT) + SFace int8 (opencv_zoo, Apache-2.0) on
-// onnxruntime-web WASM. Model id `sface-2021dec-int8`, cosine metric.
-// The math lives in `@laksamana/wajah`; this file only adapts the web
-// ORT sessions to its PelariSesi runner.
+// On-device YuNet detection on the web (kept for /dev/kalibrasi's
+// detection probe). Recognition runs only on the face service (AuraFace),
+// so the phone never loads a recognizer. The math lives in
+// `@laksamana/wajah`; this file only adapts the web ORT session.
 
 const YUNET_URL = '/models/face_detection_yunet_2026may.onnx';
-const SFACE_URL = '/models/face_recognition_sface_2021dec_int8.onnx';
 const ORT_MJS_URL = '/ort/ort-wasm-simd-threaded.mjs';
 const ORT_WASM_URL = '/ort/ort-wasm-simd-threaded.wasm';
 
@@ -50,7 +45,6 @@ export class GalatMuatModel extends Error {
 type Ort = typeof import('onnxruntime-web/wasm');
 let ort: Ort | null = null;
 let yunet: InferenceSession | null = null;
-let sface: InferenceSession | null = null;
 
 function swMengendalikan(): boolean {
   return typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
@@ -127,29 +121,9 @@ async function sesiYunet(): Promise<InferenceSession> {
   return yunet;
 }
 
-async function sesiSface(): Promise<InferenceSession> {
-  if (!sface) {
-    const o = await muatOrt();
-    try {
-      if (swMengendalikan()) {
-        sface = await o.InferenceSession.create(SFACE_URL, { executionProviders: ['wasm'] });
-      } else {
-        const langsung = await bacaCacheLangsung([SFACE_URL]);
-        const buf = langsung?.get(SFACE_URL);
-        sface = buf
-          ? await o.InferenceSession.create(buf, { executionProviders: ['wasm'] })
-          : await o.InferenceSession.create(SFACE_URL, { executionProviders: ['wasm'] });
-      }
-    } catch {
-      throw new GalatMuatModel('Model pengenal wajah gagal dimuat. Buka layar Unduh data untuk mengunduh datanya.');
-    }
-  }
-  return sface;
-}
-
-/** Preload both models once (call when the camera screen opens). */
+/** Preload the detector once (call when the camera screen opens). */
 export async function muatModel(): Promise<void> {
-  await Promise.all([sesiYunet(), sesiSface()]);
+  await sesiYunet();
 }
 
 // ---------------------------------------------------------------- adaptor
@@ -162,7 +136,6 @@ async function tensorNchw(data: Float32Array, n: number, c: number, h: number, w
 /** onnxruntime-web adaptor for the shared pipeline. */
 async function pelariWeb(): Promise<PelariSesi> {
   const yunetSesi = await sesiYunet();
-  const sfaceSesi = await sesiSface();
   return {
     yunet: async (bgrNchw) => {
       const inputName = yunetSesi.inputNames[0];
@@ -178,14 +151,7 @@ async function pelariWeb(): Promise<PelariSesi> {
       }
       return { nama, nilai, dims };
     },
-    sface: async (rgbNchw) => {
-      const inputName = sfaceSesi.inputNames[0];
-      const outName = sfaceSesi.outputNames[0];
-      if (!inputName || !outName) throw new Error('Output SFace tidak dikenal.');
-      const hasil = await sfaceSesi.run({ [inputName]: await tensorNchw(rgbNchw, 1, 3, 112, 112) });
-      const t = hasil[outName] as Tensor;
-      return Array.from(t.data as Float32Array);
-    },
+    kenali: () => Promise.reject(new Error('Pengenal wajah hanya jalan di layanan wajah.')),
   };
 }
 
@@ -199,19 +165,6 @@ export async function deteksiWajah(foto320: RgbImage): Promise<YunetFace[]> {
 /** Align one face (320-space landmarks) from the detection photo to 112x112. */
 export function selaraskan(foto: RgbImage, wajah: YunetFace): RgbImage {
   return selaraskanBersama(foto, wajah);
-}
-
-/** Run SFace on an aligned 112x112 RGB crop. */
-export async function vektorSface(crop112: RgbImage): Promise<number[]> {
-  return vektorBersama(crop112, await pelariWeb());
-}
-
-/**
- * Full single-shot pipeline from decoded RGB pixels: downscale to 640px
- * wide, YuNet detect, exactly-one-face gate, align, SFace embed.
- */
-export async function embedDariPiksel(foto: RgbImage): Promise<number[]> {
-  return embedBersama(foto, await pelariWeb());
 }
 
 /** Decode a canvas frame to RGB pixels (canvas re-encode already stripped EXIF). */

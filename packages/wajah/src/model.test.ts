@@ -1,6 +1,6 @@
 // @vitest-environment node
 // End-to-end proof on real models: YuNet detects exactly one face per
-// fixture, SFace emits a normalized 128-vector, the same person matches
+// fixture, AuraFace emits a normalized 512-vector, the same person matches
 // closer than two different people.
 //
 // Fixtures (committed, free licenses, never employee photos):
@@ -16,12 +16,12 @@ import { InferenceSession, Tensor } from 'onnxruntime-node';
 import { decode } from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { cosineDistance } from './matematika.js';
-import { resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './piksel.js';
+import { resizeBilinear, toArcfaceNchw, toBgrNchw, type RgbImage } from './piksel.js';
 import { YUNET_INPUT, decodeAll } from './yunet.js';
 import { SFACE_SIZE, estimateSimilarity, l2Normalize, warpCrop } from './sface.js';
 import { DETEKSI_LEBAR, kelompokYunet } from './pipeline.js';
 
-const MODEL = resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/public/models');
+const MODEL = resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/wajah/models');
 const FIKS = resolve(dirname(fileURLToPath(import.meta.url)), './__fixtures__');
 
 let yunet: InferenceSession | null = null;
@@ -29,7 +29,7 @@ let sface: InferenceSession | null = null;
 
 async function sesi(): Promise<void> {
   yunet ??= await InferenceSession.create(resolve(MODEL, 'face_detection_yunet_2026may.onnx'));
-  sface ??= await InferenceSession.create(resolve(MODEL, 'face_recognition_sface_2021dec_int8.onnx'));
+  sface ??= await InferenceSession.create(resolve(MODEL, 'auraface_v1_glintr100.onnx'));
 }
 
 function namaMasukan(sesi: InferenceSession): string {
@@ -96,7 +96,7 @@ async function embed(nama: string): Promise<{ v: number[]; wajah: number }> {
   const inS = namaMasukan(ss);
   const outS = namaKeluaran(ss);
   const sOut = await ss.run({
-    [inS]: new Tensor('float32', toRgbNchw(crop), [1, 3, SFACE_SIZE, SFACE_SIZE]),
+    [inS]: new Tensor('float32', toArcfaceNchw(crop), [1, 3, SFACE_SIZE, SFACE_SIZE]),
   });
   const t = sOut[outS];
   if (!t) throw new Error('Output SFace hilang.');
@@ -111,7 +111,7 @@ describe('model wajah', () => {
     const b = await embed('merkel-b.jpg');
 
     for (const e of [a, a2, b]) {
-      expect(e.v).toHaveLength(128);
+      expect(e.v).toHaveLength(512);
       expect(Math.hypot(...e.v)).toBeCloseTo(1, 3);
     }
     const intra = cosineDistance(a.v, a2.v);

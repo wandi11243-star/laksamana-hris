@@ -7,18 +7,22 @@ diteruskan HP ke `laksamana-api`.
 
 ## Endpoint
 
-- `POST /face/v1/sidik` `{foto: base64 JPEG, model: "sface-2021dec-int8"}`
-  → `200 {descriptor: number[128], arah: "lurus"|"kiri"|"kanan", buktiWajah}`.
+- `POST /face/v1/sidik` `{foto: base64 JPEG, model: "auraface-v1"}`
+  → `200 {descriptor: number[512], arah: "lurus"|"kiri"|"kanan", buktiWajah}`.
   Galat `{"error":{"code","message"}}` (pesan Indonesia): `tidak_ada_wajah`
   (422), `banyak_wajah` (422), `foto_tidak_valid` (422),
   `model_tidak_dikenal` (400), `terlalu_besar` (413), `sibuk` (503),
   `terlalu_sering` (429).
 - `GET /face/healthz` → `{ok: true, model, rev}` (tanpa rahasia).
 
-Pipeline identik dengan `embedDariPiksel` di HP: JPEG → 640px → YuNet 320
-→ tepat satu wajah → align 112 → SFace → L2, plus `arahWajah` dari
-landmark yang sama. Kodenya sama persis (`packages/wajah`), hanya adaptor
-sesinya yang beda (`onnxruntime-node` di sini, `onnxruntime-web` di HP).
+Pipeline (`packages/wajah`): JPEG → 640px → YuNet 320 → tepat satu wajah
+→ align 112 → AuraFace v1 → L2 (512 angka), plus `arahWajah` dari landmark
+yang sama. Pengenal hanya jalan di sini; HP tidak memuat model pengenal.
+
+Model: YuNet (MIT, OpenCV Zoo) dan AuraFace v1 `glintr100.onnx`
+(Apache-2.0, fal/AuraFace-v1 di Hugging Face, boleh komersial). AuraFace
+±260 MB tidak masuk git: `node scripts/unduh-model.mjs` mengunduhnya ke
+`models/` dan mencocokkan sha256.
 
 `buktiWajah` = `base64url(payload JSON) + "." + base64url(HMAC-SHA256(secret,
 byte payload JSON))`, payload `{v:1, kid, model, descriptor, fotoSha256,
@@ -38,8 +42,8 @@ disimpan; log hanya durasi + kode hasil.
 | `HRIS_FACE_SECRET` | ya | — | secret HMAC, sama dengan API; tanpa ini layanan menolak start |
 | `HRIS_FACE_KID` | tidak | `utama` | id kunci, ikut di payload |
 | `PORT` | tidak | `8080` | port dengar |
-| `WAJAH_WORKER` | tidak | `4` | jumlah worker (satu inferensi per worker) |
-| `WAJAH_MODEL_DIR` | tidak | `../web/public/models` | folder kedua `.onnx` |
+| `WAJAH_WORKER` | tidak | `2` | jumlah worker (satu inferensi per worker) |
+| `WAJAH_MODEL_DIR` | tidak | `models/` | folder kedua `.onnx` (isi lewat `scripts/unduh-model.mjs`) |
 
 ## Lokal
 
@@ -48,7 +52,7 @@ HRIS_FACE_SECRET=isi-sendiri HRIS_FACE_KID=utama pnpm --filter wajah dev
 curl http://127.0.0.1:8080/face/healthz
 ```
 
-Uji: `pnpm --filter wajah test` (butuh model di `apps/web/public/models`;
+Uji: `pnpm --filter wajah test` (butuh `node scripts/unduh-model.mjs` dulu;
 pakai fixture bebas lisensi di `packages/wajah`, bukan foto karyawan).
 Build: `pnpm --filter wajah build` → `dist/`, jalan dengan
 `pnpm --filter wajah start`.

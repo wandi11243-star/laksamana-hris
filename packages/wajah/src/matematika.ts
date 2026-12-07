@@ -1,8 +1,9 @@
 // Pure face math (no native imports): distances, descriptor guard, model id.
 // Safe to import in jest. Session/pipeline code lives in face.ts/yunet.ts/sface.ts.
 
-export const FACE_MODEL = 'sface-2021dec-int8';
-export const DESCRIPTOR_DIM = 128;
+// AuraFace v1 (ResNet100 ArcFace, Apache-2.0), run only on the face service.
+export const FACE_MODEL = 'auraface-v1';
+export const DESCRIPTOR_DIM = 512;
 
 // Server contract (docs/api/hris.md): descriptor length must be 32..1024.
 export const DESCRIPTOR_MIN = 32;

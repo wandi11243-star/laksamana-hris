@@ -30,6 +30,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: apps/wajah/models
+          key: model-auraface-v1-glintr100
+      - run: node apps/wajah/scripts/unduh-model.mjs
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
@@ -51,6 +56,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: apps/wajah/models
+          key: model-auraface-v1-glintr100
+      - run: node apps/wajah/scripts/unduh-model.mjs
       - run: pnpm --filter @laksamana/wajah build
       - run: pnpm --filter wajah build
       - run: pnpm --filter wajah test

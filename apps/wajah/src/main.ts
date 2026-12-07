@@ -5,15 +5,17 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buatAplikasi } from './server.js';
 import { Kolam } from './kolam.js';
+import { BERKAS_PENGENAL, BERKAS_YUNET } from './sidik-node.js';
+import { FACE_MODEL } from '@laksamana/wajah';
 
 // Service entry: refuse to start without a signing secret, load one ORT
 // session per worker, then serve POST /face/v1/sidik + GET /face/healthz.
 //
 // Env: HRIS_FACE_SECRET (wajib), HRIS_FACE_KID (default "utama"),
-// PORT (default 8080), WAJAH_WORKER (default 4),
-// WAJAH_MODEL_DIR (default ../web/public/models, relatif worktree).
+// PORT (default 8080), WAJAH_WORKER (default 2, ~350 MB RAM each),
+// WAJAH_MODEL_DIR (default ../models, isi lewat scripts/unduh-model.mjs).
 
-const MODEL_ID = 'sface-2021dec-int8';
+const MODEL_ID = FACE_MODEL;
 
 function wajibEnv(nama: string, bawaan?: string): string {
   const v = process.env[nama];
@@ -26,13 +28,13 @@ function wajibEnv(nama: string, bawaan?: string): string {
 function modelDir(): string {
   const dariEnv = process.env.WAJAH_MODEL_DIR;
   if (dariEnv) return dariEnv;
-  return resolve(dirname(fileURLToPath(import.meta.url)), '../../web/public/models');
+  return resolve(dirname(fileURLToPath(import.meta.url)), '../models');
 }
 
 function revModel(dir: string): string {
-  const berkas = resolve(dir, 'face_recognition_sface_2021dec_int8.onnx');
-  if (!existsSync(berkas) || !existsSync(resolve(dir, 'face_detection_yunet_2026may.onnx'))) {
-    console.error(`Model wajah tidak ketemu di ${dir}: pastikan WAJAH_MODEL_DIR menunjuk ke folder berisi kedua .onnx.`);
+  const berkas = resolve(dir, BERKAS_PENGENAL);
+  if (!existsSync(berkas) || !existsSync(resolve(dir, BERKAS_YUNET))) {
+    console.error(`Model wajah tidak ketemu di ${dir}: jalankan node scripts/unduh-model.mjs atau set WAJAH_MODEL_DIR.`);
     process.exit(1);
   }
   return createHash('sha256').update(readFileSync(berkas)).digest('hex').slice(0, 12);
@@ -41,7 +43,7 @@ function revModel(dir: string): string {
 const secret = wajibEnv('HRIS_FACE_SECRET');
 const kid = wajibEnv('HRIS_FACE_KID', 'utama');
 const port = Number(process.env.PORT ?? '8080');
-const jumlah = Math.max(1, Number(process.env.WAJAH_WORKER ?? '4') || 4);
+const jumlah = Math.max(1, Number(process.env.WAJAH_WORKER ?? '2') || 2);
 const dir = modelDir();
 const rev = revModel(dir);
 

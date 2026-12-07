@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FACE_MODEL } from '@laksamana/wajah';
 import {
   Bell,
   CalendarX,
@@ -195,7 +196,7 @@ export function PengaturanAbsensi() {
   const durasi = bacaDurasi(s.durasiKerja);
   const orangAktif = orang ?? sPulang.orang;
   const metricDefault = ambangDefault?.metric ?? 'cosine';
-  const metricWajahAktif = ambangMap['sface-2021dec-int8']?.metric ?? metricDefault;
+  const metricWajahAktif = ambangMap[FACE_MODEL]?.metric ?? metricDefault;
   const metricEditor = sAmbangMap.default?.metric ?? 'cosine';
 
   const namaOrang = (id: string): string => wajah.data?.find((w) => w.user_id === id)?.nama ?? id;
@@ -494,7 +495,7 @@ export function PengaturanAbsensi() {
                   <div className="flex items-center gap-2">{ikonTopik('bg-teal-light', <Smiley size={20} weight="duotone" aria-hidden />)}<div><h3 className="font-medium text-ink">Seberapa mirip wajah agar dikenali?</h3><p className="text-sm text-steel">Hanya ubah bila ada masalah wajah: wajah asli sering ditolak, atau orang lain lolos.</p></div></div>
                   <Button variant="outline" onClick={() => bukaEditor('wajah')} disabled={!bolehTulis}>Ubah</Button>
                 </div>
-                <dl className="grid gap-2 text-sm md:grid-cols-3">{nilaiBox('Skor minimal', `${ambangMap['sface-2021dec-int8']?.ambang ?? ambangDefault?.ambang ?? 0.637} dari 1`)}{nilaiBox('Model aktif', 'sface-2021dec-int8')}{nilaiBox('Cara hitung', metricWajahAktif)}</dl>
+                <dl className="grid gap-2 text-sm md:grid-cols-3">{nilaiBox('Skor minimal', `${ambangMap[FACE_MODEL]?.ambang ?? ambangDefault?.ambang ?? 0.6} dari 1`)}{nilaiBox('Model aktif', FACE_MODEL)}{nilaiBox('Cara hitung', metricWajahAktif)}</dl>
               </div>
             </details>
           </>;

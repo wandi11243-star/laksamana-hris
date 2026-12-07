@@ -14,12 +14,12 @@ import { InferenceSession, Tensor } from 'onnxruntime-node';
 import { decode, encode } from 'jpeg-js';
 import { describe, expect, it } from 'vitest';
 import { cosineDistance } from './matematika.js';
-import { resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './piksel.js';
+import { resizeBilinear, toArcfaceNchw, toBgrNchw, type RgbImage } from './piksel.js';
 import { YUNET_INPUT, decodeAll } from './yunet.js';
 import { SFACE_SIZE, estimateSimilarity, l2Normalize, warpCrop } from './sface.js';
 import { DETEKSI_LEBAR, kelompokYunet } from './pipeline.js';
 
-const MODEL = resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/public/models');
+const MODEL = resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/wajah/models');
 const FIKS = resolve(dirname(fileURLToPath(import.meta.url)), './__fixtures__');
 const AMBANG = 0.637;
 const FOTO_LEBAR = 720;
@@ -29,7 +29,7 @@ let sface: InferenceSession | null = null;
 
 async function sesi(): Promise<void> {
   yunet ??= await InferenceSession.create(resolve(MODEL, 'face_detection_yunet_2026may.onnx'));
-  sface ??= await InferenceSession.create(resolve(MODEL, 'face_recognition_sface_2021dec_int8.onnx'));
+  sface ??= await InferenceSession.create(resolve(MODEL, 'auraface_v1_glintr100.onnx'));
 }
 
 function baca(nama: string): RgbImage {
@@ -106,7 +106,7 @@ async function embedDariPikselNode(foto: RgbImage): Promise<number[]> {
   const outS = ss.outputNames[0];
   if (!inS || !outS) throw new Error('Input/output SFace tidak dikenal.');
   const sOut = await ss.run({
-    [inS]: new Tensor('float32', toRgbNchw(crop), [1, 3, SFACE_SIZE, SFACE_SIZE]),
+    [inS]: new Tensor('float32', toArcfaceNchw(crop), [1, 3, SFACE_SIZE, SFACE_SIZE]),
   });
   const t = sOut[outS];
   if (!t) throw new Error('Output SFace hilang.');

@@ -11,10 +11,12 @@ import {
 } from '@laksamana/wajah';
 import { GalatFoto } from './kesalahan.js';
 
-// onnxruntime-node adaptor for the shared pipeline: same YuNet/SFace math
-// as the web, same single-shot path (640px, YuNet 320, exactly one face,
-// align 112, SFace, L2). Sessions are created once per process (or per
-// worker thread) with a single intra-op thread.
+// onnxruntime-node adaptor for the shared pipeline (640px, YuNet 320,
+// exactly one face, align 112, AuraFace, L2). Sessions are created once
+// per process (or per worker thread) with a single intra-op thread.
+
+export const BERKAS_YUNET = 'face_detection_yunet_2026may.onnx';
+export const BERKAS_PENGENAL = 'auraface_v1_glintr100.onnx';
 
 export interface SesiNode {
   pelari: PelariSesi;
@@ -22,10 +24,10 @@ export interface SesiNode {
 }
 
 export async function muatSesi(modelDir: string, thread = 1): Promise<SesiNode> {
-  const yunet = await InferenceSession.create(resolve(modelDir, 'face_detection_yunet_2026may.onnx'), {
+  const yunet = await InferenceSession.create(resolve(modelDir, BERKAS_YUNET), {
     intraOpNumThreads: thread,
   });
-  const sface = await InferenceSession.create(resolve(modelDir, 'face_recognition_sface_2021dec_int8.onnx'), {
+  const pengenal = await InferenceSession.create(resolve(modelDir, BERKAS_PENGENAL), {
     intraOpNumThreads: thread,
   });
   const pelari: PelariSesi = {
@@ -44,13 +46,13 @@ export async function muatSesi(modelDir: string, thread = 1): Promise<SesiNode> 
       }
       return { nama, nilai, dims };
     },
-    sface: async (rgbNchw) => {
-      const inS = sface.inputNames[0];
-      const outS = sface.outputNames[0];
-      if (!inS || !outS) throw new Error('Output SFace tidak dikenal.');
-      const keluar = await sface.run({ [inS]: new Tensor('float32', rgbNchw, [1, 3, SFACE_SIZE, SFACE_SIZE]) });
+    kenali: async (rgbNchw) => {
+      const inS = pengenal.inputNames[0];
+      const outS = pengenal.outputNames[0];
+      if (!inS || !outS) throw new Error('Output pengenal wajah tidak dikenal.');
+      const keluar = await pengenal.run({ [inS]: new Tensor('float32', rgbNchw, [1, 3, SFACE_SIZE, SFACE_SIZE]) });
       const t = keluar[outS];
-      if (!t) throw new Error('Output SFace hilang.');
+      if (!t) throw new Error('Output pengenal wajah hilang.');
       return Array.from(t.data as Float32Array);
     },
   };

@@ -10,7 +10,7 @@ import { verifikasiBukti } from './bukti.js';
 
 // Fixture bebas lisensi dari paket wajah (bukan foto karyawan).
 const FIKS = resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/wajah/src/__fixtures__');
-const MODEL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../web/public/models');
+const MODEL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../models');
 const RAHASIA = 'rahasia-uji-layanan-32-byte-xxxx';
 const KID = 'uji-2026-10';
 
@@ -70,7 +70,7 @@ describe('layanan /face', () => {
       const { buatSidikNode } = await import('./sidik-node.js');
       const sidik = await buatSidikNode(MODEL_DIR);
       srv = createServer(
-        buatAplikasi({ sidik, secret: RAHASIA, kid: KID, modelId: 'sface-2021dec-int8', rev: 'uji', pekerja: 2, catat: () => {} }),
+        buatAplikasi({ sidik, secret: RAHASIA, kid: KID, modelId: 'auraface-v1', rev: 'uji', pekerja: 2, catat: () => {} }),
       );
       await new Promise<void>((s) => srv.listen(0, '127.0.0.1', s));
       const alamat = srv.address();
@@ -91,12 +91,12 @@ describe('layanan /face', () => {
     };
 
     it('satu wajah → 200 + arah + bukti valid', { timeout: 120000 }, async () => {
-      const { status, badan } = await panggil({ foto: bacaB64('obama-a.jpg'), model: 'sface-2021dec-int8' });
+      const { status, badan } = await panggil({ foto: bacaB64('obama-a.jpg'), model: 'auraface-v1' });
       expect(status).toBe(200);
       expect(badan.arah).toBe('lurus');
-      expect(badan.descriptor).toHaveLength(128);
+      expect(badan.descriptor).toHaveLength(512);
       const payload = verifikasiBukti(String(badan.buktiWajah), RAHASIA, { sekarangDetik: Math.floor(Date.now() / 1000) });
-      expect(payload.model).toBe('sface-2021dec-int8');
+      expect(payload.model).toBe('auraface-v1');
       expect(payload.kid).toBe(KID);
       expect(payload.descriptor).toEqual(badan.descriptor);
       const sha = createHash('sha256').update(readFileSync(resolve(FIKS, 'obama-a.jpg'))).digest('hex');
@@ -104,13 +104,13 @@ describe('layanan /face', () => {
     });
 
     it('dua wajah → banyak_wajah', { timeout: 120000 }, async () => {
-      const { status, badan } = await panggil({ foto: jpegDuaWajah(), model: 'sface-2021dec-int8' });
+      const { status, badan } = await panggil({ foto: jpegDuaWajah(), model: 'auraface-v1' });
       expect(status).toBe(422);
       expect((badan.error as { code: string }).code).toBe('banyak_wajah');
     });
 
     it('tanpa wajah → tidak_ada_wajah', { timeout: 120000 }, async () => {
-      const { status, badan } = await panggil({ foto: jpegAbu(), model: 'sface-2021dec-int8' });
+      const { status, badan } = await panggil({ foto: jpegAbu(), model: 'auraface-v1' });
       expect(status).toBe(422);
       expect((badan.error as { code: string }).code).toBe('tidak_ada_wajah');
     });
@@ -140,7 +140,7 @@ describe('layanan /face', () => {
           sidik,
           secret: RAHASIA,
           kid: KID,
-          modelId: 'sface-2021dec-int8',
+          modelId: 'auraface-v1',
           rev: 'uji',
           pekerja: 4,
           catat: () => {},
@@ -158,7 +158,7 @@ describe('layanan /face', () => {
     it('healthz menjawab ok + model + rev', async () => {
       const { status, badan } = await panggil('GET', '/face/healthz');
       expect(status).toBe(200);
-      expect(badan).toMatchObject({ ok: true, model: 'sface-2021dec-int8', rev: 'uji' });
+      expect(badan).toMatchObject({ ok: true, model: 'auraface-v1', rev: 'uji' });
     });
 
     it('rute tak dikenal 404 galat Indonesia', async () => {
@@ -176,21 +176,21 @@ describe('layanan /face', () => {
     it('bukan JPEG ditolak', async () => {
       const { status, badan } = await panggil('POST', '/face/v1/sidik', {
         foto: Buffer.from('bukan gambar').toString('base64'),
-        model: 'sface-2021dec-int8',
+        model: 'auraface-v1',
       });
       expect(status).toBe(422);
       expect((badan.error as { code: string }).code).toBe('foto_tidak_valid');
     });
 
     it('foto kosong ditolak', async () => {
-      const { status, badan } = await panggil('POST', '/face/v1/sidik', { foto: '', model: 'sface-2021dec-int8' });
+      const { status, badan } = await panggil('POST', '/face/v1/sidik', { foto: '', model: 'auraface-v1' });
       expect(status).toBe(422);
       expect((badan.error as { code: string }).code).toBe('foto_tidak_valid');
     });
 
     it('body di atas 2 MB ditolak', async () => {
       const besar = 'A'.repeat(2 * 1024 * 1024 + 100);
-      const { status, badan } = await panggil('POST', '/face/v1/sidik', { foto: besar, model: 'sface-2021dec-int8' });
+      const { status, badan } = await panggil('POST', '/face/v1/sidik', { foto: besar, model: 'auraface-v1' });
       expect(status).toBe(413);
       expect((badan.error as { code: string }).code).toBe('terlalu_besar');
     });
@@ -202,12 +202,12 @@ describe('layanan /face', () => {
     });
 
     it('sidik stub + bukti bisa diverifikasi', async () => {
-      const { status, badan } = await panggil('POST', '/face/v1/sidik', { foto: jpegAbu(), model: 'sface-2021dec-int8' });
+      const { status, badan } = await panggil('POST', '/face/v1/sidik', { foto: jpegAbu(), model: 'auraface-v1' });
       expect(status).toBe(200);
       expect(badan.arah).toBe('lurus');
       expect(badan.descriptor).toHaveLength(128);
       const payload = verifikasiBukti(String(badan.buktiWajah), RAHASIA, { sekarangDetik: Math.floor(Date.now() / 1000) });
-      expect(payload.model).toBe('sface-2021dec-int8');
+      expect(payload.model).toBe('auraface-v1');
       expect(payload.kid).toBe(KID);
     });
   });
@@ -222,7 +222,7 @@ describe('layanan /face', () => {
         return { descriptor: new Array(128).fill(0.1), arah: 'lurus' };
       };
       sibuk = createServer(
-        buatAplikasi({ sidik, secret: RAHASIA, kid: KID, modelId: 'sface-2021dec-int8', rev: 'uji', pekerja: 1, catat: () => {} }),
+        buatAplikasi({ sidik, secret: RAHASIA, kid: KID, modelId: 'auraface-v1', rev: 'uji', pekerja: 1, catat: () => {} }),
       );
       await new Promise<void>((s) => sibuk.listen(0, '127.0.0.1', s));
       const alamat = sibuk.address();
@@ -234,7 +234,7 @@ describe('layanan /face', () => {
     });
 
     it('permintaan kedua saat pekerja sibuk mendapat sibuk', async () => {
-      const badan = JSON.stringify({ foto: jpegAbu(), model: 'sface-2021dec-int8' });
+      const badan = JSON.stringify({ foto: jpegAbu(), model: 'auraface-v1' });
       const kirim = () =>
         fetch(`${urlSibuk}/face/v1/sidik`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: badan });
       const [r1, r2] = await Promise.all([kirim(), kirim()]);
@@ -262,7 +262,7 @@ describe('layanan /face', () => {
           sidik,
           secret: RAHASIA,
           kid: KID,
-          modelId: 'sface-2021dec-int8',
+          modelId: 'auraface-v1',
           rev: 'uji',
           pekerja: 4,
           batasMenit: 3,
@@ -280,7 +280,7 @@ describe('layanan /face', () => {
     });
 
     it('permintaan ke-4 dalam semenit ditolak', async () => {
-      const badan = JSON.stringify({ foto: jpegAbu(), model: 'sface-2021dec-int8' });
+      const badan = JSON.stringify({ foto: jpegAbu(), model: 'auraface-v1' });
       const kode: number[] = [];
       for (let i = 0; i < 4; i++) {
         const r = await fetch(`${urlBatas}/face/v1/sidik`, {

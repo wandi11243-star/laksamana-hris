@@ -27,8 +27,10 @@ Isi nilai **yang sama** di dua tempat:
   memicu redeploy).
 - Domain: `hris.laksamanamuda.id`, path `/face` diteruskan ke kontainer
   **tanpa strip** (layanan sendiri melayani `/face/...`), port 8080.
-- Env: `HRIS_FACE_SECRET`, `HRIS_FACE_KID`, `WAJAH_WORKER=4`
-  (VPS 12 core; naikkan bila 503 `sibuk` sering muncul di log).
+- Env: `HRIS_FACE_SECRET`, `HRIS_FACE_KID`, `WAJAH_WORKER=2`
+  (VPS 4 core, RAM 8 GB dipakai bersama aplikasi lain; AuraFace ±350 MB
+  per worker, ±0,3 detik per foto. Naikkan ke 3 bila 503 `sibuk` sering
+  muncul di log).
 - Healthcheck: `GET /face/healthz` (Docker image sudah membawa
   `HEALTHCHECK` yang sama).
 
@@ -36,10 +38,10 @@ Isi nilai **yang sama** di dua tempat:
 
 ```bash
 curl https://hris.laksamanamuda.id/face/healthz
-# {"ok":true,"model":"sface-2021dec-int8","rev":"..."}
+# {"ok":true,"model":"auraface-v1","rev":"..."}
 ```
 
-`rev` = 12 hex pertama SHA-256 model SFace (cocok dengan build).
+`rev` = 12 hex pertama SHA-256 model AuraFace (cocok dengan build).
 
 ## 4. Rotasi kunci
 
@@ -56,5 +58,4 @@ curl https://hris.laksamanamuda.id/face/healthz
 - `sibuk` (503) sesekali saat ramai itu normal (tanpa antrean, sesuai
   S10); HP menampilkan galat + tombol coba lagi. Bila terus-menerus,
   naikkan `WAJAH_WORKER`.
-- RAM acuan lokal: ±270 MB untuk 2 worker (ukur ulang di VPS; naik
-  ±60–80 MB per worker tambahan).
+- RAM acuan lokal: ±350 MB per worker AuraFace (ukur ulang di VPS).

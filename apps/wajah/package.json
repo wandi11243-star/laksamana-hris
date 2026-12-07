@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Layanan sidik wajah HRIS (POST /face/v1/sidik): YuNet + SFace di onnxruntime-node, bukti HMAC untuk API.",
+  "description": "Layanan sidik wajah HRIS (POST /face/v1/sidik): YuNet + AuraFace di onnxruntime-node, bukti HMAC untuk API.",
   "files": ["dist"],
   "scripts": {
     "dev": "node --import tsx --watch src/main.ts",

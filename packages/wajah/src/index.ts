@@ -7,7 +7,7 @@ export {
   cosineDistance,
   euclideanDistance,
 } from './matematika.js';
-export { decodeJpeg, resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './piksel.js';
+export { decodeJpeg, resizeBilinear, toArcfaceNchw, toBgrNchw, toRgbNchw, type RgbImage } from './piksel.js';
 export {
   YUNET_CONF_THRESHOLD,
   YUNET_INPUT,
@@ -42,7 +42,7 @@ export {
   kelompokYunet,
   selaraskan,
   sidikDariPiksel,
-  vektorSface,
+  vektorWajah,
   type HasilSidik,
   type KeluaranYunet,
   type PelariSesi,

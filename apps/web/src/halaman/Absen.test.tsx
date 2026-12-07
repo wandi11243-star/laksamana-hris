@@ -202,7 +202,7 @@ describe('Absen', () => {
     const panggil = panggilPunches();
     expect(panggil).toHaveLength(1);
     const badan = JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'));
-    expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, akurasi: 10, model: 'sface-2021dec-int8' });
+    expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, akurasi: 10, model: 'auraface-v1' });
     expect(badan.descriptor).toHaveLength(128);
     expect(badan.buktiWajah).toBe('bukti-x');
     expect(typeof badan.foto).toBe('string');

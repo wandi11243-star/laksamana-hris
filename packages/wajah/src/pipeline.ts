@@ -1,14 +1,14 @@
 import { arahWajah, type ArahPose } from './arah.js';
 import { DESCRIPTOR_DIM, assertDescriptor } from './matematika.js';
-import { resizeBilinear, toBgrNchw, toRgbNchw, type RgbImage } from './piksel.js';
+import { resizeBilinear, toArcfaceNchw, toBgrNchw, type RgbImage } from './piksel.js';
 import { YUNET_INPUT, decodeAll, type YunetFace, type YunetOutputs } from './yunet.js';
 import { estimateSimilarity, l2Normalize, warpCrop } from './sface.js';
 
 // Shared face pipeline (web + face service run the same code): YuNet
-// detection + 5 landmarks (MIT) + SFace int8 (opencv_zoo, Apache-2.0),
-// cosine metric, model id `sface-2021dec-int8`. No liveness (A4).
+// detection + 5 landmarks (MIT) + AuraFace v1 (ResNet100 ArcFace,
+// Apache-2.0), cosine metric, model id `auraface-v1`. No liveness (A4).
 // Single-shot per capture: photo -> 640px -> YuNet on 320x320 ->
-// exactly one face -> align 112x112 -> SFace 128-dim, L2.
+// exactly one face -> align 112x112 -> AuraFace 512-dim, L2.
 //
 // The only runtime-specific part is the session runner, injected by the
 // caller: the web passes an onnxruntime-web adaptor, the service an
@@ -31,7 +31,8 @@ export interface KeluaranYunet {
  */
 export interface PelariSesi {
   yunet(bgrNchw: Float32Array): Promise<KeluaranYunet>;
-  sface(rgbNchw: Float32Array): Promise<ArrayLike<number>>;
+  /** Recognizer on one aligned 112x112 crop, RGB NCHW scaled to -1..1. */
+  kenali(rgbNchw: Float32Array): Promise<ArrayLike<number>>;
 }
 
 /** Group YuNet outputs by stride: names cls/obj/bbox/kps *_8|16|32, else positional. */
@@ -110,9 +111,9 @@ export function selaraskan(foto: RgbImage, wajah: YunetFace): RgbImage {
   return warpCrop(foto, estimateSimilarity(src));
 }
 
-/** Run SFace on an aligned 112x112 RGB crop. */
-export async function vektorSface(crop112: RgbImage, pelari: PelariSesi): Promise<number[]> {
-  const data = await pelari.sface(toRgbNchw(crop112));
+/** Run the recognizer on an aligned 112x112 RGB crop. */
+export async function vektorWajah(crop112: RgbImage, pelari: PelariSesi): Promise<number[]> {
+  const data = await pelari.kenali(toArcfaceNchw(crop112));
   return l2Normalize(Array.from(data));
 }
 
@@ -137,7 +138,7 @@ async function kecilDanSatuWajah(foto: RgbImage, pelari: PelariSesi): Promise<Ke
 
 /**
  * Full single-shot pipeline from decoded RGB pixels: downscale to 640px
- * wide, YuNet detect, exactly-one-face gate, align, SFace embed.
+ * wide, YuNet detect, exactly-one-face gate, align, embed.
  */
 export async function embedDariPiksel(foto: RgbImage, pelari: PelariSesi): Promise<number[]> {
   const { kecil, wajah } = await kecilDanSatuWajah(foto, pelari);
@@ -152,7 +153,7 @@ export async function embedDariPiksel(foto: RgbImage, pelari: PelariSesi): Promi
     [(l[8] * kecil.width) / YUNET_INPUT, (l[9] * kecil.height) / YUNET_INPUT],
   ];
   const crop = warpCrop(kecil, estimateSimilarity(src));
-  const descriptor = await vektorSface(crop, pelari);
+  const descriptor = await vektorWajah(crop, pelari);
   assertDescriptor(descriptor);
   if (descriptor.length !== DESCRIPTOR_DIM) {
     throw new Error(`Model mengeluarkan ${descriptor.length} dimensi, harus ${DESCRIPTOR_DIM}.`);
@@ -181,7 +182,7 @@ export async function sidikDariPiksel(foto: RgbImage, pelari: PelariSesi): Promi
     [(l[8] * kecil.width) / YUNET_INPUT, (l[9] * kecil.height) / YUNET_INPUT],
   ];
   const crop = warpCrop(kecil, estimateSimilarity(src));
-  const descriptor = await vektorSface(crop, pelari);
+  const descriptor = await vektorWajah(crop, pelari);
   assertDescriptor(descriptor);
   if (descriptor.length !== DESCRIPTOR_DIM) {
     throw new Error(`Model mengeluarkan ${descriptor.length} dimensi, harus ${DESCRIPTOR_DIM}.`);
