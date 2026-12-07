@@ -26,11 +26,12 @@ export interface HasilSidik {
   buktiWajah: string;
 }
 
-const BATAS_MS = 15_000;
+// Generous: lossy mobile paths can take well over 15 s even for a small photo.
+const BATAS_MS = 30_000;
 
 type Ambil = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** POST {foto, model} to the face service; typed errors, 15 s timeout. */
+/** POST {foto, model} to the face service; typed errors, 30 s timeout. */
 export async function mintaSidik(
   foto: string,
   model: string,

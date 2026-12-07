@@ -35,10 +35,10 @@ describe('jepret', () => {
     return v;
   }
 
-  it('menyusutkan ke lebar bawaan 720 tanpa parameter lebar', async () => {
+  it('menyusutkan ke lebar bawaan 480 tanpa parameter lebar', async () => {
     const ukuran = siapkanKanvas();
     await jepret(videoSiap(1920, 1080));
-    expect(ukuran[0]).toEqual({ w: 720, h: 405 });
+    expect(ukuran[0]).toEqual({ w: 480, h: 270 });
   });
 
   it('menyusutkan ke lebar opsional (mis. 1600 untuk struk) dan tidak memperbesar bingkai kecil', async () => {
