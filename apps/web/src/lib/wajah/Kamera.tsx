@@ -4,13 +4,15 @@ import { cn } from '@/lib/utils';
 import { pikselDariKanvas, type RgbImage } from './wajah';
 
 export interface HasilFoto {
-  /** JPEG 720px quality 0.7 with EXIF stripped by the canvas re-encode. */
+  /** JPEG 480px quality 0.7 with EXIF stripped by the canvas re-encode. */
   blob: Blob;
   /** Full-resolution RGB pixels for the face embedding. */
   piksel: RgbImage;
 }
 
-const FOTO_LEBAR = 720;
+// Small on purpose: the face service only needs the face, and a ~35 KB upload
+// survives lossy mobile paths that choke on 100+ KB (it was 720 px).
+const FOTO_LEBAR = 480;
 
 // Warm-up after the stream starts: phone auto-exposure/white-balance needs
 // ~2s to settle, and play() can resolve before the first frame flows.
