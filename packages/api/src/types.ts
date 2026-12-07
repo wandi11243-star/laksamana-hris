@@ -408,8 +408,12 @@ export interface Pengajuan {
   // Filing time (created_at), ms since epoch; nullable per contract.
   diajukan_at: number | null;
   head_oleh: string;
+  /** Head decision time, ms since epoch; 0 while undecided. */
+  head_at?: number;
   head_nota: string;
   hrd_oleh: string;
+  /** HRD decision time, ms since epoch; 0 while undecided. */
+  hrd_at?: number;
   hrd_nota: string;
   berubah: number;
   /** Frozen approval chain; absent on legacy two-step rows. */

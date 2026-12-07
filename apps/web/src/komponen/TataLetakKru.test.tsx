@@ -8,6 +8,8 @@ vi.mock('../lib/today', () => ({ useToday: () => ({ data: dataToday, isPending: 
 vi.mock('../lib/auth', () => ({ useAuth: () => ({ sesi: { nama: 'Kru Uji' } }) }));
 vi.mock('../lib/pasang', () => ({ usePasang: () => ({ standalone: true, bisaPasang: false }) }));
 vi.mock('../lib/versi', () => ({ useVersiBaru: () => ({ ada: false }) }));
+let jumlahInbox = 0;
+vi.mock('../lib/inbox', () => ({ useJumlahInbox: () => jumlahInbox }));
 vi.mock('../lib/fitur', () => ({ cekFitur: () => ({}), pesanFitur: () => [] }));
 
 function tampil(path: string) {
@@ -20,6 +22,7 @@ describe('TataLetakKru', () => {
   afterEach(() => {
     cleanup();
     dataToday = undefined;
+    jumlahInbox = 0;
   });
 
   it('login DW: lima tab pendek (Absen, Jadwal, Riwayat, Upah, Profil)', () => {
@@ -44,7 +47,16 @@ describe('TataLetakKru', () => {
     expect(screen.queryByText('Halaman kru')).toBeNull();
   });
 
-  it('karyawan melihat empat tab, Riwayat pindah ke panel Beranda', () => {
+  it('tab Inbox menampilkan jumlah yang belum dibaca', () => {
+    dataToday = { jenis: 'KARYAWAN' };
+    jumlahInbox = 3;
+    tampil('/');
+    const inbox = within(screen.getByRole('navigation', { name: 'Utama' })).getByRole('link', { name: /Inbox/ });
+    expect(inbox).toHaveAttribute('href', '/inbox');
+    expect(inbox.textContent).toContain('3');
+  });
+
+  it('karyawan melihat lima tab, Riwayat pindah ke panel Beranda', () => {
     dataToday = { jenis: 'KARYAWAN' };
     tampil('/riwayat');
     expect(screen.getByRole('link', { name: 'Pengajuan' })).toBeTruthy();

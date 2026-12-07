@@ -252,7 +252,8 @@ export function useJumlahKeputusan(aktif = true): number | undefined {
   return q.isSuccess ? q.data.total : undefined;
 }
 
-function useJumlahRinci(aktif: boolean) {
+/** Waiting count per decision kind (HR / Kelola). */
+export function useJumlahRinci(aktif: boolean) {
   return useQueryAman(
     ['keputusan', 'jumlah'],
     () => klien.get<JumlahKeputusanResponse['data']>('/hris/kelola/keputusan/jumlah'),
