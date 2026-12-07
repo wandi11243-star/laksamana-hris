@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AbsenDw } from './AbsenDw';
 import { PilihBeranda, PilihLayar } from './PilihLayar';
 
-let hasil: { isPending: boolean; data?: Record<string, unknown> } = { isPending: false, data: { jenis: 'DW' } };
+const muatUlang = vi.fn();
+let hasil: { isPending: boolean; isError?: boolean; error?: unknown; refetch?: () => void; data?: Record<string, unknown> } = { isPending: false, data: { jenis: 'DW' } };
 vi.mock('../../lib/today', () => ({ useToday: () => hasil }));
 
 function tampil() {
@@ -39,6 +40,22 @@ describe('PilihLayar', () => {
     tampil();
     expect(screen.queryByText('Beranda kru')).toBeNull();
     expect(screen.queryByText('Jadwal DW')).toBeNull();
+  });
+
+  it('menunggu jawaban: tidak kosong, ada keterangan memuat', async () => {
+    hasil = { isPending: true };
+    tampil();
+    expect(await screen.findByText('Memuat…')).toBeTruthy();
+  });
+
+  it('gagal memuat: pesan dan tombol Coba lagi, bukan layar kosong', () => {
+    hasil = { isPending: false, isError: true, error: { code: 'timeout' }, refetch: muatUlang };
+    tampil();
+    expect(screen.getByText('Gagal memuat.')).toBeTruthy();
+    expect(screen.getByText(/terlalu lama menjawab/)).toBeTruthy();
+    expect(screen.queryByText('Beranda kru')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Coba lagi/ }));
+    expect(muatUlang).toHaveBeenCalledTimes(1);
   });
 
   it('absen DW yang belum dibuka memberi pesan tenang tanpa tombol absen', () => {
