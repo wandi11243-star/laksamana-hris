@@ -32,7 +32,9 @@ JPEG hasil decode base64). API memakai descriptor dari payload.
 ## Batas (S10)
 
 Body ≤ 2 MB, JPEG saja (magic bytes), dimensi ≤ 16 MP, satu inferensi per
-pekerja (penuh → 503), rate-limit per IP 30/menit (429). Foto tidak
+pekerja; saat penuh permintaan antre (maks 100, tunggu ≤ 15 detik, lewat
+itu → 503), rate-limit per IP 300/menit (429; satu Wi-Fi kantor = satu IP).
+HP mencoba ulang 503/429 otomatis dua kali (jeda 1,5 dan 3 detik). Foto tidak
 disimpan; log hanya durasi + kode hasil.
 
 ## Env

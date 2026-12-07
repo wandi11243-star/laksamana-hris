@@ -55,7 +55,8 @@ curl https://hris.laksamanamuda.id/face/healthz
 
 - Log layanan hanya `{durasiMs, kode, status}` per permintaan: foto tidak
   pernah disimpan atau ditulis ke log.
-- `sibuk` (503) sesekali saat ramai itu normal (tanpa antrean, sesuai
-  S10); HP menampilkan galat + tombol coba lagi. Bila terus-menerus,
-  naikkan `WAJAH_WORKER`.
+- Saat ramai permintaan antre (≤ 15 detik) lalu `sibuk` (503); HP mencoba
+  ulang otomatis dua kali sebelum menampilkan galat. 50 absen serentak
+  dengan 2 worker selesai ±10–15 detik. Bila 503 terus-menerus, naikkan
+  `WAJAH_WORKER`.
 - RAM acuan lokal: ±350 MB per worker AuraFace (ukur ulang di VPS).

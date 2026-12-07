@@ -212,7 +212,38 @@ describe('layanan /face', () => {
     });
   });
 
-  describe('pool penuh → 503', () => {
+  describe('pool penuh → antre', () => {
+    let srvAntre: Server;
+    let urlAntre: string;
+
+    beforeAll(async () => {
+      const sidik = async (_jpeg: Buffer): Promise<HasilSidikLayanan> => {
+        await new Promise((tunggu) => setTimeout(tunggu, 100));
+        return { descriptor: new Array(128).fill(0.1), arah: 'lurus' };
+      };
+      srvAntre = createServer(
+        buatAplikasi({ sidik, secret: RAHASIA, kid: KID, modelId: 'auraface-v1', rev: 'uji', pekerja: 1, catat: () => {} }),
+      );
+      await new Promise<void>((s) => srvAntre.listen(0, '127.0.0.1', s));
+      const alamat = srvAntre.address();
+      urlAntre = `http://127.0.0.1:${typeof alamat === 'object' && alamat ? alamat.port : 0}`;
+    });
+
+    afterAll(async () => {
+      await new Promise<void>((s) => srvAntre.close(() => s()));
+    });
+
+    it('lima permintaan serentak dengan satu pekerja semuanya selesai', async () => {
+      const badan = JSON.stringify({ foto: jpegAbu(), model: 'auraface-v1' });
+      const kirim = () =>
+        fetch(`${urlAntre}/face/v1/sidik`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: badan });
+      const semua = await Promise.all([kirim(), kirim(), kirim(), kirim(), kirim()]);
+      expect(semua.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+      await Promise.all(semua.map((r) => r.arrayBuffer()));
+    });
+  });
+
+  describe('antre terlalu lama → 503', () => {
     let sibuk: Server;
     let urlSibuk: string;
 
@@ -222,7 +253,7 @@ describe('layanan /face', () => {
         return { descriptor: new Array(128).fill(0.1), arah: 'lurus' };
       };
       sibuk = createServer(
-        buatAplikasi({ sidik, secret: RAHASIA, kid: KID, modelId: 'auraface-v1', rev: 'uji', pekerja: 1, catat: () => {} }),
+        buatAplikasi({ sidik, secret: RAHASIA, kid: KID, modelId: 'auraface-v1', rev: 'uji', pekerja: 1, tungguMs: 200, catat: () => {} }),
       );
       await new Promise<void>((s) => sibuk.listen(0, '127.0.0.1', s));
       const alamat = sibuk.address();

@@ -31,8 +31,33 @@ const BATAS_MS = 30_000;
 
 type Ambil = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** POST {foto, model} to the face service; typed errors, 30 s timeout. */
+// Pauses before retrying a busy service (503) or a shared-IP limit (429):
+// a shift-start burst clears in seconds, so the crew does not tap again.
+const JEDA_ULANG = [1_500, 3_000];
+
+/** POST {foto, model} to the face service; retries busy answers, typed errors. */
 export async function mintaSidik(
+  foto: string,
+  model: string,
+  ambil: Ambil = fetch,
+  batasMs = BATAS_MS,
+  dasar = faceBaseUrl(),
+  jedaUlang: readonly number[] = JEDA_ULANG,
+): Promise<HasilSidik> {
+  for (let i = 0; ; i++) {
+    try {
+      return await mintaSidikSekali(foto, model, ambil, batasMs, dasar);
+    } catch (e) {
+      const jeda = jedaUlang[i];
+      const ramai = e instanceof GalatSidik && (e.jenis === 'sibuk' || e.jenis === 'terlalu_sering');
+      if (!ramai || jeda === undefined) throw e;
+      await new Promise((lanjut) => window.setTimeout(lanjut, jeda));
+    }
+  }
+}
+
+/** One POST {foto, model} to the face service; typed errors, 30 s timeout. */
+async function mintaSidikSekali(
   foto: string,
   model: string,
   ambil: Ambil = fetch,

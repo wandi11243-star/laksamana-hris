@@ -8,6 +8,22 @@ function jawab(status: number, badan: unknown): Response {
 }
 
 describe('mintaSidik', () => {
+  it('sibuk lalu berhasil: dicoba ulang otomatis', async () => {
+    const ambil = vi
+      .fn()
+      .mockResolvedValueOnce(jawab(503, { error: { code: 'sibuk', message: 'ramai' } }))
+      .mockResolvedValueOnce(jawab(200, { descriptor: DESKRIPTOR, arah: 'lurus', buktiWajah: 'b' }));
+    const hasil = await mintaSidik('foto', 'auraface-v1', ambil as never, undefined, undefined, [0]);
+    expect(hasil.buktiWajah).toBe('b');
+    expect(ambil).toHaveBeenCalledTimes(2);
+  });
+
+  it('galat wajah tidak dicoba ulang', async () => {
+    const ambil = vi.fn(async () => jawab(422, { error: { code: 'tidak_ada_wajah', message: 'x' } }));
+    await expect(mintaSidik('foto', 'auraface-v1', ambil as never, undefined, undefined, [0, 0])).rejects.toMatchObject({ jenis: 'wajah' });
+    expect(ambil).toHaveBeenCalledTimes(1);
+  });
+
   it('200 mengembalikan descriptor + arah + bukti', async () => {
     const ambil = vi.fn(async () => jawab(200, { descriptor: DESKRIPTOR, arah: 'kiri', buktiWajah: 'bukti-x' }));
     const hasil = await mintaSidik('foto', 'auraface-v1', ambil as never);
@@ -43,9 +59,11 @@ describe('mintaSidik', () => {
 
   it('503 menjadi sibuk, 429 menjadi terlalu_sering', async () => {
     const sibuk = vi.fn(async () => jawab(503, { error: { code: 'sibuk', message: 'penuh' } }));
-    await expect(mintaSidik('foto', 'auraface-v1', sibuk as never)).rejects.toMatchObject({ jenis: 'sibuk' });
+    await expect(mintaSidik('foto', 'auraface-v1', sibuk as never, undefined, undefined, [0, 0])).rejects.toMatchObject({ jenis: 'sibuk' });
+    // Two automatic retries before the error reaches the screen.
+    expect(sibuk).toHaveBeenCalledTimes(3);
     const sering = vi.fn(async () => jawab(429, { error: { code: 'terlalu_sering', message: 'sering' } }));
-    await expect(mintaSidik('foto', 'auraface-v1', sering as never)).rejects.toMatchObject({
+    await expect(mintaSidik('foto', 'auraface-v1', sering as never, undefined, undefined, [])).rejects.toMatchObject({
       jenis: 'terlalu_sering',
     });
   });
