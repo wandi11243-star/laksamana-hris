@@ -68,7 +68,7 @@ const karyawan = (o) => ({
   atasan: o.id === 'admin-demo' ? null : { user_id: 'admin-demo', nama: 'Admin Demo', otomatis: false }, status_kerja: o.status, tanggal_gabung: '2025-03-01',
   akhir_percobaan: o.status === 'PROBATION' ? hari(10) : null, akhir_kontrak: o.status === 'KONTRAK' ? hari(25) : null,
   tanggal_keluar: o.keluar ? hari(-40) : null, alasan_keluar: o.keluar ? 'RESIGN' : null, catatan_keluar: null, berubah: lalu(10),
-  nik: '1471000000000000', jenis_kelamin: o.sex, tanggal_lahir: '2000-05-12', alamat: 'Pekanbaru', kontak_darurat_nama: 'Keluarga', kontak_darurat_hp: '080000000099', no_hp: o.hp, email: `${o.id}@contoh.test`,
+  nik: '1471000000000000', jenis_kelamin: o.sex, tanggal_lahir: '2000-05-12', alamat: 'Pekanbaru', kontak_darurat_nama: 'Keluarga', kontak_darurat_hp: '080000000099', no_hp: o.hp, email: `${o.id}@contoh.test`, tempat_lahir: 'Pekanbaru', agama: 'ISLAM', status_nikah: 'BELUM_KAWIN', golongan_darah: 'O', alamat_ktp: 'Jl. Contoh No. 1, Pekanbaru', bpjs_tk: null, bpjs_kes: '0001234567890',
 });
 
 const jabatan = {

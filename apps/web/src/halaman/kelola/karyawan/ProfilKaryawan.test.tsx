@@ -17,16 +17,22 @@ const detail = {
   no_hp: '0812001', email: 'kru@example.com', bawahan: [], riwayat: [],
 };
 
+// Keys a server sends once it has the extra personal-data columns.
+const tambahan = {
+  tempat_lahir: 'Medan', agama: 'KRISTEN', status_nikah: 'KAWIN', golongan_darah: 'B', alamat_ktp: 'Jl. KTP 9', bpjs_tk: null, bpjs_kes: '0001234567890',
+};
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
 
-function pasangMock(opsi: { lingkup?: string; gagalPunch?: boolean } = {}) {
+function pasangMock(opsi: { lingkup?: string; gagalPunch?: boolean; tambahan?: boolean } = {}) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
+    const isi = opsi.tambahan ? { ...detail, ...tambahan } : detail;
     if (u.endsWith('/hris/me/today')) return json({ lingkup: opsi.lingkup ?? 'semua' });
-    if (u.includes('/hris/kelola/karyawan/u1') && init?.method === 'PATCH') return json(detail);
-    if (u.includes('/hris/kelola/karyawan/u1')) return json(detail);
+    if (u.includes('/hris/kelola/karyawan/u1') && init?.method === 'PATCH') return json(isi);
+    if (u.includes('/hris/kelola/karyawan/u1')) return json(isi);
     if (u.includes('/hris/kelola/divisi')) return json([detail.divisi]);
     if (u.includes('/hris/kelola/jabatan')) return json({ level: [], jabatan: [detail.jabatan].map((j) => ({ ...j, aktif: true })) });
     if (u.includes('/hris/kelola/shift')) return json([]);
@@ -44,7 +50,7 @@ function Lokasi() {
   return <output data-testid="lokasi">{location.search}</output>;
 }
 
-function tampil(path = '/kelola/karyawan/u1', opsi: { lingkup?: string; gagalPunch?: boolean } = {}) {
+function tampil(path = '/kelola/karyawan/u1', opsi: { lingkup?: string; gagalPunch?: boolean; tambahan?: boolean } = {}) {
   pasangMock(opsi);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -100,6 +106,34 @@ describe('ProfilKaryawan', () => {
     expect(body.no_hp).toBe('0812999');
     expect(body).not.toHaveProperty('berlaku_dari');
     expect(body).not.toHaveProperty('divisi_id');
+  });
+
+  it('menampilkan dan mengirim data pribadi tambahan hanya bila server mengirim kuncinya', async () => {
+    tampil('/kelola/karyawan/u1?tab=pribadi', { tambahan: true });
+    expect(await screen.findByText('Kristen')).toBeTruthy();
+    expect(screen.getByText('Menikah')).toBeTruthy();
+    expect(screen.getByText('Medan')).toBeTruthy();
+    expect(screen.getByText('0001234567890')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    fireEvent.change(await screen.findByLabelText('Golongan darah'), { target: { value: 'O' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    const body = JSON.parse(String(patchCalls()[0]?.[1]?.body ?? '{}')) as Record<string, unknown>;
+    expect(body).toMatchObject({ golongan_darah: 'O', agama: 'KRISTEN', tempat_lahir: 'Medan', bpjs_tk: '', bpjs_kes: '0001234567890' });
+  });
+
+  it('tidak menampilkan atau mengirim data pribadi tambahan bila server belum mendukung', async () => {
+    tampil('/kelola/karyawan/u1?tab=pribadi');
+    await screen.findByText('Jl. Mawar 1');
+    expect(screen.queryByText('Agama')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    await screen.findByLabelText('HP');
+    expect(screen.queryByLabelText('Golongan darah')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    const body = JSON.parse(String(patchCalls()[0]?.[1]?.body ?? '{}')) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('agama');
+    expect(body).not.toHaveProperty('bpjs_kes');
   });
 
   it('kepala divisi hanya baca tanpa tombol tulis dan tanpa data pribadi', async () => {

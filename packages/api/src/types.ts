@@ -1090,6 +1090,15 @@ export interface Karyawan {
   kontak_darurat_hp?: string | null;
   no_hp?: string;
   email?: string;
+  // Extra personal fields. The keys exist (null when empty) only once the
+  // server has the columns; absent means "not supported yet", not "empty".
+  tempat_lahir?: string | null;
+  agama?: string | null;
+  status_nikah?: string | null;
+  golongan_darah?: string | null;
+  alamat_ktp?: string | null;
+  bpjs_tk?: string | null;
+  bpjs_kes?: string | null;
 }
 
 export interface RiwayatKaryawan {
