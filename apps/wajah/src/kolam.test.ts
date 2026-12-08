@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Kolam, type Pekerja } from './kolam.js';
+import { GalatFoto } from './kesalahan.js';
+import { Kolam, lemparUlang, type Pekerja } from './kolam.js';
 
 // Pool logic with fake workers: no models, fully deterministic.
 
@@ -39,5 +40,18 @@ describe('Kolam', () => {
       }),
     ).rejects.toThrow('model rusak');
     expect(tutup).toBe(2);
+  });
+});
+
+describe('lemparUlang', () => {
+  it('wajah_palsu dari pekerja tetap GalatFoto 422, bukan galat server', () => {
+    let e: unknown;
+    try {
+      lemparUlang({ id: 1, ok: false, kode: 'wajah_palsu', pesan: 'palsu' });
+    } catch (x) {
+      e = x;
+    }
+    expect(e).toBeInstanceOf(GalatFoto);
+    expect((e as GalatFoto).status).toBe(422);
   });
 });

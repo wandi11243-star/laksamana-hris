@@ -26,10 +26,10 @@ interface PesanHasil {
   pesan?: string;
 }
 
-function lemparUlang(msg: PesanHasil): never {
+export function lemparUlang(msg: PesanHasil): never {
   const kode = msg.kode ?? '';
   const pesan = msg.pesan ?? 'Gagal memproses foto.';
-  if (kode === 'foto_tidak_valid' || kode === 'terlalu_besar') {
+  if (kode === 'foto_tidak_valid' || kode === 'terlalu_besar' || kode === 'wajah_palsu') {
     throw new GalatFoto(kode as KodeFoto, pesan);
   }
   throw new Error(pesan);
