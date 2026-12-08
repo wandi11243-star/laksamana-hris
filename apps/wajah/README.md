@@ -53,7 +53,7 @@ disimpan; log hanya durasi + kode hasil.
 | `PORT` | tidak | `8080` | port dengar |
 | `WAJAH_WORKER` | tidak | `2` | jumlah worker (satu inferensi per worker) |
 | `WAJAH_LIVENESS` | tidak | `1` | `0` mematikan liveness (darurat) |
-| `WAJAH_LIVENESS_AMBANG` | tidak | `0.5` | skor asli minimal 0..1 |
+| `WAJAH_LIVENESS_AMBANG` | tidak | `0.4` | skor asli minimal 0..1 |
 | `WAJAH_MODEL_DIR` | tidak | `models/` | folder kedua `.onnx` (isi lewat `scripts/unduh-model.mjs`) |
 
 ## Lokal

@@ -14,8 +14,8 @@ import { GalatFoto } from './kesalahan.js';
 
 // Real-face probability below this is refused (WAJAH_LIVENESS_AMBANG, 0..1).
 const AMBANG_ASLI = (() => {
-  const n = Number(process.env.WAJAH_LIVENESS_AMBANG ?? '0.5');
-  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.5;
+  const n = Number(process.env.WAJAH_LIVENESS_AMBANG ?? '0.4');
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.4;
 })();
 
 // onnxruntime-node adaptor for the shared pipeline (640px, YuNet 320,
