@@ -52,6 +52,23 @@ export interface paths {
         patch: operations["patchApiV1AccountUsersId"];
         trace?: never;
     };
+    "/api/v1/account/users/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The PIN of one account (superadmin only, every look is logged) -> {id, pin} */
+        get: operations["getApiV1AccountUsersIdPin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/users/{id}/active": {
         parameters: {
             query?: never;
@@ -416,6 +433,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/marketing/calendar-range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Marketing band of the Event calendar: every status for a marketing holder, Deal/Event Done only for event (marketing, event) */
+        get: operations["getApiV1MarketingCalendarRange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/marketing/state": {
         parameters: {
             query?: never;
@@ -660,6 +694,101 @@ export interface paths {
         patch: operations["patchApiV1MarketingResourceId"];
         trace?: never;
     };
+    "/api/v1/hris/akses-halaman": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kelola Akses per page: closed pages per user id (superadmin). {userId: [path]} */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a superadmin */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Open or close one HRIS page for one user (superadmin). Body {userId, halaman, boleh} -> {userId, halamanDitutup[]} */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        userId: string;
+                        halaman: string;
+                        boleh: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a superadmin */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown user */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Validation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/me/today": {
         parameters: {
             query?: never;
@@ -667,7 +796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[], mewakili[{divisi, divisi_nama, kepala_nama, sampai}] (F12, empty when the user is nobody's wakil today; lingkup stays `sendiri`). For a DW login also absen_dw{aktif, alasan, mulai} and ajuan_hari_ini[{id, tgl, mulai, selesai, divisi, posisi, status, catatan, hadir, hadir_nota, hadir_sumber, absen}]; shift then has sumber DW */
+        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[], mewakili[{divisi, divisi_nama, kepala_nama, sampai}] (F12, empty when the user is nobody's wakil today; lingkup stays `sendiri`). For a DW login also absen_dw{aktif, alasan, mulai} and ajuan_hari_ini[{id, tgl, mulai, selesai, divisi, posisi, status, catatan, hadir, hadir_nota, hadir_sumber, absen}]; shift then has sumber DW. halamanDitutup[] = pages Kelola Akses closed for this login */
         get: operations["getApiV1HrisMeToday"];
         put?: never;
         post?: never;
@@ -684,7 +813,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read-only active employee directory for crew (id, nama, jabatan, divisi only) */
+        /** Read-only active employee directory for crew (id, nama, jabatan, divisi, noHp only) */
         get: operations["getApiV1HrisDirektori"];
         put?: never;
         post?: never;
@@ -2908,6 +3037,57 @@ export interface paths {
         head?: never;
         /** Change a level (HR) */
         patch: operations["patchApiV1HrisKelolaJabatanlevelId"];
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/tim-otomatis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tim from Divisi + Jabatan: labels and preview (HR) */
+        get: operations["getApiV1HrisKelolaTimOtomatis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/tim-otomatis/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Tim labels per Jabatan (HR) */
+        put: operations["putApiV1HrisKelolaTimOtomatisLabel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/kelola/tim-otomatis/terapkan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply the proposed Tim to the Users picked (HR) */
+        post: operations["postApiV1HrisKelolaTimOtomatisTerapkan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/hris/kelola/shift": {
@@ -5190,6 +5370,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/dw/absen-manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** HRD only: enter a Pekerja Harian's attendance by hand for one day, against an existing ajuan or on its own. Body {dw_id, tgl, ajuan_id?, divisi, posisi, mulai, selesai (all three required without ajuan_id), jam_masuk, jam_pulang?, foto_masuk, foto_pulang? (required with jam_pulang), alasan}. Photo and reason are required; the entry is approved and counted in Upah Parttime. Refused with 422 sudah_ada_absen when the shift already has attendance (use a correction instead), 422 overlap when it clashes with another shift, or 422 rejected when the shift service refuses it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        dw_id: string;
+                        /** Format: date */
+                        tgl: string;
+                        ajuan_id?: string | null;
+                        divisi?: string;
+                        posisi?: string;
+                        /** @description HH:MM */
+                        mulai?: string;
+                        /** @description HH:MM */
+                        selesai?: string;
+                        /** @description HH:MM */
+                        jam_masuk: string;
+                        /** @description HH:MM */
+                        jam_pulang?: string;
+                        /** @description Image data URL */
+                        foto_masuk: string;
+                        /** @description Image data URL */
+                        foto_pulang?: string;
+                        alasan: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not HRD */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Validation or business rule */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/dw/{dwId}/absen-manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** HRD only: history of the hand-entered attendance of one Pekerja Harian (who entered it, when, times, reason) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not HRD */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown Pekerja Harian */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/dw/dadakan": {
         parameters: {
             query?: never;
@@ -6268,6 +6582,8 @@ export interface components {
             jabatan: string | null;
             /** @description Active division name, or null when unmapped. */
             divisi: string | null;
+            /** @description Phone number as stored on the login, null when empty. The only contact field crew can see. */
+            noHp: string | null;
         };
         DivisiRekrutmen: {
             /** @description Permanent division code. */
@@ -6910,6 +7226,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    getApiV1AccountUsersIdPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a superadmin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown id or a Pekerja Harian principal */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8512,6 +8873,56 @@ export interface operations {
         };
     };
     getApiV1MarketingAgendaRange: {
+        parameters: {
+            query?: {
+                dari?: string;
+                sampai?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1MarketingCalendarRange: {
         parameters: {
             query?: {
                 dari?: string;
@@ -18359,6 +18770,146 @@ export interface operations {
             };
             /** @description Conflict (stale berubah, or still in use) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaTimOtomatis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putApiV1HrisKelolaTimOtomatisLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisKelolaTimOtomatisTerapkan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
