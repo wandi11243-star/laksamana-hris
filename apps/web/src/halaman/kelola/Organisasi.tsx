@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import { MagnifyingGlass, UsersThree } from '@phosphor-icons/react';
 import { pesanError, type NodeStruktur } from '@laksamana/api';
 import { Input } from '@/komponen/ui/input';
 import { StatusAsync } from '../../komponen/StatusAsync';
@@ -66,6 +67,11 @@ export function Organisasi() {
         <div>
           <h1 className="judul-halaman text-ink">Organisasi</h1>
           <p className="mt-1 text-base text-steel">Struktur tim, divisi, dan jabatan</p>
+          {bolehUbah && (
+            <Link to="/kelola/organisasi/tim-otomatis" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink underline">
+              <UsersThree size={18} aria-hidden /> Atur Tim dari jabatan
+            </Link>
+          )}
         </div>
         <div className="relative hidden lg:block lg:w-80">
           <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-steel" />

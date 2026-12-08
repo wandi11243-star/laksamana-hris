@@ -1274,6 +1274,44 @@ export interface JabatanResponse {
   jabatan: Jabatan[];
 }
 
+/** What a Tim change does to access (GET /hris/kelola/tim-otomatis). */
+export interface DampakTim {
+  akses_hilang: string[];
+  akses_baru: string[];
+  tim_hilang: string[];
+  tim_baru: string[];
+  stock_hilang: string[];
+  stock_baru: string[];
+  jadwal: { dari: string; ke: string } | null;
+  ada_yang_hilang: boolean;
+}
+
+export interface BarisTimOtomatis {
+  user_id: string;
+  nama: string;
+  divisi: string | null;
+  jabatan_id: string | number | null;
+  jabatan: string | null;
+  tim_sekarang: string;
+  /** null when the Karyawan has no Divisi: nothing is proposed. */
+  tim_usulan: string | null;
+  sama: boolean;
+  dampak: DampakTim | null;
+}
+
+export interface TimOtomatisResponse {
+  /** jabatan id => comma-separated labels */
+  label: Record<string, string>;
+  baris: BarisTimOtomatis[];
+}
+
+export interface HasilTerapkanTim {
+  user_id: string;
+  nama: string;
+  status: 'diterapkan' | 'sama' | 'dilewati';
+  pesan: string;
+}
+
 export interface BlokShift {
   mulai: string;
   selesai: string;

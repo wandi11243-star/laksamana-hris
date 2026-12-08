@@ -84,6 +84,7 @@ const ProfilDw = halaman(() => import('./halaman/kelola/karyawan/ProfilDw').then
 const ProfilKaryawan = halaman(() => import('./halaman/kelola/karyawan/ProfilKaryawan').then((m) => m.ProfilKaryawan));
 const TambahKaryawan = halaman(() => import('./halaman/kelola/karyawan/TambahKaryawan').then((m) => m.TambahKaryawan));
 const Organisasi = halaman(() => import('./halaman/kelola/Organisasi').then((m) => m.Organisasi));
+const TimOtomatis = halaman(() => import('./halaman/kelola/TimOtomatis').then((m) => m.TimOtomatis));
 const Shift = halaman(() => import('./halaman/kelola/Shift').then((m) => m.Shift));
 const Roster = halaman(() => import('./halaman/kelola/Roster').then((m) => m.Roster));
 const ImporRosterTalenta = halaman(() => import('./halaman/kelola/ImporRosterTalenta').then((m) => m.ImporRosterTalenta));
@@ -184,6 +185,7 @@ export function App() {
                     <Route path="perubahan-profil" element={<Navigate to="/kelola/keputusan?jenis=profil" replace />} />
                     <Route path="dw" element={<PekerjaHarian />} />
                     <Route path="organisasi" element={<Organisasi />} />
+                    <Route path="organisasi/tim-otomatis" element={<PenjagaPayroll><TimOtomatis /></PenjagaPayroll>} />
                     <Route path="struktur" element={<Navigate to="/kelola/organisasi" replace />} />
                     <Route path="divisi" element={<Navigate to="/kelola/organisasi" replace />} />
                     <Route path="jabatan" element={<Navigate to="/kelola/organisasi" replace />} />

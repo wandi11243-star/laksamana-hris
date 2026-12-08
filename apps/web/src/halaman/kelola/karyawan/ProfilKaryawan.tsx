@@ -252,8 +252,11 @@ export function ProfilKaryawan() {
       if (catatan.trim()) body.catatan = catatan.trim();
     }
     try {
-      await klien.patch<KaryawanDetail>(`/hris/kelola/karyawan/${userId}`, body);
-      setPesan('Perubahan disimpan.');
+      const hasil = await klien.patch<KaryawanDetail & { tim_berubah?: { dari: string; ke: string } }>(
+        `/hris/kelola/karyawan/${userId}`, body);
+      // The server moves an applied Tim along with a new Divisi/Jabatan; say so.
+      const tim = hasil?.tim_berubah;
+      setPesan(tim ? `Perubahan disimpan. Tim ikut berubah: ${tim.dari} → ${tim.ke}.` : 'Perubahan disimpan.');
       tutupEditor();
       void karyawan.refetch();
     } catch (e) {
