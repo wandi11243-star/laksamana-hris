@@ -77,7 +77,7 @@ describe('DaftarWajah', () => {
     expect(document.querySelector('.panduan-pose')?.getAttribute('data-pose')).toBe('kanan');
     fireEvent.click(ketiga);
     fireEvent.click(await screen.findByRole('button', { name: /daftarkan wajah/i }));
-    expect(await screen.findByText('3 foto tersimpan dan langsung aktif.')).toBeTruthy();
+    expect(await screen.findByText('Wajah sudah terdaftar dan aktif. Kamu sudah bisa absen.')).toBeTruthy();
     const panggil = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
     if (!panggil) throw new Error('fetch tak terpanggil.');
     expect(String(panggil[0])).toMatch(/\/hris\/faces\/me$/);

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -8,7 +9,7 @@ import { TautanLayar } from '../komponen/TautanLayar';
 import { adalahDw } from '../lib/akun-dw';
 import { ApiError } from '../lib/api';
 import { fotoSatuPose, kirimPendaftaran, POSE_DAFTAR, type FotoPose } from '../lib/daftar';
-import { useToday } from '../lib/today';
+import { KUNCI_TODAY, useToday } from '../lib/today';
 import { Kamera } from '../lib/wajah/Kamera';
 import './DaftarWajah.css';
 
@@ -17,7 +18,9 @@ import './DaftarWajah.css';
 // wrong direction asks for a retake instead of advancing.
 export function DaftarWajah() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const dw = adalahDw(useToday().data);
+  const today = useToday();
+  const dw = adalahDw(today.data);
+  const klienQuery = useQueryClient();
   const [setuju, setSetuju] = useState(false);
   const [poseKe, setPoseKe] = useState(0);
   const [foto, setFoto] = useState<FotoPose[]>([]);
@@ -51,6 +54,8 @@ export function DaftarWajah() {
       const tiga = foto as [FotoPose, FotoPose, FotoPose];
       await kirimPendaftaran(tiga, setuju);
       setSelesai(true);
+      // Beranda and Absen read wajahTerdaftar from today: refresh it now.
+      await klienQuery.invalidateQueries({ queryKey: KUNCI_TODAY });
     } catch (e) {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mendaftar wajah.');
     } finally {
@@ -69,13 +74,13 @@ export function DaftarWajah() {
     </Button>
   );
 
-  if (selesai) {
+  if (selesai || today.data?.wajahTerdaftar) {
     return (
-      <div className="flex flex-col gap-2 px-4 pt-[calc(8px+env(safe-area-inset-top))]">
+      <div className="flex flex-1 flex-col gap-2 bg-surface px-4 pt-[calc(8px+env(safe-area-inset-top))]">
         {kembali}
         <h1 className="judul-halaman text-ink">Daftar wajah</h1>
         <Card role="status" className="text-sm">
-          <p className="font-medium">3 foto tersimpan dan langsung aktif.</p>
+          <p className="font-medium">Wajah sudah terdaftar dan aktif. Kamu sudah bisa absen.</p>
           <p className="mt-1 text-steel">Daftar ulang hanya bisa lewat HR.</p>
         </Card>
       </div>

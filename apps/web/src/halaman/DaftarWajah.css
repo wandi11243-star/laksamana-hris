@@ -57,6 +57,7 @@
    mengisi sisa layar, tombol selalu terlihat tanpa scroll. */
 .daftar-layar {
   display: flex;
+  background: var(--color-surface);
   flex: 1;
   flex-direction: column;
   min-height: 100%;
