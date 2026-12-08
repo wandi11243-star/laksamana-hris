@@ -8,6 +8,7 @@ import { PenyediaAuth } from '../lib/auth';
 
 const { arahAntre } = vi.hoisted(() => ({ arahAntre: [] as string[] }));
 
+vi.mock('../lib/today', () => ({ useToday: () => ({ data: undefined, isPending: false }) }));
 vi.mock('../lib/wajah/Kamera', () => ({
   Kamera: (p: { videoRef?: { current: HTMLVideoElement | null }; onSiap?: (siap: boolean) => void }) => {
     if (p.videoRef) p.videoRef.current = document.createElement('video');

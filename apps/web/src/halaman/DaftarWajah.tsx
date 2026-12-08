@@ -4,8 +4,11 @@ import { pesanError } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
+import { TautanLayar } from '../komponen/TautanLayar';
+import { adalahDw } from '../lib/akun-dw';
 import { ApiError } from '../lib/api';
 import { fotoSatuPose, kirimPendaftaran, POSE_DAFTAR, type FotoPose } from '../lib/daftar';
+import { useToday } from '../lib/today';
 import { Kamera } from '../lib/wajah/Kamera';
 import './DaftarWajah.css';
 
@@ -14,6 +17,7 @@ import './DaftarWajah.css';
 // wrong direction asks for a retake instead of advancing.
 export function DaftarWajah() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const dw = adalahDw(useToday().data);
   const [setuju, setSetuju] = useState(false);
   const [poseKe, setPoseKe] = useState(0);
   const [foto, setFoto] = useState<FotoPose[]>([]);
@@ -54,9 +58,21 @@ export function DaftarWajah() {
     }
   };
 
+  // The bottom nav is hidden on this full-screen camera page, so it needs
+  // its own way back.
+  const kembali = (
+    <Button asChild variant="ghost" className="-ml-2 self-start">
+      <TautanLayar ke={dw ? '/absen' : '/'} arah="kiri">
+        <ArrowLeft size={18} aria-hidden />
+        {dw ? 'Kembali ke absen' : 'Kembali ke beranda'}
+      </TautanLayar>
+    </Button>
+  );
+
   if (selesai) {
     return (
       <div className="flex flex-col gap-2 px-4 pt-[calc(8px+env(safe-area-inset-top))]">
+        {kembali}
         <h1 className="judul-halaman text-ink">Daftar wajah</h1>
         <Card role="status" className="text-sm">
           <p className="font-medium">3 foto tersimpan dan langsung aktif.</p>
@@ -72,6 +88,7 @@ export function DaftarWajah() {
   return (
     <div className="daftar-layar">
       <div className="shrink-0 bg-canvas px-4 pb-3 pt-[calc(8px+env(safe-area-inset-top))]">
+        {kembali}
         <h1 className="judul-halaman text-ink">Daftar wajah</h1>
         <ol aria-label="Kemajuan foto" className="mt-2 flex gap-2">
           {POSE_DAFTAR.map((p, i) => {
