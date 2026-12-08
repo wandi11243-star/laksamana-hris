@@ -71,7 +71,19 @@ export function toBgrNchw(img: RgbImage): Float32Array {
   return out;
 }
 
-/** Pack an aligned 112x112 RGB crop as RGB float NCHW (SFace input). */
+/** Pack an aligned 112x112 RGB crop as RGB float NCHW scaled to -1..1 (ArcFace/AuraFace input). */
+export function toArcfaceNchw(img: RgbImage): Float32Array {
+  const n = img.width * img.height;
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    out[i] = ((img.rgb[i * 3] ?? 0) - 127.5) / 127.5;
+    out[n + i] = ((img.rgb[i * 3 + 1] ?? 0) - 127.5) / 127.5;
+    out[2 * n + i] = ((img.rgb[i * 3 + 2] ?? 0) - 127.5) / 127.5;
+  }
+  return out;
+}
+
+/** Pack an aligned 112x112 RGB crop as RGB float NCHW, 0..255 (SFace input). */
 export function toRgbNchw(img: RgbImage): Float32Array {
   const n = img.width * img.height;
   const out = new Float32Array(n * 3);

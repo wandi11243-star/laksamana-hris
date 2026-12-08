@@ -15,7 +15,6 @@ const BERKAS = [
   { url: '/ort/ort-wasm-simd-threaded.mjs', rel: 'ort/ort-wasm-simd-threaded.mjs', label: 'Mesin pengenal' },
   { url: '/ort/ort-wasm-simd-threaded.wasm', rel: 'ort/ort-wasm-simd-threaded.wasm', label: 'Mesin pengenal' },
   { url: '/models/face_detection_yunet_2026may.onnx', rel: 'models/face_detection_yunet_2026may.onnx', label: 'Model deteksi wajah' },
-  { url: '/models/face_recognition_sface_2021dec_int8.onnx', rel: 'models/face_recognition_sface_2021dec_int8.onnx', label: 'Model pengenal wajah' },
 ];
 
 const shaFile = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');

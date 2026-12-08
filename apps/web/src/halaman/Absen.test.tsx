@@ -202,7 +202,7 @@ describe('Absen', () => {
     const panggil = panggilPunches();
     expect(panggil).toHaveLength(1);
     const badan = JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'));
-    expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, akurasi: 10, model: 'sface-2021dec-int8' });
+    expect(badan).toMatchObject({ arah: 'MASUK', lat: -6.2, lng: 106.8, akurasi: 10, model: 'auraface-v1' });
     expect(badan.descriptor).toHaveLength(128);
     expect(badan.buktiWajah).toBe('bukti-x');
     expect(typeof badan.foto).toBe('string');
@@ -243,6 +243,28 @@ describe('Absen', () => {
     expect(badan.buktiWajah).toBeUndefined();
     expect(badan.alasan).toBe('lampu mati');
     expect(typeof badan.foto).toBe('string');
+  });
+
+  it('wajah palsu: foto ulang dulu, penolakan kedua boleh dikirim ke HR dengan catatan', async () => {
+    pasangMock();
+    const { GalatSidik } = await import('../lib/sidik');
+    sidikAntre.push(new GalatSidik('wajah', 'wajah_palsu', 'palsu'));
+    sidikAntre.push(new GalatSidik('wajah', 'wajah_palsu', 'palsu'));
+    tampil();
+    await keLangkahWajah();
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
+    expect(await screen.findByText(/belum terbaca asli\. Hadap kamera langsung/)).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen|isi catatan dahulu/i }));
+    expect(await screen.findByText(/masih belum terbaca asli/)).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
+    fireEvent.click(await screen.findByRole('button', { name: /isi catatan dahulu/i }));
+    await simpanCatatan('kamera buram');
+    fireEvent.click(screen.getByRole('button', { name: /kirim ulang/i }));
+    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
+    const badan = JSON.parse(String(panggilPunches()[0]?.[1]?.body ?? '{}'));
+    expect(badan.buktiWajah).toBeUndefined();
+    expect(badan.alasan).toBe('kamera buram');
   });
 
   it('fix dipakai ulang tanpa ambil GPS kedua', async () => {

@@ -20,18 +20,24 @@ export interface DepsAplikasi {
   kid: string;
   modelId: string;
   rev: string;
-  /** Concurrent inferences allowed; a request beyond this gets 503. */
+  /** Concurrent inferences allowed; a request beyond this waits in line. */
   pekerja: number;
+  /** Max requests waiting for a worker; beyond this, 503 at once. */
+  batasAntre?: number;
+  /** Max wait for a worker before 503 `sibuk`. */
+  tungguMs?: number;
   /** Max JSON body bytes (S10: 2 MB). */
   batasBody?: number;
-  /** Max sidik requests per IP per window (S10: 30/min). */
+  /** Max sidik requests per IP per window (a whole office Wi-Fi shares one IP). */
   batasMenit?: number;
   jendelaMs?: number;
   catat?: (baris: { durasiMs: number; kode: string; status: number }) => void;
 }
 
 const BATAS_BODY = 2 * 1024 * 1024;
-const BATAS_MENIT = 30;
+const BATAS_MENIT = 300;
+const BATAS_ANTRE = 100;
+const TUNGGU_MS = 15_000;
 const JENDELA_MS = 60_000;
 
 interface GalatKode extends Error {
@@ -51,7 +57,7 @@ const GALAT = {
   fotoRusak: () => galat(422, 'foto_tidak_valid', 'Foto tidak bisa dibaca. Ambil ulang dengan kamera.'),
   modelAsing: () => galat(400, 'model_tidak_dikenal', 'Model wajah tidak dikenal.'),
   terlaluBesar: () => galat(413, 'terlalu_besar', 'Foto terlalu besar. Maksimal 2 MB.'),
-  sibuk: () => galat(503, 'sibuk', 'Antrean penuh. Coba lagi sebentar.'),
+  sibuk: () => galat(503, 'sibuk', 'Pengenal wajah sedang ramai. Coba lagi sebentar.'),
   sering: () => galat(429, 'terlalu_sering', 'Terlalu sering. Tunggu sebentar lalu coba lagi.'),
   server: () => galat(500, 'galat_server', 'Gagal memproses foto. Coba lagi.'),
 };
@@ -91,7 +97,38 @@ export function buatAplikasi(deps: DepsAplikasi): RequestListener {
   const jendelaMs = deps.jendelaMs ?? JENDELA_MS;
   const catat = deps.catat ?? ((baris) => console.log(JSON.stringify(baris)));
 
+  const batasAntre = deps.batasAntre ?? BATAS_ANTRE;
+  const tungguMs = deps.tungguMs ?? TUNGGU_MS;
+
+  // Worker slots with a short FIFO line: a burst (50 punches at shift
+  // start) waits a few seconds instead of failing at once.
   let berjalan = 0;
+  const antre: Array<() => void> = [];
+  const ambilGiliran = (): Promise<void> => {
+    if (berjalan < deps.pekerja) {
+      berjalan += 1;
+      return Promise.resolve();
+    }
+    if (antre.length >= batasAntre) return Promise.reject(GALAT.sibuk());
+    return new Promise<void>((lanjut, tolak) => {
+      const giliran = () => {
+        clearTimeout(waktu);
+        lanjut();
+      };
+      const waktu = setTimeout(() => {
+        const i = antre.indexOf(giliran);
+        if (i >= 0) antre.splice(i, 1);
+        tolak(GALAT.sibuk());
+      }, tungguMs);
+      antre.push(giliran);
+    });
+  };
+  // The freed slot passes straight to the next in line (berjalan unchanged).
+  const lepasGiliran = (): void => {
+    const berikut = antre.shift();
+    if (berikut) berikut();
+    else berjalan -= 1;
+  };
   const hitungan = new Map<string, number[]>();
 
   const bolehLewat = (ip: string): boolean => {
@@ -140,8 +177,7 @@ export function buatAplikasi(deps: DepsAplikasi): RequestListener {
         if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg[2] !== 0xff) {
           throw GALAT.fotoRusak();
         }
-        if (berjalan >= deps.pekerja) throw GALAT.sibuk();
-        berjalan += 1;
+        await ambilGiliran();
         try {
           const hasil = await deps.sidik(jpeg);
           const buktiWajah = tandaTangani(
@@ -157,7 +193,7 @@ export function buatAplikasi(deps: DepsAplikasi): RequestListener {
           );
           kirim(res, 200, { descriptor: hasil.descriptor, arah: hasil.arah, buktiWajah });
         } finally {
-          berjalan -= 1;
+          lepasGiliran();
         }
       } catch (e) {
         if (e instanceof GalatFoto) {

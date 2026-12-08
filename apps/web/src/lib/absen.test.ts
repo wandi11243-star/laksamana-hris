@@ -30,7 +30,7 @@ function dep(): DepAbsen {
     },
     cek: async () => ({ terdaftar: true, cocok: true }),
     kirim: async () => ({ duplikat: false, punch: {}, wajahTerdaftar: true }) as never,
-    model: () => 'sface-2021dec-int8',
+    model: () => 'auraface-v1',
   };
 }
 
@@ -94,10 +94,10 @@ describe('absen lewat layanan', () => {  it('payload memakai JPEG yang sama untu
     const d = dep();
     const cek = vi.fn(async (_b: Record<string, unknown>) => ({ terdaftar: true, cocok: true }));
     d.cek = cek as never;
-    await cekWajah(new Array(128).fill(0.1), 'sface-2021dec-int8', 'bukti-x', d);
-    expect(cek).toHaveBeenCalledWith({ descriptor: expect.any(Array), model: 'sface-2021dec-int8', buktiWajah: 'bukti-x' });
+    await cekWajah(new Array(128).fill(0.1), 'auraface-v1', 'bukti-x', d);
+    expect(cek).toHaveBeenCalledWith({ descriptor: expect.any(Array), model: 'auraface-v1', buktiWajah: 'bukti-x' });
     cek.mockClear();
-    await expect(cekWajah([], 'sface-2021dec-int8', undefined, d)).resolves.toBeNull();
+    await expect(cekWajah([], 'auraface-v1', undefined, d)).resolves.toBeNull();
     expect(cek).not.toHaveBeenCalled();
   });
 });

@@ -145,6 +145,8 @@ export interface PayloadAbsen {
   buktiWajah?: string;
   /** True when descriptor is empty because of S7: the note becomes mandatory. */
   tanpaWajah?: boolean;
+  /** The face service read the photo as not a live face (photo/screen). */
+  wajahPalsu?: boolean;
   alasan?: string;
   /** Step-1 capture time (Date.now() ms); resends refuse a stale fix. */
   diambilPada: number;
@@ -208,6 +210,10 @@ export async function siapkanPayload(
   } catch (e) {
     if (e instanceof GalatSidik && e.jenis === 'layanan_mati') {
       return { ...dasar, descriptor: [], tanpaWajah: true };
+    }
+    if (e instanceof GalatSidik && e.kode === 'wajah_palsu') {
+      // No proof without liveness: the punch can still go to HR with a note.
+      return { ...dasar, descriptor: [], tanpaWajah: true, wajahPalsu: true };
     }
     throw e;
   }

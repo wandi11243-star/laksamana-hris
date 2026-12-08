@@ -8,11 +8,13 @@ import { StatusAsync } from '../komponen/StatusAsync';
 import { ApiError, klien, sesiMati } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
-import { cosineDistance, deteksiWajah, DETEKSI_LEBAR, embedDariPiksel, muatModel } from '../lib/wajah/wajah';
-import { resizeBilinear, YUNET_CONF_THRESHOLD, YUNET_INPUT } from '@laksamana/wajah';
+import { cosineDistance, deteksiWajah, DETEKSI_LEBAR, muatModel } from '../lib/wajah/wajah';
+import { FACE_MODEL, resizeBilinear, YUNET_CONF_THRESHOLD, YUNET_INPUT } from '@laksamana/wajah';
 import { jepret, Kamera } from '../lib/wajah/Kamera';
+import { depDaftarAsli } from '../lib/daftar';
+import { mintaSidik } from '../lib/sidik';
 
-// Dev-only calibration for sface-2021dec-int8 (HR only, never production):
+// Dev-only calibration for the face service model (HR only, never production):
 // capture 2+ photos per person on a real phone, compute same-person vs
 // different-person cosine distances, propose `wajahAmbang` as the midpoint
 // of p99-intra and p1-inter with FAR/FRR. The final value is stored
@@ -92,9 +94,10 @@ export function Kalibrasi() {
     setSibuk(true);
     setSalah('');
     try {
-      const { piksel } = await jepret(video);
+      // Same path as the crew: JPEG to the face service, descriptor back.
+      const { base64 } = await depDaftarAsli.foto(video);
       const t0 = performance.now();
-      const v = await embedDariPiksel(piksel);
+      const { descriptor: v } = await mintaSidik(base64, FACE_MODEL);
       setSampel((s) => [...s, { orang, v, ms: Math.round(performance.now() - t0) }]);
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal mengambil wajah.');
@@ -118,7 +121,7 @@ export function Kalibrasi() {
     const orang = new Set(sampel.map((s) => s.orang)).size;
     const ms = sampel.map((s) => s.ms);
     const baris = [
-      'Model: sface-2021dec-int8, metrik: cosine (jarak = 1 - similarity)',
+      `Model: ${FACE_MODEL}, metrik: cosine (jarak = 1 - similarity)`,
       `Orang: ${orang}, sampel: ${sampel.length}`,
       `Waktu/jepretan: min ${Math.min(...ms)} ms, maks ${Math.max(...ms)} ms, rerata ${Math.round(ms.reduce((a, b) => a + b, 0) / ms.length)} ms`,
     ];
@@ -180,7 +183,7 @@ export function Kalibrasi() {
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
       <div>
         <h1 className="judul-halaman text-ink">Kalibrasi wajah (dev)</h1>
-        <p className="text-base text-steel">sface-2021dec-int8. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
+        <p className="text-base text-steel">{FACE_MODEL}. Ambil 2+ foto per orang, 5-10 orang, di HP sungguhan.</p>
       </div>
       {!modelSiap && <p role="status" className="text-sm text-steel">Memuat model wajah…</p>}
       <Kamera aktif videoRef={videoRef} onSiap={setKameraSiap} />

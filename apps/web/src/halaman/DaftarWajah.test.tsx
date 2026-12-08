@@ -81,7 +81,7 @@ describe('DaftarWajah', () => {
     if (!panggil) throw new Error('fetch tak terpanggil.');
     expect(String(panggil[0])).toMatch(/\/hris\/faces\/me$/);
     const badan = JSON.parse(String(panggil[1]?.body ?? '{}'));
-    expect(badan).toMatchObject({ model: 'sface-2021dec-int8', consent: true });
+    expect(badan).toMatchObject({ model: 'auraface-v1', consent: true });
     expect(badan.descriptors).toHaveLength(3);
     expect(badan.descriptor).toHaveLength(128);
     expect(badan.buktiWajah).toHaveLength(3);

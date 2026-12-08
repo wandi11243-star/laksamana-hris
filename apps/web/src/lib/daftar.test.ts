@@ -15,7 +15,7 @@ function dep(arah: 'lurus' | 'kiri' | 'kanan' = 'lurus'): DepDaftar {
     sidik: async () => ({ descriptor: new Array(128).fill(0.2), arah, buktiWajah: `bukti-${arah}` }),
     kirim: async () => ({}),
     tambah: async () => ({ user_id: 'u1', jumlah_descriptor: 2 }),
-    model: () => 'sface-2021dec-int8',
+    model: () => 'auraface-v1',
   };
 }
 
@@ -50,7 +50,7 @@ describe('daftar tiga pose', () => {
     expect(kirim).toHaveBeenCalledTimes(1);
     const badan = (kirim.mock.calls[0]?.[0] ?? {}) as Record<string, unknown>;
     expect(badan.consent).toBe(true);
-    expect(badan.model).toBe('sface-2021dec-int8');
+    expect(badan.model).toBe('auraface-v1');
     expect(badan.foto).toBe('lurus');
     expect(badan.descriptor).toEqual(new Array(128).fill(0.1));
     expect(badan.descriptors).toHaveLength(3);
@@ -65,7 +65,7 @@ describe('daftar tiga pose', () => {
     const hasil = await lengkapiWajah(VIDEO, d);
     expect(hasil).toEqual({ user_id: 'u1', jumlah_descriptor: 3 });
     const badan = (tambah.mock.calls[0]?.[0] ?? {}) as Record<string, unknown>;
-    expect(badan.model).toBe('sface-2021dec-int8');
+    expect(badan.model).toBe('auraface-v1');
     expect(badan.descriptor).toHaveLength(128);
     expect(badan.buktiWajah).toBe('bukti-lurus');
   });

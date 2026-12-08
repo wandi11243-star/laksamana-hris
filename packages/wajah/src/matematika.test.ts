@@ -19,9 +19,9 @@ describe('jarak wajah', () => {
     expect(euclideanDistance([0, 0], [3, 4])).toBeCloseTo(5);
   });
 
-  it('descriptor 128 lolos, pendek/aneh ditolak (kontrak server 32..1024)', () => {
+  it('descriptor 512 lolos, pendek/aneh ditolak (kontrak server 32..1024)', () => {
     expect(() => assertDescriptor(new Array(DESCRIPTOR_DIM).fill(0.1))).not.toThrow();
-    expect(DESCRIPTOR_DIM).toBe(128);
+    expect(DESCRIPTOR_DIM).toBe(512);
     expect(() => assertDescriptor(new Array(31).fill(0))).toThrow();
     const nan = new Array(DESCRIPTOR_DIM).fill(0);
     nan[0] = Number.NaN;
