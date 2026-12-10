@@ -55,8 +55,9 @@ export default defineConfig({
         // Shell bundles stay small without the ~24 MB of models + wasm.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
-        // Data routes for /ort/*, /models/*, /data-manifest.json.
-        importScripts: ['sw-data.js'],
+        // Data routes for /ort/*, /models/*, /data-manifest.json; then push
+        // notifications (show + open on tap).
+        importScripts: ['sw-data.js', 'sw-push.js'],
       },
     }),
   ],
@@ -69,6 +70,8 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'https://dev-api.laksamanamuda.id', changeOrigin: true },
       '/face': { target: 'http://127.0.0.1:8080', changeOrigin: false },
+      // Push subscriptions: the production service, as on the deployed site.
+      '/push': { target: 'https://hris.laksamanamuda.id', changeOrigin: true },
     },
   },
   test: {

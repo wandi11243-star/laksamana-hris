@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { keluar as apiKeluar, masuk as apiMasuk, type Sesi } from './api';
 import { PERISTIWA_PIN_WAJIB } from './peristiwa';
+import { berhentiLangganan } from './push';
 import { queryClient } from './query';
 
 interface Auth {
@@ -71,6 +72,8 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
   }, []);
 
   const keluar = useCallback(async () => {
+    // Before the token goes: the push service only drops this device for its own account.
+    await berhentiLangganan();
     await apiKeluar();
     localStorage.removeItem(NAMA_KEY);
     localStorage.removeItem(EMAIL_KEY);
