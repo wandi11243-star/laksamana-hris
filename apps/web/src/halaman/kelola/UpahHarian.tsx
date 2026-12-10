@@ -39,6 +39,7 @@ import {
   labelMinggu,
   parseYMD,
   seninDari,
+  setujuiUpahHarian,
   tandaiUpahHarian,
   unduhUpahHarian,
   type KetukanShift,
@@ -46,6 +47,17 @@ import {
   type TujuanTransfer,
   type UpahHarianData,
 } from '../../lib/upah-harian-api';
+
+/** Per-shift wage approval: the DW sees an amount only after HR approves it. */
+interface AksiSetuju {
+  boleh: boolean;
+  sibuk: boolean;
+  ubah: (ajuanIds: string[], nyala: boolean) => void;
+}
+
+/** Paid shifts whose amount the DW cannot see yet. */
+const belumDisetujui = (rincian: ShiftRincian[]) =>
+  rincian.filter((s) => s.dibayar && s.upah_terlihat === false);
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
@@ -108,6 +120,7 @@ export function UpahHarian() {
   const [konfirmasiBatal, setKonfirmasiBatal] = useState<TujuanTransfer | null>(null);
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [galat, setGalat] = useState('');
+  const [sibukSetuju, setSibukSetuju] = useState(false);
 
   const q = useQueryAman(['upah-harian', seninAktif], () => bacaUpahHarian(seninAktif));
   const data = q.data ?? null;
@@ -158,6 +171,20 @@ export function UpahHarian() {
     } catch (e) {
       queryClient.setQueryData(['upah-harian', seninAktif], prev);
       setGalat(e instanceof Error ? e.message : 'Gagal memperbarui status transfer.');
+    }
+  };
+
+  const ubahSetuju = async (ajuanIds: string[], nyala: boolean) => {
+    if (sibukSetuju || ajuanIds.length === 0) return;
+    setSibukSetuju(true);
+    setGalat('');
+    try {
+      await setujuiUpahHarian(seninAktif, ajuanIds, nyala);
+      await queryClient.invalidateQueries({ queryKey: ['upah-harian', seninAktif] });
+    } catch (e) {
+      setGalat(e instanceof Error ? e.message : 'Gagal menyimpan persetujuan upah.');
+    } finally {
+      setSibukSetuju(false);
     }
   };
 
@@ -405,6 +432,7 @@ export function UpahHarian() {
                           isExpanded={isExpanded}
                           isNol={isNol}
                           bolehTandai={data.boleh_tandai}
+                          aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju, ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
                           onToggleExpand={() => toggleBuka(t.kunci)}
                           onTandai={(nyala) => {
                             if (!nyala) {
@@ -434,6 +462,7 @@ export function UpahHarian() {
                       isExpanded={isExpanded}
                       isNol={isNol}
                       bolehTandai={data.boleh_tandai}
+                      aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju, ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
                       onToggleExpand={() => toggleBuka(t.kunci)}
                       onTandai={(nyala) => {
                         if (!nyala) {
@@ -625,7 +654,52 @@ function durasiTeks(menit: number): string {
   return j > 0 ? `${j} j ${m} mnt` : `${m} mnt`;
 }
 
-function RincianShiftList({ rincian }: { rincian: ShiftRincian[] }) {
+/** One click approves every paid shift of a DW that is still hidden from them. */
+function SetujuiSemua({ nama, rincian, aksi }: { nama: string; rincian: ShiftRincian[]; aksi: AksiSetuju }) {
+  const sisa = belumDisetujui(rincian);
+  if (!aksi.boleh || sisa.length < 2) return null;
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="self-start"
+      disabled={aksi.sibuk}
+      onClick={() => aksi.ubah(sisa.map((s) => s.id), true)}
+    >
+      <Check size={14} aria-hidden />
+      Setujui semua upah {nama} ({sisa.length} shift)
+    </Button>
+  );
+}
+
+/** Whether the DW sees this shift's amount, and the HR button to change it. */
+function SelSetuju({ s, aksi }: { s: ShiftRincian; aksi: AksiSetuju }) {
+  // Older servers send no flag: amounts were always visible there.
+  if (s.upah_terlihat === undefined) return <span className="text-steel">–</span>;
+  if (!s.dibayar) return <span className="text-steel">Tidak dibayar</span>;
+  if (s.upah_setuju) {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge variant="sukses" className="text-[12.5px] px-2 py-0.5">Disetujui</Badge>
+        {aksi.boleh && (
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={aksi.sibuk} onClick={() => aksi.ubah([s.id], false)}>
+            Batalkan
+          </Button>
+        )}
+      </div>
+    );
+  }
+  if (s.upah_terlihat) return <Badge variant="netral" className="text-[12.5px] px-2 py-0.5">Terlihat</Badge>;
+  return aksi.boleh ? (
+    <Button size="sm" className="h-7 px-2.5 text-xs" disabled={aksi.sibuk} onClick={() => aksi.ubah([s.id], true)}>
+      Setujui
+    </Button>
+  ) : (
+    <Badge variant="tunggu" className="text-[12.5px] px-2 py-0.5">Belum disetujui</Badge>
+  );
+}
+
+function RincianShiftList({ rincian, aksi }: { rincian: ShiftRincian[]; aksi: AksiSetuju }) {
   return (
     <div className="mt-2 overflow-x-auto rounded-xl border border-hairline-soft bg-surface/40 p-2">
       <table className="w-full text-left text-xs">
@@ -641,6 +715,7 @@ function RincianShiftList({ rincian }: { rincian: ShiftRincian[] }) {
             <th className="py-1 px-2 font-medium">Diminta oleh</th>
             <th className="py-1 px-2 font-medium">Kehadiran</th>
             <th className="py-1 px-2 text-right font-medium">Upah</th>
+            <th className="py-1 px-2 font-medium">Upah ke DW</th>
           </tr>
         </thead>
         <tbody>
@@ -673,6 +748,7 @@ function RincianShiftList({ rincian }: { rincian: ShiftRincian[] }) {
                     )}
                   </div>
                 </td>
+                <td className="py-1.5 px-2"><SelSetuju s={s} aksi={aksi} /></td>
               </tr>
             );
           })}
@@ -688,6 +764,7 @@ function BarisDesktop({
   isExpanded,
   isNol,
   bolehTandai,
+  aksiSetuju,
   onToggleExpand,
   onTandai,
 }: {
@@ -696,6 +773,7 @@ function BarisDesktop({
   isExpanded: boolean;
   isNol: boolean;
   bolehTandai: boolean;
+  aksiSetuju: AksiSetuju;
   onToggleExpand: () => void;
   onTandai: (nyala: boolean) => void;
 }) {
@@ -747,7 +825,8 @@ function BarisDesktop({
                       {o.nama} ({o.shift} shift · {rp(o.total)})
                     </span>
                   )}
-                  <RincianShiftList rincian={o.rincian} />
+                  <SetujuiSemua nama={o.nama} rincian={o.rincian} aksi={aksiSetuju} />
+                  <RincianShiftList rincian={o.rincian} aksi={aksiSetuju} />
                 </div>
               ))}
             </div>
@@ -764,6 +843,7 @@ function KartuMobile({
   isExpanded,
   isNol,
   bolehTandai,
+  aksiSetuju,
   onToggleExpand,
   onTandai,
 }: {
@@ -772,6 +852,7 @@ function KartuMobile({
   isExpanded: boolean;
   isNol: boolean;
   bolehTandai: boolean;
+  aksiSetuju: AksiSetuju;
   onToggleExpand: () => void;
   onTandai: (nyala: boolean) => void;
 }) {
@@ -828,7 +909,8 @@ function KartuMobile({
                     {o.nama} ({o.shift} shift · {rp(o.total)})
                   </span>
                 )}
-                <RincianShiftList rincian={o.rincian} />
+                <SetujuiSemua nama={o.nama} rincian={o.rincian} aksi={aksiSetuju} />
+                <RincianShiftList rincian={o.rincian} aksi={aksiSetuju} />
               </div>
             ))}
           </div>

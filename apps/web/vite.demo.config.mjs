@@ -3,7 +3,7 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
 import config from './vite.config.ts';
-import { contohKelola, hari, hitungContoh } from './vite.demo.data.mjs';
+import { contohKelola, hari, hitungContoh, idShiftUpahDemo, upahSetujuDemo } from './vite.demo.data.mjs';
 
 const prefix = '/demo-api';
 const user = { id: 'dw-demo', name: 'Rani Demo', no_hp: '080000000001' };
@@ -98,9 +98,13 @@ function sampleData(path, query) {
       const offset = (new Date(timestamp).getUTCDay() + 6) % 7;
       const dari = date(-offset, timestamp);
       const sampai = date(6 - offset, timestamp);
-      const hasShift = dari <= today && today <= sampai;
-      const rincian = hasShift ? [{ ...shift, ajuan_id: shift.id, jam: 8, tarif: 20000, tambahan: 0, jumlah: 160000, hadir: 'HADIR', dibayar: false }] : [];
-      return { minggu: { dari, sampai }, total: hasShift ? 160000 : 0, shift_dibayar: 0, rincian, status_bayar: 'BELUM', catatan_bayar: hasShift ? 'Upah contoh demo lokal' : null };
+      // Same shift as the admin's Upah Parttime: the amount shows once approved there.
+      const id = idShiftUpahDemo(dari);
+      const disetujui = upahSetujuDemo.has(id);
+      const rincian = [{ ...shift, tgl: dari, ajuan_id: id, jam: 8, tarif: disetujui ? 20000 : null, tambahan: disetujui ? 0 : null,
+        jumlah: disetujui ? 160000 : null, hadir: 'HADIR', dibayar: true, disetujui }];
+      return { minggu: { dari, sampai }, total: disetujui ? 160000 : 0, shift_dibayar: 1, menunggu_setuju: disetujui ? 0 : 1, rincian,
+        status_bayar: 'BELUM', catatan_bayar: null };
     }
     case '/hris/me/dw-koreksi':
       return [];
@@ -203,6 +207,16 @@ function demoApi() {
         if (req.method === 'POST' && isAdmin && tandai) {
           const { kunci, nyala } = await readJson(req);
           return send(200, { data: { kunci, nyala: nyala === true, lunas: nyala === true ? { at: Date.now(), oleh: admin.name } : null } });
+        }
+        if (req.method === 'POST' && isAdmin && /^\/hris\/upah-harian\/[^/]+\/setujui$/.test(pathname)) {
+          const { ajuan_ids: ids = [], nyala } = await readJson(req);
+          const setuju = {};
+          for (const id of ids) {
+            if (nyala === true) upahSetujuDemo.set(id, { at: Date.now(), oleh: admin.name });
+            else upahSetujuDemo.delete(id);
+            setuju[id] = upahSetujuDemo.get(id) ?? null;
+          }
+          return send(200, { data: { nyala: nyala === true, setuju } });
         }
         if (req.method === 'POST' && isAdmin) {
           const hitung = hitungContoh(pathname, await readJson(req));

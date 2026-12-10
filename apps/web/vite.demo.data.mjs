@@ -125,9 +125,17 @@ function laporan(bulan) {
   return { bulan, divisi: null, baris, jumlah_orang: baris.length, total: baris.reduce((n, b) => n + b.total, 0) };
 }
 
+// Wage approvals of the demo, shared by the admin and the DW login (shift id => {at, oleh}).
+export const upahSetujuDemo = new Map();
+
+/** The one demo shift of a week; the DW's "Upah" reads the same id. */
+export const idShiftUpahDemo = (senin) => `UH-${senin}`;
+
 function upahHarian(senin) {
   const sampai = new Date(Date.parse(`${senin}T00:00:00Z`) + 6 * 24 * jam).toISOString().slice(0, 10);
-  const rincian = [{ id: 'UH1', tgl: senin, m: '09:00', s: '17:00', divisi: 'floor', posisi: 'Waiter', jam: 8, tarif: 20000, tambahan: 0, upah: 160000, hadir: 'HADIR', dibayar: false }];
+  const id = idShiftUpahDemo(senin);
+  const setuju = upahSetujuDemo.get(id) ?? null;
+  const rincian = [{ id, tgl: senin, m: '09:00', s: '17:00', divisi: 'floor', posisi: 'Waiter', jam: 8, tarif: 20000, tambahan: 0, upah: 160000, hadir: 'HADIR', dibayar: true, upah_setuju: setuju, upah_terlihat: setuju !== null }];
   return {
     senin, sampai, boleh_tandai: true, jam_dasar: 8, tambahan_panjang: 0, tarif_kosong: [],
     ringkasan: { orang: 1, transfer: 1, shift: 1, total: 160000, sudah_transfer: 0, sisa: 160000, alfa: 0, belum_dikonfirmasi: 0 },

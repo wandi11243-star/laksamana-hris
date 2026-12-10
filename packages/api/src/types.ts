@@ -2224,18 +2224,24 @@ export interface DwUpahRincian {
   mulai: string;
   selesai: string;
   jam: number;
-  tarif: number;
-  tambahan: number;
-  jumlah: number;
+  /** Null until HR approves this shift's wage. */
+  tarif: number | null;
+  tambahan: number | null;
+  jumlah: number | null;
   hadir: DwHadirNilai;
   dibayar: boolean;
+  /** HR approved the wage (or the week is paid). Missing on older servers = shown. */
+  disetujui?: boolean;
 }
 
 /** GET /hris/me/dw-upah?minggu=YYYY-MM-DD (any day of the week; Monday to Sunday). */
 export interface DwUpah {
   minggu: { dari: string; sampai: string };
+  /** Sum of approved paid shifts only. */
   total: number;
   shift_dibayar: number;
+  /** Paid shifts whose amount still waits for HR approval. */
+  menunggu_setuju?: number;
   rincian: DwUpahRincian[];
   status_bayar: 'BELUM' | 'LUNAS';
   catatan_bayar: string | null;

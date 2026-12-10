@@ -53,6 +53,22 @@ describe('Upah mingguan DW', () => {
     expect(alfa.querySelector('.line-through')?.textContent).toBe('Rp100.000');
   });
 
+  it('shift yang belum disetujui HR tidak menampilkan nominal', async () => {
+    tampil(upah({
+      total: 100000, menunggu_setuju: 1,
+      rincian: [
+        rinci({ tarif: null, tambahan: null, jumlah: null, disetujui: false }),
+        rinci({ ajuan_id: 'A2', tgl: '2026-11-04', tambahan: 0, jumlah: 100000, disetujui: true }),
+      ],
+    }));
+    expect(await screen.findByText(/1 shift menunggu disetujui HR/)).toBeTruthy();
+    expect(screen.getByText('Total upah').nextElementSibling?.textContent).toBe('Rp100.000');
+    const daftar = screen.getByRole('list', { name: 'Rincian per shift' });
+    const pertama = daftar.children[0] as HTMLElement;
+    expect(pertama.textContent).toContain('Menunggu disetujui');
+    expect(pertama.textContent).not.toContain('Rp');
+  });
+
   it('lunas dengan catatan bayar, dan penjelasan lupa pulang tetap dibayar', async () => {
     tampil(upah({ status_bayar: 'LUNAS', catatan_bayar: 'Transfer 9 Nov' }));
     expect(await screen.findByText('Lunas')).toBeTruthy();

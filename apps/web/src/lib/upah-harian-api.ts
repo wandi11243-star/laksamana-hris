@@ -34,6 +34,10 @@ export interface ShiftRincian {
   kerja_menit?: number | null;
   masuk?: KetukanShift | null;
   pulang?: KetukanShift | null;
+  /** Who approved the wage for the DW to see; null = not yet. Missing on older servers. */
+  upah_setuju?: UpahHarianLunas | null;
+  /** The DW sees the amount (approved, week paid, or before approval existed). */
+  upah_terlihat?: boolean;
 }
 
 export interface WorkerUpah {
@@ -180,6 +184,16 @@ export async function bacaUpahHarian(senin: string): Promise<UpahHarianData> {
 
 export async function tandaiUpahHarian(senin: string, kunci: string, nyala: boolean): Promise<TandaiHasil> {
   return klien.post<TandaiHasil>(`/hris/upah-harian/${encodeURIComponent(senin)}/tandai`, { kunci, nyala });
+}
+
+export interface SetujuiHasil {
+  nyala: boolean;
+  setuju: Record<string, UpahHarianLunas | null>;
+}
+
+/** Approve (nyala) or withdraw the wage of shifts so the DW can see the amount. */
+export async function setujuiUpahHarian(senin: string, ajuanIds: string[], nyala: boolean): Promise<SetujuiHasil> {
+  return klien.post<SetujuiHasil>(`/hris/upah-harian/${encodeURIComponent(senin)}/setujui`, { ajuan_ids: ajuanIds, nyala });
 }
 
 export async function unduhUpahHarian(senin: string): Promise<void> {
