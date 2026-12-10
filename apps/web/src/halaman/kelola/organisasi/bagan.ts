@@ -11,6 +11,21 @@ export const LEBAR_KARTU = 232;
 export const TINGGI_KARTU = 96;
 export const MAKS_BARIS_TUMPUK = 6;
 export const ID_AKAR_VIRTUAL = '__laksamana__';
+/**
+ * Leaves next to people who have reports stand in the same row as them when
+ * there are this few; more than that are stacked in a block so the row stays
+ * readable. A superior with only leaf reports always stacks them.
+ */
+export const MAKS_DAUN_SEJAJAR = 6;
+
+/** Same Divisi side by side, then by level (highest first), then by name. */
+function urutSaudara(xs: PohonNode[]): PohonNode[] {
+  // People without a Divisi go last.
+  return [...xs].sort((a, b) => Number(a.divisi == null) - Number(b.divisi == null)
+    || (a.divisi ?? '').localeCompare(b.divisi ?? '', 'id')
+    || b.level_urutan - a.level_urutan
+    || a.nama.localeCompare(b.nama, 'id'));
+}
 
 export function cabangAwalTerlipat(semua: NodeStruktur[]): Set<string> {
   const jumlah = new Map<string, number>();
@@ -50,8 +65,10 @@ export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { 
     orang.set(n.user_id, n);
     g.setNode(n.user_id, { width: LEBAR_KARTU, height: TINGGI_KARTU });
     if (tutup.has(n.user_id)) return;
-    const daun = n.anak.filter((a) => a.anak.length === 0);
-    const lain = n.anak.filter((a) => a.anak.length > 0);
+    const semuaDaun = n.anak.filter((a) => a.anak.length === 0);
+    const tumpuk = semuaDaun.length > MAKS_DAUN_SEJAJAR || semuaDaun.length === n.anak.length;
+    const daun = tumpuk ? urutSaudara(semuaDaun) : [];
+    const lain = urutSaudara(tumpuk ? n.anak.filter((a) => a.anak.length > 0) : n.anak);
     if (daun.length > 0) {
       const id = `__daun:${n.user_id}`;
       const kolom = Math.ceil(daun.length / MAKS_BARIS_TUMPUK);

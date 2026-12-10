@@ -43,6 +43,26 @@ describe('tataLetak', () => {
     expect(Math.max(...xs) - Math.min(...xs) + LEBAR_KARTU).toBeLessThanOrEqual(3 * LEBAR_KARTU);
   });
 
+  it('sedikit bawahan daun sejajar dengan rekan yang punya bawahan, satu divisi berdampingan', () => {
+    const orang = [
+      n('dir', null, { divisi: 'Office' }),
+      n('mella', 'dir', { divisi: 'Floor', jabatan: 'Senior Captain' }),
+      n('w1', 'mella', { divisi: 'Floor' }),
+      n('aditya', 'dir', { divisi: 'Kitchen' }),
+      n('k1', 'aditya', { divisi: 'Kitchen' }),
+      n('rizki', 'dir', { divisi: 'Floor', jabatan: 'Senior Captain' }),
+      n('ayu', 'dir', { divisi: 'Cleaning' }),
+    ];
+    const { simpul } = tataLetak(orang, new Set());
+    const di = (id: string) => simpul.find((s) => s.id === id)!;
+    // Same row as Mella, not in a separate block.
+    expect(di('rizki').y).toBe(di('mella').y);
+    expect(di('ayu').y).toBe(di('mella').y);
+    // Floor people stand next to each other: nobody of another Divisi between them.
+    const baris = simpul.filter((s) => s.y === di('mella').y).sort((a, b) => a.x - b.x).map((s) => s.id);
+    expect(Math.abs(baris.indexOf('rizki') - baris.indexOf('mella'))).toBe(1);
+  });
+
   it('menambah akar virtual hanya untuk banyak akar dan menolak drop ke sana', () => {
     expect(tataLetak([n('a', null)], new Set()).simpul.some((s) => s.id === ID_AKAR_VIRTUAL)).toBe(false);
     const banyakAkar = [n('a', null), n('b', null)];
