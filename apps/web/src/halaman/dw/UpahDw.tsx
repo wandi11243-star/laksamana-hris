@@ -47,6 +47,9 @@ export function UpahDw() {
                 <Badge variant={d.status_bayar === 'LUNAS' ? 'sukses' : 'tunggu'}>{d.status_bayar === 'LUNAS' ? 'Lunas' : 'Belum dibayar'}</Badge>
                 <span>{d.shift_dibayar} shift dibayar</span>
               </div>
+              {(d.menunggu_setuju ?? 0) > 0 && (
+                <p className="text-sm text-slate">{d.menunggu_setuju} shift menunggu disetujui HR. Upahnya tampil setelah disetujui.</p>
+              )}
               {d.catatan_bayar && <p className="text-sm text-slate">{d.catatan_bayar}</p>}
             </Card>
 
@@ -77,10 +80,16 @@ function BarisUpah({ r }: { r: DwUpahRincian }) {
         <p className="text-sm text-slate">
           {r.posisi || labelDivisiDw(r.divisi)} · <span className="tabular-nums">{jamPendek(r.mulai)}–{jamPendek(r.selesai)}</span> · {r.jam} jam
         </p>
-        {r.dibayar ? (
+        {r.jumlah === null ? (
+          // HR has not approved this shift yet: hours only, no amount.
+          <div className="flex items-center justify-between gap-x-3 text-sm">
+            <span className="min-w-0 text-slate">{r.dibayar ? 'Upah tampil setelah disetujui HR.' : 'Tidak dibayar'}</span>
+            {r.dibayar && <Badge variant="tunggu">Menunggu disetujui</Badge>}
+          </div>
+        ) : r.dibayar ? (
           <div className="flex items-baseline justify-between gap-x-3 text-sm">
             <span className="min-w-0 text-slate">
-              Tarif {rupiahDw(r.tarif)}{r.tambahan > 0 ? ` + tambahan ${rupiahDw(r.tambahan)}` : ''}
+              Tarif {rupiahDw(r.tarif ?? 0)}{(r.tambahan ?? 0) > 0 ? ` + tambahan ${rupiahDw(r.tambahan ?? 0)}` : ''}
             </span>
             <span className="shrink-0 text-base font-semibold tabular-nums text-ink">{rupiahDw(r.jumlah)}</span>
           </div>

@@ -245,6 +245,30 @@ describe('UpahHarian page', () => {
     expect(screen.getAllByText(/\+ Rp20\.000 shift panjang/).length).toBeGreaterThan(0);
   });
 
+  it('Setujui sends the shift id and refetches; DW cannot see it before', async () => {
+    const belum = structuredClone(dummyData);
+    belum.tujuan[0]!.orang[0]!.rincian[0] = { ...belum.tujuan[0]!.orang[0]!.rincian[0]!, upah_setuju: null, upah_terlihat: false };
+    const setujuiSpy = vi.spyOn(upahHarianApi, 'setujuiUpahHarian').mockResolvedValueOnce({ nyala: true, setuju: { a1: { at: 1, oleh: 'HRD' } } });
+    tampil(belum);
+    expect(await screen.findByText('Rp1.460.000')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /Rincian shift Budi/i })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Setujui' })[0]!);
+    await waitFor(() => expect(setujuiSpy).toHaveBeenCalledWith('2026-11-09', ['a1'], true));
+    await waitFor(() => expect(upahHarianApi.bacaUpahHarian).toHaveBeenCalledTimes(2));
+  });
+
+  it('approved shift shows Disetujui with Batalkan', async () => {
+    const sudah = structuredClone(dummyData);
+    sudah.tujuan[0]!.orang[0]!.rincian[0] = { ...sudah.tujuan[0]!.orang[0]!.rincian[0]!, upah_setuju: { at: 1, oleh: 'HRD' }, upah_terlihat: true };
+    const setujuiSpy = vi.spyOn(upahHarianApi, 'setujuiUpahHarian').mockResolvedValueOnce({ nyala: false, setuju: { a1: null } });
+    tampil(sudah);
+    expect(await screen.findByText('Rp1.460.000')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /Rincian shift Budi/i })[0]!);
+    expect(screen.getAllByText('Disetujui').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Batalkan' })[0]!);
+    await waitFor(() => expect(setujuiSpy).toHaveBeenCalledWith('2026-11-09', ['a1'], false));
+  });
+
   it('tick calls tandaiUpahHarian with the right args', async () => {
     const tandaiSpy = vi.spyOn(upahHarianApi, 'tandaiUpahHarian').mockResolvedValueOnce({
       kunci: 'BANK|1234567890',
