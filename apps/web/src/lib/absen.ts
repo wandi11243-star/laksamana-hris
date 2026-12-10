@@ -5,7 +5,7 @@ import { klien } from './api';
 import { FixBasiError, ambilPosisi, fixBasi, type PosisiFix } from './lokasi';
 import { jepret } from './wajah/Kamera';
 import { formatHari } from '../halaman/jadwal';
-import { GalatSidik, mintaSidik, type HasilSidik } from './sidik';
+import { mintaSidik, type HasilSidik } from './sidik';
 import type { RgbImage } from './wajah/wajah';
 
 // ---------------------------------------------------------------- blocks (J4)
@@ -129,8 +129,7 @@ export function keteranganPulang(t: Pick<TodayResponse, 'targetAsal' | 'targetMe
   return t.targetAsal === 'PER_ORANG' ? `${durasi} sejak absen masuk, durasi khusus` : `${durasi} sejak absen masuk`;
 }
 
-export const PESAN_LAYANAN_MATI =
-  'Pengenal wajah sedang tidak bisa dihubungi. Absen tetap bisa diajukan dengan alasan.';
+export const PESAN_TANPA_WAJAH = 'Wajah tidak terbaca di foto. Hadap kamera di tempat terang lalu foto ulang.';
 
 /** One punch payload: built once from the step-1 fix, resendable as-is. */
 export interface PayloadAbsen {
@@ -138,15 +137,11 @@ export interface PayloadAbsen {
   lat: number;
   lng: number;
   akurasi: number;
-  /** Empty when the face service was unreachable (S7): sent without descriptor. */
+  /** Always the face read from `foto`: a punch never goes out without one. */
   descriptor: number[];
   model: string;
   foto: string;
   buktiWajah?: string;
-  /** True when descriptor is empty because of S7: the note becomes mandatory. */
-  tanpaWajah?: boolean;
-  /** The face service read the photo as not a live face (photo/screen). */
-  wajahPalsu?: boolean;
   alasan?: string;
   /** Step-1 capture time (Date.now() ms); resends refuse a stale fix. */
   diambilPada: number;
@@ -178,8 +173,9 @@ export const depAsli: DepAbsen = {
  * The fix must be at most 60 s old; older fixes throw FixBasiError so the
  * screen returns to step 1 instead of silently taking a second GPS reading.
  * The descriptor comes from the face service computed over the same JPEG
- * that rides along as `foto`; when the service is unreachable (S7) the
- * payload carries no descriptor and the screen must require a note.
+ * that rides along as `foto`. Every face-service failure (no face, not a
+ * live face, service unreachable) throws: a punch without a face is never
+ * built, so it can never be sent (owner, Dec 2026).
  */
 export async function siapkanPayload(
   video: HTMLVideoElement | null,
@@ -203,20 +199,9 @@ export async function siapkanPayload(
     diambilPada: fix.diambilPada,
     ...(rinci === '' ? {} : { alasan: rinci }),
   };
-  try {
-    const hasil = await dep.sidik(base64);
-    assertDescriptor(hasil.descriptor);
-    return { ...dasar, descriptor: hasil.descriptor, buktiWajah: hasil.buktiWajah };
-  } catch (e) {
-    if (e instanceof GalatSidik && e.jenis === 'layanan_mati') {
-      return { ...dasar, descriptor: [], tanpaWajah: true };
-    }
-    if (e instanceof GalatSidik && e.kode === 'wajah_palsu') {
-      // No proof without liveness: the punch can still go to HR with a note.
-      return { ...dasar, descriptor: [], tanpaWajah: true, wajahPalsu: true };
-    }
-    throw e;
-  }
+  const hasil = await dep.sidik(base64);
+  assertDescriptor(hasil.descriptor);
+  return { ...dasar, descriptor: hasil.descriptor, buktiWajah: hasil.buktiWajah };
 }
 
 /**
@@ -247,6 +232,7 @@ export async function kirimPayload(
 ): Promise<PunchResult> {
   if (!navigator.onLine) throw new Error('Tidak ada koneksi. Absen hanya bisa dikirim saat online.');
   if (fixBasi(payload)) throw new FixBasiError();
+  if (payload.descriptor.length === 0) throw new Error(PESAN_TANPA_WAJAH);
   // diambilPada stays on device; the server never sees it.
   const body: Record<string, unknown> = {
     arah: payload.arah,
@@ -254,12 +240,10 @@ export async function kirimPayload(
     lng: payload.lng,
     akurasi: payload.akurasi,
     foto: payload.foto,
+    descriptor: payload.descriptor,
+    model: payload.model,
   };
-  if (payload.descriptor.length > 0) {
-    body.descriptor = payload.descriptor;
-    body.model = payload.model;
-    if (payload.buktiWajah !== undefined) body.buktiWajah = payload.buktiWajah;
-  }
+  if (payload.buktiWajah !== undefined) body.buktiWajah = payload.buktiWajah;
   if (payload.alasan !== undefined) body.alasan = payload.alasan;
   return dep.kirim(body);
 }
