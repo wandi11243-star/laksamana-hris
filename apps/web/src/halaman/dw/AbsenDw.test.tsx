@@ -31,6 +31,14 @@ describe('Absen DW', () => {
     expect(screen.getByRole('link', { name: /Absen masuk/ })).toHaveAttribute('href', '/absen?arah=masuk');
   });
 
+  it('wajah belum terdaftar: kartu Daftar wajah menggantikan tombol Absen masuk', () => {
+    today = { isPending: false, data: { wajahTerdaftar: false, absen_dw: AKTIF, ajuan_hari_ini: [ajuan('a', '10:00', null)] } };
+    tampil();
+    expect(screen.getByText('Daftarkan wajah dulu sebelum absen.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Daftar wajah/ })).toHaveAttribute('href', '/daftar-wajah');
+    expect(screen.queryByRole('link', { name: /Absen masuk/ })).toBeNull();
+  });
+
   it('sudah masuk: jam masuk tampil dan tombolnya jadi Absen pulang', () => {
     today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [ajuan('a', '10:00', { masuk: '10:05', pulang: null, lupa_pulang: false, masuk_status: 'VALID' }, 'TELAT')] } };
     tampil();

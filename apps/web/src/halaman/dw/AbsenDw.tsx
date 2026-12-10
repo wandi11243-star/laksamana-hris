@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { Clock, SignIn, SignOut } from '@phosphor-icons/react';
+import { Camera, Clock, SignIn, SignOut } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
@@ -52,6 +52,9 @@ function RingkasanAbsenDw() {
   const dadakan = ajuan.length === 0 ? (t?.dadakan ?? []).find((d) => d.tgl === (t?.tgl || hariIniWib())) : undefined;
   const bukaPulang = dadakan ? !!dadakan.masuk && !dadakan.pulang : ajuan.some((a) => keadaanAbsenDw(a.absen) === 'sudah_masuk');
   const semuaSelesai = dadakan ? !!dadakan.pulang : ajuan.length > 0 && ajuan.every((a) => keadaanAbsenDw(a.absen) === 'sudah_pulang');
+  // Without an enrolled face the punch flow is locked: say so here, nav kept,
+  // and only the enrolment itself goes full-screen.
+  const perluWajah = t?.wajahTerdaftar === false;
 
   return (
     <div className="flex flex-col gap-4">
@@ -113,7 +116,16 @@ function RingkasanAbsenDw() {
               )}
             </section>
 
-            {aktif && !semuaSelesai && (
+            {aktif && !semuaSelesai && perluWajah && (
+              <Card role="status" variant="kuning" className="flex flex-col gap-2">
+                <p className="font-semibold text-ink">Daftarkan wajah dulu sebelum absen.</p>
+                <p className="text-sm text-ink">Absen memakai cek wajah. Cukup sekali: tiga foto dari kamera depan.</p>
+                <Button asChild className="w-full">
+                  <TautanLayar ke="/daftar-wajah"><Camera size={18} aria-hidden />Daftar wajah</TautanLayar>
+                </Button>
+              </Card>
+            )}
+            {aktif && !semuaSelesai && !perluWajah && (
               <Button asChild className="w-full">
                 <TautanLayar ke={`/absen?arah=${bukaPulang ? 'pulang' : 'masuk'}`}>
                   {bukaPulang ? <SignOut size={18} aria-hidden /> : <SignIn size={18} aria-hidden />}
