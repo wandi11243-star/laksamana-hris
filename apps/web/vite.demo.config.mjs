@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import process from 'node:process';
 import { URL } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
 import config from './vite.config.ts';
@@ -26,6 +28,22 @@ const dwDemo = {
 };
 const ditutup = {};
 const idDw = 'dw:DW1';
+// Face + punches of the DW demo, in memory: the face starts unregistered so
+// Daftar Wajah and Absen can be tried end to end (restart = back to zero).
+const wajahDemo = { descriptors: [] };
+const absenDemo = { masuk: null, pulang: null };
+// Photos are read by the real face service (no face = refused there).
+const LAYANAN_WAJAH = process.env.DEMO_FACE_URL ?? 'https://hris.laksamanamuda.id/face';
+
+// Same rule as the API: a punch needs a readable face (32+ numbers).
+const adaWajah = (d) => Array.isArray(d) && d.length >= 32 && d.every((v) => typeof v === 'number' && Number.isFinite(v));
+const jarakCosine = (a, b) => {
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < a.length; i++) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+  return 1 - ab / (Math.sqrt(aa) * Math.sqrt(bb) || 1);
+};
+// auraface-v1 threshold of the API's FaceMatcher.
+const cocokWajah = (d) => wajahDemo.descriptors.some((x) => x.length === d.length && jarakCosine(x, d) <= 0.6);
 
 async function readJson(req) {
   let body = '';
@@ -47,7 +65,8 @@ function sampleData(path, query) {
     ['HADIR', '09:00', '17:02'], ['TELAT', '09:25', '17:00'], ['HADIR', '08:58', '17:10'], ['ALFA', null, null],
     ['HADIR', '09:01', '16:58'], ['TELAT', '09:12', null], ['HADIR', '09:00', '17:00'],
   ];
-  const hariKerja = [-7, -6, -5, -3, -2, -1, 0, 1, 2, 4, 5, 8, 9, 11];
+  // Every day from a week ago to a month ahead, one day off a week.
+  const hariKerja = Array.from({ length: 38 }, (_, i) => i - 7).filter((o) => ((o % 7) + 7) % 7 !== 3);
   const contoh = hariKerja.map((o, i) => {
     const lewat = o < 0;
     const [hadir, masuk, pulang] = lewat ? hasil[i % hasil.length] : ['', null, null];
@@ -94,6 +113,20 @@ function demoApi() {
   return {
     name: 'local-dw-demo',
     configureServer(server) {
+      // The face service, proxied server-side (no CORS, real detection).
+      server.middlewares.use(prefix + '/face', async (req, res) => {
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        try {
+          const r = await globalThis.fetch(LAYANAN_WAJAH + req.url, { method: req.method, headers: { 'Content-Type': 'application/json' },
+            body: req.method === 'GET' ? undefined : body });
+          res.writeHead(r.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          res.end(await r.text());
+        } catch {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: { code: 'sibuk', message: 'Pengenal wajah tidak bisa dihubungi.' } }));
+        }
+      });
       server.middlewares.use(prefix, async (req, res) => {
         const { pathname, searchParams } = new URL(req.url, 'http://localhost');
         const send = (status, payload) => {
@@ -154,9 +187,18 @@ function demoApi() {
         if (isAdmin && pathname === '/hris/me/today' && data) {
           data = { ...data, siapa: { id: admin.id, nama: admin.name }, jenis: 'KARYAWAN', lingkup: 'semua', bolehKelola: true, bolehFinance: true, bolehPengumuman: true, bolehSetujuRekrutmen: true, bolehAturKomponen: true, halamanDitutup: ditutup[admin.id] ?? [] };
         } else if (pathname === '/hris/me/today' && data) {
-          data = { ...data, halamanDitutup: ditutup[idDw] ?? [] };
+          const terdaftar = wajahDemo.descriptors.length > 0;
+          const baris = data.ajuan_hari_ini.map((r) => ({ ...r, absen: absenDemo.masuk
+            ? { masuk: absenDemo.masuk.jam, pulang: absenDemo.pulang?.jam ?? null, lupa_pulang: false } : null }));
+          data = { ...data, halamanDitutup: ditutup[idDw] ?? [], wajahTerdaftar: terdaftar,
+            masuk: absenDemo.masuk, pulang: absenDemo.pulang, ajuan_hari_ini: baris };
         }
+        if (!isAdmin && pathname === '/hris/dw/DW1/akun' && data) data = { ...data, wajah_terdaftar: wajahDemo.descriptors.length > 0 };
         if (data !== undefined) return send(200, { data });
+        if (req.method === 'POST' && !isAdmin) {
+          const hasil = await absenDemoPost(pathname, await readJson(req));
+          if (hasil) return hasil[0] >= 400 ? fail(hasil[0], hasil[1].code, hasil[1].message) : send(hasil[0], { data: hasil[1] });
+        }
         const tandai = /^\/hris\/upah-harian\/[^/]+\/tandai$/.exec(pathname);
         if (req.method === 'POST' && isAdmin && tandai) {
           const { kunci, nyala } = await readJson(req);
@@ -174,11 +216,54 @@ function demoApi() {
   };
 }
 
+/** Face enrolment and punches of the DW demo; null = not handled here. */
+async function absenDemoPost(pathname, input) {
+  const sekarang = new Date(Date.now() + 25200000);
+  const jam = sekarang.toISOString().slice(11, 16);
+  if (pathname === '/hris/faces/me') {
+    const semua = Array.isArray(input?.descriptors) ? input.descriptors : [input?.descriptor];
+    if (!semua.every(adaWajah)) return [422, { code: 'validation_failed', message: 'Wajah tidak terbaca. Ulangi daftar wajah.' }];
+    wajahDemo.descriptors = semua;
+    return [201, { user_id: idDw, jumlah_descriptor: semua.length }];
+  }
+  if (pathname === '/hris/faces/me/cek') {
+    if (!adaWajah(input?.descriptor)) return [422, { code: 'wajah_tidak_terbaca', message: 'Wajah tidak terbaca di foto.' }];
+    return [200, { terdaftar: wajahDemo.descriptors.length > 0, cocok: cocokWajah(input.descriptor) }];
+  }
+  if (pathname === '/hris/punches') {
+    if (!adaWajah(input?.descriptor)) {
+      return [422, { code: 'wajah_tidak_terbaca', message: 'Wajah tidak terbaca di foto. Hadap kamera di tempat terang lalu foto ulang.' }];
+    }
+    const arah = input.arah === 'PULANG' ? 'PULANG' : 'MASUK';
+    if (arah === 'MASUK' && absenDemo.masuk) return [200, { duplikat: true, punch: absenDemo.masuk, wajahTerdaftar: true }];
+    const terdaftar = wajahDemo.descriptors.length > 0;
+    const ok = terdaftar && cocokWajah(input.descriptor);
+    const alasan = ok ? [] : [terdaftar ? 'WAJAH' : 'WAJAH_KOSONG'];
+    if (alasan.length && !String(input.alasan ?? '').trim()) {
+      return [422, { code: 'validation_failed', message: 'Absen ini di luar ketentuan, jadi harus disertai alasan untuk diajukan.' }];
+    }
+    const punch = {
+      id: `demo-${arah}`, user_id: idDw, nama: user.name, divisi: 'Floor', tanggal_kerja: date(), arah, waktu: Date.now(), jam,
+      lokasi_id: null, jarak_m: -1, dalam_area: true, shift_kode: '', shift_mulai: '09:00', shift_selesai: '17:00', lintas_hari: false,
+      shift_sumber: 'ROSTER', dalam_shift: true, skor_wajah: null, wajah_ok: ok, status: ok ? 'VALID' : 'MENUNGGU', alasan_antrean: alasan,
+      alasan_kru: String(input.alasan ?? ''), diputus_oleh: '', diputus_at: 0, nota: '', berubah: Date.now(), ada_foto: true, foto_url: null,
+      telat_menit: null, pulang_awal: false, kurang_menit: 0, target_menit: null, durasi_menit: null, curiga: [],
+    };
+    absenDemo[arah === 'MASUK' ? 'masuk' : 'pulang'] = punch;
+    return [201, { duplikat: false, punch, wajahTerdaftar: terdaftar }];
+  }
+  return null;
+}
+
 export default defineConfig(({ command }) => {
   if (command !== 'serve') throw new Error('This configuration only supports local development.');
   return mergeConfig(config, {
     define: { 'import.meta.env.VITE_AKSES_DEMO': JSON.stringify('1'), __API_BASE_URL__: JSON.stringify(prefix), __FACE_BASE_URL__: JSON.stringify(prefix + '/face') },
     plugins: [demoApi()],
-    server: { host: '127.0.0.1', port: 5175, strictPort: true },
+    // A phone's camera needs HTTPS: DEMO_HTTPS_CERT/KEY point at a local
+    // self-signed pair (never committed).
+    server: { host: '127.0.0.1', port: 5175, strictPort: true,
+      ...(process.env.DEMO_HTTPS_CERT && process.env.DEMO_HTTPS_KEY
+        ? { https: { cert: readFileSync(process.env.DEMO_HTTPS_CERT), key: readFileSync(process.env.DEMO_HTTPS_KEY) } } : {}) },
   });
 });

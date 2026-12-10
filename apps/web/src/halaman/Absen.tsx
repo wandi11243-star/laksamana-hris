@@ -29,7 +29,6 @@ import {
   siapkanPayload,
   tautanTutup,
   teksHariSisa,
-  PESAN_LAYANAN_MATI,
   type PasanganBlok,
   type PayloadAbsen,
 } from '../lib/absen';
@@ -359,30 +358,10 @@ export function Absen() {
         return;
       }
       setTahap('Memotret…');
+      // Throws on no face, a non-live face, or an unreachable face service:
+      // a punch never goes out without a face (owner, Dec 2026).
       const p = await siapkanPayload(videoRef.current, arah, alasan, posisi);
-      if (p.wajahPalsu) {
-        // Liveness refused: retake first; from the second refusal on, the
-        // photo may go to HR with a note (HR sees it in the queue).
-        const n = gagalWajah + 1;
-        setGagalWajah(n);
-        if (n < 2) {
-          setPayload(null);
-          setPeringatanWajah('Wajah belum terbaca asli. Hadap kamera langsung di tempat terang, jangan memakai foto atau layar, lalu foto ulang.');
-          return;
-        }
-        setPayload(p);
-        setPerluCatatanUlang(true);
-        setSalah('Wajah masih belum terbaca asli. Tulis catatan lalu kirim, absen akan diperiksa HR.');
-        return;
-      }
       setPayload(p);
-      if (p.tanpaWajah) {
-        // S7: the face service is unreachable. The photo stays in the
-        // payload; a note is mandatory before it can be sent.
-        setPerluCatatanUlang(true);
-        setSalah(PESAN_LAYANAN_MATI);
-        return;
-      }
       setTahap('Memeriksa wajah…');
       try {
         const cek = await cekWajah(p.descriptor, p.model, p.buktiWajah);
@@ -419,7 +398,13 @@ export function Absen() {
       if (e instanceof FixBasiError) {
         kembaliKeLokasi('Lokasi sudah kedaluwarsa (lebih dari 60 detik). Ambil ulang lokasi.');
       } else if (e instanceof GalatSidik) {
-        setSalah(e.message);
+        setPayload(null);
+        if (e.kode === 'wajah_palsu') {
+          setPeringatanWajah('Wajah belum terbaca asli. Hadap kamera langsung di tempat terang, jangan memakai foto atau layar, lalu foto ulang.');
+        } else setSalah(e.message);
+      } else if (e instanceof ApiError && e.code === 'wajah_tidak_terbaca') {
+        setPayload(null);
+        setPeringatanWajah(e.message);
       } else if (e instanceof ApiError && e.status === 422) {
         setPerluCatatanUlang(true);
         setSalah('Absen butuh catatan. Tulis catatan lalu kirim ulang (tanpa foto ulang).');

@@ -217,35 +217,24 @@ describe('Absen', () => {
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
   });
 
-  it('layanan mati: pesan persis, alasan wajib, kirim tanpa descriptor', async () => {
+  it('layanan mati: absen tidak terkirim tanpa wajah', async () => {
     pasangMock();
     const { GalatSidik } = await import('../lib/sidik');
-    sidikAntre.push(new GalatSidik('layanan_mati', 'layanan_mati', 'mati'));
+    sidikAntre.push(new GalatSidik('layanan_mati', 'layanan_mati', 'Pengenal wajah tidak bisa dihubungi.'));
     tampil();
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
-    expect(
-      await screen.findByText('Pengenal wajah sedang tidak bisa dihubungi. Absen tetap bisa diajukan dengan alasan.'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Pengenal wajah tidak bisa dihubungi.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /isi catatan dahulu|kirim ulang/i })).toBeNull();
     expect(panggilPunches()).toHaveLength(0);
-    fireEvent.click(await screen.findByRole('button', { name: /isi catatan dahulu/i }));
-    fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
-    expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
-    expect(panggilPunches()).toHaveLength(0);
-    await simpanCatatan('lampu mati');
-    fireEvent.click(screen.getByRole('button', { name: /kirim ulang/i }));
+    // The next try with a readable face goes through.
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
-    const panggil = panggilPunches();
-    expect(panggil).toHaveLength(1);
-    const badan = JSON.parse(String(panggil[0]?.[1]?.body ?? '{}'));
-    expect(badan.descriptor).toBeUndefined();
-    expect(badan.model).toBeUndefined();
-    expect(badan.buktiWajah).toBeUndefined();
-    expect(badan.alasan).toBe('lampu mati');
-    expect(typeof badan.foto).toBe('string');
+    const badan = JSON.parse(String(panggilPunches()[0]?.[1]?.body ?? '{}'));
+    expect(badan.descriptor).toHaveLength(128);
   });
 
-  it('wajah palsu: foto ulang dulu, penolakan kedua boleh dikirim ke HR dengan catatan', async () => {
+  it('wajah palsu: selalu foto ulang, tidak pernah dikirim', async () => {
     pasangMock();
     const { GalatSidik } = await import('../lib/sidik');
     sidikAntre.push(new GalatSidik('wajah', 'wajah_palsu', 'palsu'));
@@ -254,17 +243,10 @@ describe('Absen', () => {
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText(/belum terbaca asli\. Hadap kamera langsung/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
+    await waitFor(() => expect(sidikAntre).toHaveLength(0));
+    expect(screen.queryByRole('button', { name: /isi catatan dahulu|kirim ulang/i })).toBeNull();
     expect(panggilPunches()).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen|isi catatan dahulu/i }));
-    expect(await screen.findByText(/masih belum terbaca asli/)).toBeTruthy();
-    expect(panggilPunches()).toHaveLength(0);
-    fireEvent.click(await screen.findByRole('button', { name: /isi catatan dahulu/i }));
-    await simpanCatatan('kamera buram');
-    fireEvent.click(screen.getByRole('button', { name: /kirim ulang/i }));
-    expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
-    const badan = JSON.parse(String(panggilPunches()[0]?.[1]?.body ?? '{}'));
-    expect(badan.buktiWajah).toBeUndefined();
-    expect(badan.alasan).toBe('kamera buram');
   });
 
   it('fix dipakai ulang tanpa ambil GPS kedua', async () => {

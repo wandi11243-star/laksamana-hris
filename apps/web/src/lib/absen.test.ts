@@ -42,18 +42,18 @@ describe('absen lewat layanan', () => {  it('payload memakai JPEG yang sama untu
     expect(p.foto).toBe('jpeg-sama');
     expect(p.descriptor).toHaveLength(128);
     expect(p.buktiWajah).toBe('bukti-x');
-    expect(p.tanpaWajah).toBeUndefined();
   });
 
-  it('layanan mati → tanpa descriptor + penanda S7', async () => {
+  it('layanan mati atau wajah palsu → tidak ada payload tanpa wajah', async () => {
     const d = dep();
     d.sidik = async () => {
       throw new GalatSidik('layanan_mati', 'layanan_mati', 'mati');
     };
-    const p = await siapkanPayload(VIDEO, 'MASUK', '', fix(), d);
-    expect(p.descriptor).toEqual([]);
-    expect(p.tanpaWajah).toBe(true);
-    expect(p.foto).toBe('jpeg-sama');
+    await expect(siapkanPayload(VIDEO, 'MASUK', '', fix(), d)).rejects.toMatchObject({ jenis: 'layanan_mati' });
+    d.sidik = async () => {
+      throw new GalatSidik('wajah', 'wajah_palsu', 'palsu');
+    };
+    await expect(siapkanPayload(VIDEO, 'MASUK', 'catatan', fix(), d)).rejects.toMatchObject({ kode: 'wajah_palsu' });
   });
 
   it('galat wajah dari layanan diteruskan (bukan S7)', async () => {
@@ -64,7 +64,7 @@ describe('absen lewat layanan', () => {  it('payload memakai JPEG yang sama untu
     await expect(siapkanPayload(VIDEO, 'MASUK', '', fix(), d)).rejects.toMatchObject({ jenis: 'wajah' });
   });
 
-  it('kirim membawa bukti; S7 tidak membawa descriptor/model', async () => {
+  it('kirim membawa bukti; payload tanpa wajah tidak pernah dikirim', async () => {
     const d = dep();
     const kirim = vi.fn(async (_b: Record<string, unknown>) => ({}) as never);
     d.kirim = kirim;
@@ -75,19 +75,9 @@ describe('absen lewat layanan', () => {  it('payload memakai JPEG yang sama untu
     expect(badan.descriptor).toHaveLength(128);
     expect(badan.alasan).toBe('dinas luar');
 
-    const d2 = dep();
-    d2.sidik = async () => {
-      throw new GalatSidik('layanan_mati', 'layanan_mati', 'mati');
-    };
-    const kirim2 = vi.fn(async (_b: Record<string, unknown>) => ({}) as never);
-    d2.kirim = kirim2;
-    const p2 = await siapkanPayload(VIDEO, 'MASUK', 'lampu mati', fix(), d2);
-    await kirimPayload({ ...p2 }, d2);
-    const badan2 = kirim2.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(badan2.descriptor).toBeUndefined();
-    expect(badan2.model).toBeUndefined();
-    expect(badan2.buktiWajah).toBeUndefined();
-    expect(badan2.alasan).toBe('lampu mati');
+    kirim.mockClear();
+    await expect(kirimPayload({ ...p, descriptor: [] }, d)).rejects.toThrow(/Wajah tidak terbaca/);
+    expect(kirim).not.toHaveBeenCalled();
   });
 
   it('cekWajah ikut mengirim bukti; S7 dilewati tanpa panggil', async () => {
