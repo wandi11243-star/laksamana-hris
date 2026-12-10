@@ -12,7 +12,6 @@ import { usePasang } from '../lib/pasang';
 import { perambanAplikasi } from '../lib/peramban';
 import { useJumlahInbox } from '../lib/inbox';
 import { useToday } from '../lib/today';
-import { useVersiBaru } from '../lib/versi';
 
 // Time-based greeting mirrors the crew's previous attendance app, so the
 // home screen feels familiar on day one.
@@ -62,7 +61,6 @@ export function TataLetakKru({ children }: { children?: ReactNode } = {}) {
   const jumlahInbox = useJumlahInbox(today.data != null && !dw);
   const TAB_AKTIF = (dw ? TAB_DW : TAB).filter(({ ke }) => !tertutup(ke, ditutup));
   const { standalone, bisaPasang, pasang } = usePasang();
-  const { ada, muat } = useVersiBaru();
   const masalahFitur = useMemo(() => pesanFitur(cekFitur()), []);
   const dalamAplikasi = useMemo(() => perambanAplikasi(), []);
   const navigasi = useNavigate();
@@ -145,15 +143,6 @@ export function TataLetakKru({ children }: { children?: ReactNode } = {}) {
               Pasang aplikasi
             </Button>
           )}
-        </div>
-      )}
-
-      {ada && (
-        <div role="status" className="banner-masuk border-b border-hairline bg-canvas px-4 py-3 text-sm">
-          <p className="font-medium text-ink">Versi baru tersedia.</p>
-          <Button onClick={muat} className="mt-2">
-            Muat ulang
-          </Button>
         </div>
       )}
 

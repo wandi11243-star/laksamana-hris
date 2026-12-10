@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle } from '@phosphor-icons/react';
 import { pesanError } from '@laksamana/api';
@@ -6,6 +7,7 @@ import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { TautanLayar } from '../komponen/TautanLayar';
+import { navigasiPandangan } from '../lib/gerak';
 import { adalahDw } from '../lib/akun-dw';
 import { ApiError } from '../lib/api';
 import { fotoSatuPose, kirimPendaftaran, POSE_DAFTAR, type FotoPose } from '../lib/daftar';
@@ -28,6 +30,12 @@ export function DaftarWajah() {
   const [salah, setSalah] = useState('');
   const [selesai, setSelesai] = useState(false);
   const [kameraSiap, setKameraSiap] = useState(false);
+  const navigasi = useNavigate();
+  // After enrolling, go straight back to the schedule (DW) or home (crew).
+  const tujuanSelesai = dw ? '/jadwal-saya' : '/';
+  useEffect(() => {
+    if (selesai) navigasiPandangan(navigasi, tujuanSelesai, 'kiri');
+  }, [selesai, navigasi, tujuanSelesai]);
 
   const pose = POSE_DAFTAR[poseKe] ?? POSE_DAFTAR[0];
   if (!pose) throw new Error('Daftar pose kosong.');
@@ -58,6 +66,17 @@ export function DaftarWajah() {
       await klienQuery.invalidateQueries({ queryKey: KUNCI_TODAY });
     } catch (e) {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : e instanceof Error ? e.message : 'Gagal mendaftar wajah.');
+      if (e instanceof ApiError && e.code === 'already_enrolled') {
+        // Already active (e.g. a second tap): nothing to retake, just go on.
+        await klienQuery.invalidateQueries({ queryKey: KUNCI_TODAY });
+        setSelesai(true);
+      } else if (!(e instanceof ApiError && (e.status === 0 || e.status >= 500))) {
+        // The server refused these photos (expired proof, face rejected…):
+        // back to the camera for a fresh set. A network failure keeps them
+        // so "Daftarkan" can simply be pressed again.
+        setFoto([]);
+        setPoseKe(0);
+      }
     } finally {
       setSibuk(false);
     }

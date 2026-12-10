@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
@@ -43,10 +43,13 @@ vi.mock('../lib/sidik', () => ({
 function tampil() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/daftar-wajah']}>
       <QueryClientProvider client={qc}>
         <PenyediaAuth>
-          <DaftarWajah />
+          <Routes>
+            <Route path="/daftar-wajah" element={<DaftarWajah />} />
+            <Route path="/" element={<p>Halaman beranda</p>} />
+          </Routes>
         </PenyediaAuth>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -77,7 +80,8 @@ describe('DaftarWajah', () => {
     expect(document.querySelector('.panduan-pose')?.getAttribute('data-pose')).toBe('kanan');
     fireEvent.click(ketiga);
     fireEvent.click(await screen.findByRole('button', { name: /daftarkan wajah/i }));
-    expect(await screen.findByText('Wajah sudah terdaftar dan aktif. Kamu sudah bisa absen.')).toBeTruthy();
+    // Done: straight back home, not a dead-end "already enrolled" page.
+    expect(await screen.findByText('Halaman beranda')).toBeTruthy();
     const panggil = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
     if (!panggil) throw new Error('fetch tak terpanggil.');
     expect(String(panggil[0])).toMatch(/\/hris\/faces\/me$/);
@@ -101,5 +105,18 @@ describe('DaftarWajah', () => {
     expect(screen.getByRole('button', { name: /ambil foto 2 dari 3/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /ambil foto 2 dari 3/i }));
     expect(await screen.findByRole('button', { name: /ambil foto 3 dari 3/i })).toBeTruthy();
+  });
+
+  it('pendaftaran ditolak server: kembali ke kamera untuk foto ulang', async () => {
+    arahAntre.push('lurus', 'kiri', 'kanan');
+    global.fetch = vi.fn(async () => new Response(JSON.stringify({ error: { code: 'bukti_wajah_tidak_valid', message: 'Bukti wajah tidak valid. Ambil ulang foto wajah.' } }), { status: 422 })) as never;
+    tampil();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /ambil foto 1 dari 3/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ambil foto 2 dari 3/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /ambil foto 3 dari 3/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /daftarkan wajah/i }));
+    expect(await screen.findByRole('button', { name: /ambil foto 1 dari 3/i })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/Bukti wajah|Ambil ulang/);
   });
 });
