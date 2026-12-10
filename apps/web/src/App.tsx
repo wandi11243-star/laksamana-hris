@@ -19,6 +19,7 @@ import { Riwayat } from './halaman/Riwayat';
 import { PenjagaPayroll } from './halaman/kelola/PenjagaPayroll';
 import { Penjaga } from './halaman/Penjaga';
 import { BatasMuat, Proses } from './komponen/Proses';
+import { LayarVersiBaru } from './komponen/LayarVersiBaru';
 import { PenyediaAuth } from './lib/auth';
 import { halaman } from './lib/muat-halaman';
 import { queryClient } from './lib/query';
@@ -101,6 +102,7 @@ export function App() {
       <PenyediaAuth>
         <BrowserRouter>
           <Proses />
+          <LayarVersiBaru />
           <BatasMuat>
             <Suspense fallback={null}>
               <Routes>
