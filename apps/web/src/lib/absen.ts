@@ -57,6 +57,14 @@ export function blokKerja(
   ketukan: PunchItem[],
 ): { blok: number; selesai: boolean } {
   const jumlah = shift === false || shift === null ? 0 : (shift.blok?.length ?? 0);
+  // A DW with several assignments in one day: each assignment is its own
+  // block (server `urutan`), and the server names the one to act on.
+  const dw = shift !== false && shift !== null && jumlah < 2 ? (shift.jumlah ?? 1) : 1;
+  if (dw >= 2) {
+    const blok = Math.max(blokAktif, 1);
+    const p = pasanganBlok(ketukan, blok);
+    return { blok, selesai: blok >= dw && p.masuk != null && p.pulang != null };
+  }
   if (jumlah < 2) return { blok: 1, selesai: false };
   let blok = Math.min(Math.max(blokAktif, 1), jumlah);
   while (blok < jumlah) {

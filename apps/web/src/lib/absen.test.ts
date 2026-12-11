@@ -187,6 +187,19 @@ describe('blok shift di layar absen', () => {
     });
   });
 
+  it('DW dengan dua shift sehari: tiap shift satu pasang, layar mengikuti blokAktif server', () => {
+    const dw2 = { ...shiftBiasa, sumber: 'DW', urutan: 2, jumlah: 2 } as unknown as TodayResponse['shift'];
+    const m1 = ketukan(1, 'MASUK', '08:00');
+    const p1 = ketukan(1, 'PULANG', '12:00');
+    expect(blokKerja(dw2, 2, [m1, p1])).toEqual({ blok: 2, selesai: false });
+    expect(blokKerja(dw2, 2, [m1, p1, ketukan(2, 'MASUK', '14:00')])).toEqual({ blok: 2, selesai: false });
+    expect(blokKerja(dw2, 2, [m1, p1, ketukan(2, 'MASUK', '14:00'), ketukan(2, 'PULANG', '18:00')])).toEqual({
+      blok: 2,
+      selesai: true,
+    });
+    expect(pasanganBlok([m1, p1], 2)).toEqual({ masuk: null, pulang: null });
+  });
+
   it('pulang terlewat hanya saat blok berikutnya sudah masuk', () => {
     const m1 = ketukan(1, 'MASUK', '11:02');
     expect(pulangTerlewat([m1], 1)).toBe(false);
