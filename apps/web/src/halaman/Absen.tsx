@@ -521,6 +521,16 @@ export function Absen() {
   const jamKerja = jamBlok(t.shift, konteks.kerja.blok);
   const jumlahBlok = t.shift !== false && t.shift !== null ? (t.shift.blok?.length ?? 0) : 0;
   const labelBlok = jumlahBlok >= 2 ? konteks.kerja.blok : 0;
+  const jumlahDw = t.shift !== false && t.shift !== null && jumlahBlok < 2 ? (t.shift.jumlah ?? 1) : 1;
+  const pesanDw = jumlahDw < 2
+    ? ''
+    : konteks.kerja.selesai
+      ? 'Semua shift hari ini sudah selesai.'
+      : konteks.pasangan.masuk != null && konteks.pasangan.pulang == null
+        ? `Shift ${konteks.kerja.blok} dari ${jumlahDw} sedang berjalan.`
+        : konteks.kerja.blok > 1
+          ? `Shift ${konteks.kerja.blok - 1} selesai. Absen masuk untuk shift ${konteks.kerja.blok} dari ${jumlahDw}.`
+          : `Hari ini ada ${jumlahDw} shift, absen masuk dan pulang untuk tiap shift.`
   const pesanBlok = jumlahBlok < 2
     ? ''
     : konteks.kerja.selesai
@@ -854,7 +864,7 @@ export function Absen() {
             <p className="flex items-center gap-1 text-xs font-medium text-moss-dark"><CheckCircle size={16} aria-hidden />Lokasi sesuai</p>
           )}
         </div>
-        {pesanBlok !== '' && <p className="mt-2 text-xs text-steel">{pesanBlok}</p>}
+        {(pesanBlok || pesanDw) !== '' && <p className="mt-2 text-xs text-steel">{pesanBlok || pesanDw}</p>}
         {t.sisaKemarin != null && t.sisaKemarin.perlu_koreksi && arah === 'PULANG' && konteks.masuk == null && (
           <p role="status" className="mt-2 rounded-lg bg-surface-yellow px-3 py-2 text-xs text-ink">
             Clock out untuk {teksHariSisa(t.sisaKemarin)} (masuk {t.sisaKemarin.masuk_jam}) harus lewat koreksi absen dengan jam pulang yang sebenarnya.{' '}
