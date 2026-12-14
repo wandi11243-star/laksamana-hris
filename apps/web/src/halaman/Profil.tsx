@@ -191,6 +191,9 @@ export function Profil() {
               </Link>
 
               <p className="text-sm text-steel">Sesi tersimpan di perangkat ini. Jangan bagikan PIN ke siapa pun.</p>
+              <Button asChild variant="outline">
+                <Link to="/ganti-pin">Ganti PIN</Link>
+              </Button>
               <Button variant="bahaya" onClick={() => void keluar()}>
                 <SignOut size={18} aria-hidden />
                 Keluar
