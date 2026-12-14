@@ -4,6 +4,7 @@ import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
+import { PilihFotoKoreksi } from '../../komponen/FotoKoreksi';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { labelDivisiDw } from '../../lib/dw';
 import { JUDUL_JENIS, jamPendek, jenisKoreksiBaris, kirimKoreksi, pesanKoreksi } from '../../lib/dw-riwayat';
@@ -22,6 +23,7 @@ export function FormKoreksiDw({
 }) {
   const [jam, setJam] = useState('');
   const [alasan, setAlasan] = useState('');
+  const [foto, setFoto] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const jenis = baris ? jenisKoreksiBaris(baris) : null;
@@ -29,6 +31,7 @@ export function FormKoreksiDw({
   useEffect(() => {
     setJam('');
     setAlasan('');
+    setFoto('');
     setSalah('');
   }, [baris?.ajuan_id]);
 
@@ -41,6 +44,7 @@ export function FormKoreksiDw({
   const kirim = async () => {
     if (jam === '') return setSalah(`${labelJam} wajib diisi.`);
     if (alasan.trim() === '') return setSalah('Tulis alasannya dulu.');
+    if (foto === '') return setSalah('Lampirkan foto bukti absen.');
     setSibuk(true);
     setSalah('');
     try {
@@ -49,6 +53,7 @@ export function FormKoreksiDw({
         jenis,
         ...(jenis === 'HADIR' ? { jam_masuk: jam } : { jam_pulang: jam }),
         alasan: alasan.trim(),
+        foto,
       });
       selesai();
     } catch (e) {
@@ -88,6 +93,7 @@ export function FormKoreksiDw({
           Alasan
           <Textarea value={alasan} maxLength={255} rows={3} onChange={(e) => setAlasan(e.target.value)} placeholder="Ceritakan singkat apa yang terjadi" />
         </Label>
+        <PilihFotoKoreksi key={ajuanId} foto={foto} ubah={setFoto} />
         {salah && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
       </div>
     </LembarBawah>

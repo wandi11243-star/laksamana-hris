@@ -9,6 +9,7 @@ import { JadwalSaya } from './halaman/dw/JadwalSaya';
 import { RiwayatDw } from './halaman/dw/RiwayatDw';
 import { UpahDw } from './halaman/dw/UpahDw';
 import { PilihBeranda, PilihLayar } from './halaman/dw/PilihLayar';
+import { GantiPin } from './halaman/GantiPin';
 import { ProfilDwSaya } from './halaman/dw/ProfilDwSaya';
 import { TidakKetemu } from './halaman/SegeraHadir';
 import { Absen } from './halaman/Absen';
@@ -111,6 +112,7 @@ export function App() {
                 <Route path="/panduan/:bab" element={<PanduanPublik />} />
                 <Route element={<Penjaga />}>
                   <Route path="siapkan" element={<Siapkan />} />
+                  <Route path="ganti-pin" element={<GantiPin sukarela />} />
                   <Route element={<TataLetakKru />}>
                     <Route index element={<PilihBeranda kru={<Beranda />} />} />
                     <Route path="absen" element={<PilihLayar kru={<Absen />} dw={<AbsenDw />} />} />

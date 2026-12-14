@@ -1731,6 +1731,7 @@ export interface KoreksiAbsenDetail extends KoreksiAbsenRingkas {
   alasan: string;
   catatan: string | null;
   blok?: number;
+  ada_foto?: boolean;
 }
 
 /** POST /hris/tim/koreksi-absen body. */
@@ -1741,6 +1742,8 @@ export interface KoreksiAbsenBody {
   alasan: string;
   idempotency_key: string;
   blok?: number;
+  /** Evidence photo, JPEG base64. */
+  foto?: string;
 }
 
 /** GET /hris/kelola/koreksi-absen: every correction plus the HR fallback queue. */
@@ -2254,11 +2257,14 @@ export interface DwKoreksiBody {
   jam_masuk?: string;
   jam_pulang?: string;
   alasan: string;
+  /** Evidence photo, JPEG base64. */
+  foto?: string;
 }
 
 /** One row of GET /hris/me/dw-koreksi. */
 export interface DwKoreksiSaya {
   id: string;
+  ada_foto?: boolean;
   ajuan_id: string;
   tgl: string;
   jenis: DwKoreksiJenis;

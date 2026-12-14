@@ -25,6 +25,6 @@ describe('Masuk', () => {
         </PenyediaAuth>
       </MemoryRouter>,
     );
-    expect(screen.getByLabelText('Nama pengguna')).toHaveAccessibleDescription('Pekerja harian (DW): masuk dengan nomor HP.');
+    expect(screen.getByLabelText('Nama pengguna')).toHaveAccessibleDescription('Pekerja harian (DW): nama tanpa spasi atau nomor HP.');
   });
 });

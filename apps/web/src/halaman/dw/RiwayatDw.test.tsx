@@ -7,6 +7,8 @@ import { geserBulan } from '../../lib/dw-riwayat';
 import { hariIniWib } from '../../lib/tanggal-wib';
 import { RiwayatDw } from './RiwayatDw';
 
+vi.mock('../../lib/absen-manual', () => ({ fotoKeBase64: vi.fn(async () => 'QUJD') }));
+
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
 const galat = (code: string, message: string, status: number) => new Response(JSON.stringify({ error: { code, message } }), { status });
 
@@ -106,6 +108,11 @@ describe('Riwayat absen DW', () => {
   });
 });
 
+async function lampirkanFoto(dlg: HTMLElement) {
+  fireEvent.change(within(dlg).getByLabelText('Foto bukti absen'), { target: { files: [new File(['x'], 'bukti.jpg', { type: 'image/jpeg' })] } });
+  await within(dlg).findByAltText('Foto bukti yang dipilih');
+}
+
 describe('Form koreksi DW', () => {
   it('tercatat tidak hadir: tanya jam masuk, alasan wajib, kirim jenis HADIR', async () => {
     pasang();
@@ -120,9 +127,10 @@ describe('Form koreksi DW', () => {
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('Tulis alasannya dulu.');
     expect(kiriman('/hris/me/dw-koreksi')).toHaveLength(0);
     fireEvent.change(within(dlg).getByLabelText('Alasan'), { target: { value: ' Absen gagal, sinyal jelek ' } });
+    await lampirkanFoto(dlg);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Kirim ke HR' }));
     await waitFor(() => expect(kiriman('/hris/me/dw-koreksi')).toHaveLength(1));
-    expect(badan('/hris/me/dw-koreksi')).toEqual({ ajuan_id: 'A2', jenis: 'HADIR', jam_masuk: '10:05', alasan: 'Absen gagal, sinyal jelek' });
+    expect(badan('/hris/me/dw-koreksi')).toEqual({ ajuan_id: 'A2', jenis: 'HADIR', jam_masuk: '10:05', alasan: 'Absen gagal, sinyal jelek', foto: 'QUJD' });
     expect(await screen.findByText('Koreksi terkirim. HR akan memeriksanya.')).toBeTruthy();
   });
 
@@ -135,9 +143,10 @@ describe('Form koreksi DW', () => {
     expect(dlg.textContent).toContain('Tercatat masuk 10:00');
     fireEvent.change(within(dlg).getByLabelText('Jam pulang'), { target: { value: '18:00' } });
     fireEvent.change(within(dlg).getByLabelText('Alasan'), { target: { value: 'Lupa' } });
+    await lampirkanFoto(dlg);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Kirim ke HR' }));
     await waitFor(() => expect(kiriman('/hris/me/dw-koreksi')).toHaveLength(1));
-    expect(badan('/hris/me/dw-koreksi')).toEqual({ ajuan_id: 'A3', jenis: 'PULANG', jam_pulang: '18:00', alasan: 'Lupa' });
+    expect(badan('/hris/me/dw-koreksi')).toEqual({ ajuan_id: 'A3', jenis: 'PULANG', jam_pulang: '18:00', alasan: 'Lupa', foto: 'QUJD' });
   });
 
   it('galat server tampil di lembar: minggu lunas dan koreksi sudah ada', async () => {
@@ -147,6 +156,7 @@ describe('Form koreksi DW', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Ajukan koreksi' });
     fireEvent.change(within(dlg).getByLabelText('Jam masuk'), { target: { value: '10:05' } });
     fireEvent.change(within(dlg).getByLabelText('Alasan'), { target: { value: 'Sinyal' } });
+    await lampirkanFoto(dlg);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Kirim ke HR' }));
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('Upah minggu itu sudah dibayar');
     cleanup();
@@ -157,6 +167,7 @@ describe('Form koreksi DW', () => {
     const dlg2 = await screen.findByRole('dialog', { name: 'Ajukan koreksi' });
     fireEvent.change(within(dlg2).getByLabelText('Jam masuk'), { target: { value: '10:05' } });
     fireEvent.change(within(dlg2).getByLabelText('Alasan'), { target: { value: 'Sinyal' } });
+    await lampirkanFoto(dlg2);
     fireEvent.click(within(dlg2).getByRole('button', { name: 'Kirim ke HR' }));
     expect(await within(dlg2).findByRole('alert')).toHaveTextContent('sudah diajukan');
   });

@@ -4,6 +4,7 @@ import { Button } from '@/komponen/ui/button';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../lib/api';
+import { LihatFotoKoreksi } from './FotoKoreksi';
 import { KonfirmasiBuang, useTanyaBuang } from './KonfirmasiBuang';
 import { LencanaStatus } from './LencanaStatus';
 import { LembarBawah } from './LembarBawah';
@@ -140,6 +141,8 @@ export function LembarPutusanKoreksi({
             </div>
             <LencanaStatus status={item.status} />
           </div>
+
+          {item.ada_foto && <LihatFotoKoreksi key={item.id} id={item.id} />}
 
           <dl className="divide-y divide-hairline-soft rounded-lg border border-hairline-soft">
             <div className="px-3 py-2 text-sm">

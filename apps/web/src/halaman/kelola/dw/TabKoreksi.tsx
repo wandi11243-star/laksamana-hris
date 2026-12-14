@@ -6,6 +6,7 @@ import { Card } from '@/komponen/ui/card';
 import { Pilih } from '@/komponen/Pilih';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { HADIR_DW, jamAbsenDw, labelDivisiDw } from '../../../lib/dw';
+import { LihatFotoKoreksi } from '../../../komponen/FotoKoreksi';
 import { JUDUL_JENIS, STATUS_KOREKSI, VARIAN_KOREKSI, jamPendek, useKoreksiHrd, type SaringKoreksi } from '../../../lib/dw-riwayat';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 
@@ -80,6 +81,7 @@ function BarisKoreksi({ b, setuju, tolak }: { b: DwKoreksiBaris; setuju: (b: DwK
           </div>
         </dl>
         <p className="text-sm text-ink">Alasan: {b.alasan}</p>
+        {b.ada_foto && <LihatFotoKoreksi id={b.id} />}
         {b.catatan_hrd && <p className="text-sm text-slate">Catatan HR: {b.catatan_hrd}</p>}
         {b.status === 'MENUNGGU' && (
           <div className="flex flex-wrap gap-2 pt-1">

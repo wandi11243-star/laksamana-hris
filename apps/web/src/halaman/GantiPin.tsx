@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { Eye, EyeSlash, LockKey, SignOut } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
@@ -10,7 +11,9 @@ import { alasanPinDitolak, pesanGantiPin } from '../lib/pin';
 // Shown instead of every page while the account is on the default PIN (1111),
 // another weak PIN, or a PIN someone else set. The server blocks the rest of the
 // API too (403 pin_wajib_ganti), so this is the only way forward.
-export function GantiPin() {
+// `sukarela` is the same form opened from Profil by someone who just wants a new PIN.
+export function GantiPin({ sukarela = false }: { sukarela?: boolean }) {
+  const navigate = useNavigate();
   const { sesi, keluar, pinSudahGanti } = useAuth();
   const [lama, setLama] = useState('');
   const [baru, setBaru] = useState('');
@@ -31,6 +34,7 @@ export function GantiPin() {
     try {
       await gantiPin(lama, baru);
       pinSudahGanti();
+      if (sukarela) navigate('/profil');
     } catch (err) {
       setSalah(err instanceof ApiError ? (pesanGantiPin(err.code) ?? pesanError(err.code, err.message)) : 'PIN belum bisa diganti. Coba lagi.');
     } finally {
@@ -46,9 +50,11 @@ export function GantiPin() {
         <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-yellow-light text-ink">
           <LockKey size={26} weight="duotone" />
         </span>
-        <h1 className="judul-halaman mt-5 text-ink">Ganti PIN dulu</h1>
+        <h1 className="judul-halaman mt-5 text-ink">{sukarela ? 'Ganti PIN' : 'Ganti PIN dulu'}</h1>
         <p className="mt-3 text-sm leading-relaxed text-slate sm:text-base">
-          {sesi?.nama ? `${sesi.nama}, PIN` : 'PIN'} akunmu masih PIN bawaan (1111) atau terlalu mudah ditebak. Pilih PIN baru sebelum memakai HRIS.
+          {sukarela
+            ? 'PIN baru langsung berlaku. Perangkat lain yang masih masuk akan keluar.'
+            : `${sesi?.nama ? `${sesi.nama}, PIN` : 'PIN'} akunmu masih PIN bawaan (1111) atau terlalu mudah ditebak. Pilih PIN baru sebelum memakai HRIS.`}
         </p>
 
         <form onSubmit={(e) => void kirim(e)} aria-busy={sibuk} className="mt-8 flex flex-col gap-5">
@@ -85,10 +91,16 @@ export function GantiPin() {
           </Button>
         </form>
 
-        <Button variant="outline" onClick={() => void keluar()} className="mt-4 w-full">
-          <SignOut size={18} aria-hidden />
-          Keluar
-        </Button>
+        {sukarela ? (
+          <Button asChild variant="outline" className="mt-4 w-full">
+            <Link to="/profil">Kembali ke profil</Link>
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={() => void keluar()} className="mt-4 w-full">
+            <SignOut size={18} aria-hidden />
+            Keluar
+          </Button>
+        )}
       </div>
     </main>
   );

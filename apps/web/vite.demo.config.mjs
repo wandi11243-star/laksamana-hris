@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { URL } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
@@ -32,6 +33,9 @@ const idDw = 'dw:DW1';
 // Daftar Wajah and Absen can be tried end to end (restart = back to zero).
 const wajahDemo = { descriptors: [] };
 const absenDemo = { masuk: null, pulang: null };
+// Corrections of the DW demo with their photo, in memory.
+const koreksiDemo = [];
+const barisKoreksi = ({ foto, ...k }) => ({ ...k, ada_foto: Boolean(foto) });
 // Photos are read by the real face service (no face = refused there).
 const LAYANAN_WAJAH = process.env.DEMO_FACE_URL ?? 'https://hris.laksamanamuda.id/face';
 
@@ -90,6 +94,10 @@ function sampleData(path, query) {
       const bulan = query.get('bulan') ?? today.slice(0, 7);
       const rows = contoh.filter((c) => c.tgl.startsWith(bulan) && c.tgl <= today);
       const hitung = (h) => rows.filter((r) => r.hadir === h).length;
+      for (const r of rows) {
+        const k = koreksiDemo.find((x) => x.ajuan_id === r.ajuan_id && x.status === 'MENUNGGU');
+        if (k) Object.assign(r, { koreksi: { id: k.id, jenis: k.jenis, status: k.status }, boleh_koreksi: false });
+      }
       return { bulan, rows, ringkasan: { shift: rows.length, hadir: hitung('HADIR'), telat: hitung('TELAT'), alfa: hitung('ALFA'), belum: hitung(''), lupa_pulang: rows.filter((r) => r.absen && !r.absen.pulang).length, dadakan: 0 } };
     }
     case '/hris/me/dw-upah': {
@@ -107,7 +115,7 @@ function sampleData(path, query) {
         status_bayar: 'BELUM', catatan_bayar: null };
     }
     case '/hris/me/dw-koreksi':
-      return [];
+      return koreksiDemo.map(barisKoreksi);
     default:
       return undefined;
   }
@@ -144,7 +152,8 @@ function demoApi() {
           if (input?.login === admin.no_hp && input?.pin === '135790') {
             return send(200, { data: { token: adminToken, user: admin } });
           }
-          return input?.login === user.no_hp && input?.pin === '246810'
+          const namaDw = String(input?.login ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+          return (input?.login === user.no_hp || namaDw === 'ranidemo') && input?.pin === '246810'
             ? send(200, { data: { token, user } })
             : fail(401, 'invalid_credentials', 'Nomor HP atau PIN demo salah.');
         }
@@ -153,6 +162,8 @@ function demoApi() {
         if (!isAdmin && req.headers.authorization !== 'Bearer ' + token) {
           return fail(401, 'unauthenticated', 'Masuk dulu dengan akun demo.');
         }
+        // The demo accepts any new PIN but keeps the printed one for the next login.
+        if (req.method === 'PUT' && pathname === '/me/pin') return send(200, { data: { changed: true } });
         if (req.method === 'POST' && pathname === '/auth/logout') return send(200, { data: null });
         if (req.method === 'GET' && pathname === '/me') {
           return send(200, { data: isAdmin ? { ...admin, adminModules: ['*'] } : { ...user, adminModules: [] } });
@@ -186,6 +197,36 @@ function demoApi() {
             orang[daftar] = orang[daftar].filter((k) => k !== input.module).concat(nyala ? [input.module] : []);
           }
           return send(200, { data: {} });
+        }
+        const fotoKoreksi = /^\/hris\/koreksi-absen\/([^/]+)\/foto$/.exec(pathname);
+        if (req.method === 'GET' && fotoKoreksi) {
+          const k = koreksiDemo.find((x) => x.id === fotoKoreksi[1]);
+          if (!k?.foto) return fail(404, 'not_found', 'Foto tidak ada.');
+          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' });
+          return res.end(Buffer.from(k.foto, 'base64'));
+        }
+        if (req.method === 'POST' && !isAdmin && pathname === '/hris/me/dw-koreksi') {
+          const input = await readJson(req);
+          if (!input?.foto) return fail(422, 'foto_wajib', 'Lampirkan foto sebagai bukti absen.');
+          const k = { id: `K${koreksiDemo.length + 1}`, ajuan_id: input.ajuan_id, tgl: date(Number(String(input.ajuan_id).replace('shift-demo-', '')) || 0),
+            jenis: input.jenis, jam_masuk: input.jam_masuk ?? null, jam_pulang: input.jam_pulang ?? null, alasan: input.alasan,
+            status: 'MENUNGGU', catatan_hrd: null, dibuat: Date.now(), foto: input.foto };
+          koreksiDemo.unshift(k);
+          return send(201, { data: barisKoreksi(k) });
+        }
+        const putus = /^\/hris\/(?:me\/dw-koreksi|dw\/koreksi)\/([^/]+)\/(batal|putus)$/.exec(pathname);
+        if (req.method === 'POST' && putus) {
+          const k = koreksiDemo.find((x) => x.id === putus[1]);
+          if (!k) return fail(404, 'not_found', 'Koreksi tidak ada.');
+          const input = await readJson(req);
+          k.status = putus[2] === 'batal' ? 'DIBATALKAN' : input?.keputusan === 'TOLAK' ? 'DITOLAK' : 'DISETUJUI';
+          k.catatan_hrd = input?.catatan ?? null;
+          return send(200, { data: barisKoreksi(k) });
+        }
+        if (req.method === 'GET' && isAdmin && pathname === '/hris/dw/koreksi') {
+          return send(200, { data: koreksiDemo.filter((k) => searchParams.get('status') !== 'MENUNGGU' || k.status === 'MENUNGGU')
+            .map((k) => ({ ...barisKoreksi(k), nama: user.name, dw_id: 'DW1', hp: user.no_hp, mulai: '09:00', selesai: '17:00',
+              divisi: 'floor', posisi: 'Waiter', hadir: k.jenis === 'HADIR' ? 'ALFA' : 'HADIR', absen: null, diputus_oleh: null })) });
         }
         let data = req.method === 'GET' ? sampleData(pathname, searchParams) : undefined;
         if (isAdmin && pathname === '/hris/me/today' && data) {
