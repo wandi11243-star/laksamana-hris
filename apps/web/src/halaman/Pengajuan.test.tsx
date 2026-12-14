@@ -8,6 +8,7 @@ import { klien } from '../lib/api';
 import { PenyediaAuth } from '../lib/auth';
 import { galat } from '../lib/test-galat';
 
+vi.mock('../lib/absen-manual', async (impor) => ({ ...(await impor<object>()), fotoKeBase64: vi.fn(async () => 'QUJD') }));
 vi.mock('../lib/api', async (impor) => {
   const asli = await impor<typeof import('../lib/api')>();
   return {
@@ -96,6 +97,11 @@ function jadwalUbah() {
     { tanggal: besokIso(), kode: 'PAGI', nama: 'Pagi', warna: '#fca5a5', mulai: '08:00', selesai: '17:00', blok: [], libur: false },
     { tanggal: '2099-01-01', kode: 'OFF', nama: 'Off', warna: '', mulai: '', selesai: '', blok: [], libur: true },
   ];
+}
+
+async function lampirkanFoto() {
+  fireEvent.change(screen.getByLabelText('Foto bukti absen'), { target: { files: [new File(['x'], 'bukti.jpg', { type: 'image/jpeg' })] } });
+  await screen.findByAltText('Foto bukti yang dipilih');
 }
 
 describe('Pengajuan empat jenis', () => {
@@ -561,6 +567,7 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pulang' }));
     fireEvent.change(screen.getByLabelText(/jam yang benar/i), { target: { value: '18:05' } });
     fireEvent.change(screen.getByLabelText(/alasan koreksi/i), { target: { value: 'Lupa clock-out' } });
+    await lampirkanFoto();
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledTimes(1));
@@ -600,6 +607,7 @@ describe('Pengajuan empat jenis', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pulang' }));
     fireEvent.change(screen.getByLabelText(/jam yang benar/i), { target: { value: '23:05' } });
     fireEvent.change(screen.getByLabelText(/alasan koreksi/i), { target: { value: 'Lupa absen pulang' } });
+    await lampirkanFoto();
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen', expect.objectContaining({ blok: 2 })));
@@ -622,6 +630,7 @@ describe('Pengajuan empat jenis', () => {
     expect(screen.getByRole('button', { name: 'Pulang' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.change(screen.getByLabelText(/jam yang benar/i), { target: { value: '23:30' } });
     fireEvent.change(screen.getByLabelText(/alasan koreksi/i), { target: { value: 'Lupa clock-out' } });
+    await lampirkanFoto();
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: /kirim pengajuan/i }));
     await waitFor(() => expect(kirim).toHaveBeenCalledWith('/hris/tim/koreksi-absen', expect.objectContaining({

@@ -18,6 +18,7 @@ import { useToday } from '../../lib/today';
 import { AlurPengajuan, type LangkahPengajuan } from './AlurPengajuan';
 import { Terkirim } from './Terkirim';
 import { Tinjau } from './Tinjau';
+import { PilihFotoKoreksi } from '../../komponen/FotoKoreksi';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { kunciBaru, segarkanRiwayat, tanggalLokalMundur } from './bersama';
@@ -39,6 +40,7 @@ export function FormKoreksi() {
   const [arah, setArah] = useState<ArahKoreksi | ''>(awal?.arah ?? '');
   const [jam, setJam] = useState('');
   const [alasan, setAlasan] = useState('');
+  const [foto, setFoto] = useState('');
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const langkah = (Number(new URLSearchParams(lokasi.search).get('langkah')) || 1) as LangkahPengajuan;
@@ -50,7 +52,7 @@ export function FormKoreksi() {
     if (awal && langkah === 1) navigasi({ search: '?langkah=2' }, { replace: true });
   }, []);
   useEffect(() => {
-    const kotor = Boolean(tanggal !== (awal?.tanggal ?? "") || arah !== (awal?.arah ?? "") || jam || alasan || blok !== awal?.blok);
+    const kotor = Boolean(tanggal !== (awal?.tanggal ?? "") || arah !== (awal?.arah ?? "") || jam || alasan || foto || blok !== awal?.blok);
     const cegahMuatUlang = (event: BeforeUnloadEvent) => {
       if (!terkirim && kotor) event.preventDefault();
     };
@@ -73,8 +75,8 @@ export function FormKoreksi() {
   const blokTampil = Array.from({ length: Math.max(1, jumlahBlok) }, (_, indeks) => indeks + 1);
   useEffect(() => {
     if (langkah >= 2 && (!tanggal || tanggal < minTanggal || tanggal > maksTanggal)) setLangkah(1);
-    if (langkah === 3 && (!arah || !jam || !alasan.trim() || (jumlahBlok >= 2 && blok == null))) setLangkah(1);
-  }, [langkah, tanggal, minTanggal, maksTanggal, arah, jam, alasan, jumlahBlok, blok]);
+    if (langkah === 3 && (!arah || !jam || !alasan.trim() || !foto || (jumlahBlok >= 2 && blok == null))) setLangkah(1);
+  }, [langkah, tanggal, minTanggal, maksTanggal, arah, jam, alasan, foto, jumlahBlok, blok]);
   const gantiTanggal = (nilai: string) => {
     setTanggal(nilai);
     setBlok(undefined);
@@ -90,8 +92,8 @@ export function FormKoreksi() {
       setLangkah(2);
       return;
     }
-    if (!arah || !jam || !alasan.trim() || (jumlahBlok >= 2 && blok == null)) {
-      setSalah('Isi tanggal, arah, jam, dan alasan.');
+    if (!arah || !jam || !alasan.trim() || !foto || (jumlahBlok >= 2 && blok == null)) {
+      setSalah('Isi tanggal, arah, jam, alasan, dan foto bukti.');
       return;
     }
     setLangkah(3);
@@ -101,7 +103,7 @@ export function FormKoreksi() {
     setSalah('');
     try {
       const body: KoreksiAbsenBody = {
-        tanggal_kerja: tanggal, arah: arah as ArahKoreksi, jam, alasan: alasan.trim(), idempotency_key: kunciBaru(),
+        foto, tanggal_kerja: tanggal, arah: arah as ArahKoreksi, jam, alasan: alasan.trim(), idempotency_key: kunciBaru(),
       };
       if (jumlahBlok >= 2 && blok != null) body.blok = blok;
       await klien.post('/hris/tim/koreksi-absen', body);
@@ -117,7 +119,7 @@ export function FormKoreksi() {
   const arahTeks = arah === 'MASUK' ? 'Masuk' : 'Pulang';
   // Discard guard for the back button: clean drafts leave at once, dirty
   // drafts ask inside LembarBawah instead of the browser dialog.
-  const kotor = Boolean(tanggal !== (awal?.tanggal ?? "") || arah !== (awal?.arah ?? "") || jam || alasan || blok !== awal?.blok);
+  const kotor = Boolean(tanggal !== (awal?.tanggal ?? "") || arah !== (awal?.arah ?? "") || jam || alasan || foto || blok !== awal?.blok);
   const cegah = useTanyaBuang(true, kotor, sibuk, () => navigasi('/pengajuan'));
   if (terkirim) return <Terkirim ringkasan={`Koreksi absen · ${tanggalRingkas} · ${arahTeks} ${jam}`} />;
 
@@ -174,6 +176,7 @@ export function FormKoreksi() {
             </fieldset>}
             <Label>Jam yang benar<Input type="time" value={jam} onChange={(e) => setJam(e.target.value)} /></Label>
             <Label>Alasan koreksi<Textarea value={alasan} onChange={(e) => setAlasan(e.target.value)} rows={2} placeholder="Misal lupa clock-out, HP mati" /></Label>
+            <PilihFotoKoreksi foto={foto} ubah={setFoto} />
           </>}
           {salah && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
         </CardContent>
@@ -185,6 +188,7 @@ export function FormKoreksi() {
           { label: 'Arah + Blok', nilai: `${arahTeks}${jumlahBlok >= 2 ? ` · Blok ${blok}` : ''}` },
           { label: 'Jam', nilai: jam },
           { label: 'Alasan', nilai: alasan.trim() },
+          { label: 'Foto bukti', nilai: 'Terlampir' },
         ]}
         pemutus={profil.data?.pemutus}
         kirim={kirim}

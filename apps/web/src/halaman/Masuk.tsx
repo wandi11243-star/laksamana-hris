@@ -99,7 +99,7 @@ export function Masuk() {
                   className="min-h-12"
                   aria-describedby="masuk-petunjuk"
                 />
-                <p id="masuk-petunjuk" className="text-sm text-steel">Pekerja harian (DW): masuk dengan nomor HP.</p>
+                <p id="masuk-petunjuk" className="text-sm text-steel">Pekerja harian (DW): nama tanpa spasi atau nomor HP.</p>
               </div>
 
               <div className="flex flex-col gap-2">
