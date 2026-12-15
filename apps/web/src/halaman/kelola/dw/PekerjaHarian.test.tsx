@@ -309,16 +309,16 @@ describe('Tambah shift (HRD)', () => {
     expect(await screen.findByText(/Rina dijadwalkan/)).toBeInTheDocument();
   });
 
-  it('tanggal yang sudah lewat ditolak sebelum dikirim', async () => {
-    pasang(hrd);
+  it('HRD bisa menambah shift di tanggal yang sudah lewat', async () => {
+    pasang(hrd, (u) => (u.endsWith('/dw/assignments') ? json({ saved: true, row: { id: 'AJBARU' } }) : json({ saved: true })));
     tampil('?tab=penugasan');
     fireEvent.click(await screen.findByRole('button', { name: /^Tambah shift/ }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Daily worker'), { target: { value: 'DW1' } });
     fireEvent.change(within(dialog).getByLabelText('Tanggal'), { target: { value: '2020-01-01' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah shift' }));
-    expect(await within(dialog).findByText(/sudah lewat/)).toBeInTheDocument();
-    expect(kirimanKe('/dw/assignments')).toHaveLength(0);
+    await waitFor(() => expect(kirimanKe('/dw/assignments/AJBARU/decision')).toHaveLength(1));
+    expect(bodyKe('/dw/assignments', 0)).toMatchObject({ dwId: 'DW1', tgl: '2020-01-01' });
   });
 
   it('tombol + di sel kosong lembar mingguan membuka sheet dengan orang dan tanggalnya', async () => {
