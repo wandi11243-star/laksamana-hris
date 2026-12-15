@@ -12,11 +12,11 @@ import { KolomWaktu } from './KolomWaktu';
 
 // Put one named worker on a shift ("saya sudah tahu orangnya"). The server
 // always stores the row MENUNGGU; HRD, who is the only one to reach this sheet,
-// approves it right after, so the shift counts at once. The date may be as far
-// ahead as needed but never in the past (attendance is the other way round: it
-// is entered after the day, never before). An overlap comes back as 409 with
-// the clashing shift: it is shown first, and only a second, explicit press
-// sends `timpa` to replace it.
+// approves it right after, so the shift counts at once. HRD may pick any date,
+// past ones included, to record a shift that already happened. Anyone else is
+// held to today onward, because a past row left MENUNGGU is expired by the
+// server. An overlap comes back as 409 with the clashing shift: it is shown
+// first, and only a second, explicit press sends `timpa` to replace it.
 
 const KOSONG = { dwId: '', divisi: '', posisi: '', tgl: '', m: '', s: '', catatan: '' };
 
@@ -38,6 +38,7 @@ export function FormAjukan({
   const kuasa = divisiKuasaDw(peran, setting);
   const orang = pekerja.filter((p) => p.status === 'AKTIF' && daftarCsv(p.divisi).some((d) => kuasa.includes(d)));
   const dipilih = pekerja.find((p) => p.id === f.dwId);
+  const paling = hrdDw(peran) ? undefined : hariIniWib();
 
   useEffect(() => {
     if (!terbuka) return;
@@ -47,7 +48,7 @@ export function FormAjukan({
     const sah = pilihanPosisiDw(setting, [divisi]);
     const posisiAwal = p ? (daftarCsv(p.posisi).find((x) => sah.includes(x)) ?? sah[0] ?? '') : '';
     setF({
-      ...KOSONG, tgl: awal?.tgl && awal.tgl >= hariIniWib() ? awal.tgl : hariIniWib(), m: jam?.m ?? '16:00', s: jam?.s ?? '23:00',
+      ...KOSONG, tgl: awal?.tgl && (hrdDw(peran) || awal.tgl >= hariIniWib()) ? awal.tgl : hariIniWib(), m: jam?.m ?? '16:00', s: jam?.s ?? '23:00',
       ...(p ? { dwId: p.id, divisi, posisi: posisiAwal } : {}),
     });
     setBentrok(null);
@@ -75,7 +76,7 @@ export function FormAjukan({
     if (f.dwId === '') return setSalah('Pilih daily worker dulu.');
     if (f.tgl === '') return setSalah('Tanggal kerja wajib diisi.');
     if (f.m === '' || f.s === '') return setSalah('Jam mulai dan jam selesai wajib diisi');
-    if (f.tgl < hariIniWib()) return setSalah('Tanggal ini sudah lewat. Shift hanya bisa ditambah untuk hari ini atau sesudahnya.');
+    if (paling && f.tgl < paling) return setSalah('Tanggal ini sudah lewat. Shift hanya bisa ditambah untuk hari ini atau sesudahnya.');
     if (catatanWajibDw(peran) && f.catatan.trim() === '') return setSalah('Isi dulu keterangannya.');
     setSibuk(true);
     setSalah('');
@@ -142,7 +143,7 @@ export function FormAjukan({
             </NativeSelect>
           </Label>
         </div>
-        <KolomWaktu tgl={f.tgl} m={f.m} s={f.s} setting={setting} ubah={ubah} min={hariIniWib()} />
+        <KolomWaktu tgl={f.tgl} m={f.m} s={f.s} setting={setting} ubah={ubah} {...(paling ? { min: paling } : {})} />
         <Label>
           Keterangan{catatanWajibDw(peran) ? '' : ' (opsional)'}
           <Textarea value={f.catatan} maxLength={255} rows={2} onChange={(e) => ubah('catatan', e.target.value)} />

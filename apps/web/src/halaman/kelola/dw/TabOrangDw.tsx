@@ -139,7 +139,7 @@ export function TabOrangDw({
                     return (
                       <td key={h} className="px-1 py-1 text-center align-middle">
                         {sel.length === 0 ? (
-                          tambahShift && p.status === 'AKTIF' && h >= tanggalHariIni ? (
+                          tambahShift && p.status === 'AKTIF' && (hrd || h >= tanggalHariIni) ? (
                             <button
                               type="button"
                               aria-label={`Tambah shift ${p.nama} ${tglPendek(h)}`}
