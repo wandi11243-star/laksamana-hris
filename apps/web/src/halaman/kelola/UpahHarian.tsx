@@ -133,6 +133,7 @@ export function UpahHarian() {
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [galat, setGalat] = useState('');
   const [sibukSetuju, setSibukSetuju] = useState(false);
+  const [memproses, setMemproses] = useState<string | null>(null);
 
   const q = useQueryAman(['upah-harian', seninAktif], () => bacaUpahHarian(seninAktif));
   const data = q.data ?? null;
@@ -145,44 +146,33 @@ export function UpahHarian() {
     setDibuka((prev) => ({ ...prev, [kunci]: !prev[kunci] }));
   };
 
+  // Money marks are not optimistic: the row changes only after the server saved.
   const ubahTandai = async (kunci: string, nyala: boolean) => {
-    const prev = queryClient.getQueryData<UpahHarianData>(['upah-harian', seninAktif]);
-    if (!prev) return;
-
-    const target = prev.tujuan.find((t) => t.kunci === kunci);
+    if (memproses !== null) return;
+    const target = data?.tujuan.find((t) => t.kunci === kunci);
     if (!target) return;
 
     setGalat('');
-    const delta = target.total;
-    const optimis: UpahHarianData = {
-      ...prev,
-      ringkasan: {
-        ...prev.ringkasan,
-        sudah_transfer: nyala ? prev.ringkasan.sudah_transfer + 1 : Math.max(0, prev.ringkasan.sudah_transfer - 1),
-        sisa: nyala ? Math.max(0, prev.ringkasan.sisa - delta) : prev.ringkasan.sisa + delta,
-      },
-      tujuan: prev.tujuan.map((t) => {
-        if (t.kunci !== kunci) return t;
-        return {
-          ...t,
-          lunas: nyala ? { at: Date.now(), oleh: '' } : null,
-        };
-      }),
-    };
-    queryClient.setQueryData(['upah-harian', seninAktif], optimis);
-
+    setMemproses(kunci);
     try {
       const hasil = await tandaiUpahHarian(seninAktif, kunci, nyala);
+      const delta = target.total;
       queryClient.setQueryData<UpahHarianData>(['upah-harian', seninAktif], (curr) => {
         if (!curr) return curr;
         return {
           ...curr,
+          ringkasan: {
+            ...curr.ringkasan,
+            sudah_transfer: nyala ? curr.ringkasan.sudah_transfer + 1 : Math.max(0, curr.ringkasan.sudah_transfer - 1),
+            sisa: nyala ? Math.max(0, curr.ringkasan.sisa - delta) : curr.ringkasan.sisa + delta,
+          },
           tujuan: curr.tujuan.map((t) => (t.kunci === kunci ? { ...t, lunas: hasil.lunas } : t)),
         };
       });
     } catch (e) {
-      queryClient.setQueryData(['upah-harian', seninAktif], prev);
       setGalat(e instanceof Error ? e.message : 'Gagal memperbarui status transfer.');
+    } finally {
+      setMemproses(null);
     }
   };
 
@@ -283,7 +273,7 @@ export function UpahHarian() {
       </section>
 
       {galat !== '' && (
-        <p role="alert" className="text-sm font-medium text-coral-dark">
+        <p role="alert" ref={(el) => el?.scrollIntoView?.({ block: 'center' })} className="text-sm font-medium text-coral-dark">
           {galat}
         </p>
       )}
@@ -444,6 +434,7 @@ export function UpahHarian() {
                           isExpanded={isExpanded}
                           isNol={isNol}
                           bolehTandai={data.boleh_tandai}
+                          memproses={memproses === t.kunci}
                           aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju, ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
                           onToggleExpand={() => toggleBuka(t.kunci)}
                           onTandai={(nyala) => {
@@ -474,6 +465,7 @@ export function UpahHarian() {
                       isExpanded={isExpanded}
                       isNol={isNol}
                       bolehTandai={data.boleh_tandai}
+                      memproses={memproses === t.kunci}
                       aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju, ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
                       onToggleExpand={() => toggleBuka(t.kunci)}
                       onTandai={(nyala) => {
@@ -539,11 +531,13 @@ function labelAksiNol(tujuan: TujuanTransfer): string {
 function TombolTransfer({
   tujuan,
   bolehTandai,
+  memproses,
   onTandai,
   className,
 }: {
   tujuan: TujuanTransfer;
   bolehTandai: boolean;
+  memproses: boolean;
   onTandai: (nyala: boolean) => void;
   className?: string;
 }) {
@@ -579,9 +573,10 @@ function TombolTransfer({
           variant="link"
           aria-label={ariaLabel}
           onClick={() => onTandai(false)}
+          disabled={memproses}
           className="mt-0.5 h-auto min-h-0 px-0 text-xs text-coral-dark"
         >
-          Batalkan tanda
+          {memproses ? 'Memproses…' : 'Batalkan tanda'}
         </Button>
       </div>
     );
@@ -592,9 +587,10 @@ function TombolTransfer({
       size="sm"
       variant="outline"
       onClick={() => onTandai(true)}
+      disabled={memproses}
       className={className}
     >
-      Tandai sudah ditransfer
+      {memproses ? 'Memproses…' : 'Tandai sudah ditransfer'}
     </Button>
   );
 }
@@ -776,6 +772,7 @@ function BarisDesktop({
   isExpanded,
   isNol,
   bolehTandai,
+  memproses,
   aksiSetuju,
   onToggleExpand,
   onTandai,
@@ -785,6 +782,7 @@ function BarisDesktop({
   isExpanded: boolean;
   isNol: boolean;
   bolehTandai: boolean;
+  memproses: boolean;
   aksiSetuju: AksiSetuju;
   onToggleExpand: () => void;
   onTandai: (nyala: boolean) => void;
@@ -820,6 +818,7 @@ function BarisDesktop({
             <TombolTransfer
               tujuan={tujuan}
               bolehTandai={bolehTandai}
+              memproses={memproses}
               onTandai={onTandai}
             />
           ) : (
@@ -857,6 +856,7 @@ function KartuMobile({
   isExpanded,
   isNol,
   bolehTandai,
+  memproses,
   aksiSetuju,
   onToggleExpand,
   onTandai,
@@ -866,6 +866,7 @@ function KartuMobile({
   isExpanded: boolean;
   isNol: boolean;
   bolehTandai: boolean;
+  memproses: boolean;
   aksiSetuju: AksiSetuju;
   onToggleExpand: () => void;
   onTandai: (nyala: boolean) => void;
@@ -907,6 +908,7 @@ function KartuMobile({
             <TombolTransfer
               tujuan={tujuan}
               bolehTandai={bolehTandai}
+              memproses={memproses}
               onTandai={onTandai}
               className="w-full"
             />
