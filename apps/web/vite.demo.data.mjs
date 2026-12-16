@@ -76,7 +76,6 @@ const jabatan = {
   jabatan: orang.map((o) => ({ id: o.d * 10, nama: o.jabatan, level_id: 3, level: 'Staff', level_urutan: 3, divisi_id: o.d, urutan: o.d, aktif: true, dipakai: 1, berubah: 1 })),
 };
 const daftarDivisi = divisi.map((d, i) => ({ ...d, urutan: i + 1, aktif: true, anggota: aktif.filter((o) => o.d === d.id).length, kepala: d.id === 5 ? [{ user_id: 'admin-demo', nama: 'Admin Demo' }] : [], berubah: 1 }));
-const struktur = aktif.map((o) => ({ user_id: o.id, nama: o.nama, jabatan: o.jabatan, level_urutan: o.id === 'admin-demo' ? 1 : 3, divisi_id: o.d, divisi: div(o.d).nama, atasan_user_id: o.id === 'admin-demo' ? null : 'admin-demo', atasan_otomatis: false }));
 // Org chart sample: a director, one head per Divisi, and three equal Floor heads sharing a team.
 const simpul = (user_id, nama, jabatan, divisi_id, divisi, atasan_user_id, extra = {}) => ({ user_id, nama, jabatan, level_urutan: 1, divisi_id, divisi, atasan_user_id, atasan_otomatis: false, kepala: false, ...extra });
 const kepalaDemo = (id, nama, jabatan, d, divisi) => simpul(id, nama, jabatan, d, divisi, 'howandi', { kepala: true, level_urutan: 4 });
