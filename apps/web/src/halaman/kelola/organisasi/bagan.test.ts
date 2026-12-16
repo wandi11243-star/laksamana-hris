@@ -23,7 +23,8 @@ describe('tataLetak', () => {
     const { simpul, garis } = tataLetak(semua, new Set());
     const y = (id: string) => simpul.find((s) => s.id === id)!.y;
     expect(simpul).toHaveLength(6);
-    expect(garis).toHaveLength(5);
+    // Stacked leaves share one line per column, on the top card.
+    expect(garis).toHaveLength(4);
     expect(y('mo')).toBeLessThan(y('kb'));
     expect(y('kb')).toBeLessThan(y('ka'));
     expect(simpul.find((s) => s.id === 'kb')!.jumlahBawahan).toBe(2);
@@ -126,7 +127,7 @@ describe('kepala setara', () => {
     const { simpul, garis } = tataLetak(orang, new Set(['mella']));
     const keTim = garis.filter((g) => g.ke === '__tim:1').map((g) => g.dari).sort();
     expect(keTim).toEqual(['mella', 'rizki']);
-    expect(garis.filter((g) => g.dari === '__tim:1')).toHaveLength(2);
+    expect(garis.filter((g) => g.dari === '__tim:1')).toHaveLength(1);
     const y = (id: string) => simpul.find((s) => s.id === id)!.y;
     expect(y('mella')).toBe(y('rizki'));
   });
