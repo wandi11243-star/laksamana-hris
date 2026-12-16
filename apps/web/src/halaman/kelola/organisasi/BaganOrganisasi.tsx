@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  BaseEdge,
+  getSmoothStepPath,
   Handle,
   Position,
   ReactFlow,
@@ -7,6 +9,7 @@ import {
   useReactFlow,
   useViewport,
   type Edge,
+  type EdgeProps,
   type Node,
   type NodeChange,
   type NodeProps,
@@ -115,6 +118,17 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
 
 const JENIS_NODE = { orang: KartuOrang };
 
+/**
+ * Every line turns just below the superior, so siblings share one bus
+ * instead of each bending halfway to its own card.
+ */
+function GarisAtasan({ sourceX, sourceY, targetX, targetY, style }: EdgeProps) {
+  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, centerY: sourceY + 32 });
+  return <BaseEdge path={path} style={style} />;
+}
+
+const JENIS_GARIS = { atasan: GarisAtasan };
+
 function KontrolZoom() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
@@ -200,7 +214,7 @@ function Kanvas({ semua, terpilih, sorot, fokusDivisi = false, bolehUbah, pilih,
     id: g.id,
     source: g.dari,
     target: g.ke,
-    type: 'smoothstep',
+    type: 'atasan',
     style: { stroke: 'var(--color-hairline-strong)', strokeWidth: 1.5 },
   }));
 
@@ -221,6 +235,7 @@ function Kanvas({ semua, terpilih, sorot, fokusDivisi = false, bolehUbah, pilih,
       nodes={nodes}
       edges={edges}
       nodeTypes={JENIS_NODE}
+      edgeTypes={JENIS_GARIS}
       onNodesChange={onNodesChange}
       onNodeDrag={(_, node) => {
         const kena = getIntersectingNodes(node).find((n) => n.id !== node.id);
