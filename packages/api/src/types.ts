@@ -1207,6 +1207,8 @@ export interface NodeStruktur {
   divisi: string | null;
   atasan_user_id: string | null;
   atasan_otomatis: boolean;
+  /** Heads their own Divisi; missing on older servers. */
+  kepala?: boolean;
 }
 
 export interface KepalaDivisi {

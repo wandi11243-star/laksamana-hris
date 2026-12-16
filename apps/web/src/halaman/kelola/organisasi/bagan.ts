@@ -33,6 +33,39 @@ export function cabangAwalTerlipat(semua: NodeStruktur[]): Set<string> {
   return new Set([...jumlah].filter(([id, banyak]) => id !== ID_AKAR_VIRTUAL && banyak > 8).map(([id]) => id));
 }
 
+const AWALAN_TIM = '__tim:';
+/** Cards that stand for a group, not a person: never opened or dragged. */
+export const simpulSemu = (id: string) => id === ID_AKAR_VIRTUAL || id.startsWith(AWALAN_TIM);
+
+/**
+ * Heads of one Divisi are equals, but the server hangs their automatic
+ * members under the first of them. When a Divisi has several heads, move
+ * those members under a shared team card and link every head to it.
+ */
+function timBersama(semua: NodeStruktur[]): { orang: NodeStruktur[]; tambahan: GarisBagan[] } {
+  const perDivisi = new Map<number, NodeStruktur[]>();
+  for (const n of semua) {
+    if (n.kepala && n.divisi_id != null) perDivisi.set(n.divisi_id, [...(perDivisi.get(n.divisi_id) ?? []), n]);
+  }
+  let orang = semua;
+  const tambahan: GarisBagan[] = [];
+  for (const [divisiId, kepala] of perDivisi) {
+    if (kepala.length < 2) continue;
+    const ids = new Set(kepala.map((k) => k.user_id));
+    const anggota = new Set(orang.filter((n) => n.atasan_otomatis && n.divisi_id === divisiId && ids.has(n.atasan_user_id ?? '')));
+    const utama = [...anggota][0]?.atasan_user_id;
+    if (!utama) continue;
+    const id = `${AWALAN_TIM}${divisiId}`;
+    const contoh = kepala[0]!;
+    orang = [...orang.map((n) => (anggota.has(n) ? { ...n, atasan_user_id: id } : n)), {
+      user_id: id, nama: `Tim ${contoh.divisi ?? ''}`.trim(), jabatan: `${kepala.length} kepala`, level_urutan: 0,
+      divisi_id: divisiId, divisi: contoh.divisi, atasan_user_id: utama, atasan_otomatis: false,
+    }];
+    for (const k of kepala) if (k.user_id !== utama) tambahan.push({ id: `${k.user_id}->${id}`, dari: k.user_id, ke: id });
+  }
+  return { orang, tambahan };
+}
+
 export interface SimpulBagan {
   id: string;
   x: number;
@@ -49,7 +82,8 @@ export interface GarisBagan {
 }
 
 export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { simpul: SimpulBagan[]; garis: GarisBagan[] } {
-  const hutan = susunPohon(semua);
+  const { orang: daftar, tambahan } = timBersama(semua);
+  const hutan = susunPohon(daftar);
   const akarVirtual = hutan.length > 1;
   const virtual: PohonNode | null = akarVirtual ? {
     user_id: ID_AKAR_VIRTUAL, nama: 'Laksamana', jabatan: 'Organisasi', level_urutan: Number.MAX_SAFE_INTEGER,
@@ -64,11 +98,12 @@ export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { 
   const kunjungi = (n: PohonNode) => {
     orang.set(n.user_id, n);
     g.setNode(n.user_id, { width: LEBAR_KARTU, height: TINGGI_KARTU });
-    if (tutup.has(n.user_id)) return;
-    const semuaDaun = n.anak.filter((a) => a.anak.length === 0);
+    if (tutup.has(n.user_id) && !n.anak.some((a) => a.user_id.startsWith(AWALAN_TIM))) return;
+    const semuaDaun = n.anak.filter((a) => a.anak.length === 0 && !a.kepala && !a.user_id.startsWith(AWALAN_TIM));
     const tumpuk = semuaDaun.length > MAKS_DAUN_SEJAJAR || semuaDaun.length === n.anak.length;
+    const ditumpuk = new Set(semuaDaun);
     const daun = tumpuk ? urutSaudara(semuaDaun) : [];
-    const lain = urutSaudara(tumpuk ? n.anak.filter((a) => a.anak.length > 0) : n.anak);
+    const lain = urutSaudara(tumpuk ? n.anak.filter((a) => !ditumpuk.has(a)) : n.anak);
     if (daun.length > 0) {
       const id = `__daun:${n.user_id}`;
       const kolom = Math.ceil(daun.length / MAKS_BARIS_TUMPUK);
@@ -86,13 +121,18 @@ export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { 
   };
   if (virtual) kunjungi(virtual);
   else for (const akar of hutan) kunjungi(akar);
+  for (const t of tambahan) {
+    if (!g.hasNode(t.dari) || !g.hasNode(t.ke)) continue;
+    g.setEdge(t.dari, t.ke);
+    garis.push(t);
+  }
   layout(g);
   const simpul: SimpulBagan[] = [];
   for (const [id, o] of orang) {
     if (id === ID_AKAR_VIRTUAL || o.anak.length === 0 && [...kelompok.values()].some((xs) => xs.includes(o))) continue;
     const p = g.node(id);
     // dagre gives centres; React Flow positions are top-left corners.
-    simpul.push({ id, x: p.x - LEBAR_KARTU / 2, y: p.y - TINGGI_KARTU / 2, orang: o, jumlahBawahan: o.anak.length });
+    simpul.push({ id, x: p.x - LEBAR_KARTU / 2, y: p.y - TINGGI_KARTU / 2, orang: o, jumlahBawahan: o.anak.some((a) => a.user_id.startsWith(AWALAN_TIM)) ? 0 : o.anak.length });
   }
   for (const [groupId, daun] of kelompok) {
     const p = g.node(groupId);

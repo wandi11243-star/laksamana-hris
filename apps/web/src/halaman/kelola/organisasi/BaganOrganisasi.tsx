@@ -17,7 +17,7 @@ import type { NodeStruktur } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cn } from '@/lib/utils';
 import type { PohonNode } from '../pohon';
-import { alasanTolak, cabangAwalTerlipat, ID_AKAR_VIRTUAL, tataLetak } from './bagan';
+import { alasanTolak, cabangAwalTerlipat, ID_AKAR_VIRTUAL, simpulSemu, tataLetak } from './bagan';
 import { inisial, tintDivisi } from './warna';
 
 // The org-chart canvas (mockups 01–03): pan and zoom like a whiteboard,
@@ -46,6 +46,7 @@ type NodeKartu = Node<DataKartu, 'orang'>;
 function KartuOrang({ data }: NodeProps<NodeKartu>) {
   const o = data.orang;
   const virtual = o.user_id === ID_AKAR_VIRTUAL;
+  const semu = simpulSemu(o.user_id);
   return (
     <div
       className={cn(
@@ -61,10 +62,10 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
       <Handle type="target" position={Position.Top} isConnectable={false} className="!opacity-0" />
       <button
         type="button"
-        onClick={() => { if (!virtual) data.pilih(o.user_id); }}
+        onClick={() => { if (!semu) data.pilih(o.user_id); }}
         aria-label={`${o.nama}, ${o.jabatan ?? 'tanpa jabatan'}${o.divisi ? `, ${o.divisi}` : ''}`}
         aria-pressed={data.terpilih}
-        className={cn('flex w-full items-center gap-3 rounded-2xl p-3 text-left', virtual ? 'cursor-default' : data.bolehSeret ? 'cursor-grab' : 'cursor-pointer')}
+        className={cn('flex w-full items-center gap-3 rounded-2xl p-3 text-left', semu ? 'cursor-default' : data.bolehSeret ? 'cursor-grab' : 'cursor-pointer')}
       >
         <span aria-hidden className={cn('grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-ink', virtual ? 'bg-surface-soft' : tintDivisi(o.divisi, o.divisi_id))}>
           {virtual ? 'L' : inisial(o.nama)}
@@ -179,18 +180,18 @@ function Kanvas({ semua, terpilih, sorot, fokusDivisi = false, bolehUbah, pilih,
     id: s.id,
     type: 'orang',
     position: geser?.id === s.id ? { x: geser.x, y: geser.y } : { x: s.x, y: s.y },
-    draggable: bolehUbah && s.id !== ID_AKAR_VIRTUAL,
+    draggable: bolehUbah && !simpulSemu(s.id),
     zIndex: geser?.id === s.id ? 10 : 0,
     data: {
       orang: s.orang,
       jumlahBawahan: s.jumlahBawahan,
       terlipat: tutup.has(s.id),
       terpilih: terpilih === s.id,
-      redup: sorot !== null && !sorot.has(s.id),
+      redup: sorot !== null && !sorot.has(s.id) && !simpulSemu(s.id),
       disorot: sorot !== null && sorot.has(s.id),
       target: target?.id === s.id ? (target.alasan === null ? 'sah' : 'tolak') : null,
       alasan: target?.id === s.id ? target.alasan : null,
-      bolehSeret: bolehUbah && s.id !== ID_AKAR_VIRTUAL,
+      bolehSeret: bolehUbah && !simpulSemu(s.id),
       pilih,
       lipat,
     },
