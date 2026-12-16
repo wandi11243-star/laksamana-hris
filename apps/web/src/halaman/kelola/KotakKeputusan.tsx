@@ -35,6 +35,7 @@ import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { ambilBlobTerlindungi, pratinjauTerlindungi, unduhBlob, unduhTerlindungi } from '../../lib/unduh';
 import { SheetTunjuk } from './dw/SheetTunjuk';
+import { DadakanKeputusan } from './dw/DadakanKeputusan';
 import { jalankanMassal, kunciItem, type HasilMassal } from './putusan-massal';
 import { LembarPutusanProfil } from './PerubahanProfilKelola';
 import { putuskanLembur, putuskanKlaim, type TahapPutus } from '../../lib/payroll-api';
@@ -884,6 +885,8 @@ export function KotakKeputusan() {
           <Link to="/kelola/dw?tab=dadakan" className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">Buka daftar</Link>
         </p>
       )}
+
+      {dadakan > 0 && tab === 'dw' && <DadakanKeputusan selesai={kotak.segarkan} />}
 
       {koreksiDw > 0 && (tab === 'dw' || tab === 'semua') && (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">

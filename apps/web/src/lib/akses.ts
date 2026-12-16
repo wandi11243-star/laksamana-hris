@@ -54,3 +54,11 @@ export const ubahAktifAkun = (id: string, active: boolean) => klien.put(`/accoun
 export const ubahModulAkun = (id: string, module: string, access: boolean) => klien.put(`/account/users/${encodeURIComponent(id)}/access`, { module, access });
 export const ubahAdminAkun = (id: string, module: string, admin: boolean) => klien.put(`/account/users/${encodeURIComponent(id)}/admin`, { module, admin });
 export const ubahHalamanAkun = (userId: string, halaman: string, boleh: boolean) => klien.put('/hris/akses-halaman', { userId, halaman, boleh });
+
+export const KUNCI_IZIN_ABSEN = ['akses-absen'];
+
+export function useIzinAbsen(aktif: boolean) {
+  return useQueryAman(KUNCI_IZIN_ABSEN, () => klien.get<{ userIds: string[] }>('/hris/akses-absen'), { enabled: aktif });
+}
+
+export const ubahIzinAbsen = (userId: string, boleh: boolean) => klien.put('/hris/akses-absen', { userId, boleh });

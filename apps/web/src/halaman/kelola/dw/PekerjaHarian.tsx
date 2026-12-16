@@ -57,7 +57,7 @@ export function PekerjaHarian() {
   const dw = useDw();
   const [params, setParams] = useSearchParams();
   const tabDiminta: Tab = TAB_URL[params.get('tab') ?? ''] ?? 'hari';
-  const tab: Tab = (tabDiminta === 'dadakan' || tabDiminta === 'koreksi') && dw.data?.peran.hrd !== 1
+  const tab: Tab = (tabDiminta === 'dadakan' || tabDiminta === 'koreksi') && dw.data?.peran.hrd !== 1 && dw.data?.peran.ubahAbsen !== 1
     ? 'hari'
     : tabDiminta;
   const hari = hariIniWib();
@@ -77,6 +77,7 @@ export function PekerjaHarian() {
   const [minta, setMinta] = useState<{ awal?: DwPermintaan } | null>(null);
   const [ajukan, setAjukan] = useState<{ dwId?: string; tgl?: string } | null>(null);
   const [manual, setManual] = useState(false);
+  const [isi, setIsi] = useState<DwAjuan | null>(null);
   const [tunjuk, setTunjuk] = useState<DwPermintaan | null>(null);
   const [putus, setPutus] = useState<Putus>(null);
   const [shift, setShift] = useState<{ mode: 'hadir' | 'ganti'; a: DwAjuan } | null>(null);
@@ -84,7 +85,7 @@ export function PekerjaHarian() {
   const [tolakBaris, setTolakBaris] = useState<DwDadakanBaris | null>(null);
   const [putusBaris, setPutusBaris] = useState<{ baris: DwKoreksiBaris; keputusan: 'SETUJU' | 'TOLAK' } | null>(null);
   // Only HRD reads the dadakan queue; its pending count rides on the tab.
-  const dadakan = useDadakan('MENUNGGU', dw.data?.peran.hrd === 1);
+  const dadakan = useDadakan('MENUNGGU', dw.data?.peran.hrd === 1 || dw.data?.peran.ubahAbsen === 1);
   const koreksi = useKoreksiHrd('MENUNGGU', dw.data?.peran.hrd === 1);
 
   // Tables read the shown month; forms and sheets read the wider shared
@@ -193,6 +194,7 @@ export function PekerjaHarian() {
 
   const { peran, setting } = data;
   const hrd = peran.hrd === 1;
+  const bisaAbsen = hrd || peran.ubahAbsen === 1;
   // A head asks for DW from the crew screen (Permintaan tenaga); HRD keeps both doors here.
   const bisaMinta = hrd && divisiKuasaDw(peran, setting).length > 0;
   const menungguMinta = data.permintaan.filter((x) => x.status === 'MENUNGGU' && barisDivisiku(x.divisi, peran)).length;
@@ -213,8 +215,8 @@ export function PekerjaHarian() {
   const pilihanTab: [Tab, string][] = [
     ['hari', 'Hari ini'],
     ['permintaan', `Permintaan${menungguMinta > 0 ? ` (${menungguMinta})` : ''}`],
-    ...(hrd ? [['dadakan', `Perlu disahkan${menungguDadakan > 0 ? ` (${menungguDadakan})` : ''}`] as [Tab, string]] : []),
-    ...(hrd ? [['koreksi', `Koreksi absen${menungguKoreksi > 0 ? ` (${menungguKoreksi})` : ''}`] as [Tab, string]] : []),
+    ...(bisaAbsen ? [['dadakan', `Perlu disahkan${menungguDadakan > 0 ? ` (${menungguDadakan})` : ''}`] as [Tab, string]] : []),
+    ...(bisaAbsen ? [['koreksi', `Koreksi absen${menungguKoreksi > 0 ? ` (${menungguKoreksi})` : ''}`] as [Tab, string]] : []),
     ['penugasan', 'Penugasan'],
     ['orang', `Orang DW (${data.pekerja.filter((p) => p.status === 'AKTIF').length})`],
   ];
@@ -228,9 +230,9 @@ export function PekerjaHarian() {
             <p className="mt-1 text-sm text-steel">Minta DW lewat <Link to="/permintaan-tenaga" className="text-gold-deep underline">Permintaan tenaga</Link>. Di sini Anda memantau divisi Anda.</p>
           )}
         </div>
-        {(bisaMinta || hrd) && (
+        {(bisaMinta || bisaAbsen) && (
           <div className="flex flex-wrap gap-2">
-            {hrd && <Button variant="outline" onClick={() => setManual(true)}><Plus size={18} weight="bold" aria-hidden />Tambah absen manual</Button>}
+            {bisaAbsen && <Button variant="outline" onClick={() => setManual(true)}><Plus size={18} weight="bold" aria-hidden />Tambah absen manual</Button>}
             {bisaMinta && (
               <>
                 <Button variant="outline" onClick={() => setAjukan({})}><Plus size={18} weight="bold" aria-hidden />Tambah shift</Button>
@@ -323,7 +325,7 @@ export function PekerjaHarian() {
       {tab === 'hari' && (
         tabelHari.length === 0
           ? <Card asChild><p role="status" className="text-sm text-steel">Tidak ada shift DW pada tanggal ini.</p></Card>
-          : <TabelPenugasan hari={tabelHari} data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} />
+          : <TabelPenugasan hari={tabelHari} data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} {...(bisaAbsen ? { isiAbsen: setIsi } : {})} />
       )}
 
       {tab === 'penugasan' && (
@@ -342,7 +344,7 @@ export function PekerjaHarian() {
           </div>
           {tabelTugas.length === 0
             ? <Card asChild><p role="status" className="text-sm text-steel">Belum ada penugasan DW di sini.</p></Card>
-            : <TabelPenugasan hari={tabelTugas} data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} />}
+            : <TabelPenugasan hari={tabelTugas} data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} {...(bisaAbsen ? { isiAbsen: setIsi } : {})} />}
         </>
       )}
 
@@ -370,16 +372,16 @@ export function PekerjaHarian() {
         </>
       )}
 
-      {tab === 'dadakan' && hrd && <TabDadakan sahkan={setSahkan} tolak={setTolakBaris} />}
+      {tab === 'dadakan' && bisaAbsen && <TabDadakan sahkan={setSahkan} tolak={setTolakBaris} />}
 
-      {tab === 'koreksi' && hrd && <TabKoreksi setuju={(b) => setPutusBaris({ baris: b, keputusan: 'SETUJU' })} tolak={(b) => setPutusBaris({ baris: b, keputusan: 'TOLAK' })} />}
+      {tab === 'koreksi' && bisaAbsen && <TabKoreksi setuju={(b) => setPutusBaris({ baris: b, keputusan: 'SETUJU' })} tolak={(b) => setPutusBaris({ baris: b, keputusan: 'TOLAK' })} />}
 
       {tab === 'orang' && (
         <TabOrangDw data={umum} ajuan={semuaAjuan} senin={senin} tanggalHariIni={hari} segarkan={() => void segarkan()} tambahShift={bisaMinta ? (dwId, tanggal) => setAjukan({ dwId, tgl: tanggal }) : undefined} />
       )}
 
       <FormMinta terbuka={minta !== null} tutup={() => setMinta(null)} data={umum} awal={minta?.awal} selesai={selesai} />
-      <FormAbsenManual terbuka={manual} tutup={() => setManual(false)} data={umum} selesai={(t) => { setManual(false); selesai(t); }} />
+      <FormAbsenManual terbuka={manual || isi !== null} shift={isi} tutup={() => { setManual(false); setIsi(null); }} data={umum} selesai={(t) => { setManual(false); setIsi(null); selesai(t); }} />
       <FormAjukan terbuka={ajukan !== null} awal={ajukan} tutup={() => setAjukan(null)} data={umum} selesai={selesai} />
       <SheetTunjuk permintaan={tunjuk} data={umum} tutup={() => setTunjuk(null)} selesai={selesai} />
       <SheetShift mode={shift?.mode ?? 'hadir'} ajuan={shift?.a ?? null} pekerja={data.pekerja} tutup={() => setShift(null)} selesai={selesai} />

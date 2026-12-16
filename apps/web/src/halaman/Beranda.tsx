@@ -383,6 +383,11 @@ export function Beranda() {
           <TautanLayar ke="/kelola"><GearSix size={18} aria-hidden />Kelola</TautanLayar>
         </Button>
       )}
+      {t.bolehUbahAbsen === true && t.bolehKelola !== true && (
+        <Button asChild variant="outline" className="w-full">
+          <TautanLayar ke="/kelola/dw"><GearSix size={18} aria-hidden />Ubah absen</TautanLayar>
+        </Button>
+      )}
       {t.lingkup === 'divisi' && t.bolehKelola !== true && (
         <Button asChild className="w-full">
           <TautanLayar ke="/kelola/roster"><CalendarDots size={18} aria-hidden />Roster Divisi</TautanLayar>

@@ -2,6 +2,8 @@ import { klien } from './api';
 import { useQueryAman } from './query-aman';
 
 export interface CatatManualBody {
+  /** Fill an existing shift instead of creating one. */
+  ajuan_id?: string;
   dw_id: string;
   tgl: string;
   divisi: string;

@@ -59,6 +59,18 @@ interface AksiSetuju {
 const belumDisetujui = (rincian: ShiftRincian[]) =>
   rincian.filter((s) => s.dibayar && s.upah_terlihat === false);
 
+/** Wage approval of a whole destination, readable without opening its shifts. */
+function StatusSetuju({ tujuan }: { tujuan: TujuanTransfer }) {
+  const shift = tujuan.orang.flatMap((o) => o.rincian).filter((s) => s.dibayar && s.upah_terlihat !== undefined);
+  if (shift.length === 0) return null;
+  const sudah = shift.filter((s) => s.upah_terlihat);
+  if (sudah.length < shift.length) {
+    return <Badge variant="tunggu">{sudah.length === 0 ? 'Belum disetujui' : `Disetujui ${sudah.length} dari ${shift.length} shift`}</Badge>;
+  }
+  const oleh = [...new Set(sudah.flatMap((s) => (s.upah_setuju?.oleh ? [s.upah_setuju.oleh] : [])))];
+  return <Badge variant="sukses">{oleh.length > 0 ? `Disetujui ${oleh.join(', ')}` : 'Disetujui'}</Badge>;
+}
+
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -798,7 +810,9 @@ function BarisDesktop({
             <LabelTujuan tujuan={tujuan} />
           </div>
         </TableCell>
-        <TableCell className="text-ink">{pekerjaNames}</TableCell>
+        <TableCell className="text-ink">
+          <div className="flex flex-col items-start gap-1">{pekerjaNames}<StatusSetuju tujuan={tujuan} /></div>
+        </TableCell>
         <TableCell className="text-right text-ink">{tujuan.shift}</TableCell>
         <TableCell className="text-right font-medium text-ink">{rp(tujuan.total)}</TableCell>
         <TableCell className="text-right">
@@ -873,6 +887,7 @@ function KartuMobile({
           <span className="min-w-0 break-words">
             Untuk: <strong className="font-medium text-ink break-words">{pekerjaNames}</strong>
           </span>
+          <StatusSetuju tujuan={tujuan} />
           <span className="shrink-0">{tujuan.shift} shift</span>
         </div>
 

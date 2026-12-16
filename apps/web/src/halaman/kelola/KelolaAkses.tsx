@@ -13,6 +13,9 @@ import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import {
   KUNCI_AKUN,
   KUNCI_HALAMAN,
+  KUNCI_IZIN_ABSEN,
+  ubahIzinAbsen,
+  useIzinAbsen,
   ubahAdminAkun,
   ubahAktifAkun,
   ubahHalamanAkun,
@@ -65,6 +68,7 @@ function DaftarAkses() {
   const akun = useAkunOffice(true);
   const modul = useModulOffice(true);
   const halaman = useHalamanDitutup(true);
+  const izinAbsen = useIzinAbsen(true);
   const dw = useDw(true);
   const [jenis, setJenis] = useState<Jenis>('semua');
   const [status, setStatus] = useState<StatusAkun>('aktif');
@@ -159,19 +163,22 @@ function DaftarAkses() {
           halamanSiap={halaman.isSuccess}
           halamanBelumAda={halaman.error instanceof ApiError && halaman.error.status === 404}
           tutup={() => setPilih(null)}
+          izinAbsen={izinAbsen.data?.userIds}
         />
       )}
     </div>
   );
 }
 
-function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutup }: {
+function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutup, izinAbsen }: {
   orang: Orang;
   modul: ModulOffice[];
   ditutup: string[];
   halamanSiap: boolean;
   halamanBelumAda: boolean;
   tutup: () => void;
+  /** Ids allowed to change attendance; undefined until the server answers. */
+  izinAbsen: string[] | undefined;
 }) {
   const klienQuery = useQueryClient();
   const [sibuk, setSibuk] = useState('');
@@ -187,7 +194,7 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
     setPesan(null);
     try {
       await kerja();
-      await Promise.all([KUNCI_AKUN, KUNCI_HALAMAN, KUNCI_TODAY].map((k) => klienQuery.invalidateQueries({ queryKey: k })));
+      await Promise.all([KUNCI_AKUN, KUNCI_HALAMAN, KUNCI_IZIN_ABSEN, KUNCI_TODAY].map((k) => klienQuery.invalidateQueries({ queryKey: k })));
       setPesan({ gagal: false, teks: berhasil });
     } catch (e) {
       const kode = e instanceof ApiError ? e.code : '';
@@ -235,6 +242,14 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
               </Switch>
               )}
               {superadmin && <p className="text-xs text-slate">Superadmin selalu admin di semua modul.</p>}
+              {izinAbsen && (
+                <>
+                  <Switch isSelected={izinAbsen.includes(akun.id)} isDisabled={sibuk !== ''} onChange={(v) => void simpan('absen', () => ubahIzinAbsen(akun.id, v), v ? 'Boleh mengubah absen.' : 'Izin ubah absen dicabut.')}>
+                    Boleh mengubah absen (karyawan dan DW)
+                  </Switch>
+                  <p className="text-xs text-slate">Menambah hak di luar HR: isi absen DW, sahkan dan koreksi absen. HR tetap bisa walau ini mati. Layar DW juga butuh akses Teams modul DW.</p>
+                </>
+              )}
             </>
           ) : (
             <p className="text-sm text-slate">
