@@ -81,7 +81,22 @@ export interface GarisBagan {
   ke: string;
 }
 
-export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { simpul: SimpulBagan[]; garis: GarisBagan[] } {
+type Bagan = { simpul: SimpulBagan[]; garis: GarisBagan[] };
+
+const bertabrakan = (xs: SimpulBagan[]) => xs.some((a, i) => xs.slice(i + 1).some((b) =>
+  Math.abs(a.x - b.x) < LEBAR_KARTU && Math.abs(a.y - b.y) < TINGGI_KARTU));
+
+/**
+ * A tall stack of leaves would push every later row down, so first let it
+ * hang below its row. When that puts two cards on top of each other, reserve
+ * the stack's full height instead.
+ */
+export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): Bagan {
+  const rapat = susun(semua, tutup, true);
+  return bertabrakan(rapat.simpul) ? susun(semua, tutup, false) : rapat;
+}
+
+function susun(semua: NodeStruktur[], tutup: ReadonlySet<string>, rapat: boolean): Bagan {
   const { orang: daftar, tambahan } = timBersama(semua);
   const hutan = susunPohon(daftar);
   const akarVirtual = hutan.length > 1;
@@ -108,7 +123,7 @@ export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { 
       const id = `__daun:${n.user_id}`;
       const kolom = Math.ceil(daun.length / MAKS_BARIS_TUMPUK);
       const baris = Math.min(daun.length, MAKS_BARIS_TUMPUK);
-      g.setNode(id, { width: kolom * LEBAR_KARTU + (kolom - 1) * 16, height: baris * TINGGI_KARTU + (baris - 1) * 12 });
+      g.setNode(id, { width: kolom * LEBAR_KARTU + (kolom - 1) * 16, height: rapat ? TINGGI_KARTU : baris * TINGGI_KARTU + (baris - 1) * 12 });
       g.setEdge(n.user_id, id);
       kelompok.set(id, daun);
       for (const a of daun) orang.set(a.user_id, a);
@@ -139,7 +154,8 @@ export function tataLetak(semua: NodeStruktur[], tutup: ReadonlySet<string>): { 
     const kolom = Math.ceil(daun.length / MAKS_BARIS_TUMPUK);
     const lebar = kolom * LEBAR_KARTU + (kolom - 1) * 16;
     const kiri = p.x - lebar / 2 + 24;
-    const atas = p.y - (Math.min(daun.length, MAKS_BARIS_TUMPUK) * TINGGI_KARTU + (Math.min(daun.length, MAKS_BARIS_TUMPUK) - 1) * 12) / 2;
+    const tinggi = Math.min(daun.length, MAKS_BARIS_TUMPUK);
+    const atas = p.y - (rapat ? TINGGI_KARTU : tinggi * TINGGI_KARTU + (tinggi - 1) * 12) / 2;
     const induk = groupId.slice('__daun:'.length);
     for (const [i, o] of daun.entries()) {
       const kolomIndex = Math.floor(i / MAKS_BARIS_TUMPUK);

@@ -131,3 +131,17 @@ describe('kepala setara', () => {
     expect(y('mella')).toBe(y('rizki'));
   });
 });
+
+describe('tumpukan tinggi', () => {
+  it('tidak mendorong baris di bawahnya', () => {
+    const orang = [
+      n('dir', null),
+      n('kepala', 'dir', { kepala: true, divisi_id: 2, divisi: 'Kitchen' }),
+      n('kru', 'kepala', { divisi_id: 2, divisi: 'Kitchen' }),
+      ...Array.from({ length: 12 }, (_, i) => n(`o${i}`, 'dir')),
+    ];
+    const { simpul } = tataLetak(orang, new Set());
+    const y = (id: string) => simpul.find((s) => s.id === id)!.y;
+    expect(y('kru') - y('kepala')).toBeLessThan(200);
+  });
+});
