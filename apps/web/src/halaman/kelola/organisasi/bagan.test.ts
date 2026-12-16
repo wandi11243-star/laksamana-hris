@@ -113,3 +113,21 @@ describe('sorotan', () => {
     expect(sorotan(semua, {})).toBeNull();
   });
 });
+
+describe('kepala setara', () => {
+  it('anggota otomatis menggantung di satu kartu tim yang terhubung ke semua kepala', () => {
+    const orang = [
+      n('dir', null, { divisi_id: 9, divisi: 'Office' }),
+      n('mella', 'dir', { kepala: true }),
+      n('rizki', 'dir', { kepala: true }),
+      n('w1', 'mella', { atasan_otomatis: true }),
+      n('w2', 'mella', { atasan_otomatis: true }),
+    ];
+    const { simpul, garis } = tataLetak(orang, new Set(['mella']));
+    const keTim = garis.filter((g) => g.ke === '__tim:1').map((g) => g.dari).sort();
+    expect(keTim).toEqual(['mella', 'rizki']);
+    expect(garis.filter((g) => g.dari === '__tim:1')).toHaveLength(2);
+    const y = (id: string) => simpul.find((s) => s.id === id)!.y;
+    expect(y('mella')).toBe(y('rizki'));
+  });
+});

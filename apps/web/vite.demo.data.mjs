@@ -76,7 +76,26 @@ const jabatan = {
   jabatan: orang.map((o) => ({ id: o.d * 10, nama: o.jabatan, level_id: 3, level: 'Staff', level_urutan: 3, divisi_id: o.d, urutan: o.d, aktif: true, dipakai: 1, berubah: 1 })),
 };
 const daftarDivisi = divisi.map((d, i) => ({ ...d, urutan: i + 1, aktif: true, anggota: aktif.filter((o) => o.d === d.id).length, kepala: d.id === 5 ? [{ user_id: 'admin-demo', nama: 'Admin Demo' }] : [], berubah: 1 }));
-const struktur = aktif.map((o) => ({ user_id: o.id, nama: o.nama, jabatan: o.jabatan, level_urutan: o.id === 'admin-demo' ? 1 : 3, divisi_id: o.d, divisi: div(o.d).nama, atasan_user_id: o.id === 'admin-demo' ? null : 'admin-demo', atasan_otomatis: false }));
+// Org chart sample: a director, one head per Divisi, and three equal Floor heads sharing a team.
+const simpul = (user_id, nama, jabatan, divisi_id, divisi, atasan_user_id, extra = {}) => ({ user_id, nama, jabatan, level_urutan: 1, divisi_id, divisi, atasan_user_id, atasan_otomatis: false, kepala: false, ...extra });
+const kepalaDemo = (id, nama, jabatan, d, divisi) => simpul(id, nama, jabatan, d, divisi, 'howandi', { kepala: true, level_urutan: 4 });
+const timDemo = (d, divisi, atasan, jabatan, nama) => nama.map((n, i) => simpul(`${divisi}-${i}`, n, jabatan, d, divisi, atasan, { atasan_otomatis: true }));
+const bagan = [
+  simpul('howandi', 'Howandi Chandra', 'Director', 1, 'Office', null, { level_urutan: 9 }),
+  simpul('office-1', 'Cindy Juliawati', 'Finance', 1, 'Office', 'howandi'),
+  simpul('office-2', 'M. Rizki Arfan', 'HRD', 1, 'Office', 'howandi'),
+  kepalaDemo('arif', 'Arif Rahman Harefa', 'Head Barista', 2, 'Bar'),
+  kepalaDemo('adit', 'Aditya Setiadi', 'Head Chef', 3, 'Kitchen'),
+  kepalaDemo('safri', 'Safriandi', 'Senior Cashier', 4, 'Cashier'),
+  kepalaDemo('mella', 'Mella Chairunnissa', 'Senior Captain', 5, 'Floor'),
+  kepalaDemo('rizki', 'Rizki Kesuma', 'Senior Captain', 5, 'Floor'),
+  kepalaDemo('devi', 'Sri Devi Syafitri', 'Captain Floor', 5, 'Floor'),
+  ...timDemo(2, 'Bar', 'arif', 'Barista', ['Nabila', 'Welsa']),
+  ...timDemo(3, 'Kitchen', 'adit', 'Cook', ['Sahdan', 'Pascal', 'Zaky']),
+  ...timDemo(4, 'Cashier', 'safri', 'Cashier', ['Faila', 'Gita']),
+  ...timDemo(5, 'Floor', 'mella', 'Waiter', ['Gresya', 'Indah', 'Azmi', 'Marsya', 'Fadli', 'Prima', 'Yasmin', 'Lina']),
+  ...timDemo(5, 'Floor', 'mella', 'Cleaning Staff', ['Ayu Nita', 'Epa Naibaho']).map((n) => ({ ...n, user_id: `clean-${n.nama}` })),
+];
 
 const saldoSatu = { PH: { saldo: 2, hangus_dekat: [] }, CUTI: { saldo: 8, jatah_tahunan: 12 } };
 
@@ -216,7 +235,7 @@ export function contohKelola(path, q) {
     '/hris/kelola/karyawan-calon': () => isi([]),
     '/hris/kelola/divisi': () => isi(daftarDivisi),
     '/hris/kelola/jabatan': () => isi(jabatan),
-    '/hris/kelola/struktur': () => isi(struktur),
+    '/hris/kelola/struktur': () => isi(bagan),
     '/hris/kelola/delegasi': () => isi([]),
     '/hris/kelola/shift': () => isi(shift),
     '/hris/kelola/roster/ringkasan': () => isi({ bulan, mulai: `${bulan}-01`, tenggat: `${bulan}-25`, terkunci: false, divisi: daftarDivisi.slice(0, 4).map((d) => ({ divisi_id: String(d.id), divisi: d.nama, kode: d.kode, kepala: d.kepala, kru: d.anggota, sel_wajib: d.anggota * 30, sel_terisi: d.anggota * 24, persen: 80, sel_kosong: d.anggota * 6, simpan_terakhir: { at: lalu(1), oleh: 'Admin Demo' }, selesai: null, peringatan: 0 })) }),

@@ -28,6 +28,7 @@ const dwDemo = {
   peran: { hrd: 1, head: 0, lihat: 1, admin: 1, nama: admin.name, divisi: [] },
 };
 const ditutup = {};
+let izinAbsen = [];
 const idDw = 'dw:DW1';
 // Face + punches of the DW demo, in memory: the face starts unregistered so
 // Daftar Wajah and Absen can be tried end to end (restart = back to zero).
@@ -168,15 +169,20 @@ function demoApi() {
         if (req.method === 'GET' && pathname === '/me') {
           return send(200, { data: isAdmin ? { ...admin, adminModules: ['*'] } : { ...user, adminModules: [] } });
         }
-        const butuhAdmin = pathname.startsWith('/account/') || pathname === '/hris/akses-halaman' || pathname === '/dw/overview';
+        const butuhAdmin = pathname.startsWith('/account/') || pathname === '/hris/akses-halaman' || pathname === '/hris/akses-absen' || pathname === '/dw/overview';
         if (butuhAdmin) {
           if (!isAdmin) return fail(403, 'forbidden', 'Hanya superadmin demo.');
           if (req.method === 'GET') {
-            const isi = { '/account/users': akun, '/account/modules': modul, '/hris/akses-halaman': ditutup, '/dw/overview': dwDemo }[pathname];
+            const isi = { '/account/users': akun, '/account/modules': modul, '/hris/akses-halaman': ditutup, '/hris/akses-absen': { userIds: izinAbsen }, '/dw/overview': dwDemo }[pathname];
             return isi ? send(200, { data: isi }) : fail(404, 'not_found', 'Tidak ada di demo.');
           }
           if (req.method !== 'PUT') return fail(405, 'validation_failed', 'Metode tidak didukung.');
           const input = await readJson(req);
+          if (pathname === '/hris/akses-absen') {
+            const { userId, boleh } = input;
+            izinAbsen = [...izinAbsen.filter((id) => id !== userId), ...(boleh ? [userId] : [])];
+            return send(200, { data: { userIds: izinAbsen } });
+          }
           if (pathname === '/hris/akses-halaman') {
             if (!input?.userId || !input.halaman) return fail(422, 'validation_failed', 'Isian tidak lengkap.');
             const sisa = (ditutup[input.userId] ?? []).filter((h) => h !== input.halaman);
