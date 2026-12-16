@@ -161,7 +161,9 @@ function susun(semua: NodeStruktur[], tutup: ReadonlySet<string>, rapat: boolean
       const kolomIndex = Math.floor(i / MAKS_BARIS_TUMPUK);
       const baris = i % MAKS_BARIS_TUMPUK;
       simpul.push({ id: o.user_id, x: kiri + kolomIndex * (LEBAR_KARTU + 16), y: atas + baris * (TINGGI_KARTU + 12), orang: o, jumlahBawahan: 0 });
-      garis.push({ id: `${induk}->${o.user_id}`, dari: induk, ke: o.user_id });
+      // One line per column: the cards below read as a list, without
+      // connectors weaving between them.
+      if (baris === 0) garis.push({ id: `${induk}->${o.user_id}`, dari: induk, ke: o.user_id });
     }
   }
   if (virtual) {

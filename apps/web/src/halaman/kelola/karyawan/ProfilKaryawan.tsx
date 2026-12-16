@@ -25,6 +25,7 @@ import { bolehPayroll } from '../PenjagaPayroll';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { KUNCI_KARYAWAN, hariIniWib, kelengkapan, labelJenisDivisi, labelStatusKerja, sisaHari, teksSisa, type TabProfil } from './kontrak';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
+import { KartuPin } from './KartuPin';
 import { ProsesKeluar, TombolBatalKeluar } from './ProsesKeluar';
 import { KUNCI_KONTRAK, TabKontrak, type AwalanKeluar } from './TabKontrak';
 import { TabDokumen } from './TabDokumen';
@@ -442,6 +443,7 @@ export function ProfilKaryawan() {
                 </li>)}</ul> : <p className="text-sm text-steel">Data karyawan sudah lengkap.</p>}</Kartu>
         </div>
         {bolehTulis && <SeksiWajah userId={d.user_id} nama={d.nama} />}
+        <KartuPin key={d.user_id} userId={d.user_id} nama={d.nama} />
       </>}
 
       {tab === 'pekerjaan' && <>
