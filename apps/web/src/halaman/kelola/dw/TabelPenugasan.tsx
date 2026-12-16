@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import {
   biayaSatuOrangDw, bolehKonfirmasiDw, durasiJamDw, labelDivisiDw, labelSumberHadir, namaDw, pesanWaDw, rupiahDw, tautanWa, type HariDw,
 } from '../../../lib/dw';
-import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
+import { hariIniWib, labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { tintDivisi } from '../organisasi/warna';
 import { HadirDwLencana, StatusDw, SumberHadirDw } from './lencana';
 import { MenuAksi, type AksiMenu } from './MenuAksi';
@@ -47,7 +47,7 @@ function PilHadir({ a, nama, aktif, kirim }: { a: DwAjuan; nama: string; aktif: 
 }
 
 export function TabelPenugasan({
-  hari, data, sibuk, putus, tolak, setHadir, bukaShift,
+  hari, data, sibuk, putus, tolak, setHadir, bukaShift, isiAbsen,
 }: {
   hari: HariDw[];
   data: DwOverview;
@@ -57,6 +57,8 @@ export function TabelPenugasan({
   tolak: (a: DwAjuan) => void;
   setHadir: (a: DwAjuan, nilai: string) => void;
   bukaShift: (mode: 'hadir' | 'ganti', a: DwAjuan) => void;
+  /** Enter the missed punches of an existing shift; omitted when the caller may not. */
+  isiAbsen?: (a: DwAjuan) => void;
 }) {
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set());
   const { peran, pekerja, setting } = data;
@@ -111,6 +113,7 @@ export function TabelPenugasan({
                   const buka = terbuka.has(a.id);
                   const menu: AksiMenu[] = [
                     { id: 'detail', label: buka ? 'Tutup detail' : 'Detail', aksi: () => sentuh(a.id) },
+                    ...(isiAbsen && a.status === 'DISETUJUI' && !a.absen?.masuk && a.tgl <= hariIniWib() ? [{ id: 'absen', label: 'Isi absen', aksi: () => isiAbsen(a) }] : []),
                     ...(boleh ? [
                       { id: 'hadir', label: 'Kehadiran dan catatan', aksi: () => bukaShift('hadir', a) },
                       { id: 'ganti', label: 'Ganti orang', aksi: () => bukaShift('ganti', a) },
@@ -141,7 +144,7 @@ export function TabelPenugasan({
                         <td className="px-2 py-1.5 max-md:col-start-2 max-md:row-start-2 max-md:p-0">
                           {a.status === 'DISETUJUI' ? (
                             <span className="inline-flex items-center gap-2">
-                              <PilHadir a={a} nama={nama} aktif={boleh && sibuk !== a.id} kirim={(v) => setHadir(a, v)} />
+                              <PilHadir a={a} nama={nama} aktif={(boleh || peran.ubahAbsen === 1) && sibuk !== a.id} kirim={(v) => setHadir(a, v)} />
                               <span className="hidden whitespace-nowrap text-[12.5px] text-steel md:inline">
                                 {labelSumberHadir(a.hadir_sumber)}
                                 {a.absen?.lupa_pulang ? ' · lupa pulang' : ''}

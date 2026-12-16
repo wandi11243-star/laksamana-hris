@@ -144,6 +144,7 @@ function DaftarMenu({
   financeSaja,
   hrRekrutmenSaja,
   kepalaRosterSaja,
+  izinSaja,
   pathname,
   pengguna,
   ditutup,
@@ -155,6 +156,7 @@ function DaftarMenu({
   financeSaja: boolean;
   hrRekrutmenSaja: boolean;
   kepalaRosterSaja: boolean;
+  izinSaja: boolean;
   pathname: string;
   pengguna: string;
   ditutup: string[];
@@ -182,10 +184,11 @@ function DaftarMenu({
         <Grup
           key={g.id}
           grup={g}
-          item={g.item.filter((i) => !ditutup.includes(i.ke) && (!i.hanyaSuper || superadmin)).filter((i) => hrRekrutmenSaja
+          item={g.item.filter((i) => !ditutup.includes(i.ke) && (!i.hanyaSuper || superadmin)).filter((i) => izinSaja && (i.ke === '/kelola/keputusan' || i.ke === '/kelola/dw') ? true : hrRekrutmenSaja
             ? g.id === 'tim' && i.ke === '/kelola/rekrutmen'
             : kepalaRosterSaja
               ? g.id === 'kehadiran' && i.ke === '/kelola/roster'
+            : izinSaja ? false
             : (!i.perluPeran || bolehPeran) && (!i.hanyaHr || hr) && (!i.perluDw || dwAda) && (!financeSaja || i.finance === true))}
           pathname={pathname}
           tertutup={tutup.includes(g.id)}
@@ -282,11 +285,14 @@ export function TataLetakKelola() {
   const financeSaja = today.data?.bolehFinance === true && today.data.bolehKelola !== true;
   const hrRekrutmenSaja = today.data?.lingkup === 'semua' && today.data.bolehKelola !== true && !financeSaja;
   const kepalaRosterSaja = today.data?.lingkup === 'divisi' && today.data.bolehKelola !== true && !financeSaja;
+  // A Kelola Akses grant opens only the screens where attendance is changed.
+  const izinSaja = today.data?.bolehUbahAbsen === true && today.data.bolehKelola !== true && !financeSaja;
+  const ruteAbsen = ['/kelola/dw', '/kelola/keputusan', '/kelola/riwayat/koreksi-absen'].some((r) => pathname === r || pathname.startsWith(`${r}/`));
   const bolehPeran = financeSaja || (today.data?.lingkup !== undefined && today.data.lingkup !== 'sendiri');
   const tutupMenu = () => setMenuBuka(false);
   const ruteRekrutmen = pathname.startsWith('/kelola/rekrutmen');
   const ruteRoster = pathname.startsWith('/kelola/roster');
-  if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true && !(hrRekrutmenSaja && ruteRekrutmen) && !(kepalaRosterSaja && ruteRoster)) return <Navigate to={hrRekrutmenSaja ? '/kelola/rekrutmen/kebutuhan' : '/'} replace />;
+  if (today.isSuccess && today.data.bolehKelola !== true && today.data.bolehFinance !== true && !(hrRekrutmenSaja && ruteRekrutmen) && !(kepalaRosterSaja && ruteRoster) && !(izinSaja && ruteAbsen)) return <Navigate to={hrRekrutmenSaja ? '/kelola/rekrutmen/kebutuhan' : '/'} replace />;
   if (today.isError || today.data?.jenis === 'DW') return <Navigate to="/" replace />;
   if (!today.isSuccess) return <p role="status" className="p-6 text-sm text-steel">Memeriksa akses…</p>;
   if (financeSaja) {
@@ -294,11 +300,11 @@ export function TataLetakKelola() {
     const boleh = ruteFinance.some((r) => pathname === r || pathname.startsWith(`${r}/`));
     if (!boleh) return <Navigate to="/kelola/payroll/run" replace />;
   }
-  if (hrRekrutmenSaja && !ruteRekrutmen) return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
-  if (kepalaRosterSaja && !ruteRoster) return <Navigate to="/kelola/roster" replace />;
+  if (hrRekrutmenSaja && !ruteRekrutmen && !(izinSaja && ruteAbsen)) return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
+  if (kepalaRosterSaja && !ruteRoster && !(izinSaja && ruteAbsen)) return <Navigate to="/kelola/roster" replace />;
   const nama = today.data?.siapa?.nama;
   const peran = financeSaja ? 'Finance' : hrRekrutmenSaja ? 'HR Rekrutmen' : kepalaRosterSaja ? 'Kepala Divisi' : today.data?.lingkup === 'semua' ? 'HR' : 'Admin HRIS';
-  const menu = { bolehPeran, hr: today.data?.lingkup === 'semua', financeSaja, hrRekrutmenSaja, kepalaRosterSaja, pathname, pengguna: today.data?.siapa?.id ?? 'anon', ditutup: today.data?.halamanDitutup ?? [], superadmin };
+  const menu = { izinSaja, bolehPeran, hr: today.data?.lingkup === 'semua', financeSaja, hrRekrutmenSaja, kepalaRosterSaja, pathname, pengguna: today.data?.siapa?.id ?? 'anon', ditutup: today.data?.halamanDitutup ?? [], superadmin };
   const halamanTutup = tertutup(pathname, menu.ditutup);
   // A closed Beranda sends the person on to the first page still open.
   const pertama = grupHalamanKelola().flatMap((g) => g.halaman).find((h) => !menu.ditutup.includes(h.kunci))?.kunci;
@@ -352,6 +358,7 @@ function NavigasiKelolaMobile({
   financeSaja,
   hrRekrutmenSaja,
   kepalaRosterSaja,
+  izinSaja,
   pathname,
   menuBuka,
   bukaMenu,
@@ -361,12 +368,18 @@ function NavigasiKelolaMobile({
   financeSaja: boolean;
   hrRekrutmenSaja: boolean;
   kepalaRosterSaja: boolean;
+  izinSaja: boolean;
   pathname: string;
   menuBuka: boolean;
   bukaMenu: () => void;
   ditutup: string[];
 }) {
-  const semuaTab: MenuItem[] = kepalaRosterSaja
+  const semuaTab: MenuItem[] = izinSaja
+    ? [
+      { ke: '/kelola/keputusan', label: 'Persetujuan', Ikon: Tray, juga: ['/kelola/riwayat'] },
+      { ke: '/kelola/dw', label: 'Parttime', Ikon: Users },
+    ]
+    : kepalaRosterSaja
     ? [{ ke: '/kelola/roster', label: 'Roster', Ikon: CalendarCheck, akhir: true }]
     : financeSaja
     ? [

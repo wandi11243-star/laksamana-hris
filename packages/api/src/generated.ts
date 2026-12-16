@@ -694,6 +694,79 @@ export interface paths {
         patch: operations["patchApiV1MarketingResourceId"];
         trace?: never;
     };
+    "/api/v1/hris/akses-absen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kelola Akses: user ids allowed to change attendance on top of HR/HRD (superadmin). {userIds[]} */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a superadmin */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Grant or withdraw the attendance-change right (superadmin). Body {userId, boleh} -> {userIds[]} */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        userId: string;
+                        boleh: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a superadmin */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/akses-halaman": {
         parameters: {
             query?: never;
@@ -796,7 +869,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[], mewakili[{divisi, divisi_nama, kepala_nama, sampai}] (F12, empty when the user is nobody's wakil today; lingkup stays `sendiri`). For a DW login also absen_dw{aktif, alasan, mulai} and ajuan_hari_ini[{id, tgl, mulai, selesai, divisi, posisi, status, catatan, hadir, hadir_nota, hadir_sumber, absen}]; shift then has sumber DW. halamanDitutup[] = pages Kelola Akses closed for this login */
+        /** Punch-screen bootstrap: shift, today punches, locations, server time, perhatian[], mewakili[{divisi, divisi_nama, kepala_nama, sampai}] (F12, empty when the user is nobody's wakil today; lingkup stays `sendiri`). For a DW login also absen_dw{aktif, alasan, mulai} and ajuan_hari_ini[{id, tgl, mulai, selesai, divisi, posisi, status, catatan, hadir, hadir_nota, hadir_sumber, absen}]; shift then has sumber DW. halamanDitutup[] = pages Kelola Akses closed for this login; bolehUbahAbsen = Kelola Akses grant to change attendance */
         get: operations["getApiV1HrisMeToday"];
         put?: never;
         post?: never;
@@ -1964,6 +2037,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/upah-harian/{senin}/setujui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or withdraw approval of shift wages (DW-HRD): the DW sees a shift's amount only once approved */
+        post: operations["postApiV1HrisUpahHarianSeninSetujui"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/upah-harian/{senin}/export": {
         parameters: {
             query?: never;
@@ -3067,6 +3157,23 @@ export interface paths {
         /** Save Tim labels per Jabatan (HR) */
         put: operations["putApiV1HrisKelolaTimOtomatisLabel"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/pengingat-absen/jalankan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run one round of clock-in/clock-out reminders. Called every minute by the laksamana-push service with the shared X-Push-Key header (no login); each reminder is sent once, so repeated calls are harmless */
+        post: operations["postApiV1HrisPengingatAbsenJalankan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5579,8 +5686,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Upah mingguan saya (DW login only): ?minggu=YYYY-MM-DD (any date of the week, Monday..Sunday, default this week). Same numbers as the HR Upah harian screen for this DW. {minggu{dari, sampai}, total, shift_dibayar, rincian[{ajuan_id, tgl, divisi, posisi, mulai, selesai, jam, tarif, tambahan, jumlah, hadir, dibayar}], status_bayar BELUM|LUNAS, catatan_bayar|null}. No bank details, nothing of other DW */
+        /** Upah mingguan saya (DW login only): ?minggu=YYYY-MM-DD (any date of the week, Monday..Sunday, default this week). Amounts only for shifts HR approved (or weeks marked transferred): tarif/tambahan/jumlah are null until then and total sums approved paid shifts only. {minggu{dari, sampai}, total, shift_dibayar, menunggu_setuju, rincian[{ajuan_id, tgl, divisi, posisi, mulai, selesai, jam, tarif|null, tambahan|null, jumlah|null, hadir, dibayar, disetujui}], status_bayar BELUM|LUNAS, catatan_bayar|null}. No bank details, nothing of other DW */
         get: operations["getApiV1HrisMeDwUpah"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/koreksi-absen/{id}/foto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evidence photo of an attendance correction (owner, HR or deciding head). */
+        get: operations["getApiV1HrisKoreksiAbsenIdFoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14485,6 +14609,69 @@ export interface operations {
             };
         };
     };
+    postApiV1HrisUpahHarianSeninSetujui: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Senin awal minggu (YYYY-MM-DD) */
+                senin: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ajuan_ids: string[];
+                    nyala: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: {
+                            nyala?: boolean;
+                            /** @description ajuan id => {at, oleh} or null */
+                            setuju?: Record<string, never>;
+                        };
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiV1HrisUpahHarianSeninExport: {
         parameters: {
             query?: never;
@@ -18868,6 +19055,35 @@ export interface operations {
             };
             /** @description Validation failed */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisPengingatAbsenJalankan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid X-Push-Key) */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25346,6 +25562,42 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    getApiV1HrisKoreksiAbsenIdFoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No photo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

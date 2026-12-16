@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { pesanError, type DwOverview } from '@laksamana/api';
+import { pesanError, type DwOverview, type DwAjuan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -29,13 +29,15 @@ function IsianFoto({ label, file, ubah }: { label: string; file: File | null; ub
 }
 
 export function FormAbsenManual({
-  terbuka, tutup, data, selesai, awalDwId,
+  terbuka, tutup, data, selesai, awalDwId, shift,
 }: {
   terbuka: boolean;
   tutup: () => void;
   data: DwOverview;
   selesai: (pesan: string) => void;
   awalDwId?: string;
+  /** An existing shift whose punches are missing: person, date and hours come from it. */
+  shift?: DwAjuan | null;
 }) {
   const qc = useQueryClient();
   const { setting, pekerja } = data;
@@ -55,6 +57,7 @@ export function FormAbsenManual({
     setFotoPulang(null);
     setSalah('');
     if (awalDwId) pilihOrang(awalDwId);
+    if (shift) setF({ ...KOSONG, dwId: shift.dwId, tgl: shift.tgl, divisi: shift.divisi, posisi: shift.posisi, mulai: shift.m, selesai: shift.s, masuk: '', pulang: '' });
     // Resets only when the sheet opens.
   }, [terbuka]);
 
@@ -72,7 +75,7 @@ export function FormAbsenManual({
   const kirim = async () => {
     if (f.dwId === '') return setSalah('Pilih daily worker dulu.');
     if (f.tgl === '' || f.tgl > hariIniWib()) return setSalah('Tanggal kerja wajib diisi dan tidak boleh di masa depan.');
-    if (f.divisi === '' || f.posisi === '') return setSalah('Divisi dan posisi wajib diisi.');
+    if (!shift && (f.divisi === '' || f.posisi === '')) return setSalah('Divisi dan posisi wajib diisi.');
     if (f.mulai === '' || f.selesai === '') return setSalah('Jam shift wajib diisi.');
     if (f.masuk === '') return setSalah('Jam masuk wajib diisi.');
     if (!fotoMasuk) return setSalah('Foto absen masuk wajib diunggah.');
@@ -86,6 +89,7 @@ export function FormAbsenManual({
         jam_masuk: f.masuk, foto_masuk: await fotoKeBase64(fotoMasuk),
         ...(f.pulang !== '' && fotoPulang ? { jam_pulang: f.pulang, foto_pulang: await fotoKeBase64(fotoPulang) } : {}),
         alasan: f.alasan.trim(),
+        ...(shift ? { ajuan_id: shift.id } : {}),
       });
       await qc.invalidateQueries({ queryKey: kunciRiwayatManual(f.dwId) });
       selesai(`Absen ${dipilih?.nama ?? 'DW'} ${labelTanggalPanjang(f.tgl)} dicatat${hasil.telat_menit > 0 ? `, telat ${hasil.telat_menit} menit` : ''}.`);
@@ -103,7 +107,7 @@ export function FormAbsenManual({
       terbuka={terbuka}
       tutup={tutup}
       sibuk={sibuk}
-      judul="Tambah absen manual"
+      judul={shift ? 'Isi absen' : 'Tambah absen manual'}
       kaki={
         <>
           <Button variant="outline" onClick={tutup} disabled={sibuk}>Batal</Button>
@@ -113,6 +117,11 @@ export function FormAbsenManual({
     >
       <div className="flex flex-col gap-4">
         <p className="text-sm text-slate">Untuk daily worker yang bekerja tetapi tidak sempat absen. Foto dan alasan wajib, dan tercatat di riwayat orang ini.</p>
+        {shift ? (
+          <p className="rounded-xl bg-surface p-3 text-sm font-semibold text-ink">
+            {dipilih?.nama ?? 'DW'} · {labelTanggalPanjang(shift.tgl)} · shift {shift.m}–{shift.s} {labelDivisiDw(shift.divisi)}
+          </p>
+        ) : (<>
         <Label>
           Daily worker
           <NativeSelect value={f.dwId} onChange={(e) => pilihOrang(e.target.value)}>
@@ -148,6 +157,7 @@ export function FormAbsenManual({
             <Input type="time" value={f.selesai} onChange={(e) => ubah('selesai', e.target.value)} />
           </Label>
         </div>
+        </>)}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-3 rounded-xl bg-surface p-3">
             <Label>

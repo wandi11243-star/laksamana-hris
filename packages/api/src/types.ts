@@ -128,6 +128,8 @@ export interface TodayResponse {
   lingkup: string;
   /** True only for module admins and superadmins, the only /kelola entry role. */
   bolehKelola?: boolean;
+  /** Kelola Akses grant to change attendance. */
+  bolehUbahAbsen?: boolean;
   /** True when the user id sits in the HRIS `finance` settings list. */
   bolehFinance?: boolean;
   /** True for HR, heads, and users with an announcement-only grant. */
@@ -2057,6 +2059,8 @@ export interface DwDadakanTolakBody {
 
 export interface DwPeran {
   hrd: number;
+  /** HRD or a Kelola Akses grant; missing on older servers. */
+  ubahAbsen?: number;
   head: number;
   lihat: number;
   admin: number;
