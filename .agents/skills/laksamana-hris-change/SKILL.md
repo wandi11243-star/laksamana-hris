@@ -17,6 +17,15 @@ For UI changes, follow [DESIGN.md](../../../DESIGN.md), the [web app guide](../.
 
 For API type changes, inspect [the generator](../../../packages/api/scripts/gen-api.mjs) and the backend OpenAPI source. Regenerate with `pnpm gen:api` and check with `pnpm --filter @laksamana/api gen:api:check`. The check returns 1 for drift or tooling failure and 2 for missing source input. When the sibling checkout is absent, `OPENAPI_SRC` can point at the intended spec. Report missing input as pending contract verification.
 
+## Buttons that save (required for every new action)
+
+A button that calls the server takes `memproses` from [Button](../../../apps/web/src/komponen/ui/button.tsx): it shows "Memproses…" and blocks a second press.
+
+- Keep `memproses` true until the request has answered and the data on screen is current (`await` the mutation and any `invalidateQueries`), then clear it in `finally`.
+- No optimistic update for money, approvals or attendance: the screen says done only after the server saved.
+- The server finishes the change before it responds. Do not leave the saving itself in a queue or background job.
+- On failure show the server's message where the user can see it.
+
 ## Face service and shared pipeline
 
 For face changes, read the [service contract](../../../apps/wajah/README.md). Trace the browser caller, `apps/wajah` service, and `packages/wajah` pipeline. Inspect the consuming verifier in the sibling `laksamana-api` checkout when signed-proof behavior changes. The normal crew flow uses server inference. Browser inference also exists for calibration, and both consumers share pipeline code.

@@ -1,5 +1,6 @@
 import type { ReactNode, RefAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { CircleNotch } from '@phosphor-icons/react';
 import { Button as ButtonPrimitive, type ButtonProps as ButtonPrimitiveProps } from 'react-aria-components';
 import { Sisip } from '@/lib/sisip';
 import { cn } from '@/lib/utils';
@@ -53,6 +54,11 @@ type ButtonProps = Omit<ButtonPrimitiveProps, 'className' | 'onClick' | 'childre
     onClick?: () => void;
     /** Alias of isDisabled. */
     disabled?: boolean;
+    /**
+     * The action is still running: show "Memproses…" and block presses. Keep
+     * it true until the server has answered and the data on screen is current.
+     */
+    memproses?: boolean;
     /** Style the single child (a router link) as this button instead. */
     asChild?: boolean;
     children?: ReactNode;
@@ -67,12 +73,14 @@ function Button({
   disabled,
   isDisabled,
   asChild = false,
+  memproses = false,
+  children,
   ...props
 }: ButtonProps) {
   if (asChild) {
     return (
       <Sisip data-slot="button" className={cn(buttonVariants({ variant, size }), className)}>
-        {props.children as ReactNode}
+        {children}
       </Sisip>
     );
   }
@@ -82,9 +90,19 @@ function Button({
       data-variant={variant}
       className={cn(buttonVariants({ variant, size }), className)}
       onPress={onPress ?? (onClick ? () => onClick() : undefined)}
-      isDisabled={isDisabled ?? disabled}
+      isDisabled={memproses || (isDisabled ?? disabled)}
+      aria-busy={memproses || undefined}
       {...props}
-    />
+    >
+      {memproses ? (
+        <>
+          <CircleNotch size={14} className="animate-spin motion-reduce:animate-none" aria-hidden />
+          Memproses…
+        </>
+      ) : (
+        children
+      )}
+    </ButtonPrimitive>
   );
 }
 

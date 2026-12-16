@@ -52,6 +52,8 @@ import {
 interface AksiSetuju {
   boleh: boolean;
   sibuk: boolean;
+  /** True for the button whose shifts are being saved. */
+  memproses: (ids: string[]) => boolean;
   ubah: (ajuanIds: string[], nyala: boolean) => void;
 }
 
@@ -132,8 +134,8 @@ export function UpahHarian() {
   const [konfirmasiBatal, setKonfirmasiBatal] = useState<TujuanTransfer | null>(null);
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [galat, setGalat] = useState('');
-  const [sibukSetuju, setSibukSetuju] = useState(false);
-  const [memproses, setMemproses] = useState<string | null>(null);
+  const [sibukSetuju, setSibukSetuju] = useState<string | null>(null);
+  const [memproses, setMemproses] = useState<ReadonlySet<string>>(new Set());
 
   const q = useQueryAman(['upah-harian', seninAktif], () => bacaUpahHarian(seninAktif));
   const data = q.data ?? null;
@@ -148,12 +150,12 @@ export function UpahHarian() {
 
   // Money marks are not optimistic: the row changes only after the server saved.
   const ubahTandai = async (kunci: string, nyala: boolean) => {
-    if (memproses !== null) return;
+    if (memproses.has(kunci)) return;
     const target = data?.tujuan.find((t) => t.kunci === kunci);
     if (!target) return;
 
     setGalat('');
-    setMemproses(kunci);
+    setMemproses((m) => new Set(m).add(kunci));
     try {
       const hasil = await tandaiUpahHarian(seninAktif, kunci, nyala);
       const delta = target.total;
@@ -172,13 +174,17 @@ export function UpahHarian() {
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal memperbarui status transfer.');
     } finally {
-      setMemproses(null);
+      setMemproses((m) => {
+        const sisa = new Set(m);
+        sisa.delete(kunci);
+        return sisa;
+      });
     }
   };
 
   const ubahSetuju = async (ajuanIds: string[], nyala: boolean) => {
-    if (sibukSetuju || ajuanIds.length === 0) return;
-    setSibukSetuju(true);
+    if (sibukSetuju !== null || ajuanIds.length === 0) return;
+    setSibukSetuju(ajuanIds.join());
     setGalat('');
     try {
       await setujuiUpahHarian(seninAktif, ajuanIds, nyala);
@@ -186,7 +192,7 @@ export function UpahHarian() {
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal menyimpan persetujuan upah.');
     } finally {
-      setSibukSetuju(false);
+      setSibukSetuju(null);
     }
   };
 
@@ -434,8 +440,8 @@ export function UpahHarian() {
                           isExpanded={isExpanded}
                           isNol={isNol}
                           bolehTandai={data.boleh_tandai}
-                          memproses={memproses === t.kunci}
-                          aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju, ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
+                          memproses={memproses.has(t.kunci)}
+                          aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju !== null, memproses: (ids) => sibukSetuju === ids.join(), ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
                           onToggleExpand={() => toggleBuka(t.kunci)}
                           onTandai={(nyala) => {
                             if (!nyala) {
@@ -465,8 +471,8 @@ export function UpahHarian() {
                       isExpanded={isExpanded}
                       isNol={isNol}
                       bolehTandai={data.boleh_tandai}
-                      memproses={memproses === t.kunci}
-                      aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju, ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
+                      memproses={memproses.has(t.kunci)}
+                      aksiSetuju={{ boleh: data.boleh_tandai, sibuk: sibukSetuju !== null, memproses: (ids) => sibukSetuju === ids.join(), ubah: (ids, nyala) => void ubahSetuju(ids, nyala) }}
                       onToggleExpand={() => toggleBuka(t.kunci)}
                       onTandai={(nyala) => {
                         if (!nyala) {
@@ -573,10 +579,10 @@ function TombolTransfer({
           variant="link"
           aria-label={ariaLabel}
           onClick={() => onTandai(false)}
-          disabled={memproses}
+          memproses={memproses}
           className="mt-0.5 h-auto min-h-0 px-0 text-xs text-coral-dark"
         >
-          {memproses ? 'Memproses…' : 'Batalkan tanda'}
+          Batalkan tanda
         </Button>
       </div>
     );
@@ -587,10 +593,10 @@ function TombolTransfer({
       size="sm"
       variant="outline"
       onClick={() => onTandai(true)}
-      disabled={memproses}
+      memproses={memproses}
       className={className}
     >
-      {memproses ? 'Memproses…' : 'Tandai sudah ditransfer'}
+      Tandai sudah ditransfer
     </Button>
   );
 }
@@ -672,6 +678,7 @@ function SetujuiSemua({ nama, rincian, aksi }: { nama: string; rincian: ShiftRin
       variant="outline"
       className="self-start"
       disabled={aksi.sibuk}
+      memproses={aksi.memproses(sisa.map((s) => s.id))}
       onClick={() => aksi.ubah(sisa.map((s) => s.id), true)}
     >
       <Check size={14} aria-hidden />
@@ -690,7 +697,7 @@ function SelSetuju({ s, aksi }: { s: ShiftRincian; aksi: AksiSetuju }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant="sukses" className="text-[12.5px] px-2 py-0.5">Disetujui</Badge>
         {aksi.boleh && (
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={aksi.sibuk} onClick={() => aksi.ubah([s.id], false)}>
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={aksi.sibuk} memproses={aksi.memproses([s.id])} onClick={() => aksi.ubah([s.id], false)}>
             Batalkan
           </Button>
         )}
@@ -699,7 +706,7 @@ function SelSetuju({ s, aksi }: { s: ShiftRincian; aksi: AksiSetuju }) {
   }
   if (s.upah_terlihat) return <Badge variant="netral" className="text-[12.5px] px-2 py-0.5">Terlihat</Badge>;
   return aksi.boleh ? (
-    <Button size="sm" className="h-7 px-2.5 text-xs" disabled={aksi.sibuk} onClick={() => aksi.ubah([s.id], true)}>
+    <Button size="sm" className="h-7 px-2.5 text-xs" disabled={aksi.sibuk} memproses={aksi.memproses([s.id])} onClick={() => aksi.ubah([s.id], true)}>
       Setujui
     </Button>
   ) : (
