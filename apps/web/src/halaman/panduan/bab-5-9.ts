@@ -91,7 +91,7 @@ export const BAB_5_9: BabPanduan[] = [
         },
         langkah: [
           'Buka Tim → Jadwal Parttime (/kelola/dw). Tab "Hari ini" menampilkan kalender bulanan berisi jumlah shift DW tiap tanggal dan chip ringkasan status (Menunggu, Disetujui, Hadir, Alfa) beserta estimasi biaya.',
-          'Untuk mendaftarkan pekerja harian baru: buka tab "Orang DW", tambah data pekerja (No. HP, divisi yang bisa diisi, tujuan transfer Bank/GoPay/DANA), lalu aktifkan akun agar mendapat PIN sekali lihat yang dikirimkan ke pekerja.',
+          'Untuk mendaftarkan pekerja harian baru: buka tab "Orang DW", tambah data pekerja (No. HP, divisi yang bisa diisi, tujuan transfer Bank/GoPay/DANA/OVO/ShopeePay/dompet lain), lalu aktifkan akun agar mendapat PIN sekali lihat yang dikirimkan ke pekerja.',
           'Atur dulu shift untuk pekerja harian di Kehadiran → Roster → Shift, bagian "Shift Jadwal Parttime" (nama, jam mulai, jam selesai). Shift itu muncul sebagai tombol cepat saat menambah shift.',
           'Untuk menaruh orang yang sudah dikenal ke sebuah shift (HRD): tekan "+ Tambah shift", atau tekan + di sel kosong pada "Lembar mingguan" tab "Orang DW". Tanggal boleh jauh ke depan, tapi tidak boleh sudah lewat. Shift dari HRD langsung disetujui.',
           'Absen manual (HRD) hanya untuk hari ini atau hari yang sudah lewat. Hari yang belum terjadi tidak bisa diberi absensi.',
@@ -294,12 +294,12 @@ export const BAB_5_9: BabPanduan[] = [
       {
         id: 'upah-harian-dw',
         judul: 'HR: Membayar Upah Harian Mingguan (Pekerja Harian / DW)',
-        ringkas: 'Pembayaran DW dihitung mingguan (Senin–Minggu), dikelompokkan per tujuan transfer (Bank, GoPay, DANA) lengkap dengan tanda lunas.',
+        ringkas: 'Pembayaran DW dihitung mingguan (Senin–Minggu), dikelompokkan per tujuan transfer (Bank, GoPay, DANA, OVO, ShopeePay, atau dompet lain) lengkap dengan tanda lunas.',
         peran: ['hr', 'dw'],
         rute: ['/kelola/payroll/upah-harian', '/upah-saya'],
         langkah: [
           'Buka Payroll → Upah harian (/kelola/payroll/upah-harian), lalu pilih rentang minggu (Senin–Minggu) menggunakan tombol panah kiri/kanan.',
-          'Saring daftar penerima berdasarkan saluran transfer: Semua, Bank, GoPay, atau DANA.',
+          'Saring daftar penerima berdasarkan saluran transfer: Semua, Bank, GoPay, DANA, dan dompet lain yang dipakai.',
           'Klik baris penerima untuk membuka rincian shift per tanggal (status Hadir/Telat/Tidak hadir/Belum dikonfirmasi dan nominal masing-masing shift).',
           'Tekan tombol Unduh/Ekspor untuk mendapatkan daftar transfer mingguan, lalu lakukan pembayaran.',
           'Setelah ditransfer, tandai baris penerima sebagai "Lunas" (tanggal pelunasan tercatat; bila salah tandai bisa dibatalkan melalui dialog konfirmasi).',

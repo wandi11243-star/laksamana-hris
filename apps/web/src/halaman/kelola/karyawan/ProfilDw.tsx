@@ -9,7 +9,7 @@ import { Card, CardTitle } from '@/komponen/ui/card';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { ApiError, klien } from '../../../lib/api';
-import { KUNCI_DW, badanDw, daftarCsv, hrdDw, isianDariPekerja, labelDivisiDw, useDw } from '../../../lib/dw';
+import { KUNCI_DW, badanDw, daftarCsv, hrdDw, isianDariPekerja, labelDivisiDw, useDw, JENIS_BAYAR, pakaiNamaBayar } from '../../../lib/dw';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { FormDw } from './FormDw';
 import { SeksiWajah } from '../../../komponen/SeksiWajah';
@@ -21,7 +21,6 @@ import { RiwayatAbsenManual } from './RiwayatAbsenManual';
 // contract or leave). Bank/rekening and every write are HRD only; a
 // division head sees the person but never the money.
 
-const JENIS_BAYAR: Record<string, string> = { BANK: 'Transfer Bank', GOPAY: 'GoPay', DANA: 'DANA' };
 
 function Baris({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -193,7 +192,7 @@ export function ProfilDw() {
           <CardTitle>Pembayaran</CardTitle>
           <dl className="mt-4 flex flex-col gap-3">
             <Baris label="Bayar lewat">{JENIS_BAYAR[p.bayarJenis ?? 'BANK'] ?? p.bayarJenis}</Baris>
-            {(p.bayarJenis ?? 'BANK') === 'BANK' && <Baris label="Nama bank">{p.bayarBank || kosong}</Baris>}
+            {pakaiNamaBayar(p.bayarJenis ?? 'BANK') && <Baris label={p.bayarJenis === 'LAINNYA' ? 'Nama dompet' : 'Nama bank'}>{p.bayarBank || kosong}</Baris>}
             <Baris label="Nomor">{p.bayarNomor || kosong}</Baris>
             {p.bayarNama && <Baris label="Atas nama">{p.bayarNama}</Baris>}
             {p.bank && !p.bayarNomor && <Baris label="Catatan rekening lama">{p.bank}</Baris>}

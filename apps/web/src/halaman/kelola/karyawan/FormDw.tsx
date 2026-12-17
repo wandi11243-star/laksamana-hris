@@ -11,19 +11,12 @@ import { LembarBawah } from '../../../komponen/LembarBawah';
 import { PinDwSekali } from '../../../komponen/PinDwSekali';
 import { ApiError, klien } from '../../../lib/api';
 import {
-  ISIAN_DW_KOSONG, badanDw, isianDariPekerja, labelDivisiDw, pilihanDivisiDw, pilihanPosisiDw, type IsianDw,
-} from '../../../lib/dw';
+  ISIAN_DW_KOSONG, badanDw, isianDariPekerja, labelDivisiDw, pilihanDivisiDw, pilihanPosisiDw, type IsianDw, JENIS_BAYAR, pakaiNamaBayar } from '../../../lib/dw';
 
 // Add or edit one DW. Same rules as the DW panel: name, phone and at least
 // one division are required; the first division/position ticked is the main
 // one; the bank name only counts for BANK. The server has the final say
 // (taken phone number, status mapping) and its message is shown as sent.
-
-const JENIS_BAYAR = [
-  { kunci: 'BANK', label: 'Transfer Bank' },
-  { kunci: 'GOPAY', label: 'GoPay' },
-  { kunci: 'DANA', label: 'DANA' },
-];
 
 function Pilihan({ judul, opsi, dipilih, ubah, ket }: { judul: string; opsi: string[]; dipilih: string[]; ubah: (v: string[]) => void; ket: string }) {
   return (
@@ -77,12 +70,13 @@ export function FormDw({
 
   const opsiDivisi = [...new Set([...pilihanDivisiDw(setting), ...isian.divisi])];
   const opsiPosisi = [...new Set([...pilihanPosisiDw(setting, isian.divisi), ...isian.posisi])];
-  const labelNomor = isian.bayarJenis === 'BANK' ? 'Nomor rekening' : isian.bayarJenis === 'GOPAY' ? 'No. HP GoPay' : 'No. HP DANA';
+  const labelNomor = isian.bayarJenis === 'BANK' ? 'Nomor rekening' : isian.bayarJenis === 'LAINNYA' ? 'No. HP / nomor akun' : `No. HP ${JENIS_BAYAR[isian.bayarJenis] ?? ''}`;
 
   const simpan = async () => {
     if (isian.nama.trim() === '') return setSalah('Nama wajib diisi');
     if (isian.hp.trim() === '') return setSalah('No. HP wajib diisi');
     if (isian.divisi.length === 0) return setSalah('Centang minimal satu divisi');
+    if (isian.bayarJenis === 'LAINNYA' && isian.bayarBank.trim() === '') return setSalah('Isi nama dompet atau layanan pembayarannya');
     setSibuk(true);
     setSalah('');
     try {
@@ -175,13 +169,13 @@ export function FormDw({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Label>
             Bayar lewat
-            <NativeSelect value={isian.bayarJenis} onChange={(e) => ubah('bayarJenis', e.target.value)}>
-              {JENIS_BAYAR.map((j) => <option key={j.kunci} value={j.kunci}>{j.label}</option>)}
+            <NativeSelect value={isian.bayarJenis} onChange={(e) => { ubah('bayarJenis', e.target.value); ubah('bayarBank', ''); }}>
+              {Object.entries(JENIS_BAYAR).map(([kunci, label]) => <option key={kunci} value={kunci}>{label}</option>)}
             </NativeSelect>
           </Label>
-          {isian.bayarJenis === 'BANK' && (
+          {pakaiNamaBayar(isian.bayarJenis) && (
             <Label>
-              Nama bank
+              {isian.bayarJenis === 'BANK' ? 'Nama bank' : 'Nama dompet'}
               <Input value={isian.bayarBank} maxLength={60} onChange={(e) => ubah('bayarBank', e.target.value)} />
             </Label>
           )}
