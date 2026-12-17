@@ -1,3 +1,4 @@
+import { JENIS_BAYAR } from '../../lib/dw';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -85,18 +86,18 @@ function formatTglShift(tgl: string): string {
   return `${hari}, ${d} ${bulan}`;
 }
 
+/** Bank or wallet name of one destination. */
+function namaSaluran(t: TujuanTransfer): string {
+  const jenis = t.jenis.toUpperCase();
+  if (jenis === 'BANK' || jenis === 'LAINNYA') return t.bank || JENIS_BAYAR[jenis]!;
+  return JENIS_BAYAR[jenis] ?? t.jenis;
+}
+
 function labelTujuanTeks(t: TujuanTransfer): string {
   if (!t.nomor || t.nomor.trim() === '') {
     return `${t.atas_nama} (nomor belum diisi)`;
   }
-  let prefix = t.jenis;
-  if (t.jenis.toUpperCase() === 'BANK') {
-    prefix = t.bank || 'Bank';
-  } else if (t.jenis.toUpperCase() === 'GOPAY') {
-    prefix = 'GoPay';
-  } else if (t.jenis.toUpperCase() === 'DANA') {
-    prefix = 'DANA';
-  }
+  const prefix = namaSaluran(t);
   return `${prefix} ${t.nomor} a.n. ${t.atas_nama}`;
 }
 
@@ -129,7 +130,7 @@ export function UpahHarian() {
       ? seninParam
       : mingguIni;
 
-  const [filterJenis, setFilterJenis] = useState<'semua' | 'bank' | 'gopay' | 'dana'>('semua');
+  const [filterJenis, setFilterJenis] = useState('semua');
   const [dibuka, setDibuka] = useState<Record<string, boolean>>({});
   const [konfirmasiBatal, setKonfirmasiBatal] = useState<TujuanTransfer | null>(null);
   const [eksporSibuk, setEksporSibuk] = useState(false);
@@ -210,19 +211,10 @@ export function UpahHarian() {
   };
 
   const semuaTujuan = data?.tujuan ?? [];
-  const hitung = {
-    semua: semuaTujuan.length,
-    bank: semuaTujuan.filter((t) => t.jenis.toUpperCase() === 'BANK').length,
-    gopay: semuaTujuan.filter((t) => t.jenis.toUpperCase() === 'GOPAY').length,
-    dana: semuaTujuan.filter((t) => t.jenis.toUpperCase() === 'DANA').length,
-  };
-
-  const tujuanDifilter = semuaTujuan.filter((t) => {
-    if (filterJenis === 'bank') return t.jenis.toUpperCase() === 'BANK';
-    if (filterJenis === 'gopay') return t.jenis.toUpperCase() === 'GOPAY';
-    if (filterJenis === 'dana') return t.jenis.toUpperCase() === 'DANA';
-    return true;
-  });
+  const jumlahJenis = (jenis: string) => semuaTujuan.filter((t) => t.jenis.toUpperCase() === jenis).length;
+  // Bank, GoPay and DANA always show; other wallets only when someone uses them.
+  const saringan = Object.keys(JENIS_BAYAR).filter((j) => ['BANK', 'GOPAY', 'DANA'].includes(j) || jumlahJenis(j) > 0);
+  const tujuanDifilter = semuaTujuan.filter((t) => filterJenis === 'semua' || t.jenis.toUpperCase() === filterJenis);
 
   const tujuanBayar = tujuanDifilter.filter((t) => t.total > 0);
   const tujuanNol = tujuanDifilter.filter((t) => t.total === 0);
@@ -377,32 +369,19 @@ export function UpahHarian() {
               aria-pressed={filterJenis === 'semua'}
               onClick={() => setFilterJenis('semua')}
             >
-              Semua ({hitung.semua})
+              Semua ({semuaTujuan.length})
             </Button>
-            <Button
-              variant={filterJenis === 'bank' ? 'default' : 'outline'}
-              size="sm"
-              aria-pressed={filterJenis === 'bank'}
-              onClick={() => setFilterJenis('bank')}
-            >
-              Transfer Bank ({hitung.bank})
-            </Button>
-            <Button
-              variant={filterJenis === 'gopay' ? 'default' : 'outline'}
-              size="sm"
-              aria-pressed={filterJenis === 'gopay'}
-              onClick={() => setFilterJenis('gopay')}
-            >
-              GoPay ({hitung.gopay})
-            </Button>
-            <Button
-              variant={filterJenis === 'dana' ? 'default' : 'outline'}
-              size="sm"
-              aria-pressed={filterJenis === 'dana'}
-              onClick={() => setFilterJenis('dana')}
-            >
-              DANA ({hitung.dana})
-            </Button>
+            {saringan.map((j) => (
+              <Button
+                key={j}
+                variant={filterJenis === j ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={filterJenis === j}
+                onClick={() => setFilterJenis(j)}
+              >
+                {JENIS_BAYAR[j]} ({jumlahJenis(j)})
+              </Button>
+            ))}
           </section>
 
           {/* Empty state */}
@@ -611,7 +590,7 @@ function LabelTujuan({ tujuan }: { tujuan: TujuanTransfer }) {
     );
   }
 
-  const prefix = tujuan.jenis.toUpperCase() === 'BANK' ? tujuan.bank : tujuan.jenis;
+  const prefix = namaSaluran(tujuan);
   return (
     <div className="flex flex-col min-w-0">
       <span className="font-medium text-ink break-words">

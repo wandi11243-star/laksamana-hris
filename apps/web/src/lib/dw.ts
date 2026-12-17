@@ -154,11 +154,18 @@ export function isianDariPekerja(p: DwPekerja): IsianDw {
   };
 }
 
+export const JENIS_BAYAR: Record<string, string> = {
+  BANK: 'Transfer Bank', GOPAY: 'GoPay', DANA: 'DANA', OVO: 'OVO', SHOPEEPAY: 'ShopeePay', LAINNYA: 'Lainnya',
+};
+
+/** Kinds whose `bayarBank` holds a typed name: the bank, or the other wallet. */
+export const pakaiNamaBayar = (jenis: string) => jenis === 'BANK' || jenis === 'LAINNYA';
+
 /** PUT replaces the whole worker, so `bank` (not edited here) travels from the stored row. */
 export function badanDw(i: IsianDw, bankLama = ''): DwPekerjaBody {
   return {
     nama: i.nama.trim(), hp: i.hp.trim(), gender: i.gender, area: i.area.trim(), bank: bankLama,
-    bayarJenis: i.bayarJenis, bayarBank: i.bayarJenis === 'BANK' ? i.bayarBank.trim() : '',
+    bayarJenis: i.bayarJenis, bayarBank: pakaiNamaBayar(i.bayarJenis) ? i.bayarBank.trim() : '',
     bayarNomor: i.bayarNomor.trim(), bayarNama: i.bayarNama.trim(),
     divisi: i.divisi, posisi: i.posisi, skill: i.skill.trim(), status: i.status, catatan: i.catatan.trim(),
   };
