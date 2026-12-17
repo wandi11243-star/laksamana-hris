@@ -21,6 +21,7 @@ import {
 } from '../../lib/payroll-api';
 import type { KomponenGajiAtur } from '../../lib/payroll/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
+import { gajiTerisi } from './struktur/helpers';
 
 // Fill many salary structures on one table. Only rows HR touched are sent, and
 // allowances not shown (legacy lines without codes, inactive components) are
@@ -88,9 +89,9 @@ export function PayrollStrukturMassal() {
     () => (pengaturanQ.data?.komponenGaji ?? []).filter((k) => k.aktif),
     [pengaturanQ.data?.komponenGaji],
   );
-  const belum = karyawan.filter((k) => !peta.has(k.user_id)).length;
+  const belum = karyawan.filter((k) => !gajiTerisi(peta.get(k.user_id))).length;
   const tampil = karyawan.filter((k) =>
-    (!belumSaja || !peta.has(k.user_id)) && k.nama.toLowerCase().includes(cari.trim().toLowerCase()));
+    (!belumSaja || !gajiTerisi(peta.get(k.user_id))) && k.nama.toLowerCase().includes(cari.trim().toLowerCase()));
   const jumlahUbah = Object.keys(ubahan).length;
 
   const ubah = (uid: string, patch: Partial<UbahanBaris>) => {
@@ -193,7 +194,7 @@ export function PayrollStrukturMassal() {
       <section aria-label="Isi struktur sekaligus" className={cardVariants({ variant: 'teal' })}>
         <h1 className="judul-halaman text-ink">Isi struktur gaji sekaligus</h1>
         <p className="mt-1 max-w-prose text-base text-steel">
-          {memuat ? 'Memuat karyawan.' : `${belum} dari ${karyawan.length} karyawan aktif belum punya struktur gaji.`}{' '}
+          {memuat ? 'Memuat karyawan.' : `${belum} dari ${karyawan.length} karyawan aktif belum diisi gajinya.`}{' '}
           NPWP, PTKP, dan rincian lain diisi di <Link className="underline" to="/kelola/payroll/struktur">Struktur gaji</Link>.
         </p>
       </section>
@@ -246,7 +247,7 @@ export function PayrollStrukturMassal() {
                         <td className="py-2 pr-2">
                           <span className="flex flex-wrap items-center gap-2">
                             {k.nama}
-                            {!lama && <Badge variant="tunggu">Belum diisi</Badge>}
+                            {!gajiTerisi(lama) && <Badge variant="tunggu">Belum diisi</Badge>}
                           </span>
                           <span className="block text-xs text-steel">{[k.divisi?.nama, k.jabatan?.nama].filter(Boolean).join(' · ')}</span>
                         </td>

@@ -27,6 +27,7 @@ import { PerubahanGajiPanel } from './struktur/PerubahanGajiPanel';
 import { RekeningStatusPanel } from './struktur/RekeningStatusPanel';
 import {
   cekFormDirty,
+  gajiTerisi,
   hitungTotalPenawaran,
   inisialisasiForm,
   susunTunjanganSimpan,
@@ -89,7 +90,7 @@ export function PayrollStruktur() {
       divisi: k.divisi,
       jabatan: k.jabatan,
       status_kerja: k.status_kerja,
-      sudahDiisi: petaStruktur.has(k.user_id),
+      sudahDiisi: gajiTerisi(petaStruktur.get(k.user_id)),
       struktur: petaStruktur.get(k.user_id),
     }));
   }, [karyawanQ.data, petaStruktur]);
