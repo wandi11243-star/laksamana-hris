@@ -8,7 +8,9 @@ import { susunPohon, type PohonNode } from '../pohon';
 // drop out of the layout entirely.
 
 export const LEBAR_KARTU = 232;
-export const TINGGI_KARTU = 96;
+// The tallest card as rendered (Divisi chip plus fold button). Smaller than
+// the real card, rows end up so close that the lines double back on themselves.
+export const TINGGI_KARTU = 128;
 export const MAKS_BARIS_TUMPUK = 6;
 export const ID_AKAR_VIRTUAL = '__laksamana__';
 /**
@@ -153,7 +155,7 @@ function susun(semua: NodeStruktur[], tutup: ReadonlySet<string>, rapat: boolean
     const p = g.node(groupId);
     const kolom = Math.ceil(daun.length / MAKS_BARIS_TUMPUK);
     const lebar = kolom * LEBAR_KARTU + (kolom - 1) * 16;
-    const kiri = p.x - lebar / 2 + 24;
+    const kiri = p.x - lebar / 2;
     const tinggi = Math.min(daun.length, MAKS_BARIS_TUMPUK);
     const atas = p.y - (rapat ? TINGGI_KARTU : tinggi * TINGGI_KARTU + (tinggi - 1) * 12) / 2;
     const induk = groupId.slice('__daun:'.length);

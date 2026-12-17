@@ -119,11 +119,11 @@ function KartuOrang({ data }: NodeProps<NodeKartu>) {
 const JENIS_NODE = { orang: KartuOrang };
 
 /**
- * Every line turns just below the superior, so siblings share one bus
- * instead of each bending halfway to its own card.
+ * Every line turns at the same height above its target row, so siblings share
+ * one bus even when their superiors' cards differ in height.
  */
 function GarisAtasan({ sourceX, sourceY, targetX, targetY, style }: EdgeProps) {
-  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, centerY: sourceY + 32 });
+  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, centerY: targetY - 24, offset: 0 });
   return <BaseEdge path={path} style={style} />;
 }
 
