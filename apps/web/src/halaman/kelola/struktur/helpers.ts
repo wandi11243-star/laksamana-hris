@@ -13,6 +13,11 @@ export function labelStatusKerja(status?: string | null): string {
   return status || 'Belum diisi';
 }
 
+/** A row that only holds bank or PTKP (no pay yet) still counts as unfilled. */
+export function gajiTerisi(s?: StrukturKaryawan): boolean {
+  return s !== undefined && (s.struktur.pokok > 0 || s.tunjangan.some((t) => t.nominal > 0 || (t.tarifHarian ?? 0) > 0));
+}
+
 export function aturanCutiDari(dibayarSaat?: JenisHariDibayar[]): string {
   if (!dibayarSaat || dibayarSaat.length === 0) {
     return 'Hanya saat hadir';

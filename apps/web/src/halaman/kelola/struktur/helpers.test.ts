@@ -3,6 +3,7 @@ import type { BarisTunjangan, StrukturKaryawan } from '@/lib/payroll-api';
 import type { KomponenGajiAtur } from '@/lib/payroll/pengaturan';
 import {
   aturanCutiDari,
+  gajiTerisi,
   inisialisasiForm,
   kelompokLegacy,
   susunTunjanganSimpan,
@@ -15,6 +16,15 @@ describe('helpers struktur gaji', () => {
     { kode: 'transport', nama: 'Tunjangan Transport', aktif: true, dibayarSaat: ['cuti', 'ph', 'izin_dibayar'] },
     { kode: 'kehadiran', nama: 'Tunjangan Kehadiran', aktif: true, dibayarSaat: [] },
   ];
+
+  it('gajiTerisi: baris yang hanya berisi bank atau PTKP tetap belum diisi', () => {
+    const baris = (pokok: number, tunjangan: BarisTunjangan[] = []) =>
+      ({ struktur: { pokok }, tunjangan, bank: 'BRI', rekening: '1', npwp: '', ptkp: 'K/1', probation: false }) as unknown as StrukturKaryawan;
+    expect(gajiTerisi(undefined)).toBe(false);
+    expect(gajiTerisi(baris(0))).toBe(false);
+    expect(gajiTerisi(baris(1000))).toBe(true);
+    expect(gajiTerisi(baris(0, [{ nama: 'Makan', nominal: 0, tarifHarian: 20000, kenaPajak: false, kenaBpjs: false }]))).toBe(true);
+  });
 
   it('aturanCutiDari mengembalikan "Hanya saat hadir" jika kosong', () => {
     expect(aturanCutiDari([])).toBe('Hanya saat hadir');
