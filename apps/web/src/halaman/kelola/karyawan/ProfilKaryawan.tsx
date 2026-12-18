@@ -308,7 +308,7 @@ export function ProfilKaryawan() {
       >
         {inisial(d.nama)}
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="judul-halaman text-ink">{d.nama}</h1>
           <span className="rounded-md bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">{labelStatusKerja(d.status_kerja)}</span>
@@ -420,7 +420,7 @@ export function ProfilKaryawan() {
                 })}</div>}</Kartu>
         <div className="grid gap-3 lg:grid-cols-2">
           <KartuAsinkron judul="Pelanggaran & SP aktif" query={pelanggaran} kosong={false}>{(rows) => {
-            const aktif = rows.filter((p) => p.user_id === userId && p.status !== 'BATAL');
+            const aktif = rows.filter((p) => p.user_id === userId && p.status === 'AKTIF');
             return aktif.length ? <ul className="divide-y divide-hairline-soft">{aktif.map((p) =>
               <li key={p.id} className="py-2 text-sm">
                 <strong>{p.jenis} · SP {p.sp_ke}</strong>

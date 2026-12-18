@@ -137,7 +137,7 @@ export function ProfilDw() {
         <div aria-hidden="true" className={cn('flex size-16 items-center justify-center rounded-full text-xl font-semibold text-ink', tintDivisi(divisi[0] ?? null))}>
           {inisial(p.nama)}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-56">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="judul-halaman text-ink">{p.nama}</h1>
             <Badge variant="info">DW</Badge>

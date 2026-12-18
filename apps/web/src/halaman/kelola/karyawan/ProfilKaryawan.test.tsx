@@ -26,7 +26,7 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
 
-function pasangMock(opsi: { lingkup?: string; gagalPunch?: boolean; tambahan?: boolean } = {}) {
+function pasangMock(opsi: { lingkup?: string; gagalPunch?: boolean; tambahan?: boolean; pelanggaran?: unknown[] } = {}) {
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
     const isi = opsi.tambahan ? { ...detail, ...tambahan } : detail;
@@ -38,7 +38,7 @@ function pasangMock(opsi: { lingkup?: string; gagalPunch?: boolean; tambahan?: b
     if (u.includes('/hris/kelola/shift')) return json([]);
     if (u.includes('/hris/punches')) return opsi.gagalPunch ? json({ error: { code: 'gagal', message: 'offline' } }, 500) : json({ ketukan: [] });
     if (u.includes('/hris/balances')) return json([{ user_id: 'u1', CUTI: { saldo: 5, jatah_tahunan: 12 }, PH: { saldo: 2, hangus_dekat: [] } }]);
-    if (u.includes('/hris/pelanggaran')) return json([]);
+    if (u.includes('/hris/pelanggaran')) return json(opsi.pelanggaran ?? []);
     if (u.includes('/hris/faces')) return json([{ user_id: 'u1' }]);
     if (u.includes('/hris/roster')) return json({ bulan: new URL(`http://local${u}`).searchParams.get('bulan'), sel: [], shift: [] });
     return json([]);
@@ -50,7 +50,7 @@ function Lokasi() {
   return <output data-testid="lokasi">{location.search}</output>;
 }
 
-function tampil(path = '/kelola/karyawan/u1', opsi: { lingkup?: string; gagalPunch?: boolean; tambahan?: boolean } = {}) {
+function tampil(path = '/kelola/karyawan/u1', opsi: { lingkup?: string; gagalPunch?: boolean; tambahan?: boolean; pelanggaran?: unknown[] } = {}) {
   pasangMock(opsi);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -72,6 +72,15 @@ describe('ProfilKaryawan', () => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('SP yang sudah dibatalkan tidak tampil sebagai SP aktif', async () => {
+    const sp = (id: string, status: string, keterangan: string) => ({
+      id, user_id: 'u1', nama: 'Kru A', tanggal: '2026-07-18', jenis: 'Terlambat', tingkat: 'RINGAN', sp_ke: 1, keterangan, status,
+    });
+    tampil('/kelola/karyawan/u1', { pelanggaran: [sp('p1', 'DIBATALKAN', 'Sudah batal'), sp('p2', 'AKTIF', 'Masih berlaku')] });
+    expect(await screen.findByText(/Masih berlaku/)).toBeTruthy();
+    expect(screen.queryByText(/Sudah batal/)).toBeNull();
   });
 
   it('berpindah tab dan menyimpan pilihan di query', async () => {
