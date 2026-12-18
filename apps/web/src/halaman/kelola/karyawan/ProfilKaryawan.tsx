@@ -420,7 +420,7 @@ export function ProfilKaryawan() {
                 })}</div>}</Kartu>
         <div className="grid gap-3 lg:grid-cols-2">
           <KartuAsinkron judul="Pelanggaran & SP aktif" query={pelanggaran} kosong={false}>{(rows) => {
-            const aktif = rows.filter((p) => p.user_id === userId && p.status !== 'BATAL');
+            const aktif = rows.filter((p) => p.user_id === userId && p.status === 'AKTIF');
             return aktif.length ? <ul className="divide-y divide-hairline-soft">{aktif.map((p) =>
               <li key={p.id} className="py-2 text-sm">
                 <strong>{p.jenis} · SP {p.sp_ke}</strong>
