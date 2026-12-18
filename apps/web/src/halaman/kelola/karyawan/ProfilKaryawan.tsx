@@ -308,7 +308,7 @@ export function ProfilKaryawan() {
       >
         {inisial(d.nama)}
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-56">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="judul-halaman text-ink">{d.nama}</h1>
           <span className="rounded-md bg-yellow-light px-3 py-1 text-xs font-semibold text-ink">{labelStatusKerja(d.status_kerja)}</span>
