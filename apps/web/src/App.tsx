@@ -94,6 +94,7 @@ const Pengaturan = halaman(() => import('./halaman/kelola/Pengaturan').then((m) 
 const TiketKelola = halaman(() => import('./halaman/kelola/TiketKelola').then((m) => m.TiketKelola));
 const Siapkan = halaman(() => import('./halaman/Siapkan').then((m) => m.Siapkan));
 const KelolaAkses = halaman(() => import('./halaman/kelola/KelolaAkses').then((m) => m.KelolaAkses));
+const CatatanAkses = halaman(() => import('./halaman/kelola/CatatanAkses').then((m) => m.CatatanAkses));
 
 // Path routing, never hash: on iOS standalone a hash change can drop
 // camera permission.
@@ -142,6 +143,7 @@ export function App() {
                   <Route path="kelola" element={<TataLetakKelola />}>
                     <Route index element={<BerandaKelola />} />
                     <Route path="akses" element={<KelolaAkses />} />
+                    <Route path="catatan-akses" element={<CatatanAkses />} />
                     <Route path="keputusan" element={<KotakKeputusan />} />
                     {/* The five old decision screens live in the inbox now. */}
                     <Route path="antrean" element={<Navigate to="/kelola/keputusan?jenis=absen" replace />} />

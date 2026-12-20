@@ -12,6 +12,7 @@ import {
   IdentificationCard,
   Key,
   Money,
+  ShieldCheck,
   Stack,
   Star,
   Table,
@@ -102,6 +103,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     judul: 'Kontrol',
     item: [
       { ke: '/kelola/akses', label: 'Kelola akses', Ikon: Key, hanyaSuper: true },
+      { ke: '/kelola/catatan-akses', label: 'Catatan akses', Ikon: ShieldCheck, hanyaHr: true },
       {
         ke: '/kelola/pengaturan',
         label: 'Pengaturan',
