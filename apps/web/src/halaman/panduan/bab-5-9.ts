@@ -45,7 +45,6 @@ export const BAB_5_9: BabPanduan[] = [
         langkah: [
           'Buka Tim → Karyawan (/kelola/karyawan). Gunakan 4 filter tindakan cepat di atas untuk langsung melihat: Data belum lengkap, Kontrak segera habis (≤ 30 hari), Masa probation, dan Belum daftar wajah.',
           'Untuk menambah staf baru, tekan "+ Tambah karyawan" (/kelola/karyawan/baru), isi nama, akun/PIN, divisi, jabatan, status kerja (Probation/Kontrak/Tetap/Magang), dan tanggal masuk.',
-          'Untuk mengisi data pribadi banyak karyawan sekaligus dari Talenta, tekan "Impor dari Talenta" dan pilih berkas ekspor data karyawan (.xlsx). Karyawan dicocokkan lewat email lalu nama. Pratinjau menampilkan tanggal lahir, jenis kelamin, alamat, NIK, tanggal gabung, atasan, serta tempat lahir, agama, status nikah, golongan darah, alamat KTP, dan nomor BPJS (bagian terakhir ini muncul setelah server menyiapkan kolomnya): isian yang masih kosong sudah tercentang, isian yang sudah terisi tapi berbeda diberi tanda "Beda" dan tidak tercentang. Tidak ada yang disimpan sebelum tombol Simpan ditekan.',
           'Klik satu baris karyawan untuk membuka Profil Karyawan (/kelola/karyawan/:userId). Di sana HR dapat mengelola: Biodata & Kontak, Tab Kontrak (tambah PKWT/PKWTT, unggah scan kontrak, pantau batas PKWT), Tab Dokumen (KTP, KK, NPWP, tanggal kedaluwarsa), Status Wajah (reset wajah bila perlu daftar ulang), serta Proses Keluar (resign/habis kontrak dengan tanggal efektif).',
           'Buka Tim → Organisasi (/kelola/organisasi) di layar desktop untuk melihat Bagan Organisasi interaktif (bisa digeser, diperbesar, dan dipaskan ke layar).',
           'Di panel kiri Organisasi: tekan "+" pada Divisi untuk menambah divisi baru atau klik nama divisi untuk menunjuk Kepala Divisi. Tekan "+" pada Jabatan untuk mengatur level & daftar jabatan.',
@@ -255,7 +254,7 @@ export const BAB_5_9: BabPanduan[] = [
           langkah: [
             { judul: '1. Periksa Kehadiran', peran: 'HR', keterangan: 'Tinjau hari kerja, hadir, prorata hari dibayar, alpa, telat, dan masa kerja yang ditarik otomatis dari absensi (bisa override bila perlu).', tinta: 'kuning' },
             { judul: '2. Bonus & Potongan', peran: 'HR', keterangan: 'Tambahkan item tambahan (bonus/insentif/THR manual) atau potongan khusus per karyawan.', tinta: 'info' },
-            { judul: '3. Susun Draf', peran: 'HR', keterangan: 'Tekan "Susun draf" agar server menghitung seluruh angka THP resmi. Tersedia alat Banding Talenta untuk verifikasi paritas.', hasil: 'Draf siap ditinjau 3 pihak', tinta: 'info' },
+            { judul: '3. Susun Draf', peran: 'HR', keterangan: 'Tekan "Susun draf" agar server menghitung seluruh angka THP resmi.', hasil: 'Draf siap ditinjau 3 pihak', tinta: 'info' },
             { judul: '4. Persetujuan 3 Pihak', peran: 'HR · Finance · Owner', keterangan: 'HR, Finance, dan Owner menyetujui draf yang sama (urutan bebas) atau mengembalikannya ke HR dengan catatan revisi.', hasil: 'Persetujuan ke-3 mengunci gaji', tinta: 'coral' },
             { judul: '5. Bayar, Laporan & Slip', peran: 'Finance / HR / Kru', keterangan: 'Unduh file transfer bank & Laporan Gaji (.xlsx). Slip gaji resmi langsung bisa dibuka & diunduh PDF oleh tiap kru di /slip.', hasil: 'Gaji terkunci & slip terbit', tinta: 'teal' },
           ],

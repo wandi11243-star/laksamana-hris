@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Lowongan, SumberLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
@@ -220,7 +220,8 @@ export function TambahLamaran({
           <p className="text-sm">
             Untuk {lowonganAktif.posisi}{' '}
             <button
-              className="underline"
+              type="button"
+              className={`${buttonVariants({ variant: 'outline', size: 'sm' })} ml-1`}
               onClick={() => setGantiLowongan(true)}
             >
               Ganti
@@ -304,7 +305,7 @@ export function TambahLamaran({
             </label>
             <p className="text-sm">
               CV terakhir ikut dipakai{' '}
-              <label htmlFor="cv-arsip" className="cursor-pointer rounded-field border border-input px-3 py-1 underline">
+              <label htmlFor="cv-arsip" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} cursor-pointer`}>
                 Ganti CV
               </label>
               <input
@@ -316,11 +317,12 @@ export function TambahLamaran({
               {berkas && (
                 <span className="ml-2 text-xs text-steel">
                   {berkas.name}
-                  <button type="button" className="ml-2 underline" onClick={() => setBerkas(null)}>Lepas</button>
+                  <button type="button" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} ml-2`} onClick={() => setBerkas(null)}>Lepas</button>
                 </span>
               )}{' '}
               <button
-                className="underline"
+                type="button"
+                className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
                 onClick={() => {
                   setPakaiCv(false);
                   setBerkas(null);
@@ -516,7 +518,7 @@ function FormOrangBaru({
           />
           <span className="text-sm text-steel">{berkas?.name ?? 'Belum ada berkas'}</span>
           {berkas && (
-            <button type="button" className="text-sm underline" onClick={() => setBerkas(null)}>
+            <button type="button" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`} onClick={() => setBerkas(null)}>
               Lepas
             </button>
           )}

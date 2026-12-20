@@ -26,6 +26,7 @@ import { isSelCutiTerlindungi } from './kode-terkunci';
 import { warnaShift } from './warna-shift';
 import { HADIR_DW, kodeShiftDw, labelDivisiDw } from '../../../lib/dw';
 import type { SelRoster, StagedRoster } from '../roster-batch';
+import { buttonVariants } from '@/komponen/ui/button';
 
 interface GridRosterProps {
   data: RosterBulan;
@@ -303,7 +304,7 @@ export function GridRoster(props: GridRosterProps) {
                               <p className="font-semibold text-ink">{o.nama}</p>
                               <p className="text-steel">{r.m}–{r.s} · {labelDivisiDw(r.divisi)}{r.posisi ? ` · ${r.posisi}` : ''}</p>
                               <p className="text-ink">Disetujui · {r.hadir ? HADIR_DW[r.hadir] ?? r.hadir : 'Belum dikonfirmasi'}</p>
-                              <Link to={`/kelola/dw?tgl=${r.tgl}`} className="mt-1 text-gold-deep underline">Buka di Jadwal Parttime</Link>
+                              <Link to={`/kelola/dw?tgl=${r.tgl}`} className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-1 self-start`}>Buka di Jadwal Parttime</Link>
                             </Dialog>
                           </Popover>
                         </DialogTrigger>

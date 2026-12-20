@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, Camera, Check, ListChecks, Paperclip, X } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
@@ -472,9 +472,9 @@ function PanelLembur({ item, selesai }: { item: PengajuanLembur; selesai: (pesan
       <p className="text-sm font-medium text-ink">
         {tahap === 'kepala' ? 'Tahap Kepala Divisi · persetujuan meneruskan lembur ke HR.' : 'Tahap HR · persetujuan akhir lembur masuk ke draf gaji.'}
       </p>
-      <div className="flex items-center justify-between text-xs text-steel">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-steel">
         <span>Bulan run: {item.bulan}</span>
-        <Link to="/kelola/payroll/lembur" className="text-gold-deep underline">
+        <Link to="/kelola/payroll/lembur" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>
           Riwayat lembur
         </Link>
       </div>
@@ -532,9 +532,9 @@ function PanelKlaim({ item, selesai }: { item: PengajuanKlaim; selesai: (pesan: 
       <p className="text-sm font-medium text-ink">
         {tahap === 'kepala' ? 'Tahap Kepala Divisi · persetujuan meneruskan klaim ke HR.' : 'Tahap HR · persetujuan akhir klaim masuk ke draf gaji.'}
       </p>
-      <div className="flex items-center justify-between text-xs text-steel">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-steel">
         <span>Bulan run: {item.bulan}</span>
-        <Link to="/kelola/payroll/klaim" className="text-gold-deep underline">
+        <Link to="/kelola/payroll/klaim" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>
           Riwayat klaim
         </Link>
       </div>
@@ -882,7 +882,7 @@ export function KotakKeputusan() {
       {dadakan > 0 && (tab === 'dw' || tab === 'semua') && (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">
           {dadakan} DW absen tanpa penugasan dan perlu disahkan.
-          <Link to="/kelola/dw?tab=dadakan" className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">Buka daftar</Link>
+          <Link to="/kelola/dw?tab=dadakan" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>Buka daftar</Link>
         </p>
       )}
 
@@ -891,19 +891,19 @@ export function KotakKeputusan() {
       {koreksiDw > 0 && (tab === 'dw' || tab === 'semua') && (
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">
           {koreksiDw} DW minta koreksi absen dan perlu diputuskan.
-          <Link to="/kelola/dw?tab=koreksi" className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">Buka daftar</Link>
+          <Link to="/kelola/dw?tab=koreksi" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>Buka daftar</Link>
         </p>
       )}
 
-      <nav aria-label="Pengajuan dan riwayat keputusan" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-steel">
-        <span>Pengajuan dan riwayat:</span>
+      <nav aria-label="Pengajuan dan riwayat keputusan" className="flex flex-wrap items-center gap-2 text-sm text-steel">
+        <span className="mr-1">Pengajuan dan riwayat:</span>
         {[
           ['/kelola/riwayat/pengajuan', 'Semua pengajuan'],
           ['/kelola/riwayat/koreksi-absen', 'Koreksi absen'],
           ['/kelola/riwayat/perubahan-profil', 'Perubahan profil'],
           ['/kelola/roster/aktivitas', 'Perubahan roster'],
         ].map(([ke, label]) => (
-          <Link key={ke} to={ke!} className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">{label}</Link>
+          <Link key={ke} to={ke!} className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>{label}</Link>
         ))}
       </nav>
 

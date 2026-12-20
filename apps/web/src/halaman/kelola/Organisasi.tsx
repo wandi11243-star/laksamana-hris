@@ -19,6 +19,7 @@ import { GantiAtasan, type UsulanAtasan } from './organisasi/GantiAtasan';
 import { PohonStruktur } from './organisasi/PohonStruktur';
 import { TanggaJabatan } from './organisasi/TanggaJabatan';
 import { KUNCI, type Fokus } from './organisasi/kontrak';
+import { buttonVariants } from '@/komponen/ui/button';
 
 // Organisasi (mockups 01–05): one page for the org chart, Divisi and
 // Jabatan. On wide screens the chart is a pan-and-zoom canvas in the
@@ -68,7 +69,7 @@ export function Organisasi() {
           <h1 className="judul-halaman text-ink">Organisasi</h1>
           <p className="mt-1 text-base text-steel">Struktur tim, divisi, dan jabatan</p>
           {bolehUbah && (
-            <Link to="/kelola/organisasi/tim-otomatis" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink underline">
+            <Link to="/kelola/organisasi/tim-otomatis" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2`}>
               <UsersThree size={18} aria-hidden /> Atur Tim dari jabatan
             </Link>
           )}

@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { X } from '@phosphor-icons/react';
 import type { NodeStruktur } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
 import { cn } from '@/lib/utils';
 import { inisial, tintDivisi } from './warna';
@@ -90,7 +90,7 @@ export function DetailOrang({
         </dd>
       </dl>
       {bolehUbah && <Button onClick={gantiAtasan}>Ganti atasan</Button>}
-      <Link to={`/kelola/karyawan/${o.user_id}`} className="flex min-h-11 items-center justify-center text-sm font-medium text-ink underline underline-offset-2">
+      <Link to={`/kelola/karyawan/${o.user_id}`} className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>
         Buka data karyawan
       </Link>
     </section>

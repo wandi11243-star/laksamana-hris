@@ -89,7 +89,6 @@ const Organisasi = halaman(() => import('./halaman/kelola/Organisasi').then((m) 
 const TimOtomatis = halaman(() => import('./halaman/kelola/TimOtomatis').then((m) => m.TimOtomatis));
 const Shift = halaman(() => import('./halaman/kelola/Shift').then((m) => m.Shift));
 const Roster = halaman(() => import('./halaman/kelola/Roster').then((m) => m.Roster));
-const ImporRosterTalenta = halaman(() => import('./halaman/kelola/ImporRosterTalenta').then((m) => m.ImporRosterTalenta));
 const Pengaturan = halaman(() => import('./halaman/kelola/Pengaturan').then((m) => m.Pengaturan));
 const TiketKelola = halaman(() => import('./halaman/kelola/TiketKelola').then((m) => m.TiketKelola));
 const Siapkan = halaman(() => import('./halaman/Siapkan').then((m) => m.Siapkan));
@@ -169,7 +168,6 @@ export function App() {
                     <Route path="rekrutmen/lamaran/:id" element={<DetailLamaranHalaman />} />
                     <Route path="saldo" element={<Saldo />} />
                     <Route path="skor" element={<SkorKelola />} />
-                    <Route path="roster/impor" element={<ImporRosterTalenta />} />
                     <Route path="uang-makan" element={<Navigate to="/kelola/rekap" replace />} />
                     <Route path="payroll/pengaturan" element={<Navigate to="/kelola/pengaturan/gaji" replace />} />
                     <Route path="payroll/struktur" element={<PenjagaPayroll><PayrollStruktur /></PenjagaPayroll>} />

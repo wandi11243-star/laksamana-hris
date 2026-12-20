@@ -9,7 +9,7 @@ import {
   type RosterSelesaiResponse,
 } from '@laksamana/api';
 import type { MetaHalaman, AktivitasRosterResponse } from '@laksamana/api';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { Dialog, DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/komponen/ui/dialog';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
@@ -683,9 +683,8 @@ export function Roster() {
     <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
       <TabNavRoster aktifId={tab} onGantiTabRoster={setTab} />
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="judul-halaman text-ink">Roster</h1>
-        <p className="mt-1 text-base text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p></div>
-        {(today.data?.bolehKelola || (data != null && data.bolehDivisi !== null)) && <Button asChild variant="outline"><Link to="/kelola/roster/impor">Impor Talenta</Link></Button>}</div>
+        <h1 className="judul-halaman text-ink">Roster</h1>
+        <p className="mt-1 text-base text-steel">Jadwal resmi mengikuti roster. Sel kosong berarti tidak terjadwal.</p>
       </div>
 
       {tab !== 'ringkasan' && <div className="grid grid-cols-2 gap-2 md:grid-cols-[12rem_12rem_1fr] md:items-end">

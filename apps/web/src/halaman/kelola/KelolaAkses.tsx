@@ -5,7 +5,7 @@ import { ApiError, pesanError, type DwPekerja } from '@laksamana/api';
 import { LembarBawah } from '@/komponen/LembarBawah';
 import { StatusAsync } from '@/komponen/StatusAsync';
 import { Badge } from '@/komponen/ui/badge';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Switch } from '@/komponen/ui/switch';
@@ -252,10 +252,10 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
               )}
             </>
           ) : (
-            <p className="text-sm text-slate">
-              Akun Pekerja Harian diaktifkan dari profilnya.{' '}
-              <Link to={`/kelola/karyawan/dw/${encodeURIComponent(orang.dw?.id ?? '')}`} className="font-semibold underline">Buka profil</Link>
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate">
+              <p>Akun Pekerja Harian diaktifkan dari profilnya.</p>
+              <Link to={`/kelola/karyawan/dw/${encodeURIComponent(orang.dw?.id ?? '')}`} className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>Buka profil</Link>
+            </div>
           )}
         </section>
 

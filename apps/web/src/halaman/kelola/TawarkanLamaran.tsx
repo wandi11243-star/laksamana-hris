@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Penawaran, RincianPenawaran } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { unduhTerlindungi } from '../../lib/unduh';
@@ -139,7 +139,7 @@ export function TawarkanLamaran(props: Props) {
       <label className="grid grid-cols-1 gap-1 text-sm">Catatan (boleh kosong)<textarea rows={2} value={catatan} onChange={(event) => setCatatan(event.target.value)} className="rounded-xl border border-hairline bg-canvas p-3" /></label>
       <label className="grid grid-cols-1 gap-1 text-sm">Pratinjau pesan<textarea aria-label="Pesan WhatsApp" rows={6} value={pesan} onChange={(event) => { setPesan(event.target.value); setDisunting(true); }} className="rounded-xl border border-hairline bg-mint-light p-3" /></label>
       {salah && <p role="alert" className="text-sm text-coral-dark">{salah}</p>}
-      <button type="button" className="min-h-11 self-start text-sm underline" onClick={() => void navigator.clipboard.writeText(pesan).catch(() => setSalah('Pesan belum bisa disalin.'))}>Salin pesan</button>
+      <button type="button" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} onClick={() => void navigator.clipboard.writeText(pesan).catch(() => setSalah('Pesan belum bisa disalin.'))}>Salin pesan</button>
       {suratId ? <>
         {props.jenisKerja === 'KARYAWAN' && <>
         <p className="text-sm text-steel">No. {nomorSurat}</p>

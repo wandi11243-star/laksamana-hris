@@ -9,7 +9,7 @@ import {
   Copy,
 } from '@phosphor-icons/react';
 import { duplikatLowonganKarir, labelAsalKarir, type Lowongan } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -449,7 +449,7 @@ export function LowonganRekrutmen() {
                 </div>
               </div>
               <Link
-                className="text-sm font-medium text-gold-deep underline"
+                className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`}
                 to={`/kelola/rekrutmen/lamaran?lowongan=${encodeURIComponent(l.id)}`}
               >
                 {(l.hitung?.BARU ?? 0) +

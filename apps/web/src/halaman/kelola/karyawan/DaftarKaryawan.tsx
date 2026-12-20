@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { CaretRight, ClockCountdown, FileText, Plus, ScanSmiley, UploadSimple, UserCheck } from '@phosphor-icons/react';
+import { CaretRight, ClockCountdown, FileText, Plus, ScanSmiley, UserCheck } from '@phosphor-icons/react';
 import { pesanError, type Divisi, type DwPekerja, type FaceRow, type Karyawan } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -19,7 +19,6 @@ import { useToday } from '../../../lib/today';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { formatHpIndonesia } from '../format-hp';
 import { FormDw } from './FormDw';
-import { ImporTalenta } from './ImporTalenta';
 import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } from './kontrak';
 
 // Daftar karyawan (mockups 01 and 06): the list reads as HR's to-do list.
@@ -158,7 +157,6 @@ export function DaftarKaryawan() {
   const [q, setQ] = useState('');
   const [jenis, setJenis] = useState<Jenis>('semua');
   const [tambahDw, setTambahDw] = useState(false);
-  const [imporTalenta, setImporTalenta] = useState(false);
 
   // Search hits the server; one request per pause, not per letter.
   useEffect(() => {
@@ -253,12 +251,6 @@ export function DaftarKaryawan() {
             <Button variant="outline" onClick={() => setTambahDw(true)}>
               <Plus size={18} weight="bold" aria-hidden />
               Tambah DW
-            </Button>
-          )}
-          {bolehTulis && (
-            <Button variant="outline" onClick={() => setImporTalenta(true)}>
-              <UploadSimple size={18} weight="bold" aria-hidden />
-              Impor dari Talenta
             </Button>
           )}
           {bolehTulis && (
@@ -544,14 +536,6 @@ export function DaftarKaryawan() {
             Menampilkan {baris.length} karyawan{barisDw.length > 0 ? ` dan ${barisDw.length} DW` : ''}. Pilih nama untuk membuka profil.
           </p>
         </>
-      )}
-
-      {bolehTulis && (
-        <ImporTalenta
-          terbuka={imporTalenta}
-          tutup={() => setImporTalenta(false)}
-          selesai={() => { void daftar.refetch(); void semuaAktif.refetch(); }}
-        />
       )}
 
       {dwData && (

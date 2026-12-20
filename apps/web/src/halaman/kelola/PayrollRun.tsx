@@ -31,7 +31,6 @@ import { Tahap1Kehadiran } from './gaji-bulanan/Tahap1Kehadiran';
 import { Tahap2BonusPotongan } from './gaji-bulanan/Tahap2BonusPotongan';
 import { Tahap3SusunDraf } from './gaji-bulanan/Tahap3SusunDraf';
 import { Tahap4Persetujuan } from './gaji-bulanan/Tahap4Persetujuan';
-import { BandingTalenta } from './gaji-bulanan/BandingTalenta';
 import { Tahap6Bayar } from './gaji-bulanan/Tahap6Bayar';
 import { LembarTolak } from './LembarTolak';
 
@@ -748,7 +747,6 @@ export function PayrollRun() {
                   sibuk={sibuk}
                   rp={rp}
                 />
-                {terkunci && <BandingTalenta bulan={bulan} baris={baris} />}
               </>
             )}
           </>

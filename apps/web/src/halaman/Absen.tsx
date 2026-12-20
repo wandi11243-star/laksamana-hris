@@ -11,7 +11,7 @@ import {
   type SisaKemarin,
   type TodayResponse,
 } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
@@ -868,7 +868,7 @@ export function Absen() {
         {t.sisaKemarin != null && t.sisaKemarin.perlu_koreksi && arah === 'PULANG' && konteks.masuk == null && (
           <p role="status" className="mt-2 rounded-lg bg-surface-yellow px-3 py-2 text-xs text-ink">
             Clock out untuk {teksHariSisa(t.sisaKemarin)} (masuk {t.sisaKemarin.masuk_jam}) harus lewat koreksi absen dengan jam pulang yang sebenarnya.{' '}
-            <TautanLayar ke={tautanTutup(t.sisaKemarin)} className="font-medium underline">Isi jam pulang</TautanLayar>
+            <TautanLayar ke={tautanTutup(t.sisaKemarin)} className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2 flex w-fit`}>Isi jam pulang</TautanLayar>
           </p>
         )}
       </div>

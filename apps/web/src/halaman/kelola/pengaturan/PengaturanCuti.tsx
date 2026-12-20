@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarCheck, Coins } from '@phosphor-icons/react';
 import { pesanError, type HrisSettings } from '@laksamana/api';
 import { Link } from 'react-router';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
@@ -231,13 +231,10 @@ export function PengaturanCuti() {
                 ? `Otomatis +${cutiHariPerBulan} hari tiap tanggal 1 bagi kru Kontrak & Tetap lulus probation.`
                 : 'Pengisian bulanan belum aktif.'}
             </p>
-            <p className="mt-1 text-steel">
-              Isi saldo awal lewat layar{' '}
-              <Link to="/kelola/saldo" className="text-gold-deep underline">
-                Saldo cuti
-              </Link>{' '}
-              sebelum menyalakan ini.
-            </p>
+            <p className="mt-1 text-steel">Isi saldo awal lewat layar Saldo cuti sebelum menyalakan ini.</p>
+            <Link to="/kelola/saldo" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2`}>
+              Buka Saldo cuti
+            </Link>
           </div>
         }
         onUbah={bukaModalBulanan}
@@ -342,11 +339,10 @@ export function PengaturanCuti() {
               </Label>
 
               <div className="rounded-xl border border-yellow-deep/30 bg-surface-yellow p-3 text-xs text-ink">
-                <strong>Penting:</strong> Pastikan saldo awal kru lama sudah diisi lewat menu{' '}
-                <Link to="/kelola/saldo" className="underline font-semibold text-gold-deep">
-                  Saldo cuti
-                </Link>{' '}
-                sebelum menyalakan setelan ini agar saldo tidak terhitung ganda.
+                <p><strong>Penting:</strong> Pastikan saldo awal kru lama sudah diisi lewat menu Saldo cuti sebelum menyalakan setelan ini agar saldo tidak terhitung ganda.</p>
+                <Link to="/kelola/saldo" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2`}>
+                  Buka Saldo cuti
+                </Link>
               </div>
             </>
           )}
