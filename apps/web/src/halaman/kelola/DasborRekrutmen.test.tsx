@@ -9,7 +9,7 @@ vi.mock('../../lib/query-aman', () => ({ useQueryAman: mocks.useQueryAman }));
 vi.mock('../../lib/api', () => ({ klien: { get: vi.fn() } }));
 
 const penuh: DasborRekrutmen = {
-  kartu: { orang_dibutuhkan: 5, kandidat_proses: 9, rata_proses_hr: 12.5, rata_contoh: 4, rata_bulan: 6, perlu_ditindak: 3 },
+  kartu: { orang_dibutuhkan: 5, kandidat_proses: 9, buffer_siap: 7, rata_proses_hr: 12.5, rata_contoh: 4, rata_bulan: 6, perlu_ditindak: 3 },
   berjalan: [
     {
       id: 'pm-1', posisi: 'Barista', divisi_nama: 'Bar', level: 'CREW', mendesak: true, ditunda: false,
@@ -40,11 +40,13 @@ function tampil(hasil: object) {
 afterEach(cleanup);
 
 describe('DasborRekrutmenHalaman', () => {
-  it('shows the four summary figures', () => {
+  it('shows the five summary figures', () => {
     tampil({ data: penuh, isPending: false, isError: false });
     const ringkas = screen.getByRole('region', { name: 'Ringkasan rekrutmen' });
     expect(within(ringkas).getByText('5')).toBeInTheDocument();
     expect(within(ringkas).getByText('9')).toBeInTheDocument();
+    expect(within(ringkas).getByText('7')).toBeInTheDocument();
+    expect(within(ringkas).getByText('Buffer siap dipanggil')).toBeInTheDocument();
     expect(within(ringkas).getByText('12,5 hari')).toBeInTheDocument();
     expect(within(ringkas).getByText('4 permintaan selesai dalam 6 bulan')).toBeInTheDocument();
     expect(within(ringkas).getByText('3')).toBeInTheDocument();
@@ -71,7 +73,7 @@ describe('DasborRekrutmenHalaman', () => {
   it('says so when nothing is running or pending, and when there is no average yet', () => {
     tampil({
       data: {
-        kartu: { orang_dibutuhkan: 0, kandidat_proses: 0, rata_proses_hr: null, rata_contoh: 0, rata_bulan: 6, perlu_ditindak: 0 },
+        kartu: { orang_dibutuhkan: 0, kandidat_proses: 0, buffer_siap: 0, rata_proses_hr: null, rata_contoh: 0, rata_bulan: 6, perlu_ditindak: 0 },
         berjalan: [],
         perlu_ditindak: [],
       },

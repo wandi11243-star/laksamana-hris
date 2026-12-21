@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Rekrutmen } from './Rekrutmen';
@@ -8,7 +8,8 @@ vi.mock('./DasborRekrutmen', () => ({ DasborRekrutmenHalaman: () => <p>isi dashb
 vi.mock('./KebutuhanRekrutmen', () => ({ KebutuhanRekrutmen: () => <p>isi permintaan</p> }));
 vi.mock('./LowonganRekrutmen', () => ({ LowonganRekrutmen: () => <p>isi lowongan</p> }));
 vi.mock('./LamaranRekrutmen', () => ({ LamaranRekrutmen: () => <p>isi pipeline</p> }));
-vi.mock('./ArsipKandidat', () => ({ ArsipKandidat: () => <p>isi buffer</p> }));
+vi.mock('./ArsipKandidat', () => ({ ArsipKandidat: () => <p>isi semua kandidat</p> }));
+vi.mock('./BufferKaryawan', () => ({ BufferKaryawan: () => <p>isi buffer</p> }));
 vi.mock('./DetailLamaran', () => ({ DetailLamaran: () => <p>isi detail</p> }));
 
 afterEach(cleanup);
@@ -63,6 +64,19 @@ describe('Rekrutmen', () => {
     expect(screen.getByText('isi pipeline')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Bagian pengajuan tim' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Pipeline Kandidat' })).toBeInTheDocument();
+  });
+
+  it('opens the ready-to-call list first and switches to all candidates', () => {
+    buka('/kelola/rekrutmen/arsip');
+    expect(screen.getByRole('button', { name: 'Siap dipanggil' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Semua kandidat' }));
+    expect(screen.getByText('isi semua kandidat')).toBeInTheDocument();
+    expect(screen.queryByText('isi buffer')).not.toBeInTheDocument();
+  });
+
+  it('opens all candidates straight from a Buffer link', () => {
+    buka('/kelola/rekrutmen/arsip?tampil=semua&kandidat=k1');
+    expect(screen.getByText('isi semua kandidat')).toBeInTheDocument();
   });
 
   it('names the archive page Buffer Karyawan', () => {

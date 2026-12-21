@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import {
   ArrowRight,
   CheckCircle,
+  Tray,
   Clock,
   UsersThree,
   WarningCircle,
@@ -128,7 +129,7 @@ export function DasborRekrutmenHalaman() {
     <div className="flex flex-col gap-5">
       <section
         aria-label="Ringkasan rekrutmen"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
       >
         <Kartu
           angka={String(kartu.orang_dibutuhkan)}
@@ -143,6 +144,13 @@ export function DasborRekrutmenHalaman() {
           catatan="Dari Baru sampai Ditawari"
           Ikon={ArrowRight}
           tint="bg-sky-light"
+        />
+        <Kartu
+          angka={String(kartu.buffer_siap)}
+          teks="Buffer siap dipanggil"
+          catatan="Kandidat yang layak dihubungi lagi"
+          Ikon={Tray}
+          tint="bg-sand-light"
         />
         <Kartu
           angka={

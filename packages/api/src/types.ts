@@ -1008,6 +1008,7 @@ export interface DasborRekrutmen {
   kartu: {
     orang_dibutuhkan: number;
     kandidat_proses: number;
+    buffer_siap: number;
     rata_proses_hr: number | null;
     rata_contoh: number;
     rata_bulan: number;
@@ -1029,6 +1030,29 @@ export interface DasborRekrutmen {
     lewat: boolean;
   }>;
   perlu_ditindak: Array<{ jenis: JenisTindakRekrutmen; ref: string; teks: string }>;
+}
+
+/** GET /hris/rekrutmen/buffer. Hand-written: the OpenAPI response is the generic envelope. */
+export interface BufferRekrutmen {
+  kelompok: Array<{
+    posisi: string;
+    jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
+    jumlah: number;
+    kandidat: Array<{
+      id: string;
+      nama: string;
+      hp_samar: string;
+      domisili: string | null;
+      tag: string[];
+      alasan: 'KUOTA' | 'MUNDUR';
+      kesimpulan: 'LANJUT' | 'PERTIMBANGKAN' | null;
+      lamaran_id: string;
+      terakhir_aktif_at: number;
+      hapus_setelah: string | null;
+    }>;
+  }>;
+  total: number;
+  retensi_bulan: number;
 }
 
 export interface Lowongan {

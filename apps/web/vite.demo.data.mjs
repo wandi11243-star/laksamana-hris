@@ -301,8 +301,20 @@ export function contohKelola(path, q) {
     '/hris/slip': () => isi(slip(cari(q.get('user_id') ?? 'admin-demo'), bulan)),
     '/hris/karir/ringkas': () => isi({ lamaran_baru: 1 }),
     '/hris/permintaan': () => isi(permintaan),
+    '/hris/rekrutmen/buffer': () => isi({
+      total: 3, retensi_bulan: 12,
+      kelompok: [
+        { posisi: 'Barista', jenis_kerja: 'KARYAWAN', jumlah: 2, kandidat: [
+          { id: 'KD7', nama: 'Rina Contoh', hp_samar: '0812-****-4410', domisili: 'Depok', tag: ['Barista Berpengalaman'], alasan: 'KUOTA', kesimpulan: 'LANJUT', lamaran_id: 'LM7', terakhir_aktif_at: Date.now() - 86400000, hapus_setelah: '2027-10-01' },
+          { id: 'KD8', nama: 'Tono Contoh', hp_samar: '0813-****-7720', domisili: 'Bekasi', tag: [], alasan: 'MUNDUR', kesimpulan: null, lamaran_id: 'LM8', terakhir_aktif_at: Date.now() - 5 * 86400000, hapus_setelah: '2027-09-12' },
+        ] },
+        { posisi: 'Cook', jenis_kerja: 'KARYAWAN', jumlah: 1, kandidat: [
+          { id: 'KD9', nama: 'Sari Contoh', hp_samar: '0857-****-1203', domisili: 'Jakarta Selatan', tag: ['Kitchen'], alasan: 'KUOTA', kesimpulan: 'PERTIMBANGKAN', lamaran_id: 'LM9', terakhir_aktif_at: Date.now() - 9 * 86400000, hapus_setelah: '2027-09-01' },
+        ] },
+      ],
+    }),
     '/hris/rekrutmen/dasbor': () => isi({
-      kartu: { orang_dibutuhkan: 3, kandidat_proses: 6, rata_proses_hr: 12.5, rata_contoh: 4, rata_bulan: 6, perlu_ditindak: 3 },
+      kartu: { orang_dibutuhkan: 3, kandidat_proses: 6, buffer_siap: 3, rata_proses_hr: 12.5, rata_contoh: 4, rata_bulan: 6, perlu_ditindak: 3 },
       berjalan: [
         { id: 'PM1', posisi: 'Barista', divisi_nama: 'Bar', level: 'CREW', mendesak: true, ditunda: false, jumlah: 1, terisi: 0, lowongan_status: 'BUKA', tahap: { BARU: 2, DISARING: 1, INTERVIEW: 1, DITAWARI: 0, DITERIMA: 0 }, proses_hr: 24, target: 14, lewat: true },
         { id: 'PM2', posisi: 'Cook', divisi_nama: 'Kitchen', level: 'LEAD', mendesak: false, ditunda: true, jumlah: 2, terisi: 1, lowongan_status: 'BUKA', tahap: { BARU: 0, DISARING: 1, INTERVIEW: 0, DITAWARI: 1, DITERIMA: 1 }, proses_hr: 9, target: 30, lewat: false },

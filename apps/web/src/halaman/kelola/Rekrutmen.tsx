@@ -1,4 +1,4 @@
-import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { ChartBar, ClipboardText, Plus, Tray, Users } from '@phosphor-icons/react';
 import { TabHub } from '../../komponen/TabHub';
@@ -8,6 +8,7 @@ import { LowonganRekrutmen } from './LowonganRekrutmen';
 import { LamaranRekrutmen } from './LamaranRekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { ArsipKandidat } from './ArsipKandidat';
+import { BufferKaryawan } from './BufferKaryawan';
 import { DasborRekrutmenHalaman } from './DasborRekrutmen';
 
 // Paths keep their old names so saved links and the guide still land. Lowongan
@@ -49,7 +50,7 @@ const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
   },
   arsip: {
     judul: 'Buffer Karyawan',
-    ringkas: 'Kandidat yang tersimpan dan siap dipanggil saat ada kebutuhan baru.',
+    ringkas: 'Kandidat yang tersimpan dan layak dipanggil saat ada kebutuhan baru.',
   },
 };
 
@@ -71,6 +72,7 @@ export function DetailLamaranHalaman() {
 
 export function Rekrutmen() {
   const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
   if (pathname === '/kelola/rekrutmen' || pathname === '/kelola/rekrutmen/')
     return <Navigate to="/kelola/rekrutmen/dasbor" replace />;
   if (pathname === '/kelola/rekrutmen/pelamar')
@@ -80,6 +82,7 @@ export function Rekrutmen() {
 
   const tabLamaran = pathname.endsWith('/lamaran');
   const bagian = JUDUL_BAGIAN[pathname.split('/').at(-1) ?? ''];
+  const semuaKandidat = params.get('tampil') === 'semua';
   const bagianPengajuan = pathname.endsWith('/kebutuhan') || pathname.endsWith('/lowongan');
   return (
     <div className="flex flex-col gap-4">
@@ -126,7 +129,29 @@ export function Rekrutmen() {
       {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
       {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
       {tabLamaran && <LamaranRekrutmen />}
-      {pathname.endsWith('/arsip') && <ArsipKandidat />}
+      {pathname.endsWith('/arsip') && (
+        <>
+          <div role="group" aria-label="Tampilan buffer" className={kelasRel}>
+            <button
+              type="button"
+              aria-pressed={!semuaKandidat}
+              onClick={() => setParams({})}
+              className={kelasSegmen(!semuaKandidat)}
+            >
+              Siap dipanggil
+            </button>
+            <button
+              type="button"
+              aria-pressed={semuaKandidat}
+              onClick={() => setParams({ tampil: 'semua' })}
+              className={kelasSegmen(semuaKandidat)}
+            >
+              Semua kandidat
+            </button>
+          </div>
+          {semuaKandidat ? <ArsipKandidat /> : <BufferKaryawan />}
+        </>
+      )}
     </div>
   );
 }
