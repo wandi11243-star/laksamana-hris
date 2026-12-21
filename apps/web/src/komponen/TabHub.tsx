@@ -1,17 +1,27 @@
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import type { Icon } from '@phosphor-icons/react';
 import { kelasJalurHalaman, kelasTabHalaman } from './ui/tabs';
 
 // Tabs between the pages of one hub, as Office draws a grouped menu row: the
 // sidebar has one row and every part shows its siblings here.
-export function TabHub({ label, tab }: { label: string; tab: { ke: string; label: string; akhir?: boolean; Ikon?: Icon }[] }) {
+// `pendek` is a shorter label for phones, so a few tabs fit without sideways scrolling.
+// `juga` lists other paths that keep this tab lit, for pages that sit under it without their own tab.
+export function TabHub({ label, tab }: { label: string; tab: { ke: string; label: string; akhir?: boolean; juga?: string[]; pendek?: string; Ikon?: Icon }[] }) {
+  const { pathname } = useLocation();
   return (
     <nav aria-label={label} className="max-w-full overflow-x-auto pb-1">
       <div className={kelasJalurHalaman}>
         {tab.map((t) => (
-          <NavLink key={t.ke} to={t.ke} end={t.akhir} className={({ isActive }) => kelasTabHalaman(isActive)}>
+          <NavLink key={t.ke} to={t.ke} end={t.akhir} aria-label={t.pendek ? t.label : undefined} className={({ isActive }) => `${kelasTabHalaman(isActive || (t.juga ?? []).some((p) => pathname.startsWith(p)))}${t.pendek ? ' max-sm:gap-1.5 max-sm:px-2.5' : ''}`}>
             {t.Ikon && <t.Ikon size={16} aria-hidden />}
-            {t.label}
+            {t.pendek ? (
+              <>
+                <span aria-hidden className="sm:hidden">{t.pendek}</span>
+                <span aria-hidden className="hidden sm:inline">{t.label}</span>
+              </>
+            ) : (
+              t.label
+            )}
           </NavLink>
         ))}
       </div>

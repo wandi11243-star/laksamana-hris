@@ -1,19 +1,51 @@
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router';
 import { Button } from '@/komponen/ui/button';
-import { Archive, ClipboardText, Megaphone, Plus, Users } from '@phosphor-icons/react';
+import { ClipboardText, Plus, Tray, Users } from '@phosphor-icons/react';
 import { TabHub } from '../../komponen/TabHub';
+import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
 import { LowonganRekrutmen } from './LowonganRekrutmen';
 import { LamaranRekrutmen } from './LamaranRekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { ArsipKandidat } from './ArsipKandidat';
 
+// Paths keep their old names so saved links and the guide still land. Lowongan
+// sits under Pengajuan Tim as a second switch; Arsip is the Buffer Karyawan page.
 const TAB_REKRUTMEN = [
-  { ke: '/kelola/rekrutmen/kebutuhan', label: 'Kebutuhan', Ikon: ClipboardText },
-  { ke: '/kelola/rekrutmen/lowongan', label: 'Lowongan', Ikon: Megaphone },
-  { ke: '/kelola/rekrutmen/lamaran', label: 'Lamaran', Ikon: Users },
-  { ke: '/kelola/rekrutmen/arsip', label: 'Arsip', Ikon: Archive },
+  {
+    ke: '/kelola/rekrutmen/kebutuhan',
+    label: 'Pengajuan Tim',
+    pendek: 'Pengajuan',
+    juga: ['/kelola/rekrutmen/lowongan'],
+    Ikon: ClipboardText,
+  },
+  { ke: '/kelola/rekrutmen/lamaran', label: 'Pipeline Kandidat', pendek: 'Pipeline', Ikon: Users },
+  { ke: '/kelola/rekrutmen/arsip', label: 'Buffer Karyawan', pendek: 'Buffer', Ikon: Tray },
 ];
+
+const BAGIAN_PENGAJUAN = [
+  { ke: '/kelola/rekrutmen/kebutuhan', label: 'Permintaan' },
+  { ke: '/kelola/rekrutmen/lowongan', label: 'Lowongan' },
+];
+
+const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
+  kebutuhan: {
+    judul: 'Pengajuan Tim',
+    ringkas: 'Dari permintaan tenaga kepala divisi sampai lowongan terbit.',
+  },
+  lowongan: {
+    judul: 'Pengajuan Tim',
+    ringkas: 'Dari permintaan tenaga kepala divisi sampai lowongan terbit.',
+  },
+  lamaran: {
+    judul: 'Pipeline Kandidat',
+    ringkas: 'Pantau kandidat di tiap tahap seleksi, dari lamaran masuk sampai diterima.',
+  },
+  arsip: {
+    judul: 'Buffer Karyawan',
+    ringkas: 'Kandidat yang tersimpan dan siap dipanggil saat ada kebutuhan baru.',
+  },
+};
 
 export function DetailLamaranHalaman() {
   const { pathname, search } = useLocation();
@@ -41,16 +73,18 @@ export function Rekrutmen() {
     return <DetailLamaranHalaman />;
 
   const tabLamaran = pathname.endsWith('/lamaran');
+  const bagian = JUDUL_BAGIAN[pathname.split('/').at(-1) ?? ''];
+  const bagianPengajuan = pathname.endsWith('/kebutuhan') || pathname.endsWith('/lowongan');
   return (
     <div className="flex flex-col gap-4">
       <TabHub label="Bagian rekrutmen" tab={TAB_REKRUTMEN} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="judul-halaman text-ink">
-            Rekrutmen
+            {bagian?.judul ?? 'Rekrutmen'}
           </h1>
           <p className="mt-1 text-sm text-steel">
-            Kelola kebutuhan, lowongan, lamaran, dan arsip kandidat.
+            {bagian?.ringkas ?? 'Kelola pengajuan, kandidat, dan buffer karyawan.'}
           </p>
         </div>
         {tabLamaran ? (
@@ -69,6 +103,19 @@ export function Rekrutmen() {
           </Button>
         )}
       </div>
+      {bagianPengajuan && (
+        <nav aria-label="Bagian pengajuan tim" className={kelasRel}>
+          {BAGIAN_PENGAJUAN.map((b) => (
+            <NavLink
+              key={b.ke}
+              to={b.ke}
+              className={({ isActive }) => kelasSegmen(isActive)}
+            >
+              {b.label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
       {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
       {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
       {tabLamaran && <LamaranRekrutmen />}

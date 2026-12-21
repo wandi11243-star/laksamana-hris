@@ -588,7 +588,7 @@ function PeringatanNomorSama() {
       <Warning aria-hidden size={18} className="mt-0.5 shrink-0" />
       <span>
         Nomor HP sama dengan kandidat lain. Bisa nomor keluarga, bisa pelamar
-        yang sama. Cek Arsip sebelum memproses, jangan digabung otomatis.
+        yang sama. Cek Buffer Karyawan sebelum memproses, jangan digabung otomatis.
       </span>
     </p>
   );
@@ -885,7 +885,7 @@ function DialogTolak({
 }) {
   return (
     <>
-      <p>{nama} tetap ada di Arsip.</p>
+      <p>{nama} tetap ada di Buffer Karyawan.</p>
       <NativeSelect
         aria-label="Alasan"
         value={alasan}

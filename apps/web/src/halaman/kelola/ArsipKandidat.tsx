@@ -279,7 +279,7 @@ export function ArsipKandidat() {
           setSalah('Kandidat sudah memiliki lamaran di lowongan ini.');
         } else
           setSalah(
-            'Lamaran sudah ada pada lowongan ini. Buka tab Lamaran untuk menemukannya.',
+            'Lamaran sudah ada pada lowongan ini. Buka Pipeline Kandidat untuk menemukannya.',
           );
       } else
         setSalah(
