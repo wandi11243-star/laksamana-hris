@@ -2711,6 +2711,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/kelola/jejak-akses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who opened or downloaded employee personal data, newest first (owner and HR only). Query page, per_page (max 100), oleh. Rows {waktu, oleh, aksi, label, tentang, tentang_nama, jumlah, bulan, ip, perangkat} + meta {page, per_page, total} */
+        get: operations["getApiV1HrisKelolaJejakAkses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/kelola/karyawan": {
         parameters: {
             query?: never;
@@ -17009,6 +17026,44 @@ export interface operations {
             };
             /** @description Unknown divisi or jenis */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiV1HrisKelolaJejakAkses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

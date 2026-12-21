@@ -16,6 +16,7 @@ const MESSAGES: Record<string, string> = {
   wajah_lengkap: 'Wajah sudah lengkap (3 foto). Minta HR mereset bila wajahmu berubah.',
   wajah_sudah_terdaftar: 'Wajah sudah terdaftar. Minta reset ke HR bila ingin daftar ulang.',
   terlalu_sering: 'Terlalu sering. Tunggu sebentar lalu coba lagi.',
+  too_many_attempts: 'PIN salah 5 kali. Akun dikunci 15 menit; coba lagi nanti atau minta bantuan HR.',
   saldo_kurang: 'Saldo tidak cukup untuk pengajuan ini.',
   antrean_penuh: 'Masih ada antrean yang menunggu di periode ini.',
   tidak_ada_perubahan: 'Tidak ada perubahan: nilai sama dengan data saat ini.',

@@ -207,6 +207,21 @@ function rosterBulan(bulan, kode) {
 const halaman = (data, extra = {}) => ({ data, meta: { total: data.length, page: 1, per_page: 20, halaman: 1, per_halaman: 20, ...extra } });
 const isi = (data) => ({ data });
 
+// Access log of personal data: one row per kind of action the API records.
+const jejakAkses = () => {
+  const hp = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36';
+  const laptop = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0 Safari/537.36';
+  const baris = (menitLalu, aksi, label, lain) => ({ waktu: Date.now() - menitLalu * 60000, oleh: 'Admin Demo', aksi, label, tentang: '', tentang_nama: '', jumlah: null, bulan: null, ip: '192.0.2.10', perangkat: laptop, ...lain });
+  return [
+    baris(4, 'profil_karyawan', 'Membuka profil karyawan', { tentang: 'u-budi', tentang_nama: 'Budi Demo', perangkat: hp }),
+    baris(9, 'daftar_karyawan', 'Membuka daftar karyawan (NIK, alamat, kontak)', { jumlah: 6, perangkat: hp }),
+    baris(70, 'struktur_gaji', 'Membuka struktur gaji (rekening, NPWP)', { tentang: 'u-sari', tentang_nama: 'Sari Demo' }),
+    baris(95, 'struktur_gaji_semua', 'Membuka struktur gaji semua karyawan', { jumlah: 6 }),
+    baris(1500, 'unduh_bank', 'Mengunduh file transfer bank', { bulan: bulanIni() }),
+    baris(1510, 'unduh_gaji', 'Mengunduh rekap gaji (Excel)', { bulan: bulanIni() }),
+  ];
+};
+
 /**
  * The demo answer for one GET: {data, meta?}, or undefined when the demo has
  * nothing for that path.
@@ -232,6 +247,7 @@ export function contohKelola(path, q) {
     '/hris/klaim/saya': () => isi([]),
     '/hris/kelola/dasbor/tim': () => isi({ per_tanggal: hari(), divisi: null, jenis: 'SEMUA', pilihan_divisi: divisi.map((d) => ({ kode: d.kode, nama: d.nama })), aktif: { total: 6, karyawan: 5, pekerja_harian: 1 }, gender: [{ kunci: 'L', label: 'Laki-laki', jumlah: 3 }, { kunci: 'P', label: 'Perempuan', jumlah: 3 }], lama_kerja: { kelompok: [{ kunci: '1-2', label: '1 sampai 2 tahun', jumlah: 5 }], rata_rata_bulan: 18 }, job_level: [{ kunci: 'staff', label: 'Staff', jumlah: 4 }, { kunci: 'manager', label: 'Manager', jumlah: 1 }], status_kerja: [{ kunci: 'TETAP', label: 'Tetap', jumlah: 2 }, { kunci: 'KONTRAK', label: 'Kontrak', jumlah: 2 }, { kunci: 'PROBATION', label: 'Percobaan', jumlah: 1 }], peringatan: [] }),
     '/hris/kelola/karyawan': () => isi(orang.map(karyawan)),
+    '/hris/kelola/jejak-akses': () => halaman(jejakAkses(), { page: 1, per_page: 25, total: jejakAkses().length }),
     '/hris/kelola/karyawan-calon': () => isi([]),
     '/hris/kelola/divisi': () => isi(daftarDivisi),
     '/hris/kelola/jabatan': () => isi(jabatan),
