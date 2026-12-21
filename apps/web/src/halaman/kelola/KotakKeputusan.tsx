@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, Camera, Check, ListChecks, Paperclip, X } from '@phosphor-icons/react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Button as TombolRac, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { ArrowLeft, Camera, CaretDown, Check, ClockCounterClockwise, ListChecks, Paperclip, X } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem } from '@laksamana/api';
 import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
@@ -55,6 +56,40 @@ const JENIS_URL: Record<string, JenisKeputusan> = {
   absen: 'absen', koreksi: 'koreksi', pengajuan: 'pengajuan', ubah: 'ubah', profil: 'profil',
   lembur: 'lembur', klaim: 'klaim', dw: 'dw',
 };
+
+const RIWAYAT: { ke: string; label: string }[] = [
+  { ke: '/kelola/riwayat/pengajuan', label: 'Semua pengajuan' },
+  { ke: '/kelola/riwayat/koreksi-absen', label: 'Koreksi absen' },
+  { ke: '/kelola/riwayat/perubahan-profil', label: 'Perubahan profil' },
+  { ke: '/kelola/roster/aktivitas', label: 'Perubahan roster' },
+];
+
+// One "Riwayat" button opening the four history pages, so the header stays one row.
+function MenuRiwayat() {
+  const pindah = useNavigate();
+  return (
+    <MenuTrigger>
+      <TombolRac className={`${buttonVariants({ variant: 'outline' })} shrink-0 self-start`}>
+        <ClockCounterClockwise size={18} aria-hidden />
+        Riwayat
+        <CaretDown size={14} aria-hidden />
+      </TombolRac>
+      <Popover placement="bottom end" className="min-w-52 rounded-xl border border-hairline bg-canvas p-1 shadow-md">
+        <Menu aria-label="Pengajuan dan riwayat keputusan" className="flex flex-col outline-none" onAction={(k) => pindah(String(k))}>
+          {RIWAYAT.map((r) => (
+            <MenuItem
+              key={r.ke}
+              id={r.ke}
+              className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm text-ink outline-none data-focused:bg-surface"
+            >
+              {r.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
 
 function inisial(nama: string): string {
   const k = nama.trim().split(/\s+/);
@@ -841,31 +876,18 @@ export function KotakKeputusan() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Phones: `contents` lets the history links drop to the end of the page so the queue comes first. */}
-      <div className="contents lg:flex lg:flex-row lg:items-start lg:justify-between lg:gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="max-w-2xl">
           <h1 className="judul-halaman text-ink">Kotak keputusan</h1>
           <p className="mt-1 text-base text-steel">
             {teksRingkasan} {!kotak.memuat && kotak.gagal.length === 0 && kotak.semua.length > 0 ? catatanUrut(tab) : ''}
           </p>
         </div>
-        <nav aria-label="Pengajuan dan riwayat keputusan" className="order-last flex flex-col gap-2 border-t border-hairline pt-5 lg:order-none lg:items-end lg:border-0 lg:pt-0">
-          <span className="text-xs font-semibold uppercase tracking-wide text-steel">Pengajuan dan riwayat</span>
-          <div className="flex flex-wrap gap-2 lg:justify-end">
-            {[
-              ['/kelola/riwayat/pengajuan', 'Semua pengajuan'],
-              ['/kelola/riwayat/koreksi-absen', 'Koreksi absen'],
-              ['/kelola/riwayat/perubahan-profil', 'Perubahan profil'],
-              ['/kelola/roster/aktivitas', 'Perubahan roster'],
-            ].map(([ke, label]) => (
-              <Link key={ke} to={ke!} className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>{label}</Link>
-            ))}
-          </div>
-        </nav>
+        <MenuRiwayat />
       </div>
 
-      <div role="group" aria-label="Jenis keputusan" className="max-w-full overflow-x-auto pb-1 lg:overflow-visible">
-        <div className={`${kelasJalurHalaman} lg:w-auto lg:flex-wrap`}>
+      <div role="group" aria-label="Jenis keputusan" className="max-w-full overflow-x-auto pb-1">
+        <div className={kelasJalurHalaman}>
         {tabs.map((t) => (
           <button
             key={t.kunci}
