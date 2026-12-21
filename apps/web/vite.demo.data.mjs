@@ -301,6 +301,18 @@ export function contohKelola(path, q) {
     '/hris/slip': () => isi(slip(cari(q.get('user_id') ?? 'admin-demo'), bulan)),
     '/hris/karir/ringkas': () => isi({ lamaran_baru: 1 }),
     '/hris/permintaan': () => isi(permintaan),
+    '/hris/rekrutmen/dasbor': () => isi({
+      kartu: { orang_dibutuhkan: 3, kandidat_proses: 6, rata_proses_hr: 12.5, rata_contoh: 4, rata_bulan: 6, perlu_ditindak: 3 },
+      berjalan: [
+        { id: 'PM1', posisi: 'Barista', divisi_nama: 'Bar', level: 'CREW', mendesak: true, ditunda: false, jumlah: 1, terisi: 0, lowongan_status: 'BUKA', tahap: { BARU: 2, DISARING: 1, INTERVIEW: 1, DITAWARI: 0, DITERIMA: 0 }, proses_hr: 24, target: 14, lewat: true },
+        { id: 'PM2', posisi: 'Cook', divisi_nama: 'Kitchen', level: 'LEAD', mendesak: false, ditunda: true, jumlah: 2, terisi: 1, lowongan_status: 'BUKA', tahap: { BARU: 0, DISARING: 1, INTERVIEW: 0, DITAWARI: 1, DITERIMA: 1 }, proses_hr: 9, target: 30, lewat: false },
+      ],
+      perlu_ditindak: [
+        { jenis: 'PROSES_LEWAT_TARGET', ref: 'PM1', teks: 'Mencari Barista sudah lewat 10 hari dari target 14 hari.' },
+        { jenis: 'PERMINTAAN_BARU', ref: 'PM3', teks: 'Permintaan Kasir menunggu pemeriksaan HR sejak 2 hari lalu.' },
+        { jenis: 'LAMARAN_LEWAT_BATAS', ref: 'LM1', teks: 'Gita Contoh (Barista) lewat 2 hari di tahap Baru.' },
+      ],
+    }),
     '/hris/permintaan/divisi': () => isi(divisi.map((d) => ({ id: String(d.id), nama: d.nama }))),
     '/hris/lowongan': () => isi(lowongan),
     '/hris/lamaran': () => { const dipilih = q.get('tahap') ? lamaran.filter((l) => l.tahap === q.get('tahap')) : lamaran; return ({ data: dipilih, meta: { total: dipilih.length, halaman: 1, per_halaman: 20, ringkasan: { per_tahap: Object.fromEntries(Object.keys(ringkasanTahap).map((t) => [t, lamaran.filter((l) => l.tahap === t).length])), aktif: lamaran.length - 1, selesai: 1, diterima: 1, jumlah: 2 } } }); },

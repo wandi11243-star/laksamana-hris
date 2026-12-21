@@ -4,7 +4,8 @@ import { kelasJalurHalaman, kelasTabHalaman } from './ui/tabs';
 
 // Tabs between the pages of one hub, as Office draws a grouped menu row: the
 // sidebar has one row and every part shows its siblings here.
-// `pendek` is a shorter label for phones, so a few tabs fit without sideways scrolling.
+// `pendek` is a shorter label for phones, so a few tabs fit without sideways scrolling;
+// the icons are dropped on phones for the same reason.
 // `juga` lists other paths that keep this tab lit, for pages that sit under it without their own tab.
 export function TabHub({ label, tab }: { label: string; tab: { ke: string; label: string; akhir?: boolean; juga?: string[]; pendek?: string; Ikon?: Icon }[] }) {
   const { pathname } = useLocation();
@@ -12,8 +13,8 @@ export function TabHub({ label, tab }: { label: string; tab: { ke: string; label
     <nav aria-label={label} className="max-w-full overflow-x-auto pb-1">
       <div className={kelasJalurHalaman}>
         {tab.map((t) => (
-          <NavLink key={t.ke} to={t.ke} end={t.akhir} aria-label={t.pendek ? t.label : undefined} className={({ isActive }) => `${kelasTabHalaman(isActive || (t.juga ?? []).some((p) => pathname.startsWith(p)))}${t.pendek ? ' max-sm:gap-1.5 max-sm:px-2.5' : ''}`}>
-            {t.Ikon && <t.Ikon size={16} aria-hidden />}
+          <NavLink key={t.ke} to={t.ke} end={t.akhir} aria-label={t.pendek ? t.label : undefined} className={({ isActive }) => `${kelasTabHalaman(isActive || (t.juga ?? []).some((p) => pathname.startsWith(p)))}${t.pendek ? ' max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px]' : ''}`}>
+            {t.Ikon && <t.Ikon size={16} aria-hidden className="max-sm:hidden" />}
             {t.pendek ? (
               <>
                 <span aria-hidden className="sm:hidden">{t.pendek}</span>

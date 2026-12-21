@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Rekrutmen } from './Rekrutmen';
 
+vi.mock('./DasborRekrutmen', () => ({ DasborRekrutmenHalaman: () => <p>isi dashboard</p> }));
+
 vi.mock('./KebutuhanRekrutmen', () => ({ KebutuhanRekrutmen: () => <p>isi permintaan</p> }));
 vi.mock('./LowonganRekrutmen', () => ({ LowonganRekrutmen: () => <p>isi lowongan</p> }));
 vi.mock('./LamaranRekrutmen', () => ({ LamaranRekrutmen: () => <p>isi pipeline</p> }));
@@ -20,18 +22,26 @@ function buka(path: string) {
 }
 
 describe('Rekrutmen', () => {
-  it('has the three menus, with their paths unchanged', () => {
+  it('has the four menus, with the old paths unchanged', () => {
     buka('/kelola/rekrutmen/kebutuhan');
     const menu = screen.getByRole('navigation', { name: 'Bagian rekrutmen' });
     const tautan = Array.from(menu.querySelectorAll('a')).map((a) => [
-      a.getAttribute('aria-label'),
+      a.getAttribute('aria-label') ?? a.textContent,
       a.getAttribute('href'),
     ]);
     expect(tautan).toEqual([
+      ['Dashboard', '/kelola/rekrutmen/dasbor'],
       ['Pengajuan Tim', '/kelola/rekrutmen/kebutuhan'],
       ['Pipeline Kandidat', '/kelola/rekrutmen/lamaran'],
       ['Buffer Karyawan', '/kelola/rekrutmen/arsip'],
     ]);
+  });
+
+  it('lands on the Dashboard from the bare path', () => {
+    buka('/kelola/rekrutmen');
+    expect(screen.getByText('isi dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard Rekrutmen' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Buka lowongan|Tambah lamaran/ })).not.toBeInTheDocument();
   });
 
   it('shows Permintaan under Pengajuan Tim with the switch', () => {

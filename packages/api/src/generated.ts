@@ -5251,6 +5251,26 @@ export interface paths {
         patch: operations["patchHrisKandidatId"];
         trace?: never;
     };
+    "/api/v1/hris/rekrutmen/dasbor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recruitment dashboard
+         * @description HR or superadmin only; no cost figures. `data.kartu`: orang_dibutuhkan (open seats of approved, unfilled, not closed requests), kandidat_proses (applications in BARU to DITAWARI), rata_proses_hr (mean HR days of requests whose last needed offer was accepted in the last rata_bulan months, paused days left out; null with no sample, rata_contoh is the sample size), perlu_ditindak (items needing action). `data.berjalan`: running requests, mendesak first, each with level, jumlah, terisi, tahap counts, proses_hr and target. `data.perlu_ditindak`: items with jenis (PERMINTAAN_BARU, PROSES_LEWAT_TARGET, DRAF_BELUM_TERBIT, LAMARAN_LEWAT_BATAS), ref (request or application id) and teks.
+         */
+        get: operations["getHrisRekrutmenDasbor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/rekrutmen/jadwal": {
         parameters: {
             query?: never;
@@ -24324,6 +24344,44 @@ export interface operations {
             };
             /** @description Validation failed */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHrisRekrutmenDasbor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

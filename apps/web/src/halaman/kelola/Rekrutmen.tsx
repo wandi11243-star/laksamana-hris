@@ -1,6 +1,6 @@
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router';
 import { Button } from '@/komponen/ui/button';
-import { ClipboardText, Plus, Tray, Users } from '@phosphor-icons/react';
+import { ChartBar, ClipboardText, Plus, Tray, Users } from '@phosphor-icons/react';
 import { TabHub } from '../../komponen/TabHub';
 import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
@@ -8,10 +8,12 @@ import { LowonganRekrutmen } from './LowonganRekrutmen';
 import { LamaranRekrutmen } from './LamaranRekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { ArsipKandidat } from './ArsipKandidat';
+import { DasborRekrutmenHalaman } from './DasborRekrutmen';
 
 // Paths keep their old names so saved links and the guide still land. Lowongan
 // sits under Pengajuan Tim as a second switch; Arsip is the Buffer Karyawan page.
 const TAB_REKRUTMEN = [
+  { ke: '/kelola/rekrutmen/dasbor', label: 'Dashboard', pendek: 'Dashboard', Ikon: ChartBar },
   {
     ke: '/kelola/rekrutmen/kebutuhan',
     label: 'Pengajuan Tim',
@@ -29,6 +31,10 @@ const BAGIAN_PENGAJUAN = [
 ];
 
 const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
+  dasbor: {
+    judul: 'Dashboard Rekrutmen',
+    ringkas: 'Kebutuhan yang sedang dicari, kandidat dalam proses, dan yang perlu ditindak.',
+  },
   kebutuhan: {
     judul: 'Pengajuan Tim',
     ringkas: 'Dari permintaan tenaga kepala divisi sampai lowongan terbit.',
@@ -66,7 +72,7 @@ export function DetailLamaranHalaman() {
 export function Rekrutmen() {
   const { pathname } = useLocation();
   if (pathname === '/kelola/rekrutmen' || pathname === '/kelola/rekrutmen/')
-    return <Navigate to="/kelola/rekrutmen/kebutuhan" replace />;
+    return <Navigate to="/kelola/rekrutmen/dasbor" replace />;
   if (pathname === '/kelola/rekrutmen/pelamar')
     return <Navigate to="/kelola/rekrutmen/lamaran" replace />;
   if (/^\/kelola\/rekrutmen\/lamaran\/[^/]+$/.test(pathname))
@@ -87,7 +93,7 @@ export function Rekrutmen() {
             {bagian?.ringkas ?? 'Kelola pengajuan, kandidat, dan buffer karyawan.'}
           </p>
         </div>
-        {tabLamaran ? (
+        {pathname.endsWith('/dasbor') ? null : tabLamaran ? (
           <Button asChild>
             <Link to="/kelola/rekrutmen/lamaran?tambah=1">
               <Plus aria-hidden size={18} />
@@ -116,6 +122,7 @@ export function Rekrutmen() {
           ))}
         </nav>
       )}
+      {pathname.endsWith('/dasbor') && <DasborRekrutmenHalaman />}
       {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
       {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
       {tabLamaran && <LamaranRekrutmen />}

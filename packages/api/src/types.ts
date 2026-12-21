@@ -997,6 +997,40 @@ export interface PermintaanTenaga {
   lama?: LamaProsesPermintaan | null;
 }
 
+export type JenisTindakRekrutmen =
+  | 'PERMINTAAN_BARU'
+  | 'PROSES_LEWAT_TARGET'
+  | 'DRAF_BELUM_TERBIT'
+  | 'LAMARAN_LEWAT_BATAS';
+
+/** GET /hris/rekrutmen/dasbor. Hand-written: the OpenAPI response is the generic envelope. */
+export interface DasborRekrutmen {
+  kartu: {
+    orang_dibutuhkan: number;
+    kandidat_proses: number;
+    rata_proses_hr: number | null;
+    rata_contoh: number;
+    rata_bulan: number;
+    perlu_ditindak: number;
+  };
+  berjalan: Array<{
+    id: string;
+    posisi: string;
+    divisi_nama: string | null;
+    level: LevelPermintaan | null;
+    mendesak: boolean;
+    ditunda: boolean;
+    jumlah: number;
+    terisi: number;
+    lowongan_status: string;
+    tahap: Record<'BARU' | 'DISARING' | 'INTERVIEW' | 'DITAWARI' | 'DITERIMA', number>;
+    proses_hr: number;
+    target: number | null;
+    lewat: boolean;
+  }>;
+  perlu_ditindak: Array<{ jenis: JenisTindakRekrutmen; ref: string; teks: string }>;
+}
+
 export interface Lowongan {
   id: string;
   permintaan_id: string;
