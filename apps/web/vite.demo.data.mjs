@@ -178,9 +178,9 @@ const lamaran = [
 ];
 const calon = (id, nama, tahap, hariDi, batas, aksi, o = {}) => ({ id, hari_di_tahap: hariDi, batas_hari: batas, status_sla: batas == null ? null : hariDi > batas ? 'lewat' : hariDi === batas ? 'batas' : 'ok', kandidat_id: `K${id}`, nama, lowongan_id: 'LW1', posisi: 'Barista', divisi: '1', divisi_nama: 'Bar', jenis_kerja: 'KARYAWAN', tahap, sumber: 'WA', ada_cv: false, dibuat: lalu(hariDi + 1), berubah: lalu(1), aksi, jadwal_berikut: null, ...o });
 lamaran.push(
-  calon('LM3', 'Nadia Rahmawati', 'BARU', 0, 1, 'SARING'),
-  calon('LM4', 'Bagas Wicaksono', 'BARU', 0, 1, 'SARING'),
-  calon('LM5', 'Putri Maharani', 'DISARING', 3, 2, 'PANGGIL'),
+  calon('LM3', 'Nadia Rahmawati', 'BARU', 0, 1, 'SARING', { ada_cv: true, cocok: 100 }),
+  calon('LM4', 'Bagas Wicaksono', 'BARU', 0, 1, 'SARING', { ada_cv: true, cocok: 33 }),
+  calon('LM5', 'Putri Maharani', 'DISARING', 3, 2, 'PANGGIL', { ada_cv: true, cocok: 67 }),
   calon('LM6', 'Fajar Nugroho', 'DISARING', 1, 2, 'PANGGIL'),
   calon('LM7', 'Dimas Saputra', 'INTERVIEW', 2, 4, 'LIHAT_JADWAL', { jadwal_berikut: { id: 'W2', mulai_at: Date.now() + 2 * 24 * jam, jenis: 'WAWANCARA', status: 'TERJADWAL' } }),
   calon('LM8', 'Salsa Nabila', 'DITAWARI', 3, 3, 'CATAT_JAWABAN'),

@@ -32,6 +32,7 @@ import {
   TINT_STATUS_REKRUTMEN,
   LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
+import { LencanaCocok } from './cocok-cv';
 import { LencanaSla } from './waktu-rekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { TambahLamaran } from './TambahLamaran';
@@ -494,6 +495,7 @@ export function LamaranRekrutmen() {
                           {labelStatusRekrutmen(l.tahap)}
                         </Badge>
                         <LencanaSla sla={l} />
+                        <LencanaCocok persen={l.cocok} />
                       </div>
                     </td>
                     <td className={`px-4 py-3 ${bukaId ? 'lg:hidden' : ''}`}>{tanggal(l.dibuat)}</td>

@@ -1,6 +1,6 @@
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/komponen/ui/button';
-import { ChartBar, ClipboardText, Plus, Tray, Users } from '@phosphor-icons/react';
+import { ChartBar, ClipboardText, FileMagnifyingGlass, Plus, Tray, Users } from '@phosphor-icons/react';
 import { TabHub } from '../../komponen/TabHub';
 import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
@@ -9,6 +9,7 @@ import { LamaranRekrutmen } from './LamaranRekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { ArsipKandidat } from './ArsipKandidat';
 import { BufferKaryawan } from './BufferKaryawan';
+import { ScanCv } from './ScanCv';
 import { DasborRekrutmenHalaman } from './DasborRekrutmen';
 
 // Paths keep their old names so saved links and the guide still land. Lowongan
@@ -24,6 +25,7 @@ const TAB_REKRUTMEN = [
   },
   { ke: '/kelola/rekrutmen/lamaran', label: 'Pipeline Kandidat', pendek: 'Pipeline', Ikon: Users },
   { ke: '/kelola/rekrutmen/arsip', label: 'Buffer Karyawan', pendek: 'Buffer', Ikon: Tray },
+  { ke: '/kelola/rekrutmen/scan-cv', label: 'Scan CV', pendek: 'Scan CV', Ikon: FileMagnifyingGlass },
 ];
 
 const BAGIAN_PENGAJUAN = [
@@ -51,6 +53,10 @@ const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
   arsip: {
     judul: 'Buffer Karyawan',
     ringkas: 'Kandidat yang tersimpan dan layak dipanggil saat ada kebutuhan baru.',
+  },
+  'scan-cv': {
+    judul: 'Scan CV',
+    ringkas: 'Baca CV yang masuk, periksa hasilnya, lalu simpan sebagai lamaran.',
   },
 };
 
@@ -96,7 +102,7 @@ export function Rekrutmen() {
             {bagian?.ringkas ?? 'Kelola pengajuan, kandidat, dan buffer karyawan.'}
           </p>
         </div>
-        {pathname.endsWith('/dasbor') ? null : tabLamaran ? (
+        {pathname.endsWith('/dasbor') || pathname.endsWith('/scan-cv') ? null : tabLamaran ? (
           <Button asChild>
             <Link to="/kelola/rekrutmen/lamaran?tambah=1">
               <Plus aria-hidden size={18} />
@@ -129,6 +135,7 @@ export function Rekrutmen() {
       {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
       {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
       {tabLamaran && <LamaranRekrutmen />}
+      {pathname.endsWith('/scan-cv') && <ScanCv />}
       {pathname.endsWith('/arsip') && (
         <>
           <div role="group" aria-label="Tampilan buffer" className={kelasRel}>

@@ -11,9 +11,9 @@ export function TabHub({ label, tab }: { label: string; tab: { ke: string; label
   const { pathname } = useLocation();
   return (
     <nav aria-label={label} className="max-w-full overflow-x-auto pb-1">
-      <div className={kelasJalurHalaman}>
+      <div className={`${kelasJalurHalaman} max-[380px]:gap-0.5!`}>
         {tab.map((t) => (
-          <NavLink key={t.ke} to={t.ke} end={t.akhir} aria-label={t.pendek ? t.label : undefined} className={({ isActive }) => `${kelasTabHalaman(isActive || (t.juga ?? []).some((p) => pathname.startsWith(p)))}${t.pendek ? ' max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px]' : ''}`}>
+          <NavLink key={t.ke} to={t.ke} end={t.akhir} aria-label={t.pendek ? t.label : undefined} className={({ isActive }) => `${kelasTabHalaman(isActive || (t.juga ?? []).some((p) => pathname.startsWith(p)))}${t.pendek ? ' max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px] max-[380px]:px-1! max-[380px]:text-[12px]!' : ''}`}>
             {t.Ikon && <t.Ikon size={16} aria-hidden className="max-sm:hidden" />}
             {t.pendek ? (
               <>

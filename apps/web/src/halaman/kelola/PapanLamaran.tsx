@@ -18,6 +18,7 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { cn } from '@/lib/utils';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { LencanaCocok } from './cocok-cv';
 import { labelStatusRekrutmen, LABEL_AKSI_REKRUTMEN } from './rekrutmen-status';
 import { LencanaSla } from './waktu-rekrutmen';
 
@@ -300,6 +301,7 @@ function KartuKandidat({
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <LencanaSla sla={l} />
+        <LencanaCocok persen={l.cocok} />
       </div>
       {l.aksi && (
         <Button

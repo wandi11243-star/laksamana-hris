@@ -5291,6 +5291,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/rekrutmen/scan-cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan a CV
+         * @description HR or superadmin only. Reads one CV and stores nothing: the file is read on this server and sent nowhere else. Body: `cv` (base64), `cv_nama` (PDF, DOCX or TXT), optional `lowongan_id`. `data`: `teks_terbaca` (false for photos and scanned PDFs, with `catatan` saying why), `kontak` (nama, hp, email, domisili; each may be null and HR must confirm), `cocok` (null when no vacancy is given or it lists no criteria; otherwise `persen`, `ditemukan[]`, `belum[]`, from a keyword check of the vacancy criteria against the CV text). It is not a verdict on the person and never moves a stage.
+         */
+        post: operations["postHrisRekrutmenScanCv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/rekrutmen/jadwal": {
         parameters: {
             query?: never;
@@ -24440,6 +24460,61 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisRekrutmenScanCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cv: string;
+                    cv_nama: string;
+                    lowongan_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

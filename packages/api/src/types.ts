@@ -660,6 +660,8 @@ export interface LamaranBaris {
   tahap: TahapLamaran;
   sumber: SumberLamaran;
   ada_cv: boolean;
+  /** Share of the vacancy criteria found in the CV text; null when there is nothing to compare. */
+  cocok?: number | null;
   dibuat: number;
   berubah: number;
   asal?: string | null;
@@ -2451,3 +2453,20 @@ export interface PersetujuanKarirSetting {
 }
 
 export interface RingkasKarir { lamaran_baru: number }
+
+/** Result of `POST /hris/rekrutmen/scan-cv`; nothing is stored by that call. */
+export interface PindaiCv {
+  teks_terbaca: boolean;
+  catatan: string;
+  kontak: {
+    nama: string | null;
+    hp: string | null;
+    email: string | null;
+    domisili: string | null;
+  };
+  cocok: {
+    persen: number;
+    ditemukan: string[];
+    belum: string[];
+  } | null;
+}

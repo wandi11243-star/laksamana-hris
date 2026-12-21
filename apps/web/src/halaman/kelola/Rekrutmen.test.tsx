@@ -10,6 +10,7 @@ vi.mock('./LowonganRekrutmen', () => ({ LowonganRekrutmen: () => <p>isi lowongan
 vi.mock('./LamaranRekrutmen', () => ({ LamaranRekrutmen: () => <p>isi pipeline</p> }));
 vi.mock('./ArsipKandidat', () => ({ ArsipKandidat: () => <p>isi semua kandidat</p> }));
 vi.mock('./BufferKaryawan', () => ({ BufferKaryawan: () => <p>isi buffer</p> }));
+vi.mock('./ScanCv', () => ({ ScanCv: () => <p>isi scan cv</p> }));
 vi.mock('./DetailLamaran', () => ({ DetailLamaran: () => <p>isi detail</p> }));
 
 afterEach(cleanup);
@@ -23,7 +24,7 @@ function buka(path: string) {
 }
 
 describe('Rekrutmen', () => {
-  it('has the four menus, with the old paths unchanged', () => {
+  it('has the five menus, with the old paths unchanged', () => {
     buka('/kelola/rekrutmen/kebutuhan');
     const menu = screen.getByRole('navigation', { name: 'Bagian rekrutmen' });
     const tautan = Array.from(menu.querySelectorAll('a')).map((a) => [
@@ -35,7 +36,15 @@ describe('Rekrutmen', () => {
       ['Pengajuan Tim', '/kelola/rekrutmen/kebutuhan'],
       ['Pipeline Kandidat', '/kelola/rekrutmen/lamaran'],
       ['Buffer Karyawan', '/kelola/rekrutmen/arsip'],
+      ['Scan CV', '/kelola/rekrutmen/scan-cv'],
     ]);
+  });
+
+  it('opens Scan CV without an add button of its own', () => {
+    buka('/kelola/rekrutmen/scan-cv');
+    expect(screen.getByRole('heading', { level: 1, name: 'Scan CV' })).toBeInTheDocument();
+    expect(screen.getByText('isi scan cv')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Buka lowongan|Tambah lamaran/ })).not.toBeInTheDocument();
   });
 
   it('lands on the Dashboard from the bare path', () => {
