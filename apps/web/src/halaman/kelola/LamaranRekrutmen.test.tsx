@@ -60,7 +60,7 @@ const response = {
   },
 };
 
-function tampil() {
+function tampil(masuk = '/?tampil=tabel') {
   mocks.useQueryAman.mockImplementation((key: string[]) =>
     key[0] === 'kelola-lowongan-semua'
       ? lowonganQuery
@@ -71,7 +71,7 @@ function tampil() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[masuk]}>
         <LamaranRekrutmen />
         <Lokasi />
       </MemoryRouter>
@@ -111,6 +111,15 @@ describe('LamaranRekrutmen', () => {
     expect(screen.getAllByText(/WhatsApp/).length).toBeGreaterThan(0);
     expect(screen.getByText('Barista', { selector: 'td' })).toBeTruthy();
     expect(screen.queryByLabelText('Wawancara hari ini')).toBeNull();
+  });
+
+  it('membuka papan secara bawaan dan bisa pindah ke tabel', () => {
+    tampil('/');
+    expect(screen.getByRole('region', { name: 'Diterima' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Papan' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('lamaran baru belum dicek')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tabel' }));
+    expect(new URLSearchParams(screen.getByTestId('lokasi').textContent ?? '').get('tampil')).toBe('tabel');
   });
 
   it('mengarahkan aksi konversi baris langsung ke lembar konversi', () => {
