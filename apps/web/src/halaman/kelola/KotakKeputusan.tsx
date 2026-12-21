@@ -8,6 +8,8 @@ import { Badge } from '@/komponen/ui/badge';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { cn } from '@/lib/utils';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { PetaAntrean, TandaKetukan, teksWajah } from '../../komponen/BuktiAbsen';
@@ -55,6 +57,12 @@ import { kelasJalurHalaman, kelasTabHalaman } from '@/komponen/ui/tabs';
 const JENIS_URL: Record<string, JenisKeputusan> = {
   absen: 'absen', koreksi: 'koreksi', pengajuan: 'pengajuan', ubah: 'ubah', profil: 'profil',
   lembur: 'lembur', klaim: 'klaim', dw: 'dw',
+};
+
+// Short tab captions so every kind fits one row; the full name stays in the tooltip and dropdown.
+const LABEL_TAB: Record<JenisKeputusan | 'semua', string> = {
+  semua: 'Semua', absen: 'Absen', koreksi: 'Koreksi', pengajuan: 'Cuti/Izin', ubah: 'Shift',
+  profil: 'Profil', lembur: 'Lembur', klaim: 'Klaim', dw: 'DW',
 };
 
 const RIWAYAT: { ke: string; label: string }[] = [
@@ -860,6 +868,8 @@ export function KotakKeputusan() {
     { kunci: 'semua', label: 'Semua', n: kotak.semua.length + menungguDwLain },
     ...JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length + (j.jenis === 'dw' ? menungguDwLain : 0) })),
   ];
+  const angkaTab = (t: { kunci: JenisKeputusan | 'semua'; n: number }): string | number =>
+    kotak.gagal.length > 0 && (t.kunci === 'semua' || kotak.gagal.includes(t.kunci)) ? '—' : t.n;
   const menungguKepala = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU' && !adalahTanpaKepala(i)).length;
   const menungguHr = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && (i.asli.status === 'MENUNGGU_HRD' || (i.asli.status === 'MENUNGGU' && adalahTanpaKepala(i)))).length;
   const rincianTahap = [
@@ -886,20 +896,30 @@ export function KotakKeputusan() {
         <MenuRiwayat />
       </div>
 
-      <div role="group" aria-label="Jenis keputusan" className="max-w-full overflow-x-auto pb-1">
-        <div className={kelasJalurHalaman}>
+      {/* Wide screens: short tabs in one row, empty ones hidden. Narrower: one dropdown. */}
+      <NativeSelect
+        aria-label="Pilih jenis keputusan"
+        value={tab}
+        onChange={(e) => gantiTab(e.target.value as JenisKeputusan | 'semua')}
+        className="xl:hidden"
+      >
         {tabs.map((t) => (
+          <option key={t.kunci} value={t.kunci}>{t.label} ({angkaTab(t)})</option>
+        ))}
+      </NativeSelect>
+      <div role="group" aria-label="Jenis keputusan" className="hidden xl:block">
+        <div className={cn(kelasJalurHalaman, 'flex w-full')}>
+        {tabs.filter((t) => t.kunci === 'semua' || t.kunci === tab || t.n > 0 || angkaTab(t) === '—').map((t) => (
           <button
             key={t.kunci}
             type="button"
+            title={t.label}
             aria-pressed={tab === t.kunci}
             onClick={() => gantiTab(t.kunci)}
-            className={kelasTabHalaman(tab === t.kunci)}
+            className={cn(kelasTabHalaman(tab === t.kunci), 'flex-1 px-3')}
           >
-            {t.label}
-            <span className="rounded-md bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">
-              {kotak.gagal.length > 0 && (t.kunci === 'semua' || kotak.gagal.includes(t.kunci)) ? '—' : t.n}
-            </span>
+            {LABEL_TAB[t.kunci]}
+            <span className="rounded-md bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">{angkaTab(t)}</span>
           </button>
         ))}
         </div>
