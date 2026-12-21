@@ -35,8 +35,25 @@ interface PengaturanRekrutmenData extends DataKarir {
   rekrutmenTemplatePesan?: Record<string, string>;
   rekrutmenKriteriaNilai?: Record<string, string[]>;
   rekrutmenLokasiWawancara?: string;
+  rekrutmenBatasHari?: Record<TahapBatas, number>;
+  rekrutmenTargetHari?: number;
   rekrutmenSuratPenawaran?: SuratPenawaranSetting;
 }
+
+const TAHAP_BATAS = ['BARU', 'DISARING', 'INTERVIEW', 'DITAWARI'] as const;
+type TahapBatas = (typeof TAHAP_BATAS)[number];
+const BATAS_BAWAAN: Record<TahapBatas, number> = {
+  BARU: 1,
+  DISARING: 2,
+  INTERVIEW: 4,
+  DITAWARI: 3,
+};
+const LABEL_BATAS: Record<TahapBatas, string> = {
+  BARU: 'Baru masuk',
+  DISARING: 'Disaring',
+  INTERVIEW: 'Wawancara',
+  DITAWARI: 'Ditawari',
+};
 
 interface SuratPenawaranSetting {
   perusahaan: string;
@@ -413,6 +430,25 @@ export function PengaturanRekrutmen() {
                       nilai={query.data?.rekrutmenLokasiWawancara ?? ''}
                       simpan={simpanNilai}
                       sibuk={sibuk}
+                    />
+                  }
+                />
+
+                <KartuPertanyaan
+                  tata="tumpuk"
+                  tint="bg-sky-light"
+                  ikon={<Clock size={20} weight="bold" />}
+                  judul="Berapa hari batas tiap tahap?"
+                  jawab={`Pelamar ditandai terlambat bila lewat batas. Target proses HR ${query.data?.rekrutmenTargetHari ?? 21} hari per permintaan.`}
+                  efek="Hari dihitung per tanggal kalender WIB. Hanya Admin Modul HRIS yang bisa mengubahnya."
+                  bisaUbah={bolehUbah}
+                  isi={
+                    <EditorBatasHari
+                      batas={query.data?.rekrutmenBatasHari ?? BATAS_BAWAAN}
+                      target={query.data?.rekrutmenTargetHari ?? 21}
+                      simpan={simpanNilai}
+                      sibuk={sibuk}
+                      boleh={bolehUbah}
                     />
                   }
                 />
@@ -1175,6 +1211,93 @@ function EditorLokasi({
       >
         Simpan
       </Button>
+    </div>
+  );
+}
+
+function EditorBatasHari({
+  batas,
+  target,
+  simpan,
+  sibuk,
+  boleh,
+}: {
+  batas: Record<TahapBatas, number>;
+  target: number;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+  boleh: boolean;
+}) {
+  const [isi, setIsi] = useState<Record<TahapBatas, string>>(() => ({
+    BARU: String(batas.BARU),
+    DISARING: String(batas.DISARING),
+    INTERVIEW: String(batas.INTERVIEW),
+    DITAWARI: String(batas.DITAWARI),
+  }));
+  const [targetIsi, setTargetIsi] = useState(String(target));
+  const angka = (v: string, maks: number) => {
+    const n = Number(v);
+    return v.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= maks ? n : null;
+  };
+  const batasBaru = TAHAP_BATAS.map((t) => angka(isi[t], 60));
+  const targetBaru = angka(targetIsi, 365);
+  const sah = batasBaru.every((n) => n !== null) && targetBaru !== null;
+  const sama =
+    TAHAP_BATAS.every((t) => Number(isi[t]) === batas[t]) &&
+    Number(targetIsi) === target;
+  return (
+    <div className="flex max-w-xl flex-col gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {TAHAP_BATAS.map((t) => (
+          <label key={t} className="flex flex-col gap-1 text-xs font-medium text-steel">
+            {LABEL_BATAS[t]}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={60}
+              value={isi[t]}
+              disabled={!boleh}
+              onChange={(e) => setIsi({ ...isi, [t]: e.target.value })}
+              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+            />
+          </label>
+        ))}
+      </div>
+      <label className="flex max-w-48 flex-col gap-1 text-xs font-medium text-steel">
+        Target proses HR (hari)
+        <input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={365}
+          value={targetIsi}
+          disabled={!boleh}
+          onChange={(e) => setTargetIsi(e.target.value)}
+          className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+        />
+      </label>
+      {!sah && (
+        <p role="alert" className="text-xs text-coral-dark">
+          Batas tahap 1 sampai 60 hari, target 1 sampai 365 hari.
+        </p>
+      )}
+      <div>
+        <Button
+          memproses={sibuk}
+          disabled={!boleh || !sah || sama}
+          onClick={() =>
+            void simpan({
+              rekrutmenBatasHari: Object.fromEntries(
+                TAHAP_BATAS.map((t) => [t, Number(isi[t])]),
+              ),
+              rekrutmenTargetHari: Number(targetIsi),
+            })
+          }
+        >
+          Simpan
+        </Button>
+      </div>
     </div>
   );
 }

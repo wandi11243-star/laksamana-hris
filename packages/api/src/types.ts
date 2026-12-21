@@ -645,6 +645,9 @@ export type SumberLamaran =
   | 'LAINNYA'
   | 'WEBSITE';
 
+// Days in the current stage against the allowed days; null for final stages.
+export type StatusSla = 'ok' | 'batas' | 'lewat';
+
 export interface LamaranBaris {
   id: string;
   kandidat_id: string;
@@ -664,6 +667,9 @@ export interface LamaranBaris {
   aksi?: AksiLamaran;
   jadwal_berikut?: Pick<Wawancara, 'id' | 'mulai_at' | 'jenis' | 'status'> | null;
   konversi?: string;
+  hari_di_tahap?: number | null;
+  batas_hari?: number | null;
+  status_sla?: StatusSla | null;
 }
 
 export type AksiLamaran =
@@ -796,6 +802,9 @@ export interface LamaranDetail {
   formulir?: FormulirKarir | null;
   nomor_sama?: boolean;
   nomor_bukti?: string | null;
+  hari_di_tahap?: number | null;
+  batas_hari?: number | null;
+  status_sla?: StatusSla | null;
   persetujuan?: PersetujuanKarirLamaran[];
   aksi?: AksiLamaran;
   wawancara?: Wawancara[];
@@ -942,6 +951,18 @@ export interface RekapMeal {
   total: number;
 }
 
+// Elapsed days of a manpower request, WIB calendar days.
+export interface LamaProsesPermintaan {
+  menunggu_persetujuan: number;
+  proses_hr: number;
+  menunggu_mulai: number;
+  total: number;
+  target: number;
+  lewat: boolean;
+  sisa: number;
+  selesai: boolean;
+}
+
 export interface PermintaanTenaga {
   id: string;
   divisi: string;
@@ -965,6 +986,11 @@ export interface PermintaanTenaga {
   penyetuju_nota?: string;
   berubah: number;
   pemenuhan?: Pemenuhan;
+  ditunda?: boolean;
+  ditunda_sejak?: number | null;
+  ditunda_alasan?: string;
+  jeda_hari?: number;
+  lama?: LamaProsesPermintaan | null;
 }
 
 export interface Lowongan {

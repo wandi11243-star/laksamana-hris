@@ -24,6 +24,24 @@ import {
   statusPermintaan,
   TINT_STATUS_REKRUTMEN,
 } from './rekrutmen-status';
+import { RincianLama, ringkasLama } from './waktu-rekrutmen';
+
+/** Status badge plus, for approved requests, the pause flag and the HR clock. */
+function KeadaanPermintaan({ m }: { m: PermintaanTenaga }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      <StatusKebutuhan status={statusPermintaan(m)} />
+      {m.ditunda && <Badge variant="tunggu">Ditunda</Badge>}
+      {m.lama && m.status === 'DISETUJUI' && (
+        <p
+          className={`text-xs ${m.lama.lewat && !m.lama.selesai ? 'font-medium text-coral-dark' : 'text-steel'}`}
+        >
+          {ringkasLama(m.lama)}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function StatusKebutuhan({ status }: { status: string }) {
   return (
@@ -67,6 +85,7 @@ export function KebutuhanRekrutmen() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [alasanTunda, setAlasanTunda] = useState('');
   const rows = permintaan.data ?? [];
   const menungguHr = useMemo(
     () => rows.filter((m) => m.status === 'MENUNGGU_HR'),
@@ -98,8 +117,45 @@ export function KebutuhanRekrutmen() {
     }
   };
 
+  // Pause or resume the HR clock. The sheet shows the server's row, never a guess.
+  const ubahTunda = async (aksi: 'tunda' | 'lanjut') => {
+    if (!fokus) return;
+    if (aksi === 'tunda' && alasanTunda.trim() === '') {
+      setSalah('Tulis alasan menunda agar tercatat.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      const baru = await klien.post<PermintaanTenaga>(
+        `/hris/permintaan/${fokus.id}/${aksi}`,
+        {
+          berubah: fokus.berubah,
+          ...(aksi === 'tunda' ? { alasan: alasanTunda.trim() } : {}),
+        },
+      );
+      setFokus(baru);
+      setAlasanTunda('');
+      setOk(
+        aksi === 'tunda'
+          ? 'Permintaan ditunda. Jam proses HR berhenti.'
+          : 'Permintaan dilanjutkan. Jam proses HR berjalan lagi.',
+      );
+      void permintaan.refetch();
+    } catch (e) {
+      setSalah(
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : 'Permintaan belum bisa diubah. Muat ulang lalu coba lagi.',
+      );
+    } finally {
+      setSibuk(false);
+    }
+  };
+
   const pilih = (m: PermintaanTenaga) => {
     setFokus(m);
+    setAlasanTunda('');
     setJumlahFinal(String(m.jumlah_final ?? m.jumlah));
     setBiaya(m.biaya_per_orang == null ? '' : String(m.biaya_per_orang));
     setAlasanUbah(m.alasan_ubah ?? '');
@@ -296,7 +352,7 @@ export function KebutuhanRekrutmen() {
                 <span className="text-right text-sm">
                   {rupiah(m.biaya_per_orang)}
                 </span>
-                <StatusKebutuhan status={statusPermintaan(m)} />
+                <KeadaanPermintaan m={m} />
                 {m.status === 'DIKEMBALIKAN' ? (
                   <Button
                     size="sm"
@@ -307,13 +363,18 @@ export function KebutuhanRekrutmen() {
                     Kirim ulang untuk diperiksa
                   </Button>
                 ) : m.status === 'DISETUJUI' ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link to="/kelola/rekrutmen/lowongan">
-                      {m.lowongan_status === 'DRAF'
-                        ? 'Lengkapi lowongan'
-                        : 'Lihat lowongan'}
-                    </Link>
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => pilih(m)}>
+                      Lama proses
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/kelola/rekrutmen/lowongan">
+                        {m.lowongan_status === 'DRAF'
+                          ? 'Lengkapi lowongan'
+                          : 'Lihat lowongan'}
+                      </Link>
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     size="sm"
@@ -343,7 +404,7 @@ export function KebutuhanRekrutmen() {
                       · {m.jumlah} orang
                     </p>
                   </div>
-                  <StatusKebutuhan status={statusPermintaan(m)} />
+                  <KeadaanPermintaan m={m} />
                 </div>
                 {m.jumlah_final != null && (
                   <p className="text-sm text-steel">
@@ -367,13 +428,22 @@ export function KebutuhanRekrutmen() {
                     Kirim ulang untuk diperiksa
                   </Button>
                 ) : m.status === 'DISETUJUI' ? (
-                  <Button asChild className="w-full" variant="outline">
-                    <Link to="/kelola/rekrutmen/lowongan">
-                      {m.lowongan_status === 'DRAF'
-                        ? 'Lengkapi lowongan'
-                        : 'Lihat lowongan'}
-                    </Link>
-                  </Button>
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      className="w-full"
+                      variant="ghost"
+                      onClick={() => pilih(m)}
+                    >
+                      Lama proses
+                    </Button>
+                    <Button asChild className="w-full" variant="outline">
+                      <Link to="/kelola/rekrutmen/lowongan">
+                        {m.lowongan_status === 'DRAF'
+                          ? 'Lengkapi lowongan'
+                          : 'Lihat lowongan'}
+                      </Link>
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     className="w-full"
@@ -476,6 +546,54 @@ export function KebutuhanRekrutmen() {
                 <WarningCircle aria-hidden size={18} />
                 Biaya belum diisi. Anda tetap bisa meneruskan permintaan.
               </p>
+            )}
+            {fokus.lama && (
+              <div className="flex flex-col gap-2 rounded-xl bg-surface p-3">
+                <p className="text-xs font-medium text-steel">Lama proses</p>
+                <RincianLama lama={fokus.lama} />
+                {fokus.ditunda && (
+                  <p className="text-sm text-ink">
+                    <strong>Ditunda:</strong> {fokus.ditunda_alasan || 'Tanpa alasan.'}
+                  </p>
+                )}
+                {(fokus.jeda_hari ?? 0) > 0 && (
+                  <p className="text-xs text-steel">
+                    Sudah ditunda {fokus.jeda_hari} hari sebelumnya, tidak dihitung.
+                  </p>
+                )}
+                {fokus.status === 'DISETUJUI' &&
+                  fokus.pemenuhan?.label !== 'TERPENUHI' &&
+                  (fokus.ditunda ? (
+                    <Button
+                      variant="outline"
+                      memproses={sibuk}
+                      onClick={() => void ubahTunda('lanjut')}
+                      className="w-full"
+                    >
+                      Lanjutkan proses
+                    </Button>
+                  ) : (
+                    <div className="flex flex-col gap-2 border-t border-hairline pt-3">
+                      <Label>
+                        Alasan menunda
+                        <Input
+                          value={alasanTunda}
+                          maxLength={255}
+                          onChange={(e) => setAlasanTunda(e.target.value)}
+                          placeholder="Misalnya anggaran belum turun"
+                        />
+                      </Label>
+                      <Button
+                        variant="outline"
+                        memproses={sibuk}
+                        onClick={() => void ubahTunda('tunda')}
+                        className="w-full"
+                      >
+                        Tunda proses
+                      </Button>
+                    </div>
+                  ))}
+              </div>
             )}
             {fokus.hr_nota && (
               <div>

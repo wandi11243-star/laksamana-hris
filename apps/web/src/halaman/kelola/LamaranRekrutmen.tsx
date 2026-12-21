@@ -27,6 +27,7 @@ import {
   TINT_STATUS_REKRUTMEN,
   LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
+import { LencanaSla } from './waktu-rekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { TambahLamaran } from './TambahLamaran';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
@@ -421,13 +422,16 @@ export function LamaranRekrutmen() {
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge
-                        variant="netral"
-                        className={TINT_STATUS_REKRUTMEN[l.tahap]}
-                      >
-                        <IkonTahap tahap={l.tahap} />
-                        {labelStatusRekrutmen(l.tahap)}
-                      </Badge>
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge
+                          variant="netral"
+                          className={TINT_STATUS_REKRUTMEN[l.tahap]}
+                        >
+                          <IkonTahap tahap={l.tahap} />
+                          {labelStatusRekrutmen(l.tahap)}
+                        </Badge>
+                        <LencanaSla sla={l} />
+                      </div>
                     </td>
                     <td className={`px-4 py-3 ${bukaId ? 'lg:hidden' : ''}`}>{tanggal(l.dibuat)}</td>
                     <td className="px-4 py-3 text-right">
@@ -487,13 +491,16 @@ export function LamaranRekrutmen() {
                       {labelSumberLamaran(l.sumber)} · {relatif(l.dibuat)}
                     </p>
                   </div>
-                  <Badge
-                    variant="netral"
-                    className={TINT_STATUS_REKRUTMEN[l.tahap]}
-                  >
-                    <IkonTahap tahap={l.tahap} />
-                    {labelStatusRekrutmen(l.tahap)}
-                  </Badge>
+                  <div className="flex flex-col items-end gap-1">
+                    <Badge
+                      variant="netral"
+                      className={TINT_STATUS_REKRUTMEN[l.tahap]}
+                    >
+                      <IkonTahap tahap={l.tahap} />
+                      {labelStatusRekrutmen(l.tahap)}
+                    </Badge>
+                    <LencanaSla sla={l} />
+                  </div>
                 </div>
                 <div>
                   <p className="font-medium text-ink">{l.posisi}</p>
