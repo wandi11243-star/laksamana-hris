@@ -963,6 +963,8 @@ export interface LamaProsesPermintaan {
   selesai: boolean;
 }
 
+export type LevelPermintaan = 'CREW' | 'STAFF' | 'LEAD' | 'MANAGER';
+
 export interface PermintaanTenaga {
   id: string;
   divisi: string;
@@ -979,6 +981,8 @@ export interface PermintaanTenaga {
   pemohon_id: string;
   jumlah_final: number | null;
   alasan_ubah: string;
+  level?: LevelPermintaan | null;
+  mendesak?: boolean;
   biaya_per_orang?: number | null;
   hr_oleh?: string;
   hr_nota?: string;

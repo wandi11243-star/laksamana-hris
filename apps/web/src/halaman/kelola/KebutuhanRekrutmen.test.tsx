@@ -4,14 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PermintaanTenaga } from '@laksamana/api';
 import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
 
-const mocks = vi.hoisted(() => ({ useQueryAman: vi.fn(), post: vi.fn(), refetch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  useQueryAman: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  refetch: vi.fn(),
+}));
 vi.mock('../../lib/query-aman', () => ({ useQueryAman: mocks.useQueryAman }));
 vi.mock('../../lib/today', () => ({ useToday: () => ({ data: { bolehSetujuRekrutmen: false } }) }));
 vi.mock('../../lib/api', () => ({
   ApiError: class ApiError extends Error {
     code = 'x';
   },
-  klien: { get: vi.fn(), post: mocks.post },
+  klien: { get: vi.fn(), post: mocks.post, patch: mocks.patch },
   pesanError: (_c: string, m: string) => m,
 }));
 
@@ -64,6 +69,7 @@ function tampil(rows: PermintaanTenaga[]) {
 
 beforeEach(() => {
   mocks.post.mockReset();
+  mocks.patch.mockReset();
   mocks.refetch.mockReset();
 });
 afterEach(cleanup);
@@ -124,5 +130,38 @@ describe('KebutuhanRekrutmen: tunda dan lanjut', () => {
     tampil([{ ...dasar, pemenuhan: { label: 'TERPENUHI', terisi: 1, jumlah: 1, mulai_kerja: null } }]);
     await bukaLembar();
     expect(screen.queryByRole('button', { name: 'Tunda proses' })).not.toBeInTheDocument();
+  });
+});
+
+describe('KebutuhanRekrutmen: level dan mendesak', () => {
+  it('shows the urgent badge and the level on the row', () => {
+    tampil([{ ...dasar, level: 'LEAD', mendesak: true }]);
+    expect(screen.getAllByText('Mendesak').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Karyawan · Lead/).length).toBeGreaterThan(0);
+  });
+
+  it('keeps Simpan level off until something changes, then saves with the version', async () => {
+    mocks.patch.mockResolvedValue({ ...dasar, berubah: 5, level: 'MANAGER', mendesak: true });
+    tampil([dasar]);
+    await bukaLembar();
+    const simpan = screen.getByRole('button', { name: 'Simpan level' });
+    expect(simpan).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Level jabatan'), { target: { value: 'MANAGER' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mendesak' }));
+    fireEvent.click(simpan);
+    await waitFor(() =>
+      expect(mocks.patch).toHaveBeenCalledWith('/hris/permintaan/pm-1', {
+        level: 'MANAGER',
+        mendesak: true,
+        berubah: 4,
+      }),
+    );
+    expect(await screen.findByText('Level dan penanda mendesak tersimpan.')).toBeInTheDocument();
+  });
+
+  it('does not offer level for a rejected request', async () => {
+    tampil([{ ...dasar, status: 'DITOLAK' }]);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat' }))[0]!);
+    expect(screen.queryByRole('button', { name: 'Simpan level' })).not.toBeInTheDocument();
   });
 });

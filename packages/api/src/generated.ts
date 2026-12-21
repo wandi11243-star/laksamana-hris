@@ -6478,6 +6478,13 @@ export interface components {
             cutiBatasTerbawa?: number | null;
             rekrutmenRetensiBulan?: number;
             rekrutmenTargetHari?: number;
+            /** @description HR time target in days per job level of a manpower request. Admin Modul HRIS only. */
+            rekrutmenTargetLevel?: {
+                CREW: number;
+                STAFF: number;
+                LEAD: number;
+                MANAGER: number;
+            };
             /** @description Days a candidate may stay in each active stage before the row is flagged late. */
             rekrutmenBatasHari?: {
                 BARU: number;
@@ -15588,6 +15595,13 @@ export interface operations {
                     /** Format: date */
                     dibutuhkan_tgl?: string;
                     kualifikasi?: string;
+                    /**
+                     * @description Job level; sets the HR time target (rekrutmenTargetLevel). Saved only after the level columns exist in the database.
+                     * @enum {string|null}
+                     */
+                    level?: "CREW" | "STAFF" | "LEAD" | "MANAGER" | null;
+                    /** @description Urgent flag. */
+                    mendesak?: boolean;
                 };
             };
         };
@@ -16020,6 +16034,13 @@ export interface operations {
                     /** Format: date */
                     dibutuhkan_tgl?: string;
                     kualifikasi?: string;
+                    /**
+                     * @description Job level; sets the HR time target (rekrutmenTargetLevel). Saved only after the level columns exist in the database.
+                     * @enum {string|null}
+                     */
+                    level?: "CREW" | "STAFF" | "LEAD" | "MANAGER" | null;
+                    /** @description Urgent flag. */
+                    mendesak?: boolean;
                     biaya_per_orang?: number;
                 };
             };

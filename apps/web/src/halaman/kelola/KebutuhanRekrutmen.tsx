@@ -7,13 +7,15 @@ import {
   UsersThree,
   WarningCircle,
 } from '@phosphor-icons/react';
-import type { PermintaanTenaga, Lowongan } from '@laksamana/api';
+import type { LevelPermintaan, PermintaanTenaga, Lowongan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { Badge } from '@/komponen/ui/badge';
+import { Checkbox } from '@/komponen/ui/checkbox';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -24,6 +26,11 @@ import {
   statusPermintaan,
   TINT_STATUS_REKRUTMEN,
 } from './rekrutmen-status';
+import {
+  labelLevel,
+  LencanaMendesak,
+  LEVEL_REKRUTMEN,
+} from './level-rekrutmen';
 import { RincianLama, ringkasLama } from './waktu-rekrutmen';
 
 /** Status badge plus, for approved requests, the pause flag and the HR clock. */
@@ -86,6 +93,8 @@ export function KebutuhanRekrutmen() {
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [alasanTunda, setAlasanTunda] = useState('');
+  const [levelIsi, setLevelIsi] = useState<LevelPermintaan | ''>('');
+  const [mendesakIsi, setMendesakIsi] = useState(false);
   const rows = permintaan.data ?? [];
   const menungguHr = useMemo(
     () => rows.filter((m) => m.status === 'MENUNGGU_HR'),
@@ -153,9 +162,35 @@ export function KebutuhanRekrutmen() {
     }
   };
 
+  // Level and the urgent flag can change until the request is closed, even after approval.
+  const simpanLevel = async () => {
+    if (!fokus) return;
+    setSibuk(true);
+    setSalah('');
+    try {
+      const baru = await klien.patch<PermintaanTenaga>(
+        `/hris/permintaan/${fokus.id}`,
+        { level: levelIsi || null, mendesak: mendesakIsi, berubah: fokus.berubah },
+      );
+      setFokus(baru);
+      setOk('Level dan penanda mendesak tersimpan.');
+      void permintaan.refetch();
+    } catch (e) {
+      setSalah(
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : 'Level belum tersimpan. Muat ulang lalu coba lagi.',
+      );
+    } finally {
+      setSibuk(false);
+    }
+  };
+
   const pilih = (m: PermintaanTenaga) => {
     setFokus(m);
     setAlasanTunda('');
+    setLevelIsi(m.level ?? '');
+    setMendesakIsi(m.mendesak ?? false);
     setJumlahFinal(String(m.jumlah_final ?? m.jumlah));
     setBiaya(m.biaya_per_orang == null ? '' : String(m.biaya_per_orang));
     setAlasanUbah(m.alasan_ubah ?? '');
@@ -329,14 +364,16 @@ export function KebutuhanRekrutmen() {
                 className="grid grid-cols-[minmax(12rem,1fr)_4rem_4rem_8rem_12rem_15rem] items-center gap-3 border-b border-hairline-soft [&>*:last-child]:justify-self-end px-4 py-3 last:border-0"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {m.posisi}
+                  <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <span className="truncate">{m.posisi}</span>
+                    <LencanaMendesak mendesak={m.mendesak} />
                   </p>
                   <p className="text-xs text-steel">
                     {m.divisi_nama ?? m.divisi} ·{' '}
                     {m.jenis_kerja === 'PEKERJA_HARIAN'
                       ? 'Pekerja Harian'
                       : 'Karyawan'}
+                    {labelLevel(m.level) ? ` · ${labelLevel(m.level)}` : ''}
                   </p>
                   {m.status === 'DIKEMBALIKAN' && (
                     <p className="mt-1 truncate text-xs text-steel">
@@ -395,12 +432,16 @@ export function KebutuhanRekrutmen() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-ink text-lg font-bold lg:text-xl">{m.posisi}</h2>
+                    <h2 className="flex flex-wrap items-center gap-2 text-ink text-lg font-bold lg:text-xl">
+                      {m.posisi}
+                      <LencanaMendesak mendesak={m.mendesak} />
+                    </h2>
                     <p className="text-sm text-steel">
                       {m.divisi_nama ?? m.divisi} ·{' '}
                       {m.jenis_kerja === 'PEKERJA_HARIAN'
                         ? 'Pekerja Harian'
-                        : 'Karyawan'}{' '}
+                        : 'Karyawan'}
+                      {labelLevel(m.level) ? ` · ${labelLevel(m.level)}` : ''}{' '}
                       · {m.jumlah} orang
                     </p>
                   </div>
@@ -471,8 +512,9 @@ export function KebutuhanRekrutmen() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-ink text-lg font-bold lg:text-xl">
+                <h2 className="flex flex-wrap items-center gap-2 text-ink text-lg font-bold lg:text-xl">
                   {fokus.posisi}
+                  <LencanaMendesak mendesak={fokus.mendesak} />
                 </h2>
                 <p className="text-sm text-steel">
                   {fokus.divisi_nama ?? fokus.divisi} ·{' '}
@@ -546,6 +588,43 @@ export function KebutuhanRekrutmen() {
                 <WarningCircle aria-hidden size={18} />
                 Biaya belum diisi. Anda tetap bisa meneruskan permintaan.
               </p>
+            )}
+            {['MENUNGGU_HR', 'MENUNGGU_SETUJU', 'DISETUJUI'].includes(
+              fokus.status,
+            ) && (
+              <div className="flex flex-col gap-2 rounded-xl bg-surface p-3">
+                <Label>
+                  Level jabatan
+                  <NativeSelect
+                    value={levelIsi}
+                    onChange={(e) =>
+                      setLevelIsi(e.target.value as LevelPermintaan | '')
+                    }
+                  >
+                    <option value="">Belum ditentukan</option>
+                    {LEVEL_REKRUTMEN.map((l) => (
+                      <option key={l.kode} value={l.kode}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </Label>
+                <Checkbox isSelected={mendesakIsi} onChange={setMendesakIsi}>
+                  Mendesak
+                </Checkbox>
+                <Button
+                  variant="outline"
+                  memproses={sibuk}
+                  disabled={
+                    levelIsi === (fokus.level ?? '') &&
+                    mendesakIsi === (fokus.mendesak ?? false)
+                  }
+                  onClick={() => void simpanLevel()}
+                  className="w-full"
+                >
+                  Simpan level
+                </Button>
+              </div>
             )}
             {fokus.lama && (
               <div className="flex flex-col gap-2 rounded-xl bg-surface p-3">
