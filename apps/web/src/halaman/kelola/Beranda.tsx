@@ -11,6 +11,7 @@ import {
 import { Button } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { cardVariants } from '@/komponen/ui/card';
+import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { JENIS_KEPUTUSAN, labelJenis, useJumlahDwDadakan, useJumlahDwKoreksi, useKotakKeputusan } from '../../lib/keputusan';
 import { klien } from '../../lib/api';
@@ -151,103 +152,32 @@ export function BerandaKelola() {
   const perhatianList = today.data?.perhatian ?? [];
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Header Salam */}
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-1">
         <p className="text-[13px] font-medium text-steel">{tanggalHariIni()}</p>
         <h1 className="judul-halaman text-ink">Beranda Kelola</h1>
-      </div>
+      </header>
 
-      {/* 1. Gaji bulan ini sampai tahap mana? (Khusus HR & Finance) */}
-      {bolehPayroll && !payrollQ.isError && (
-        <section
-          aria-label="Status gaji bulan ini"
-          className={`${cardVariants({ variant: 'kuning' })} flex flex-col gap-3.5`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-yellow-dark">
-                <Play size={14} weight="fill" aria-hidden /> Gaji Bulanan
-              </span>
-              <h2 className="text-ink text-lg font-bold lg:text-xl">
-                Periode {namaBulanPayroll}
-              </h2>
-            </div>
-            <Badge variant={infoGaji.lencana.varian}>{infoGaji.lencana.teks}</Badge>
+      {/* 1. Decisions first: what is waiting, then the oldest items. */}
+      <section aria-labelledby="judul-kerja" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <h2 id="judul-kerja" className="text-ink text-lg font-bold lg:text-xl">
+              Apa yang perlu saya kerjakan?
+            </h2>
+            <p className="text-[13px] text-slate">{ringkasanKeputusan}</p>
           </div>
-
-          {/* Stepper 5 Tahap */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-            {TAHAP_GAJI.map((t) => {
-              const sudah = t.no < infoGaji.tahapAktif;
-              const aktif = t.no === infoGaji.tahapAktif;
-              return (
-                <div
-                  key={t.no}
-                  className={`flex flex-col gap-1 rounded-xl p-2.5 transition-all ${
-                    aktif
-                      ? 'border-2 border-gold bg-canvas shadow-xs'
-                      : sudah
-                        ? 'border border-hairline bg-surface'
-                        : 'border border-dashed border-hairline bg-canvas/40 opacity-70'
-                  }`}
-                >
-                  <div className="flex items-center gap-1 text-[12.5px] font-semibold">
-                    {sudah ? (
-                      <CheckCircle size={14} weight="fill" className="text-moss-dark shrink-0" aria-hidden />
-                    ) : aktif ? (
-                      <Clock size={14} weight="bold" className="text-yellow-dark shrink-0" aria-hidden />
-                    ) : (
-                      <span className="inline-block size-3.5 rounded-full border border-stone/50 text-center leading-none text-[9px] text-stone shrink-0">
-                        {t.no}
-                      </span>
-                    )}
-                    <span className={aktif ? 'text-yellow-dark font-bold' : sudah ? 'text-moss-dark' : 'text-stone'}>
-                      Tahap {t.no}
-                    </span>
-                  </div>
-                  <span className={`text-[13px] font-medium leading-tight ${aktif ? 'text-ink font-semibold' : sudah ? 'text-ink' : 'text-stone'}`}>
-                    {t.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline/60 pt-3">
-            <p className="text-[13px] text-steel">
-              {infoGaji.keterangan}
-            </p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/kelola/riwayat/pengajuan">Semua pengajuan</Link>
+            </Button>
             <Button asChild size="sm">
-              <Link to={`/kelola/payroll/run?bulan=${bulanPayroll}`}>
-                Buka Gaji Bulanan
+              <Link to="/kelola/keputusan">
+                Buka kotak keputusan
                 <ArrowRight size={16} weight="bold" aria-hidden />
               </Link>
             </Button>
           </div>
-        </section>
-      )}
-
-      {/* 2. Apa yang perlu saya kerjakan? */}
-      <section aria-labelledby="judul-kerja" className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 id="judul-kerja" className="text-ink text-lg font-bold lg:text-xl">
-              Apa yang perlu saya kerjakan?
-            </h2>
-            <p className="text-[13px] text-slate">
-              {ringkasanKeputusan}{' '}
-              <Link to="/kelola/riwayat/pengajuan" className="text-gold-deep underline underline-offset-2">
-                Semua pengajuan
-              </Link>
-            </p>
-          </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/kelola/keputusan">
-              Buka kotak keputusan
-              <ArrowRight size={16} weight="bold" aria-hidden />
-            </Link>
-          </Button>
         </div>
 
         {kotak.gagal.length > 0 && (
@@ -257,10 +187,9 @@ export function BerandaKelola() {
           </div>
         )}
 
-        {/* Tampilan Tenang Keputusan: Angka 0 redup, warna hanya untuk yang butuh tindakan */}
         <ul
           aria-label="Antrean keputusan per jenis"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
         >
           {JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => {
             const jumlah = (kotak.per[j.jenis]?.length ?? 0) + (j.jenis === 'dw' ? menungguDwLain : 0);
@@ -269,21 +198,21 @@ export function BerandaKelola() {
               <li key={j.jenis}>
                 <Link
                   to={`/kelola/keputusan?jenis=${j.jenis}`}
-                  className={`baris-tekan flex min-h-[88px] flex-col justify-between rounded-xl border p-3 transition-colors ${
+                  className={`baris-tekan flex min-h-24 flex-col justify-between gap-2 rounded-xl border p-4 transition-colors ${
                     adaTindakan
                       ? 'border-hairline bg-surface shadow-2xs hover:border-steel'
                       : 'border-hairline-soft bg-canvas opacity-75 hover:opacity-100'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[13.5px] font-medium leading-tight text-slate truncate">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[13.5px] font-medium leading-snug text-slate">
                       {j.label}
                     </span>
                     {adaTindakan && (
-                      <span className={`inline-block size-2 rounded-full ${j.tint}`} aria-hidden />
+                      <span className={`mt-1 inline-block size-2 shrink-0 rounded-full ${j.tint}`} aria-hidden />
                     )}
                   </div>
-                  <div className="mt-1 flex items-baseline gap-1.5">
+                  <div className="flex items-baseline gap-1.5">
                     <span
                       className={`text-[28px] font-semibold leading-none tracking-tight ${
                         adaTindakan ? 'text-ink' : 'text-stone'
@@ -300,57 +229,10 @@ export function BerandaKelola() {
             );
           })}
         </ul>
-
-        {/* Item Perlu Perhatian dari API (termasuk cuti_data_kurang) */}
-        {perhatianList.length > 0 && (
-          <div aria-label="Peringatan data karyawan" className={`${cardVariants()} flex flex-col gap-2.5 p-4`}>
-            <div className="flex items-center gap-2 text-sm font-semibold text-coral-dark">
-              <WarningCircle size={18} weight="bold" aria-hidden />
-              <span>Perlu perhatian ({perhatianList.length})</span>
-            </div>
-            <ul className="flex flex-col divide-y divide-hairline-soft">
-              {perhatianList.map((p, i) => (
-                <li key={`${p.kode}-${i}`} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-ink">{p.judul}</p>
-                    <p className="text-xs text-steel">{p.pesan}</p>
-                  </div>
-                  {p.layar && (
-                    <Button asChild size="sm" variant="outline" className="self-start sm:self-auto shrink-0">
-                      <Link to={p.layar}>Buka layar</Link>
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Saldo perlu perhatian (PH mendekati hangus) */}
-        {hangusDekat.length > 0 && terdekat !== null && (
-          <section aria-label="Saldo perlu perhatian" className={`${cardVariants()} flex flex-col gap-2 p-4`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-ink">Saldo PH perlu perhatian</h3>
-              <Badge variant="tunggu">{`${totalHangus} hari PH hangus ${terdekat}`}</Badge>
-            </div>
-            <p className="text-xs text-steel">
-              {totalHangus} hari PH hangus {terdekat}. Putuskan pengajuan PH kru sebelum hangus.
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button asChild size="sm">
-                <Link to="/kelola/saldo">Buka saldo</Link>
-              </Button>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/kelola/riwayat/pengajuan">Riwayat pengajuan</Link>
-              </Button>
-            </div>
-          </section>
-        )}
       </section>
 
-      {/* Yang paling lama menunggu */}
-      <section aria-labelledby="judul-teratas" className={`${cardVariants()} p-0`}>
-        <div className="px-5 pb-3 pt-4">
+      <section aria-labelledby="judul-teratas" className={cn(cardVariants(), 'p-0')}>
+        <div className="px-5 pb-4 pt-5 lg:px-6">
           <h2 id="judul-teratas" className="text-ink text-lg font-bold lg:text-xl">
             Yang paling lama menunggu
           </h2>
@@ -373,7 +255,7 @@ export function BerandaKelola() {
               <li key={`${i.jenis}-${i.id}`}>
                 <Link
                   to={`/kelola/keputusan?jenis=${i.jenis}&id=${encodeURIComponent(i.id)}`}
-                  className="baris-tekan flex min-h-14 items-center gap-3 px-5 py-2.5 hover:bg-surface"
+                  className="baris-tekan flex min-h-16 items-center gap-3 px-5 py-3 hover:bg-surface lg:px-6"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-ink">
@@ -403,9 +285,127 @@ export function BerandaKelola() {
         )}
       </section>
 
-      {/* Ringkasan Roster */}
+      {/* 2. Warnings that need follow-up. */}
+      {(perhatianList.length > 0 || (hangusDekat.length > 0 && terdekat !== null)) && (
+        <section aria-label="Perlu perhatian" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {perhatianList.length > 0 && (
+            <div aria-label="Peringatan data karyawan" className={`${cardVariants()} flex flex-col gap-3 p-5`}>
+              <div className="flex items-center gap-2 text-sm font-semibold text-coral-dark">
+                <WarningCircle size={18} weight="bold" aria-hidden />
+                <span>Perlu perhatian ({perhatianList.length})</span>
+              </div>
+              <ul className="flex flex-col divide-y divide-hairline-soft">
+                {perhatianList.map((p, i) => (
+                  <li key={`${p.kode}-${i}`} className="flex flex-col gap-1 gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-ink">{p.judul}</p>
+                      <p className="text-xs text-steel">{p.pesan}</p>
+                    </div>
+                    {p.layar && (
+                      <Button asChild size="sm" variant="outline" className="self-start sm:self-auto shrink-0">
+                        <Link to={p.layar}>Buka layar</Link>
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {hangusDekat.length > 0 && terdekat !== null && (
+            <section aria-label="Saldo perlu perhatian" className={`${cardVariants()} flex flex-col gap-3 p-5`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-ink">Saldo PH perlu perhatian</h3>
+                <Badge variant="tunggu">{`${totalHangus} hari PH hangus ${terdekat}`}</Badge>
+              </div>
+              <p className="text-xs text-steel">
+                {totalHangus} hari PH hangus {terdekat}. Putuskan pengajuan PH kru sebelum hangus.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button asChild size="sm">
+                  <Link to="/kelola/saldo">Buka saldo</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/kelola/riwayat/pengajuan">Riwayat pengajuan</Link>
+                </Button>
+              </div>
+            </section>
+          )}
+        </section>
+      )}
+
+      {/* 3. Payroll progress (HR & Finance). */}
+      {bolehPayroll && !payrollQ.isError && (
+        <section
+          aria-label="Status gaji bulan ini"
+          className={`${cardVariants({ variant: 'kuning' })} flex flex-col gap-4 p-5 lg:p-6`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-yellow-dark">
+                <Play size={14} weight="fill" aria-hidden /> Gaji Bulanan
+              </span>
+              <h2 className="text-ink text-lg font-bold lg:text-xl">
+                Periode {namaBulanPayroll}
+              </h2>
+            </div>
+            <Badge variant={infoGaji.lencana.varian}>{infoGaji.lencana.teks}</Badge>
+          </div>
+
+          {/* Stepper 5 Tahap */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {TAHAP_GAJI.map((t) => {
+              const sudah = t.no < infoGaji.tahapAktif;
+              const aktif = t.no === infoGaji.tahapAktif;
+              return (
+                <div
+                  key={t.no}
+                  className={`flex flex-col gap-1 rounded-xl p-3 transition-all ${
+                    aktif
+                      ? 'border-2 border-gold bg-canvas shadow-xs'
+                      : sudah
+                        ? 'border border-hairline bg-surface'
+                        : 'border border-dashed border-hairline bg-canvas/40 opacity-70'
+                  }`}
+                >
+                  <div className="flex items-center gap-1 text-[12.5px] font-semibold">
+                    {sudah ? (
+                      <CheckCircle size={14} weight="fill" className="text-moss-dark shrink-0" aria-hidden />
+                    ) : aktif ? (
+                      <Clock size={14} weight="bold" className="text-yellow-dark shrink-0" aria-hidden />
+                    ) : (
+                      <span className="inline-block size-3.5 rounded-full border border-stone/50 text-center leading-none text-[9px] text-stone shrink-0">
+                        {t.no}
+                      </span>
+                    )}
+                    <span className={aktif ? 'text-yellow-dark font-bold' : sudah ? 'text-moss-dark' : 'text-stone'}>
+                      Tahap {t.no}
+                    </span>
+                  </div>
+                  <span className={`text-[13px] font-medium leading-tight ${aktif ? 'text-ink font-semibold' : sudah ? 'text-ink' : 'text-stone'}`}>
+                    {t.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline/60 pt-4">
+            <p className="text-[13px] text-steel">
+              {infoGaji.keterangan}
+            </p>
+            <Button asChild size="sm">
+              <Link to={`/kelola/payroll/run?bulan=${bulanPayroll}`}>
+                Buka Gaji Bulanan
+                <ArrowRight size={16} weight="bold" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* 4. Roster for the coming month. */}
       {today.data?.lingkup === 'semua' && tanggal !== '' && dalamJendelaBeranda(tanggal, hariMulai) && roster.data && (
-        <section aria-labelledby="judul-roster-ringkas" className={`${cardVariants()} flex flex-col gap-3 p-4`}>
+        <section aria-labelledby="judul-roster-ringkas" className={`${cardVariants()} flex flex-col gap-4 p-5 lg:p-6`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 id="judul-roster-ringkas" className="text-ink text-lg font-bold lg:text-xl">
@@ -423,7 +423,7 @@ export function BerandaKelola() {
           </div>
           <ul className="flex flex-col divide-y divide-hairline-soft border-t border-hairline-soft pt-1">
             {urutPersenTerendah(roster.data.divisi).slice(0, 3).map((d) => (
-              <li key={d.divisi_id} className="flex min-h-10 items-center justify-between gap-3 text-sm">
+              <li key={d.divisi_id} className="flex min-h-11 items-center justify-between gap-3 text-sm">
                 <span className="font-medium text-ink">{d.divisi}</span>
                 <span className={d.sel_wajib === 0 ? 'text-xs text-steel' : 'text-steel font-mono'}>
                   {d.sel_wajib === 0 ? 'Belum ada posisi' : `${d.persen}%`}

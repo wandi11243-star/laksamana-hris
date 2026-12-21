@@ -15,7 +15,7 @@ import { LembarBawah } from '../../komponen/LembarBawah';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
 
-// Kelola -> Organisasi & talenta -> Perubahan profil (issue #344): antrean
+// Kelola -> Organisasi -> Perubahan profil (issue #344): antrean
 // pengajuan perubahan kontak, tertua dulu, dengan perbandingan
 // lama/usulan/terkini dan putusan seluruh patch (tidak parsial).
 

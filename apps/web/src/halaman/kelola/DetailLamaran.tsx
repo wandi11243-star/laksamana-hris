@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, DotsThree, DownloadSimple, Warning } from '@phosphor-icons/react';
 import { labelAsalKarir, labelKesiapanKarir, labelPengalamanKarir, type AksiLamaran, type LamaranDetail, type TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -244,8 +244,8 @@ export function DetailLamaran({
       {data.konversi && data.konversi.status !== 'BELUM' && <Bagian judul="BERGABUNG">
         <p className="text-sm">{{ SELESAI: 'Sudah bergabung', PERLU_DILANJUTKAN: 'Belum selesai, perlu dilanjutkan' }[data.konversi.status] ?? data.konversi.status}</p>
         {Object.entries(data.konversi.langkah ?? {}).map(([k,v]) => <p key={k} className="text-sm">{v.status === 'ok' ? '✓' : '×'} {v.pesan}</p>)}
-        {data.konversi.user_id && <Link className="text-sm underline" to={`/kelola/karyawan/${data.konversi.user_id}`}>Lihat profil karyawan</Link>}
-        {data.konversi.onboarding_id && <Link className="text-sm underline" to="/kelola/onboarding">Lihat onboarding</Link>}
+        {data.konversi.user_id && <Link className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} to={`/kelola/karyawan/${data.konversi.user_id}`}>Lihat profil karyawan</Link>}
+        {data.konversi.onboarding_id && <Link className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} to="/kelola/onboarding">Lihat onboarding</Link>}
         {data.konversi.dw_pekerja_id && <p className="text-sm">Terdaftar di pool DW</p>}
       </Bagian>}
       {konversiTerbuka && <section className="rounded-2xl border border-hairline p-4">{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} /> : <MasukkanPool id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
@@ -308,7 +308,7 @@ export function DetailLamaran({
         <RincianPenawaran item={penawaranTerbaru} />
         {data.jenis_kerja === 'KARYAWAN' && <Button variant="outline" onClick={() => void unduhTerlindungi(`/hris/penawaran/${penawaranTerbaru.id}/surat`, `surat-penawaran-${penawaranTerbaru.id}.pdf`)}>Unduh surat</Button>}
         {(data.penawaran?.length ?? 0) > 1 && <>
-          <button className="min-h-11 self-start text-sm underline" aria-expanded={versiTerbuka} onClick={() => setVersiTerbuka(!versiTerbuka)}>Versi sebelumnya ({data.penawaran.length - 1})</button>
+          <button type="button" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} aria-expanded={versiTerbuka} onClick={() => setVersiTerbuka(!versiTerbuka)}>Versi sebelumnya ({data.penawaran.length - 1})</button>
           {versiTerbuka && data.penawaran?.slice(1).map((item) => <RincianPenawaran key={item.id} item={item} />)}
         </>}
       </section>}

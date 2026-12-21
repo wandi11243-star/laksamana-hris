@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -144,8 +144,8 @@ export function PanggilLamaran(props: Props) {
         <label className="grid gap-1 text-sm">Pratinjau pesan<textarea aria-label="Pesan WhatsApp" value={pesan} onChange={(event) => { setPesan(event.target.value); setDisunting(true); }} rows={6} className="rounded-xl border border-hairline bg-mint-light p-3" /></label>
         {salah && <p role="alert" className="text-sm text-coral-dark">{salah}</p>}
         {salah === 'Lamaran ini sudah punya jadwal.' && props.lihatJadwal && <Button variant="outline" onClick={props.lihatJadwal}>Lihat jadwal</Button>}
-        {fallbackWa && <div className="flex gap-3"><a className="text-sm underline" href={waUrl} target="_blank" rel="noopener">Buka WhatsApp</a><button className="text-sm underline" onClick={() => void navigator.clipboard.writeText(pesan)}>Salin pesan</button></div>}
-        <button type="button" className="self-start text-sm underline" onClick={() => void navigator.clipboard.writeText(pesan).catch(() => setSalah('Pesan belum bisa disalin.'))}>Salin pesan</button>
+        {fallbackWa && <div className="flex gap-3"><a className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`} href={waUrl} target="_blank" rel="noopener">Buka WhatsApp</a><button type="button" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`} onClick={() => void navigator.clipboard.writeText(pesan)}>Salin pesan</button></div>}
+        <button type="button" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} onClick={() => void navigator.clipboard.writeText(pesan).catch(() => setSalah('Pesan belum bisa disalin.'))}>Salin pesan</button>
         <Button disabled={sibuk || !lokasi} onClick={() => void simpan(true)}>Simpan &amp; buka WhatsApp</Button>
         <Button variant="outline" disabled={sibuk || !lokasi} onClick={() => void simpan(false)}>Simpan tanpa WA</Button>
       </div>

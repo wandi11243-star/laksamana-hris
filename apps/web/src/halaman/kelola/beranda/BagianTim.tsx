@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DasborTim, JenisDasborTim, KelompokDasborTim } from '@laksamana/api';
 import { Link } from 'react-router';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Pilih } from '@/komponen/Pilih';
 import { useQueryAman } from '@/lib/query-aman';
@@ -126,7 +126,7 @@ function KartuGender({ data, kelompok }: { data: DasborTim; kelompok: KelompokDa
       <div className="flex items-baseline justify-between gap-2"><h3 className="text-base font-semibold text-ink">Gender</h3><span className="text-xs text-steel">{formatJumlah.format(data.aktif.total)} orang</span></div>
       <BatangTumpuk kelompok={kelompok} total={data.aktif.total} jenis="gender" />
       <Legenda kelompok={kelompok} total={data.aktif.total} jenis="gender" />
-      {belum > 0 && <Link to="/kelola/karyawan" className="min-h-11 self-start pt-2 text-[13px] text-gold-deep underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Lengkapi {formatJumlah.format(belum)} data</Link>}
+      {belum > 0 && <Link to="/kelola/karyawan" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2 self-start`}>Lengkapi {formatJumlah.format(belum)} data</Link>}
     </Card>
   );
 }

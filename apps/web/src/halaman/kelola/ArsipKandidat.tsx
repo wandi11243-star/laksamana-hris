@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Lowongan, TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
@@ -482,7 +482,7 @@ export function ArsipKandidat() {
               </p>
               <p>Domisili: {detail.data.domisili || '—'}</p>
               <a
-                className="mt-3 inline-block underline"
+                className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-3`}
                 href={`https://wa.me/${detail.data.hp.replace(/\D/g, '')}`}
                 target="_blank"
                 rel="noreferrer"

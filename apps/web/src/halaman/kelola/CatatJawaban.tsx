@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Penawaran } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 
@@ -163,7 +163,7 @@ export function CatatJawaban(props: Props) {
                 ? 'Jadikan karyawan'
                 : 'Masukkan ke pool'}
             </Button>
-            <button className="mt-2 min-h-11 underline" onClick={props.tutup}>
+            <button type="button" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2`} onClick={props.tutup}>
               Nanti
             </button>
           </div>

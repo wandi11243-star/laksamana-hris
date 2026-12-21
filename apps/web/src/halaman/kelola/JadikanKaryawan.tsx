@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { KonversiHasil, KonversiPratinjau } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { formatHpIndonesia } from './format-hp';
@@ -41,7 +41,7 @@ export function JadikanKaryawan({ id, selesai }: { id: string; selesai: () => vo
     } finally { setSibuk(false); }
   };
   if (!data) return <p role="status">Memuat data konversi…</p>;
-  if (hasil?.konversi === 'SELESAI') return <section className="flex flex-col gap-3" role="status"><h3 className="text-xl font-semibold">{data.nama} sudah bergabung</h3>{hasil.user_id && <Link className="underline" to={`/kelola/karyawan/${hasil.user_id}`}>Lihat profil karyawan</Link>}<Link className="underline" to="/kelola/onboarding">Lihat onboarding</Link></section>;
+  if (hasil?.konversi === 'SELESAI') return <section className="flex flex-col gap-3" role="status"><h3 className="text-xl font-semibold">{data.nama} sudah bergabung</h3>{hasil.user_id && <Link className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} to={`/kelola/karyawan/${hasil.user_id}`}>Lihat profil karyawan</Link>}<Link className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} to="/kelola/onboarding">Lihat onboarding</Link></section>;
   return <section className="flex flex-col gap-4" aria-label="Jadikan karyawan">
     <h3 className="text-xl font-semibold">Jadikan karyawan · {data.nama}</h3>
     <div className="rounded-xl bg-surface p-4 text-sm"><h4 className="font-semibold">Ringkasan penawaran</h4><dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1"><dt>Nama</dt><dd>{data.nama}</dd><dt>HP</dt><dd>{formatHpIndonesia(data.hp)}</dd><dt>Divisi</dt><dd>{data.divisi_nama ?? data.divisi}</dd><dt>Posisi</dt><dd>{data.posisi}</dd><dt>Mulai kerja</dt><dd>{tanggal(data.tanggal_mulai)}</dd><dt>Gaji pokok</dt><dd>Rp {angka(data.nominal ?? 0)}</dd></dl></div>

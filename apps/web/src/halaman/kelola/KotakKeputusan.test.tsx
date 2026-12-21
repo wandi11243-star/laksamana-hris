@@ -534,7 +534,8 @@ describe('Kotak keputusan, Pekerja harian', () => {
     pasang();
     tampil(<KotakKeputusan />);
     await screen.findByRole('region', { name: 'Daftar menunggu' });
-    expect(screen.queryByRole('button', { name: /Pekerja harian/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^DW/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: /Pekerja harian/ })).toBeNull();
   });
 
   it('HRD melihat permintaan dan ajuan DW yang menunggu, lalu menyetujui ajuan dan menolak dengan catatan', async () => {
@@ -567,7 +568,7 @@ describe('Kotak keputusan, Pekerja harian', () => {
     tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=dw');
     const pesan = await screen.findByText(/3 DW absen tanpa penugasan dan perlu disahkan\./);
     expect(within(pesan).getByRole('link', { name: 'Buka daftar' })).toHaveAttribute('href', '/kelola/dw?tab=dadakan');
-    fireEvent.click(screen.getByRole('button', { name: /^Koreksi absen/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Pilih jenis keputusan' }), { target: { value: 'koreksi' } });
     await waitFor(() => expect(screen.queryByText(/DW absen tanpa penugasan/)).toBeNull());
   });
 
@@ -576,7 +577,7 @@ describe('Kotak keputusan, Pekerja harian', () => {
     tampil(<KotakKeputusan />, '/kelola/keputusan?jenis=dw');
     const pesan = await screen.findByText(/2 DW minta koreksi absen dan perlu diputuskan\./);
     expect(within(pesan).getByRole('link', { name: 'Buka daftar' })).toHaveAttribute('href', '/kelola/dw?tab=koreksi');
-    fireEvent.click(screen.getByRole('button', { name: /^Koreksi absen/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Pilih jenis keputusan' }), { target: { value: 'koreksi' } });
     await waitFor(() => expect(screen.queryByText(/DW minta koreksi absen/)).toBeNull());
   });
 

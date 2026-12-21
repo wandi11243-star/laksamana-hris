@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react';
+import { buttonVariants } from '@/komponen/ui/button';
 
 export type ButirDaftar = { teks: string; sub: string[] };
 
@@ -63,7 +64,7 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
                   onClick={() => ubahButir(index, {
                     sub: butir.sub.filter((_, i) => i !== subIndex),
                   })}
-                  className="min-h-11 px-2 text-sm underline"
+                  className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
                 >Hapus</button>
               </li>
             ))}
@@ -73,27 +74,27 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
               type="button"
               disabled={sibuk}
               onClick={() => ubahButir(index, { sub: [...butir.sub, ''] })}
-              className="min-h-11 text-sm underline"
+              className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
             >+ Sub-butir</button>
             <button
               type="button"
               aria-label={`Naikkan ${label} butir ${index + 1}`}
               disabled={sibuk || index === 0}
               onClick={() => pindah(index, -1)}
-              className="min-h-11 px-2 text-sm underline"
+              className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
             >Naik</button>
             <button
               type="button"
               aria-label={`Turunkan ${label} butir ${index + 1}`}
               disabled={sibuk || index === nilai.length - 1}
               onClick={() => pindah(index, 1)}
-              className="min-h-11 px-2 text-sm underline"
+              className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
             >Turun</button>
             <button
               type="button"
               disabled={sibuk}
               onClick={() => ubah(nilai.filter((_, i) => i !== index))}
-              className="min-h-11 px-2 text-sm text-coral-dark underline"
+              className={`${buttonVariants({ variant: 'bahaya', size: 'sm' })}`}
             >Hapus butir</button>
           </div>
         </div>
@@ -102,7 +103,7 @@ export function EditorDaftarButir({ label, nilai, ubah, sibuk = false }: Props) 
         type="button"
         disabled={sibuk}
         onClick={() => ubah([...nilai, { teks: '', sub: [] }])}
-        className="min-h-11 self-start text-sm underline"
+        className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`}
       >+ Butir</button>
     </fieldset>
   );

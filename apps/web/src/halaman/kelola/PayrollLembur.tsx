@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Check, Clock, X } from '@phosphor-icons/react';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -157,13 +157,12 @@ export function PayrollLembur() {
       )}
 
       {hr && (
-        <p className="text-[13px] text-steel">
-          Daftar jabatan boleh lembur diatur di{' '}
-          <Link to="/kelola/pengaturan/lembur-klaim" className="text-gold-deep underline">
-            Pengaturan Lembur &amp; Klaim
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-steel">
+          <p>Daftar jabatan boleh lembur diatur di Pengaturan Lembur &amp; Klaim.</p>
+          <Link to="/kelola/pengaturan/lembur-klaim" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>
+            Buka pengaturan
           </Link>
-          .
-        </p>
+        </div>
       )}
 
       <LembarTolak

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { cardVariants } from '@/komponen/ui/card';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
+import { buttonVariants } from '@/komponen/ui/button';
 
 // Sidebar "Aktivitas terbaru" di tab Jadwal (HR): tiga simpanan terakhir
 // divisi ini. Murni tampil; pengambilan data tetap di Roster.
@@ -30,7 +31,7 @@ export function AktivitasTerkini({ data, loading, error, retry }: { data: Roster
               {new Date(item.waktu).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
             </time>
           </li>)}</ul>}
-      <Link className="flex min-h-11 items-center text-sm font-medium text-gold-deep underline" to="/kelola/roster/aktivitas">Lihat semua aktivitas</Link>
+      <Link className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`} to="/kelola/roster/aktivitas">Lihat semua aktivitas</Link>
     </section>
   );
 }

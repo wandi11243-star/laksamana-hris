@@ -8,7 +8,7 @@ import {
   pesanError, type Divisi, type JabatanResponse, type Karyawan, type KaryawanDetail,
   type Kontrak, type KontrakMeta, type Pelanggaran, type PunchesResponse, type RosterBulan, type SaldoRow, type Shift
 } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
@@ -356,7 +356,7 @@ export function ProfilKaryawan() {
           <button
             type="button"
             onClick={() => pindahTab('pekerjaan')}
-            className="ml-auto inline-flex min-h-11 items-center gap-1 font-semibold underline"
+            className={`${buttonVariants({ variant: 'outline', size: 'sm' })} ml-auto`}
           >
             Lihat pekerjaan <CaretRight aria-hidden="true" />
           </button>
@@ -436,7 +436,7 @@ export function ProfilKaryawan() {
                     pindahTab(item.tab); bukaEditor(item.tab,
                       item.kunci === 'kontak_darurat' ? 'kontak_darurat_nama' : item.kunci);
                   }}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 font-semibold text-ink underline"
+                    className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
                   >
                     Lengkapi <CaretRight aria-hidden="true" />
                   </button>
@@ -473,7 +473,7 @@ export function ProfilKaryawan() {
             <button
               type="button"
               onClick={() => pindahTab('kontrak')}
-              className="inline-flex min-h-11 items-center font-semibold text-ink underline"
+              className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2 flex w-fit`}
             >Ubah di tab Kontrak</button>
           </p>}
         </section>
@@ -566,7 +566,7 @@ export function ProfilKaryawan() {
               <button
                 type="button"
                 onClick={() => { tutupEditor(); pindahTab('kontrak'); }}
-                className="inline-flex min-h-11 items-center self-start font-semibold underline"
+                className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`}
               >Ubah di tab Kontrak</button>
             </div>}
             {!dikelolaKontrak && <Label>Status kerja<NativeSelect id="profil-status_kerja" value={form.status_kerja ?? ''} onChange={(e) => setForm({
@@ -712,7 +712,7 @@ export function ProfilKaryawan() {
         {salahKode === 'kontrak_dikelola' && <button
           type="button"
           onClick={() => { tutupEditor(); pindahTab('kontrak'); }}
-          className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-ink underline"
+          className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`}
         >Buka tab Kontrak</button>}
         {penjaga.tanya && <KonfirmasiBuang lanjut={penjaga.lanjut} buang={penjaga.buang} />}
       </div>}

@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, Camera, Check, ListChecks, Paperclip, X } from '@phosphor-icons/react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Button as TombolRac, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { ArrowLeft, Camera, CaretDown, Check, ClockCounterClockwise, ListChecks, Paperclip, X } from '@phosphor-icons/react';
 import { humanAlasan, pesanError, type LokasiAbsen, type Pengajuan, type QueueItem } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Badge } from '@/komponen/ui/badge';
 import { Card, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { cn } from '@/lib/utils';
 import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { PetaAntrean, TandaKetukan, teksWajah } from '../../komponen/BuktiAbsen';
@@ -55,6 +58,46 @@ const JENIS_URL: Record<string, JenisKeputusan> = {
   absen: 'absen', koreksi: 'koreksi', pengajuan: 'pengajuan', ubah: 'ubah', profil: 'profil',
   lembur: 'lembur', klaim: 'klaim', dw: 'dw',
 };
+
+// Short tab captions so every kind fits one row; the full name stays in the tooltip and dropdown.
+const LABEL_TAB: Record<JenisKeputusan | 'semua', string> = {
+  semua: 'Semua', absen: 'Absen', koreksi: 'Koreksi', pengajuan: 'Cuti/Izin', ubah: 'Shift',
+  profil: 'Profil', lembur: 'Lembur', klaim: 'Klaim', dw: 'DW',
+};
+
+const RIWAYAT: { ke: string; label: string }[] = [
+  { ke: '/kelola/riwayat/pengajuan', label: 'Semua pengajuan' },
+  { ke: '/kelola/riwayat/koreksi-absen', label: 'Koreksi absen' },
+  { ke: '/kelola/riwayat/perubahan-profil', label: 'Perubahan profil' },
+  { ke: '/kelola/roster/aktivitas', label: 'Perubahan roster' },
+];
+
+// One "Riwayat" button opening the four history pages, so the header stays one row.
+function MenuRiwayat() {
+  const pindah = useNavigate();
+  return (
+    <MenuTrigger>
+      <TombolRac className={`${buttonVariants({ variant: 'outline' })} shrink-0 self-start`}>
+        <ClockCounterClockwise size={18} aria-hidden />
+        Riwayat
+        <CaretDown size={14} aria-hidden />
+      </TombolRac>
+      <Popover placement="bottom end" className="min-w-52 rounded-xl border border-hairline bg-canvas p-1 shadow-md">
+        <Menu aria-label="Pengajuan dan riwayat keputusan" className="flex flex-col outline-none" onAction={(k) => pindah(String(k))}>
+          {RIWAYAT.map((r) => (
+            <MenuItem
+              key={r.ke}
+              id={r.ke}
+              className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm text-ink outline-none data-focused:bg-surface"
+            >
+              {r.label}
+            </MenuItem>
+          ))}
+        </Menu>
+      </Popover>
+    </MenuTrigger>
+  );
+}
 
 function inisial(nama: string): string {
   const k = nama.trim().split(/\s+/);
@@ -108,24 +151,26 @@ function BarisDaftar({ item, aktif, pilih, centang, tanpaKepala = false }: {
         type="button"
         onClick={pilih}
         aria-current={aktif ? 'true' : undefined}
-        className={`baris-tekan flex w-full min-w-0 flex-1 items-start gap-3 rounded-xl border p-3 text-left ${
-          aktif ? 'border-gold bg-canvas' : 'border-transparent hover:bg-canvas'
+        className={`baris-tekan flex w-full min-w-0 flex-1 items-start gap-3 rounded-xl border px-3 py-3.5 text-left ${
+          aktif ? 'border-gold bg-gold-soft/60' : 'border-transparent hover:bg-canvas'
         }`}
       >
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-sm font-semibold text-slate">
           {inisial(item.nama)}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center justify-between gap-1">
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="flex items-baseline justify-between gap-2">
             <span className="truncate text-sm font-semibold text-ink">{item.nama}</span>
-            <ChipJenis jenis={item.jenis} />
+            {tunggu !== '' && <span className="shrink-0 text-xs text-steel">Menunggu {tunggu}</span>}
           </span>
-          {item.divisi !== '' && <span className="block truncate text-xs text-steel">{item.divisi}</span>}
-          <span className="mt-1 block text-xs text-slate">
+          {item.divisi !== '' && <span className="-mt-1 block truncate text-xs text-steel">{item.divisi}</span>}
+          <span className="block text-sm text-slate">
             {item.tanggal !== '' ? `${labelTanggalPanjang(item.tanggal)} · ` : ''}{item.ringkas}
           </span>
-          {tahap !== '' && <span className="block text-xs font-medium text-ink">{tahap}</span>}
-          {tunggu !== '' && <span className="block text-xs text-steel">Menunggu {tunggu}</span>}
+          <span className="flex flex-wrap items-center gap-1.5 text-xs">
+            <ChipJenis jenis={item.jenis} />
+            {tahap !== '' && <span className="rounded-md bg-surface px-2 py-0.5 font-medium text-ink">{tahap}</span>}
+          </span>
         </span>
       </button>
     </li>
@@ -472,9 +517,9 @@ function PanelLembur({ item, selesai }: { item: PengajuanLembur; selesai: (pesan
       <p className="text-sm font-medium text-ink">
         {tahap === 'kepala' ? 'Tahap Kepala Divisi · persetujuan meneruskan lembur ke HR.' : 'Tahap HR · persetujuan akhir lembur masuk ke draf gaji.'}
       </p>
-      <div className="flex items-center justify-between text-xs text-steel">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-steel">
         <span>Bulan run: {item.bulan}</span>
-        <Link to="/kelola/payroll/lembur" className="text-gold-deep underline">
+        <Link to="/kelola/payroll/lembur" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>
           Riwayat lembur
         </Link>
       </div>
@@ -532,9 +577,9 @@ function PanelKlaim({ item, selesai }: { item: PengajuanKlaim; selesai: (pesan: 
       <p className="text-sm font-medium text-ink">
         {tahap === 'kepala' ? 'Tahap Kepala Divisi · persetujuan meneruskan klaim ke HR.' : 'Tahap HR · persetujuan akhir klaim masuk ke draf gaji.'}
       </p>
-      <div className="flex items-center justify-between text-xs text-steel">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-steel">
         <span>Bulan run: {item.bulan}</span>
-        <Link to="/kelola/payroll/klaim" className="text-gold-deep underline">
+        <Link to="/kelola/payroll/klaim" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>
           Riwayat klaim
         </Link>
       </div>
@@ -823,6 +868,8 @@ export function KotakKeputusan() {
     { kunci: 'semua', label: 'Semua', n: kotak.semua.length + menungguDwLain },
     ...JENIS_KEPUTUSAN.filter((j) => j.jenis !== 'dw' || kotak.dwAda).map((j) => ({ kunci: j.jenis, label: j.label, n: kotak.per[j.jenis].length + (j.jenis === 'dw' ? menungguDwLain : 0) })),
   ];
+  const angkaTab = (t: { kunci: JenisKeputusan | 'semua'; n: number }): string | number =>
+    kotak.gagal.length > 0 && (t.kunci === 'semua' || kotak.gagal.includes(t.kunci)) ? '—' : t.n;
   const menungguKepala = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && i.asli.status === 'MENUNGGU' && !adalahTanpaKepala(i)).length;
   const menungguHr = kotak.per.pengajuan.filter((i) => i.jenis === 'pengajuan' && (i.asli.status === 'MENUNGGU_HRD' || (i.asli.status === 'MENUNGGU' && adalahTanpaKepala(i)))).length;
   const rincianTahap = [
@@ -838,93 +885,92 @@ export function KotakKeputusan() {
         : `${kotak.semua.length} item menunggu.${rincianTahap ? ` ${rincianTahap}.` : ''}`;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="max-w-2xl">
           <h1 className="judul-halaman text-ink">Kotak keputusan</h1>
           <p className="mt-1 text-base text-steel">
             {teksRingkasan} {!kotak.memuat && kotak.gagal.length === 0 && kotak.semua.length > 0 ? catatanUrut(tab) : ''}
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, divisi, tanggal" aria-label="Cari di kotak keputusan" className="sm:w-72" />
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate">
-            <input
-              type="checkbox"
-              checked={sembunyikanPengajuanSaya}
-              onChange={(e) => setSembunyikanPengajuanSaya(e.target.checked)}
-              className="size-4 accent-current"
-            />
-            Sembunyikan cuti, izin, dan PH saya
-          </label>
-        </div>
+        <MenuRiwayat />
       </div>
 
-      <div role="group" aria-label="Jenis keputusan" className="max-w-full overflow-x-auto pb-1">
-        <div className={kelasJalurHalaman}>
+      {/* Wide screens: short tabs in one row, empty ones hidden. Narrower: one dropdown. */}
+      <NativeSelect
+        aria-label="Pilih jenis keputusan"
+        value={tab}
+        onChange={(e) => gantiTab(e.target.value as JenisKeputusan | 'semua')}
+        className="xl:hidden"
+      >
         {tabs.map((t) => (
+          <option key={t.kunci} value={t.kunci}>{t.label} ({angkaTab(t)})</option>
+        ))}
+      </NativeSelect>
+      <div role="group" aria-label="Jenis keputusan" className="hidden xl:block">
+        <div className={cn(kelasJalurHalaman, 'flex w-full')}>
+        {tabs.filter((t) => t.kunci === 'semua' || t.kunci === tab || t.n > 0 || angkaTab(t) === '—').map((t) => (
           <button
             key={t.kunci}
             type="button"
+            title={t.label}
             aria-pressed={tab === t.kunci}
             onClick={() => gantiTab(t.kunci)}
-            className={kelasTabHalaman(tab === t.kunci)}
+            className={cn(kelasTabHalaman(tab === t.kunci), 'flex-1 px-3')}
           >
-            {t.label}
-            <span className="rounded-md bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">
-              {kotak.gagal.length > 0 && (t.kunci === 'semua' || kotak.gagal.includes(t.kunci)) ? '—' : t.n}
-            </span>
+            {LABEL_TAB[t.kunci]}
+            <span className="rounded-md bg-hairline-soft px-2 py-0.5 text-xs font-semibold text-ink">{angkaTab(t)}</span>
           </button>
         ))}
         </div>
       </div>
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, divisi, tanggal" aria-label="Cari di kotak keputusan" className="sm:max-w-sm sm:flex-1" />
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate">
+          <input
+            type="checkbox"
+            checked={sembunyikanPengajuanSaya}
+            onChange={(e) => setSembunyikanPengajuanSaya(e.target.checked)}
+            className="size-4 accent-current"
+          />
+          Sembunyikan cuti, izin, dan PH saya
+        </label>
+        {daftar.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            {pilihBanyak && (
+              <Button
+                variant="outline"
+                onClick={() => setTerpilih(semuaDipilih ? new Set() : new Set(daftar.map(kunciItem)))}
+              >
+                {semuaDipilih ? 'Batal semua' : `Pilih semua (${daftar.length})`}
+              </Button>
+            )}
+            <Button variant={pilihBanyak ? 'default' : 'outline'} onClick={() => ubahPilihBanyak(!pilihBanyak)} aria-pressed={pilihBanyak}>
+              <ListChecks size={16} aria-hidden />
+              {pilihBanyak ? 'Batal pilih banyak' : 'Pilih banyak'}
+            </Button>
+          </div>
+        )}
+      </div>
+
       {dadakan > 0 && (tab === 'dw' || tab === 'semua') && (
-        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">
+        <p role="status" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-mint-light px-4 py-3 text-sm font-medium text-ink">
           {dadakan} DW absen tanpa penugasan dan perlu disahkan.
-          <Link to="/kelola/dw?tab=dadakan" className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">Buka daftar</Link>
+          <Link to="/kelola/dw?tab=dadakan" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>Buka daftar</Link>
         </p>
       )}
 
       {dadakan > 0 && tab === 'dw' && <DadakanKeputusan selesai={kotak.segarkan} />}
 
       {koreksiDw > 0 && (tab === 'dw' || tab === 'semua') && (
-        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-mint-light p-3 text-sm font-medium text-ink">
+        <p role="status" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-mint-light px-4 py-3 text-sm font-medium text-ink">
           {koreksiDw} DW minta koreksi absen dan perlu diputuskan.
-          <Link to="/kelola/dw?tab=koreksi" className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">Buka daftar</Link>
+          <Link to="/kelola/dw?tab=koreksi" className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}>Buka daftar</Link>
         </p>
       )}
 
-      <nav aria-label="Pengajuan dan riwayat keputusan" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-steel">
-        <span>Pengajuan dan riwayat:</span>
-        {[
-          ['/kelola/riwayat/pengajuan', 'Semua pengajuan'],
-          ['/kelola/riwayat/koreksi-absen', 'Koreksi absen'],
-          ['/kelola/riwayat/perubahan-profil', 'Perubahan profil'],
-          ['/kelola/roster/aktivitas', 'Perubahan roster'],
-        ].map(([ke, label]) => (
-          <Link key={ke} to={ke!} className="inline-flex min-h-11 items-center text-gold-deep underline underline-offset-2">{label}</Link>
-        ))}
-      </nav>
-
       {pesan !== '' && <p role="status" className="rounded-xl bg-teal-light p-3 text-sm font-medium text-ink">{pesan}</p>}
-
-      {daftar.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant={pilihBanyak ? 'default' : 'outline'} onClick={() => ubahPilihBanyak(!pilihBanyak)} aria-pressed={pilihBanyak}>
-            <ListChecks size={16} aria-hidden />
-            {pilihBanyak ? 'Batal pilih banyak' : 'Pilih banyak'}
-          </Button>
-          {pilihBanyak && (
-            <Button
-              variant="outline"
-              onClick={() => setTerpilih(semuaDipilih ? new Set() : new Set(daftar.map(kunciItem)))}
-            >
-              {semuaDipilih ? 'Batal semua' : `Pilih semua (${daftar.length})`}
-            </Button>
-          )}
-        </div>
-      )}
 
       {terpilih.size > 0 && (
         <section aria-label="Putuskan yang dipilih" className={`${cardVariants()} flex flex-col gap-3`}>
@@ -1015,9 +1061,9 @@ export function KotakKeputusan() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,0.8fr)_minmax(0,1.4fr)]">
-          <section aria-label="Daftar menunggu" className={`${pilihan ? 'hidden lg:block' : ''} ${cardVariants()} p-2`}>
-            <p className="px-2 pb-2 pt-1 text-sm font-semibold text-ink">Menunggu · {daftar.length}</p>
-            <ul className="flex flex-col gap-1">
+          <section aria-label="Daftar menunggu" className={`${pilihan ? 'hidden lg:block' : ''} ${cardVariants()} p-3 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto`}>
+            <p className="px-2 pb-3 pt-1 text-sm font-semibold text-ink">Menunggu · {daftar.length}</p>
+            <ul className="flex flex-col gap-1.5">
               {daftar.map((i) => (
                 <BarisDaftar
                   key={kunciItem(i)}
@@ -1032,22 +1078,22 @@ export function KotakKeputusan() {
           </section>
 
           {panel && (
-            <section aria-label="Detail keputusan" className={`${pilihan ? '' : 'hidden lg:flex'} ${cardVariants()} flex flex-col gap-4`}>
+            <section aria-label="Detail keputusan" className={`${pilihan ? '' : 'hidden lg:flex'} ${cardVariants()} flex flex-col gap-5 lg:p-6`}>
               <Button variant="ghost" size="sm" onClick={() => setPilihanId(null)} className="self-start lg:hidden">
                 <ArrowLeft size={18} aria-hidden />
                 Kembali ke daftar
               </Button>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-ink text-lg font-bold lg:text-xl">{labelJenis(panel.jenis)}</h2>
-                <ChipJenis jenis={panel.jenis} />
-              </div>
-              <div className="flex items-center gap-3">
-                <span aria-hidden className="grid size-11 place-items-center rounded-full bg-surface text-sm font-semibold text-slate">
+              <div className="flex items-start gap-4 border-b border-hairline pb-4">
+                <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-surface text-base font-semibold text-slate">
                   {inisial(panel.nama)}
                 </span>
-                <div className="min-w-0">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <h2 className="text-ink text-lg font-bold lg:text-xl">{labelJenis(panel.jenis)}</h2>
                   <p className="truncate text-base font-semibold text-ink">{panel.nama}{panel.divisi !== '' ? ` · ${panel.divisi}` : ''}</p>
-                  <p className="text-sm text-steel">{panel.tanggal !== '' ? panel.tanggal : 'Data diri'}</p>
+                  <p className="text-sm text-steel">
+                    {panel.tanggal !== '' ? labelTanggalPanjang(panel.tanggal) : 'Data diri'}
+                    {lamaMenunggu(panel.waktu) !== '' ? ` · menunggu ${lamaMenunggu(panel.waktu)}` : ''}
+                  </p>
                 </div>
               </div>
               {panel.jenis === 'absen' && <PanelAbsen key={panel.id} item={panel.asli} selesai={selesai} />}

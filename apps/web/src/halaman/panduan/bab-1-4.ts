@@ -233,7 +233,7 @@ export const BAB_1_4: BabPanduan[] = [
     nomor: 3,
     judul: 'Jadwal, Shift & Roster',
     judulPendek: 'Jadwal & Roster',
-    ringkas: 'Jadwal pribadi & kalender libur, Roster Tim, panduan lengkap menyusun Roster bulanan (Grid, Isi cepat, Duplikat, Simpan batch), Master Shift, dan Impor Talenta.',
+    ringkas: 'Jadwal pribadi & kalender libur, Roster Tim, panduan lengkap menyusun Roster bulanan (Grid, Isi cepat, Duplikat, Simpan batch), dan Master Shift.',
     tinta: 'sky',
     ikon: 'calendar',
     peran: ['kru', 'kepala', 'hr'],
@@ -275,7 +275,7 @@ export const BAB_1_4: BabPanduan[] = [
         judul: 'HR & Kepala Divisi: Step-by-Step Menyusun Roster Bulanan',
         ringkas: 'Cara mengisi Grid Jadwal dengan cepat (Isi cepat, Pilih banyak, Duplikat, Pindah/Tukar), memeriksa selisih cuti, hingga menandai roster divisi selesai.',
         peran: ['kepala', 'hr'],
-        rute: ['/kelola/roster', '/kelola/roster/aktivitas', '/kelola/shift', '/kelola/roster/impor'],
+        rute: ['/kelola/roster', '/kelola/roster/aktivitas', '/kelola/shift'],
         alur: {
           judul: 'Alur Penyusunan Roster Bulanan',
           ringkas: 'Setiap perubahan di Grid Jadwal disimpan sementara di perangkat (staged) dan baru dikirim ke server saat menekan tombol Simpan perubahan.',
@@ -297,7 +297,7 @@ export const BAB_1_4: BabPanduan[] = [
           'Kembali ke tab Ringkasan dan tandai divisi tersebut Selesai bila seluruh jadwal sebulan sudah final.',
         ],
         tabel: {
-          judul: 'Fungsi 6 Tab di Halaman Kelola Roster + Impor Talenta',
+          judul: 'Fungsi Tab di Halaman Kelola Roster',
           kolom: ['Tab / Layar', 'Kegunaan Utama'],
           baris: [
             ['Ringkasan', 'Melihat persentase kelengkapan roster per divisi dan menandai divisi yang sudah selesai disusun.'],
@@ -306,7 +306,6 @@ export const BAB_1_4: BabPanduan[] = [
             ['Riwayat', 'Catatan perubahan sel roster (siapa mengubah apa dan kapan) untuk audit internal.'],
             ['Aktivitas', 'Log pembaruan roster lintas divisi termasuk perubahan otomatis dari persetujuan Ubah Shift.'],
             ['Shift (/kelola/shift)', 'Master Shift: tambah/ubah kode shift, warna penanda, jam masuk–pulang, shift lintas malam, dan shift blok 2 sesi.'],
-            ['Impor Talenta', 'Tombol "Impor Talenta" di pojok kanan atas (/kelola/roster/impor) untuk mengunggah file jadwal massal dari Talenta dengan pratinjau kecocokan nama & kode shift.'],
           ],
         },
         gambar: [

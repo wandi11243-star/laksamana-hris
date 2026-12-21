@@ -11,7 +11,7 @@ import {
   type TimOtomatisResponse,
 } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
@@ -199,7 +199,7 @@ export function TimOtomatis() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Tim otomatis" className={cardVariants({ variant: 'teal' })}>
-        <Link to="/kelola/organisasi" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink underline">
+        <Link to="/kelola/organisasi" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mb-2`}>
           <ArrowLeft size={16} aria-hidden /> Organisasi
         </Link>
         <h1 className="judul-halaman text-ink">Tim dari jabatan</h1>

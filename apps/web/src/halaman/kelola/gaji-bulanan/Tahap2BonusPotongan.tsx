@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { ArrowRight, Plus, Trash, UserMinus, Wallet } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
-import { Button } from '@/komponen/ui/button';
+import { Button, buttonVariants } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -123,7 +123,7 @@ export function Tahap2BonusPotongan({
                       </Button>
                     ) : (
                       <Link
-                        className="text-xs text-gold-deep underline"
+                        className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
                         to={`/kelola/payroll/struktur?id=${encodeURIComponent(p.userId)}`}
                       >
                         Isi struktur gajinya dulu
@@ -189,7 +189,7 @@ export function Tahap2BonusPotongan({
                       </Button>
                     ) : (
                       <Link
-                        className="text-xs text-gold-deep underline"
+                        className={`${buttonVariants({ variant: 'outline', size: 'sm' })}`}
                         to={`/kelola/payroll/struktur?id=${encodeURIComponent(k.userId)}`}
                       >
                         Isi struktur gajinya dulu
