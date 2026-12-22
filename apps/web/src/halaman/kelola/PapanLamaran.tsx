@@ -285,7 +285,7 @@ function KartuKandidat({
       {...(bisaSeret ? listeners : {})}
       style={transform ? { transform: CSS.Translate.toString(transform) } : undefined}
       className={cn(
-        'relative flex flex-col gap-2 rounded-2xl bg-canvas p-4 shadow-panel',
+        'relative flex flex-col gap-2 rounded-2xl bg-canvas p-4 shadow-panel hover:ring-2 hover:ring-gold-soft',
         bisaSeret && 'cursor-grab touch-pan-y',
         isDragging && 'z-20 cursor-grabbing shadow-lg',
       )}
@@ -300,8 +300,8 @@ function KartuKandidat({
         <div className="min-w-0">
           <Link
             to={`/kelola/rekrutmen/lamaran/${l.id}`}
-            onClick={(e) => buka(e, l.id)}
-            className="block truncate text-sm font-semibold text-ink hover:underline"
+            onClick={(e) => buka(e, l.id)} draggable={false}
+            className="block truncate text-sm font-semibold text-ink after:absolute after:inset-0 after:content-[''] hover:underline"
           >
             {l.nama}
           </Link>
@@ -326,7 +326,7 @@ function KartuKandidat({
           variant="outline"
           memproses={sibuk}
           onClick={() => aksi(l)}
-          className="w-full"
+          className="relative z-10 w-full"
         >
           {LABEL_AKSI_REKRUTMEN[l.aksi]}
           <ArrowRight aria-hidden size={14} />

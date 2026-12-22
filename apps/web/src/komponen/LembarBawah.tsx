@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { X } from '@phosphor-icons/react';
-import { Dialog, DialogTrigger, Heading, Modal, Pressable } from 'react-aria-components';
+import { Dialog, DialogTrigger, Heading, Modal, ModalOverlay, Pressable } from 'react-aria-components';
 import { bacaToken, kurangiGerak, MS_KELUAR_LEMBAR, MS_PENGAMAN_LEMBAR } from '../lib/gerak';
 import './LembarBawah.css';
 
@@ -44,6 +44,8 @@ export function LembarBawah({
   sibuk = false,
   pulihkanFokus = true,
   kontenPenuh,
+  ikonJudul,
+  subjudul,
   kaki,
   children,
 }: {
@@ -65,6 +67,10 @@ export function LembarBawah({
   /** false = pemanggil mengatur fokus sendiri setelah tutup; jangan kembalikan ke pemicu. */
   pulihkanFokus?: boolean;
   kontenPenuh?: ReactNode;
+  /** Panel kanan lebar: gambar di kiri judul, mis. inisial orang. */
+  ikonJudul?: ReactNode;
+  /** Panel kanan lebar: baris lencana di bawah judul. */
+  subjudul?: ReactNode;
   /** Tombol aksi form (Batal/Simpan); di modal tengah tetap terlihat saat isi digulir. */
   kaki?: ReactNode;
   children: ReactNode;
@@ -82,6 +88,7 @@ export function LembarBawah({
     v: number;
     tangkap: boolean;
   } | null>(null);
+  const tekanLatar = useRef(false);
   const tutupRef = useRef(tutup);
   tutupRef.current = tutup;
   const bisaRef = useRef(bisaDitutup);
@@ -304,7 +311,17 @@ export function LembarBawah({
         </div>
       ) : bisaDitutup ? (
         <>
-          <Heading className="lembar-judul">{judul}</Heading>
+          {ikonJudul || subjudul ? (
+            <div className="flex items-start gap-3">
+              {ikonJudul}
+              <div className="min-w-0">
+                <Heading className="lembar-judul">{judul}</Heading>
+                {subjudul && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{subjudul}</div>}
+              </div>
+            </div>
+          ) : (
+            <Heading className="lembar-judul">{judul}</Heading>
+          )}
           {!ganda && (
             <button
               type="button"
@@ -360,12 +377,28 @@ export function LembarBawah({
           }}
         />
       </Pressable>
-      <Modal isDismissable={tutupLuar} isKeyboardDismissDisabled={sibuk} className={`lembar-luar${pusat ? ' lembar-luar-pusat' : sisi === 'kanan' ? ' lembar-luar-kanan' : ''}`}>
-        <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
-          {kepala}
-          {isi}
-        </Dialog>
-      </Modal>
+      {/* The overlay is written out because a bare Modal inside another sheet
+          renders its body inline, even while closed. */}
+      <ModalOverlay isDismissable={tutupLuar} isKeyboardDismissDisabled={sibuk}>
+        <Modal
+          className={`lembar-luar${pusat ? ' lembar-luar-pusat' : sisi === 'kanan' ? ' lembar-luar-kanan' : ''}`}
+          onPointerDown={(e) => {
+            tekanLatar.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            // The modal box spans the screen, so the library never sees an
+            // outside press. Both ends must land on the backdrop: dragging a
+            // text selection out of the panel must not close it.
+            if (tutupLuar && !sibuk && tekanLatar.current && e.target === e.currentTarget) tutup();
+            tekanLatar.current = false;
+          }}
+        >
+          <Dialog ref={panelRef} aria-label={judul} className={kelasPanel}>
+            {kepala}
+            {isi}
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
     </DialogTrigger>
   );
 }

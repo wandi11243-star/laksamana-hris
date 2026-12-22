@@ -32,6 +32,33 @@ describe('LembarBawah', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('klik latar dengan tutupLuar=%s memanggil tutup %i kali', (tutupLuar, kali) => {
+    const tutup = tampil({ tutupLuar });
+    const dialog = screen.getByRole('dialog', { name: 'Contoh' });
+    const latar = dialog.closest('.lembar-luar')!;
+    fireEvent.pointerDown(dialog);
+    fireEvent.click(latar);
+    expect(tutup).not.toHaveBeenCalled();
+    fireEvent.pointerDown(latar);
+    fireEvent.click(latar);
+    expect(tutup).toHaveBeenCalledTimes(kali);
+  });
+
+  it('lembar di dalam lembar: yang tertutup tidak ikut tampil', () => {
+    render(
+      <LembarBawah terbuka tutup={() => {}} judul="Luar">
+        <LembarBawah terbuka={false} tutup={() => {}} judul="Dalam">
+          <p>Isi dalam</p>
+        </LembarBawah>
+      </LembarBawah>,
+    );
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.queryByText('Isi dalam')).toBeNull();
+  });
+
   it('Esc menutup saat bisa ditutup', () => {
     const tutup = tampil();
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Contoh' }), { key: 'Escape' });

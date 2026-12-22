@@ -44,43 +44,40 @@ export function ringkasLama(lama: LamaProsesPermintaan): string {
 }
 
 const SEGMEN = [
-  { kunci: 'menunggu_persetujuan', label: 'Menunggu persetujuan', warna: 'bg-steel' },
-  { kunci: 'proses_hr', label: 'Proses HR', warna: 'bg-gold-bright' },
-  { kunci: 'menunggu_mulai', label: 'Menunggu mulai kerja', warna: 'bg-moss-dark' },
+  { kunci: 'menunggu_persetujuan', label: 'Menunggu persetujuan', warna: 'bg-gold' },
+  { kunci: 'proses_hr', label: 'Proses HR', warna: 'bg-blue-pressed' },
+  { kunci: 'menunggu_mulai', label: 'Menunggu mulai kerja', warna: 'bg-steel' },
 ] as const;
 
-/** Three-segment bar plus a legend. Widths are relative to the longest of total and target. */
+/** Where the days went: one bar split in three, each part carrying its own number. */
 export function RincianLama({ lama }: { lama: LamaProsesPermintaan }) {
-  const lebar = Math.max(lama.total, lama.target, 1);
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <div
         role="img"
         aria-label={`${SEGMEN.map((s) => `${s.label} ${lama[s.kunci]} hari`).join(', ')}. Target proses HR ${lama.target} hari.`}
-        className="flex h-3 w-full overflow-hidden rounded-full bg-surface"
+        className="flex h-8 w-full overflow-hidden rounded-lg bg-surface"
       >
         {SEGMEN.map((s) =>
           lama[s.kunci] > 0 ? (
             <span
               key={s.kunci}
-              className={s.warna}
-              style={{ width: `${(lama[s.kunci] / lebar) * 100}%` }}
-            />
+              className={`grid min-w-7 place-items-center text-sm font-bold text-white ${s.warna}`}
+              style={{ flexGrow: lama[s.kunci], flexBasis: 0 }}
+            >
+              {lama[s.kunci]}
+            </span>
           ) : null,
         )}
       </div>
-      <ul className="grid gap-1 text-xs text-steel sm:grid-cols-3">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-steel">
         {SEGMEN.map((s) => (
-          <li key={s.kunci} className="flex items-center gap-2">
-            <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${s.warna} ring-1 ring-hairline`} />
-            {s.label}: <strong className="text-ink">{lama[s.kunci]} hari</strong>
+          <li key={s.kunci} className="flex items-center gap-1.5">
+            <span aria-hidden className={`size-2.5 shrink-0 rounded-sm ${s.warna}`} />
+            {s.label} <span>{lama[s.kunci]} hari</span>
           </li>
         ))}
       </ul>
-      <p className={`text-sm ${lama.lewat ? 'font-medium text-coral-dark' : 'text-steel'}`}>
-        {ringkasLama(lama)}
-        {lama.selesai ? '' : ' (proses HR, tanpa hari tunda)'}
-      </p>
     </div>
   );
 }

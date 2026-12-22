@@ -5,6 +5,7 @@ import { URL } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
 import config from './vite.config.ts';
 import { contohKelola, hari, hitungContoh, idShiftUpahDemo, upahSetujuDemo } from './vite.demo.data.mjs';
+import { contohRekrutmen } from './vite.demo.rekrutmen.mjs';
 
 const prefix = '/demo-api';
 const user = { id: 'dw-demo', name: 'Rani Demo', no_hp: '080000000001' };
@@ -270,7 +271,7 @@ function demoApi() {
           if (hitung) return send(200, { data: hitung });
         }
         if (req.method !== 'GET') return fail(422, 'demo_baca_saja', 'Demo lokal hanya untuk melihat; perubahan ini tidak disimpan.');
-        const contoh = isAdmin ? contohKelola(pathname, searchParams) : undefined;
+        const contoh = isAdmin ? (contohRekrutmen(pathname, searchParams) ?? contohKelola(pathname, searchParams)) : undefined;
         return contoh ? send(200, contoh) : fail(404, 'not_found', 'Fitur ini belum tersedia di demo lokal.');
       });
     },

@@ -34,7 +34,7 @@ import {
 } from './rekrutmen-status';
 import { LencanaCocok } from './cocok-cv';
 import { LencanaSla } from './waktu-rekrutmen';
-import { DetailLamaran } from './DetailLamaran';
+import { PanelLamaran } from './DetailLamaran';
 import { TambahLamaran } from './TambahLamaran';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -406,29 +406,6 @@ export function LamaranRekrutmen() {
             tahapAktif={tahapPapan}
             gantiTahap={setTahapPapan}
           />
-          {bukaId && (
-            <aside className="fixed inset-y-0 right-0 z-30 hidden w-[420px] max-w-full flex-col overflow-y-auto border-l border-hairline bg-canvas shadow-lg lg:flex">
-              <div className="flex justify-end p-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    const next = new URLSearchParams(params);
-                    next.delete('buka');
-                    setParams(next);
-                  }}
-                >
-                  Tutup
-                </Button>
-              </div>
-              <DetailLamaran
-                id={bukaId}
-                setelahAksi={() => {
-                  void query.refetch();
-                  segarkanPapan();
-                }}
-              />
-            </aside>
-          )}
         </>
       ) : query.isPending ? (
         <p role="status" className="text-sm text-steel">
@@ -447,7 +424,6 @@ export function LamaranRekrutmen() {
         </section>
       ) : (
         <>
-          <div className={bukaId ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]' : ''}>
           <div className="hidden overflow-x-auto rounded-panel border border-hairline-soft bg-canvas shadow-panel sm:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-hairline text-xs text-steel">
@@ -455,7 +431,7 @@ export function LamaranRekrutmen() {
                   <th className="px-4 py-3 font-medium">Nama</th>
                   <th className="px-4 py-3 font-medium">Posisi</th>
                   <th className="px-4 py-3 font-medium">Tahap</th>
-                  <th className={`px-4 py-3 font-medium ${bukaId ? 'lg:hidden' : ''}`}>Masuk</th>
+                  <th className="px-4 py-3 font-medium">Masuk</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -498,7 +474,7 @@ export function LamaranRekrutmen() {
                         <LencanaCocok persen={l.cocok} />
                       </div>
                     </td>
-                    <td className={`px-4 py-3 ${bukaId ? 'lg:hidden' : ''}`}>{tanggal(l.dibuat)}</td>
+                    <td className="px-4 py-3">{tanggal(l.dibuat)}</td>
                     <td className="px-4 py-3 text-right">
                       {l.aksi && (
                         <Button
@@ -514,30 +490,6 @@ export function LamaranRekrutmen() {
                 ))}
               </tbody>
             </table>
-          </div>
-          {bukaId && (
-            <aside className="sticky top-0 hidden max-h-[calc(100vh-1rem)] flex-col overflow-y-auto border border-hairline bg-canvas shadow-lg lg:flex">
-              <div className="flex justify-end p-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    const next = new URLSearchParams(params);
-                    next.delete('buka');
-                    setParams(next);
-                  }}
-                >
-                  Tutup
-                </Button>
-              </div>
-              <DetailLamaran
-                id={bukaId}
-                setelahAksi={() => {
-                  void query.refetch();
-                  segarkanPapan();
-                }}
-              />
-            </aside>
-          )}
           </div>
           <ul className="flex flex-col gap-3 sm:hidden">
             {baris.map((l) => (
@@ -602,6 +554,14 @@ export function LamaranRekrutmen() {
 
         </>
       )}
+      <PanelLamaran
+        id={bukaId}
+        tutup={() => pilih('buka', '')}
+        setelahAksi={() => {
+          void query.refetch();
+          segarkanPapan();
+        }}
+      />
       <LembarBawah
         pusat
         ukuran="ringkas"

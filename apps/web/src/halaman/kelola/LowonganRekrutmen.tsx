@@ -416,7 +416,11 @@ export function LowonganRekrutmen() {
             <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-gold' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-ink text-lg font-bold lg:text-xl">{l.posisi}</h2>
+                  <h2 className="text-ink text-lg font-bold lg:text-xl">
+                    <Link className="hover:underline" to={`/kelola/rekrutmen/kebutuhan?buka=${encodeURIComponent(l.permintaan_id)}`}>
+                      {l.posisi}
+                    </Link>
+                  </h2>
                   <p className="text-sm text-steel">
                     {l.divisi_nama || l.divisi || 'Divisi belum diisi'} ·{' '}
                     {l.jenis_kerja === 'PEKERJA_HARIAN'
