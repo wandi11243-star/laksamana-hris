@@ -5,7 +5,7 @@ import { URL } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
 import config from './vite.config.ts';
 import { contohKelola, hari, hitungContoh, idShiftUpahDemo, upahSetujuDemo } from './vite.demo.data.mjs';
-import { contohRekrutmen } from './vite.demo.rekrutmen.mjs';
+import { contohRekrutmen, pindahContoh } from './vite.demo.rekrutmen.mjs';
 
 const prefix = '/demo-api';
 const user = { id: 'dw-demo', name: 'Rani Demo', no_hp: '080000000001' };
@@ -265,6 +265,10 @@ function demoApi() {
             setuju[id] = upahSetujuDemo.get(id) ?? null;
           }
           return send(200, { data: { nyala: nyala === true, setuju } });
+        }
+        if (req.method === 'POST' && isAdmin && pathname.endsWith('/tahap')) {
+          const pindah = pindahContoh(pathname, await readJson(req));
+          if (pindah) return pindah.galat ? fail(...pindah.galat) : send(200, { data: pindah.data });
         }
         if (req.method === 'POST' && isAdmin) {
           const hitung = hitungContoh(pathname, await readJson(req));

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
+  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
@@ -10,9 +12,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { CSS } from '@dnd-kit/utilities';
 import { ArrowRight, CalendarBlank, CaretLeft, CaretRight } from '@phosphor-icons/react';
-import type { AksiLamaran, LamaranBaris, RingkasanLamaran } from '@laksamana/api';
+import type { LamaranBaris, RingkasanLamaran } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { cn } from '@/lib/utils';
@@ -35,23 +36,15 @@ interface MetaKolom {
 }
 
 /**
- * The stage a card moves to when its next step runs. Dragging is only a shortcut
- * for that step: the server still decides, and steps that need input open the
- * same dialog as the card's button.
+ * Why a card may not be dropped on a stage; null means it may. The server applies
+ * the same forward-only rule, this only answers before a request is made.
  */
-export function tahapTujuan(aksi: AksiLamaran | undefined): TahapPapan | null {
-  switch (aksi) {
-    case 'SARING':
-      return 'DISARING';
-    case 'PANGGIL':
-      return 'INTERVIEW';
-    case 'TAWARKAN':
-      return 'DITAWARI';
-    case 'CATAT_JAWABAN':
-      return 'DITERIMA';
-    default:
-      return null;
-  }
+export function alasanTakBisaPindah(l: Pick<LamaranBaris, 'nama' | 'tahap'>, ke: TahapPapan): string | null {
+  const dari = TAHAP_PAPAN.indexOf(l.tahap as TahapPapan);
+  if (dari < 0 || l.tahap === 'DITERIMA') return `${l.nama} sudah selesai diproses, jadi tahapnya tidak bisa digeser.`;
+  if (TAHAP_PAPAN.indexOf(ke) <= dari)
+    return `Tahap hanya bisa maju. ${l.nama} sudah di ${labelStatusRekrutmen(l.tahap)}.`;
+  return null;
 }
 
 export function inisial(nama: string): string {
@@ -74,14 +67,24 @@ function waktuJadwal(mulai: number): string {
   }).format(mulai);
 }
 
+/** Below lg only one column shows, so there is nowhere to drop a card. */
+class SensorPapan extends PointerSensor {
+  static override activators = PointerSensor.activators.map(({ eventName, handler }) => ({
+    eventName,
+    handler: ((e, o) => window.matchMedia('(min-width: 1024px)').matches && handler(e, o)) as typeof handler,
+  }));
+}
+
 interface PropsPapan {
   lowonganId: string;
   batasHari?: Partial<Record<string, number>>;
   sibuk: string | null;
   aksi: (l: LamaranBaris) => void;
+  /** A card was dropped on a later stage; the page asks before saving. */
+  pindah: (l: LamaranBaris, ke: TahapPapan) => void;
   buka: (e: MouseEvent, id: string) => void;
   pesan: (teks: string) => void;
-  /** The stage shown below xl, where the board is one column at a time. */
+  /** The stage shown below lg, where the board is one column at a time. */
   tahapAktif: TahapPapan;
   gantiTahap: (t: TahapPapan) => void;
 }
@@ -91,12 +94,13 @@ export function PapanLamaran({
   batasHari,
   sibuk,
   aksi,
+  pindah,
   buka,
   pesan,
   tahapAktif,
   gantiTahap,
 }: PropsPapan) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(useSensor(SensorPapan, { activationConstraint: { distance: 6 } }));
   const [seret, setSeret] = useState<LamaranBaris | null>(null);
   const [jumlah, setJumlah] = useState<Partial<Record<TahapPapan, number>>>({});
   const jalur = useRef<HTMLDivElement>(null);
@@ -112,26 +116,19 @@ export function PapanLamaran({
     setSeret(null);
     const ke = e.over?.id as TahapPapan | undefined;
     if (!l || !ke || ke === l.tahap) return;
-    const tujuan = tahapTujuan(l.aksi);
-    if (tujuan === ke) {
-      aksi(l);
-      return;
-    }
-    pesan(
-      tujuan
-        ? `${l.nama} hanya bisa dipindah ke ${labelStatusRekrutmen(tujuan)}. Pakai tombol di kartunya.`
-        : `${l.nama} belum punya langkah pindah tahap. Buka kartunya untuk melihat langkah berikutnya.`,
-    );
+    const alasan = alasanTakBisaPindah(l, ke);
+    pesan(alasan ?? '');
+    if (!alasan) pindah(l, ke);
   };
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Below xl one stage at a time; the board needs the width of five columns. */}
+      {/* Below lg one stage at a time; the board needs the width of five columns. */}
       <NativeSelect
         aria-label="Pilih tahap"
         value={tahapAktif}
         onChange={(e) => gantiTahap(e.target.value as TahapPapan)}
-        className="xl:hidden"
+        className="lg:hidden"
       >
         {TAHAP_PAPAN.map((t) => (
           <option key={t} value={t}>
@@ -139,8 +136,8 @@ export function PapanLamaran({
           </option>
         ))}
       </NativeSelect>
-      <div className="hidden items-center justify-between gap-3 xl:flex">
-        <p className="text-xs text-steel">Geser ke samping: tombol panah, tarik area kosong, atau Shift + scroll.</p>
+      <div className="hidden items-center justify-between gap-3 lg:flex">
+        <p className="text-xs text-steel">Tarik kartu ke tahap berikutnya. Kolom lain: tombol panah atau Shift + scroll.</p>
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="outline" aria-label="Geser ke kiri" onClick={() => geser(-1)}>
             <CaretLeft aria-hidden size={16} />
@@ -150,8 +147,8 @@ export function PapanLamaran({
           </Button>
         </div>
       </div>
-      <DndContext sensors={sensors} onDragStart={mulai} onDragEnd={selesai} onDragCancel={() => setSeret(null)}>
-        <div ref={jalur} className="grid items-start gap-3 xl:flex xl:snap-x xl:overflow-x-auto xl:pb-2">
+      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={mulai} onDragEnd={selesai} onDragCancel={() => setSeret(null)}>
+        <div ref={jalur} className={cn('grid items-start gap-3 lg:flex lg:overflow-x-auto lg:p-0.5 lg:pb-2', !seret && 'lg:snap-x')}>
           {TAHAP_PAPAN.map((t) => (
             <KolomPapan
               key={t}
@@ -167,6 +164,14 @@ export function PapanLamaran({
             />
           ))}
         </div>
+        {/* The columns scroll, so a card moved in place would be cut off at the column edge. */}
+        <DragOverlay dropAnimation={null}>
+          {seret && (
+            <div className={cn(KELAS_KARTU, 'cursor-grabbing shadow-lg ring-2 ring-gold-bright')}>
+              <IsiKartu l={seret} nama={<p className="truncate text-sm font-semibold text-ink">{seret.nama}</p>} />
+            </div>
+          )}
+        </DragOverlay>
       </DndContext>
     </div>
   );
@@ -203,16 +208,15 @@ function KolomPapan({
   useEffect(() => {
     if (q.data) catatJumlah(tahap, q.data.meta.total);
   }, [q.data, tahap, catatJumlah]);
-  const tujuanSeret = seret ? tahapTujuan(seret.aksi) : null;
   const { setNodeRef, isOver } = useDroppable({ id: tahap });
-  const sah = seret !== null && tujuanSeret === tahap;
+  const sah = seret !== null && alasanTakBisaPindah(seret, tahap) === null;
   return (
     <section
       ref={setNodeRef}
       aria-label={labelStatusRekrutmen(tahap)}
       className={cn(
-        'min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 transition-shadow xl:w-80 xl:shrink-0 xl:snap-start',
-        tampil ? 'flex' : 'hidden xl:flex',
+        'min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 transition-shadow lg:w-80 lg:shrink-0 lg:snap-start',
+        tampil ? 'flex' : 'hidden lg:flex',
         sah && 'ring-2 ring-gold-bright',
         sah && isOver && 'bg-gold-soft',
         seret && !sah && seret.tahap !== tahap && 'opacity-60',
@@ -242,7 +246,7 @@ function KolomPapan({
           Belum ada kandidat
         </p>
       ) : (
-        <ul className="flex flex-col gap-3 xl:max-h-[calc(100vh-20rem)] xl:overflow-y-auto xl:p-0.5">
+        <ul className="flex flex-col gap-3 lg:max-h-[calc(100vh-20rem)] lg:overflow-y-auto lg:p-0.5">
           {baris.map((l) => (
             <li key={l.id}>
               <KartuKandidat l={l} sibuk={sibuk === l.id} aksi={aksi} buka={buka} />
@@ -262,6 +266,8 @@ function KolomPapan({
   );
 }
 
+const KELAS_KARTU = 'relative flex flex-col gap-2 rounded-2xl bg-canvas p-4 shadow-panel';
+
 function KartuKandidat({
   l,
   sibuk,
@@ -273,23 +279,55 @@ function KartuKandidat({
   aksi: (l: LamaranBaris) => void;
   buka: (e: MouseEvent, id: string) => void;
 }) {
-  const bisaSeret = tahapTujuan(l.aksi) !== null;
-  const { setNodeRef, listeners, transform, isDragging } = useDraggable({
+  const bisaSeret = l.tahap !== 'DITERIMA' && !sibuk;
+  const { setNodeRef, listeners, isDragging } = useDraggable({
     id: l.id,
     data: { lamaran: l },
-    disabled: !bisaSeret || sibuk,
+    disabled: !bisaSeret,
   });
   return (
     <article
       ref={setNodeRef}
       {...(bisaSeret ? listeners : {})}
-      style={transform ? { transform: CSS.Translate.toString(transform) } : undefined}
       className={cn(
-        'relative flex flex-col gap-2 rounded-2xl bg-canvas p-4 shadow-panel hover:ring-2 hover:ring-gold-soft',
-        bisaSeret && 'cursor-grab touch-pan-y',
-        isDragging && 'z-20 cursor-grabbing shadow-lg',
+        KELAS_KARTU,
+        'hover:ring-2 hover:ring-gold-soft',
+        bisaSeret && 'lg:cursor-grab lg:touch-pan-y lg:select-none',
+        isDragging && 'opacity-40',
       )}
     >
+      <IsiKartu
+        l={l}
+        nama={
+          <Link
+            to={`/kelola/rekrutmen/lamaran/${l.id}`}
+            onClick={(e) => buka(e, l.id)}
+            draggable={false}
+            className="block truncate text-sm font-semibold text-ink after:absolute after:inset-0 after:content-[''] hover:underline"
+          >
+            {l.nama}
+          </Link>
+        }
+      />
+      {l.aksi && (
+        <Button
+          size="sm"
+          variant="outline"
+          memproses={sibuk}
+          onClick={() => aksi(l)}
+          className="relative z-10 w-full"
+        >
+          {LABEL_AKSI_REKRUTMEN[l.aksi]}
+          <ArrowRight aria-hidden size={14} />
+        </Button>
+      )}
+    </article>
+  );
+}
+
+function IsiKartu({ l, nama }: { l: LamaranBaris; nama: ReactNode }) {
+  return (
+    <>
       <div className="flex items-start gap-2">
         <span
           aria-hidden
@@ -298,13 +336,7 @@ function KartuKandidat({
           {inisial(l.nama)}
         </span>
         <div className="min-w-0">
-          <Link
-            to={`/kelola/rekrutmen/lamaran/${l.id}`}
-            onClick={(e) => buka(e, l.id)} draggable={false}
-            className="block truncate text-sm font-semibold text-ink after:absolute after:inset-0 after:content-[''] hover:underline"
-          >
-            {l.nama}
-          </Link>
+          {nama}
           <span className="mt-1 inline-block max-w-full truncate rounded-full bg-lilac-light px-2.5 py-0.5 text-xs font-medium text-ink">
             {l.posisi}
           </span>
@@ -320,18 +352,6 @@ function KartuKandidat({
         <LencanaSla sla={l} />
         <LencanaCocok persen={l.cocok} />
       </div>
-      {l.aksi && (
-        <Button
-          size="sm"
-          variant="outline"
-          memproses={sibuk}
-          onClick={() => aksi(l)}
-          className="relative z-10 w-full"
-        >
-          {LABEL_AKSI_REKRUTMEN[l.aksi]}
-          <ArrowRight aria-hidden size={14} />
-        </Button>
-      )}
-    </article>
+    </>
   );
 }

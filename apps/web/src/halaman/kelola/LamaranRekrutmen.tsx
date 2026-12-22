@@ -40,6 +40,7 @@ import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { PanggilLamaran } from './PanggilLamaran';
 import { PapanLamaran, type TahapPapan } from './PapanLamaran';
+import { PindahTahap, type RencanaPindah } from './PindahTahap';
 
 interface MetaLamaran {
   total: number;
@@ -123,6 +124,7 @@ export function LamaranRekrutmen() {
     terisi: number;
     jumlah: number;
   } | null>(null);
+  const [rencana, setRencana] = useState<RencanaPindah | null>(null);
   const [panggil, setPanggil] = useState<LamaranBaris | null>(null);
   const [mingguTerbuka, setMingguTerbuka] = useState(false);
   const jadwalHariIni = useQueryAman(['rekrutmen-jadwal', 'hari_ini'], () =>
@@ -207,10 +209,13 @@ export function LamaranRekrutmen() {
       }
       return;
     }
+    await kirimPindah(lamaran, 'DISARING');
+  };
+  const kirimPindah = async (lamaran: LamaranBaris, ke: TahapPapan) => {
     setSibuk(lamaran.id);
     setPesan('');
     try {
-      await pindahTahapLamaran(lamaran.id, 'DISARING', lamaran.berubah);
+      await pindahTahapLamaran(lamaran.id, ke, lamaran.berubah);
       segarkanPapan();
       const refreshed = await query.refetch();
       const rows = refreshed.data?.data ?? [];
@@ -401,6 +406,7 @@ export function LamaranRekrutmen() {
             batasHari={pengaturan.data?.rekrutmenBatasHari}
             sibuk={sibuk}
             aksi={(l) => void ubahTahap(l)}
+            pindah={(lamaran, ke) => setRencana({ lamaran, ke })}
             buka={bukaLamaran}
             pesan={setPesan}
             tahapAktif={tahapPapan}
@@ -560,6 +566,16 @@ export function LamaranRekrutmen() {
         setelahAksi={() => {
           void query.refetch();
           segarkanPapan();
+        }}
+      />
+      <PindahTahap
+        rencana={rencana}
+        sibuk={sibuk !== null}
+        tutup={() => setRencana(null)}
+        pindahkan={(r) => void kirimPindah(r.lamaran, r.ke).finally(() => setRencana(null))}
+        jalankan={(r, langkah) => {
+          setRencana(null);
+          void ubahTahap({ ...r.lamaran, aksi: langkah });
         }}
       />
       <LembarBawah

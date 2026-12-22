@@ -28,9 +28,10 @@ const lowongan = () => [
     deskripsi: 'Menyambut dan mengantar tamu\nMencatat pesanan\nMenjaga kebersihan area makan', kriteria: 'Komunikasi\nPelayanan tamu\nUpselling\nPengalaman 1 tahun', hitung: { BARU: 2, DISARING: 2, INTERVIEW: 1, DITAWARI: 0, DITERIMA: 0, DITOLAK: 0, MUNDUR: 0 } },
 ];
 
-const AKSI = { BARU: 'SARING', DISARING: 'PANGGIL', INTERVIEW: 'CATAT_HASIL', DITAWARI: 'CATAT_JAWABAN' };
+const AKSI = { BARU: 'SARING', DISARING: 'PANGGIL', INTERVIEW: 'CATAT_HASIL', DITAWARI: 'CATAT_JAWABAN', DITERIMA: 'JADIKAN_KARYAWAN' };
 const BATAS = { BARU: 1, DISARING: 2, INTERVIEW: 4, DITAWARI: 3 };
-const URUTAN = ['BARU', 'DISARING', 'INTERVIEW', 'DITAWARI'];
+const URUTAN = ['BARU', 'DISARING', 'INTERVIEW', 'DITAWARI', 'DITERIMA'];
+const versi = {};
 const orang = [
   ['LM1', 'Putri Maharani', 'DISARING', 4, 64, [100, 33, 60], 'MEDSOS', 'SMA/SMK', 0],
   ['LM2', 'Fajar Nugroho', 'DISARING', 2, 78, [100, 67, 67], 'WA', 'SMA/SMK', 2],
@@ -40,7 +41,7 @@ const orang = [
 ];
 const baris = ([id, nama, tahap, hari, cocok, , sumber]) => ({
   id, kandidat_id: `K-${id}`, nama, lowongan_id: 'LW1', posisi: 'Server', divisi: 'floor', divisi_nama: 'Floor', jenis_kerja: 'KARYAWAN', tahap, sumber, ada_cv: cocok !== null, cocok,
-  dibuat: lalu(hari + 1), berubah: 1, aksi: AKSI[tahap], jadwal_berikut: null, konversi: 'BELUM', hari_di_tahap: hari, batas_hari: BATAS[tahap],
+  dibuat: lalu(hari + 1), berubah: versi[id] ?? 1, aksi: AKSI[tahap], jadwal_berikut: null, konversi: 'BELUM', hari_di_tahap: hari, batas_hari: BATAS[tahap],
   status_sla: hari > BATAS[tahap] ? 'lewat' : hari === BATAS[tahap] ? 'batas' : 'ok',
 });
 function detail(o) {
@@ -60,6 +61,20 @@ function detail(o) {
   };
 }
 
+/** Stage moves, kept in memory until the demo restarts; same rules as the API. undefined = not handled here. */
+export function pindahContoh(path, body) {
+  const c = /^\/hris\/lamaran\/([^/]+)\/tahap$/.exec(path);
+  const o = c && orang.find((x) => x[0] === c[1]);
+  if (!o) return undefined;
+  const [id, , dari] = o;
+  if (body?.berubah !== (versi[id] ?? 1)) return { galat: [409, 'conflict', 'Data ini baru saja diubah orang lain. Muat ulang lalu coba lagi.'] };
+  if (URUTAN.includes(body.tahap) && URUTAN.indexOf(body.tahap) <= URUTAN.indexOf(dari)) return { galat: [422, 'validation_failed', 'Tahap lamaran hanya bisa maju.'] };
+  o[2] = body.tahap;
+  o[3] = 0;
+  versi[id] = (versi[id] ?? 1) + 1;
+  return { data: detail(o) };
+}
+
 /** GET answers for the recruitment screens; undefined = not handled here. */
 export function contohRekrutmen(path, q) {
   if (path === '/hris/permintaan') return { data: permintaan() };
@@ -69,7 +84,7 @@ export function contohRekrutmen(path, q) {
     const tahap = q.get('tahap');
     const semua = orang.map(baris);
     const data = semua.filter((l) => !tahap || l.tahap === tahap);
-    const per_tahap = Object.fromEntries([...URUTAN, 'DITERIMA', 'DITOLAK', 'MUNDUR'].map((t) => [t, semua.filter((l) => l.tahap === t).length]));
+    const per_tahap = Object.fromEntries([...URUTAN, 'DITOLAK', 'MUNDUR'].map((t) => [t, semua.filter((l) => l.tahap === t).length]));
     return { data, meta: { total: data.length, halaman: 1, per_halaman: 50, ringkasan: { per_tahap, aktif: semua.length, selesai: 0 } } };
   }
   const c = /^\/hris\/lamaran\/([^/]+)$/.exec(path);
