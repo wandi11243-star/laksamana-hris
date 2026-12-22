@@ -5,7 +5,7 @@ import {
   Check,
   WarningCircle,
 } from '@phosphor-icons/react';
-import type { LevelPermintaan, PermintaanTenaga, Lowongan } from '@laksamana/api';
+import type { LamaranBaris, LevelPermintaan, PermintaanTenaga, Lowongan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -106,6 +106,87 @@ const AKSEN_GOLONGAN: Record<Exclude<Saringan, 'BELUM'>, string> = {
 
 function tanggalPendek(iso: string): string {
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(`${iso.slice(0, 10)}T00:00:00`));
+}
+
+function tanggalPanjang(ms: number | string): string {
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(
+    new Date(typeof ms === 'string' ? `${ms.slice(0, 10)}T00:00:00+07:00` : ms),
+  );
+}
+
+function butirTeks(teks?: string | null): string[] {
+  return (teks ?? '').split(/\r?\n/).map((b) => b.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+}
+
+/** Read-only summary of a request: time spent, candidates, who asked, and what for. */
+function RingkasanPermintaan({ m, lowongan }: { m: PermintaanTenaga; lowongan?: Lowongan }) {
+  const kandidat = useQueryAman(
+    ['kelola-lamaran', lowongan?.id ?? '', '', '1'],
+    () => klien.get<LamaranBaris[]>(`/hris/lamaran?lowongan=${lowongan?.id}`),
+    { enabled: Boolean(lowongan?.id) },
+  );
+  const orang = Array.isArray(kandidat.data) ? kandidat.data : [];
+  const butir: Array<[string, string]> = [
+    ['Diajukan oleh', m.pemohon_nama || '–'],
+    ['Tanggal pengajuan', m.dibuat ? tanggalPanjang(m.dibuat) : '–'],
+    ['Dibutuhkan mulai', m.dibutuhkan_tgl ? tanggalPanjang(m.dibutuhkan_tgl) : '–'],
+    ['Jenis', m.jenis === 'PENGGANTI' ? 'Pengganti' : 'Tambahan orang'],
+    ['Status kerja', [m.jenis_kerja === 'PEKERJA_HARIAN' ? 'Pekerja Harian' : 'Karyawan', labelLevel(m.level)].filter(Boolean).join(' · ')],
+    ['Alasan', m.alasan || 'Belum ada alasan.'],
+  ];
+  const kualifikasi = butirTeks(m.kualifikasi);
+  const tugas = butirTeks(lowongan?.deskripsi);
+  return (
+    <>
+      {m.lama && (
+        <section aria-label="Lama proses" className="flex flex-col gap-2 rounded-xl border border-hairline-soft bg-canvas p-4 shadow-panel">
+          <h3 className="text-base font-bold text-ink">Sudah berjalan {m.lama.total} hari</h3>
+          <RincianLama lama={m.lama} />
+        </section>
+      )}
+      <section aria-label="Kandidat" className="flex flex-col gap-2 rounded-xl border border-hairline-soft bg-canvas p-4 shadow-panel">
+        <h3 className="text-base font-bold text-ink">Kandidat ({orang.length})</h3>
+        {orang.length === 0 ? (
+          <p className="text-sm text-steel">Belum ada kandidat. Lamaran akan muncul di sini setelah lowongan menerimanya.</p>
+        ) : (
+          <ul className="divide-y divide-hairline-soft">
+            {orang.map((k) => (
+              <li key={k.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                <Link className="font-semibold text-ink underline-offset-2 hover:underline" to={`/kelola/rekrutmen/lamaran/${k.id}`}>
+                  {k.nama}
+                </Link>
+                <Badge variant="netral">{labelStatusRekrutmen(k.tahap)}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <dl className="grid grid-cols-2 gap-3 rounded-xl border border-hairline-soft bg-canvas p-4 text-sm shadow-panel md:grid-cols-4">
+        {butir.map(([label, nilai]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-steel">{label}</dt>
+            <dd className="font-semibold break-words text-ink">{nilai}</dd>
+          </div>
+        ))}
+      </dl>
+      {(tugas.length > 0 || kualifikasi.length > 0) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([['Job desc', tugas], ['Kualifikasi', kualifikasi]] as const).map(([judul, isi]) =>
+            isi.length > 0 ? (
+              <section key={judul} aria-label={judul} className="rounded-xl border border-hairline-soft bg-canvas p-4 shadow-panel">
+                <h3 className="text-base font-bold text-ink">{judul}</h3>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
+                  {isi.map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null,
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
 export function KebutuhanRekrutmen() {
@@ -457,40 +538,134 @@ export function KebutuhanRekrutmen() {
       )}
 
       <LembarBawah
-        pusat
+        sisi="kanan"
         ukuran="lebar"
         terbuka={fokus !== null}
         tutup={() => setFokus(null)}
-        judul="Periksa permintaan tenaga"
+        judul={fokus ? `${fokus.posisi}${(fokus.jumlah_final ?? fokus.jumlah) > 1 ? ` × ${fokus.jumlah_final ?? fokus.jumlah}` : ''}` : 'Permintaan tenaga'}
         sibuk={sibuk}
       >
         {fokus && (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="flex flex-wrap items-center gap-2 text-ink text-lg font-bold lg:text-xl">
-                  {fokus.posisi}
-                  <LencanaMendesak mendesak={fokus.mendesak} />
-                </h2>
-                <p className="text-sm text-steel">
-                  {fokus.divisi_nama ?? fokus.divisi} ·{' '}
-                  {fokus.jenis_kerja === 'PEKERJA_HARIAN'
-                    ? 'Pekerja Harian'
-                    : 'Karyawan'}{' '}
-                  ·{' '}
-                  {fokus.jenis === 'PENGGANTI' ? 'Pengganti' : 'Tambahan orang'}
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <StatusKebutuhan status={statusPermintaan(fokus)} />
+              <Badge variant="netral">{fokus.divisi_nama ?? fokus.divisi}</Badge>
+              <LencanaMendesak mendesak={fokus.mendesak} />
             </div>
-            <div>
-              <p className="text-xs font-medium text-steel">
-                Alasan dari pemohon
+            {(fokus.status === 'MENUNGGU_HR' || fokus.status === 'MENUNGGU_SETUJU' || fokus.status === 'DIKEMBALIKAN' || fokus.status === 'DISETUJUI' || salah) && (
+              <section aria-label="Keputusan" className="flex flex-col gap-3 rounded-xl bg-yellow-light p-4">
+            {(fokus.status === 'MENUNGGU_HR' ||
+              fokus.status === 'MENUNGGU_SETUJU') && (
+              <Label>
+                Catatan keputusan
+                <Textarea
+                  value={nota}
+                  onChange={(e) => setNota(e.target.value)}
+                  rows={2}
+                  placeholder="Wajib saat mengembalikan atau menolak"
+                />
+              </Label>
+            )}
+            {salah && (
+              <p role="alert" className="text-sm font-medium text-coral-dark">
+                {salah}
               </p>
-              <p className="mt-1 text-sm text-ink">
-                {fokus.alasan || 'Belum ada alasan.'}
-              </p>
-            </div>
+            )}
+            {fokus.status === 'DIKEMBALIKAN' && (
+              <Button
+                onClick={() => void kirimUlang(fokus)}
+                disabled={sibuk}
+                className="w-full"
+              >
+                Kirim ulang untuk diperiksa
+              </Button>
+            )}
+            {fokus.status === 'DISETUJUI' && (
+              <Button asChild className="w-full">
+                <Link to="/kelola/rekrutmen/lowongan">
+                  {fokus.lowongan_status === 'DRAF'
+                    ? 'Lengkapi lowongan'
+                    : 'Lihat lowongan'}
+                </Link>
+              </Button>
+            )}
+            {fokus.status === 'MENUNGGU_HR' && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-steel">
+                  {penyetuju.length
+                    ? 'Setelah diperiksa, permintaan diteruskan ke salah satu penyetuju.'
+                    : 'Setelah diperiksa, draf lowongan dibuat dan perlu diterbitkan HR.'}
+                </p>
+                <Button
+                  onClick={() => void putuskan('DISETUJUI')}
+                  disabled={sibuk}
+                  className="w-full"
+                >
+                  <Check aria-hidden />
+                  {penyetuju.length
+                    ? 'Setujui dan teruskan'
+                    : 'Setujui dan buat draf'}
+                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => void putuskan('DIKEMBALIKAN')}
+                    disabled={sibuk}
+                    className="whitespace-normal"
+                  >
+                    Kembalikan
+                  </Button>
+                  <Button
+                    variant="bahaya"
+                    onClick={() => void putuskan('DITOLAK')}
+                    disabled={sibuk}
+                    className="whitespace-normal"
+                  >
+                    Tolak
+                  </Button>
+                </div>
+              </div>
+            )}
+            {fokus.status === 'MENUNGGU_SETUJU' &&
+              (today.data?.bolehSetujuRekrutmen ? (
+                <div className="flex flex-col gap-2">
+                  <Button
+                    onClick={() => void putuskan('DISETUJUI')}
+                    disabled={sibuk}
+                    className="w-full"
+                  >
+                    <Check aria-hidden />
+                    Setujui {jumlahFinal} orang
+                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => void putuskan('DIKEMBALIKAN')}
+                      disabled={sibuk}
+                    >
+                      Kembalikan
+                    </Button>
+                    <Button
+                      variant="bahaya"
+                      onClick={() => void putuskan('DITOLAK')}
+                      disabled={sibuk}
+                    >
+                      Tolak
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-xl bg-lilac-light p-3 text-sm text-ink">
+                  Permintaan ini menunggu salah satu penyetuju yang ditunjuk
+                  atau superadmin.
+                </p>
+              ))}
+              </section>
+            )}
+            <RingkasanPermintaan
+              m={fokus}
+              lowongan={(lowongan.data ?? []).find((l) => l.permintaan_id === fokus.id)}
+            />
             <div className="grid gap-3 sm:grid-cols-2">
               <Label>
                 Jumlah diminta
@@ -582,8 +757,7 @@ export function KebutuhanRekrutmen() {
             )}
             {fokus.lama && (
               <div className="flex flex-col gap-2 rounded-xl bg-surface p-3">
-                <p className="text-xs font-medium text-steel">Lama proses</p>
-                <RincianLama lama={fokus.lama} />
+                <p className="text-xs font-medium text-steel">Jeda proses</p>
                 {fokus.ditunda && (
                   <p className="text-sm text-ink">
                     <strong>Ditunda:</strong> {fokus.ditunda_alasan || 'Tanpa alasan.'}
@@ -673,112 +847,6 @@ export function KebutuhanRekrutmen() {
                 Berikutnya: penyetuju memberi keputusan.
               </p>
             )}
-            {(fokus.status === 'MENUNGGU_HR' ||
-              fokus.status === 'MENUNGGU_SETUJU') && (
-              <Label>
-                Catatan keputusan
-                <Textarea
-                  value={nota}
-                  onChange={(e) => setNota(e.target.value)}
-                  rows={2}
-                  placeholder="Wajib saat mengembalikan atau menolak"
-                />
-              </Label>
-            )}
-            {salah && (
-              <p role="alert" className="text-sm font-medium text-coral-dark">
-                {salah}
-              </p>
-            )}
-            {fokus.status === 'DIKEMBALIKAN' && (
-              <Button
-                onClick={() => void kirimUlang(fokus)}
-                disabled={sibuk}
-                className="w-full"
-              >
-                Kirim ulang untuk diperiksa
-              </Button>
-            )}
-            {fokus.status === 'DISETUJUI' && (
-              <Button asChild className="w-full">
-                <Link to="/kelola/rekrutmen/lowongan">
-                  {fokus.lowongan_status === 'DRAF'
-                    ? 'Lengkapi lowongan'
-                    : 'Lihat lowongan'}
-                </Link>
-              </Button>
-            )}
-            {fokus.status === 'MENUNGGU_HR' && (
-              <div className="flex flex-col gap-2 border-t border-hairline pt-3">
-                <p className="text-sm text-steel">
-                  {penyetuju.length
-                    ? 'Setelah diperiksa, permintaan diteruskan ke salah satu penyetuju.'
-                    : 'Setelah diperiksa, draf lowongan dibuat dan perlu diterbitkan HR.'}
-                </p>
-                <Button
-                  onClick={() => void putuskan('DISETUJUI')}
-                  disabled={sibuk}
-                  className="w-full"
-                >
-                  <Check aria-hidden />
-                  {penyetuju.length
-                    ? 'Setujui dan teruskan'
-                    : 'Setujui dan buat draf'}
-                </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => void putuskan('DIKEMBALIKAN')}
-                    disabled={sibuk}
-                    className="whitespace-normal"
-                  >
-                    Kembalikan
-                  </Button>
-                  <Button
-                    variant="bahaya"
-                    onClick={() => void putuskan('DITOLAK')}
-                    disabled={sibuk}
-                    className="whitespace-normal"
-                  >
-                    Tolak
-                  </Button>
-                </div>
-              </div>
-            )}
-            {fokus.status === 'MENUNGGU_SETUJU' &&
-              (today.data?.bolehSetujuRekrutmen ? (
-                <div className="flex flex-col gap-2 border-t border-hairline pt-3">
-                  <Button
-                    onClick={() => void putuskan('DISETUJUI')}
-                    disabled={sibuk}
-                    className="w-full"
-                  >
-                    <Check aria-hidden />
-                    Setujui {jumlahFinal} orang
-                  </Button>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => void putuskan('DIKEMBALIKAN')}
-                      disabled={sibuk}
-                    >
-                      Kembalikan
-                    </Button>
-                    <Button
-                      variant="bahaya"
-                      onClick={() => void putuskan('DITOLAK')}
-                      disabled={sibuk}
-                    >
-                      Tolak
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <p className="rounded-xl bg-lilac-light p-3 text-sm text-ink">
-                  Permintaan ini menunggu salah satu penyetuju yang ditunjuk
-                  atau superadmin.
-                </p>
-              ))}
           </div>
         )}
       </LembarBawah>

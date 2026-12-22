@@ -782,6 +782,9 @@ export interface RiwayatLamaran {
 
 export interface LamaranDetail {
   id: string;
+  divisi_nama?: string | null;
+  /** Vacancy criteria found in the CV text; null when there is nothing to compare. */
+  cocok?: { persen: number; ditemukan: string[]; belum: string[] } | null;
   kandidat_id: string;
   lowongan_id: string;
   posisi: string;
@@ -981,6 +984,8 @@ export interface PermintaanTenaga {
   kualifikasi: string;
   status: string;
   pemohon_id: string;
+  pemohon_nama?: string | null;
+  dibuat?: number | null;
   jumlah_final: number | null;
   alasan_ubah: string;
   level?: LevelPermintaan | null;
