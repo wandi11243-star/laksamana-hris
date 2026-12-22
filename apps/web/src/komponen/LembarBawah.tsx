@@ -262,7 +262,7 @@ export function LembarBawah({
     }
   };
 
-  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}${!pusat && sisi === 'kanan' ? ' lembar-kanan' : ''}${pusat ? ` lembar-pusat lembar-pusat-${ukuran}` : ''}`;
+  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}${!pusat && sisi === 'kanan' ? ` lembar-kanan${ukuran === 'lebar' ? ' lembar-kanan-lebar' : ''}` : ''}${pusat ? ` lembar-pusat lembar-pusat-${ukuran}` : ''}`;
 
   const kepala = (
     <div

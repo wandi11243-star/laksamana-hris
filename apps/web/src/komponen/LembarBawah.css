@@ -149,6 +149,11 @@
     height: 100dvh;
     border-radius: 16px 0 0 16px;
   }
+
+  /* Detail panels with cards need more room than a menu drawer. */
+  .lembar-luar-kanan .lembar.lembar-kanan.lembar-kanan-lebar {
+    width: min(46rem, calc(100vw - 48px));
+  }
 }
 
 @keyframes gerak-lembar-kanan {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, DotsThree, DownloadSimple, Warning } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowsLeftRight, Check, Clock, DotsThree, DownloadSimple, Warning } from '@phosphor-icons/react';
 import { labelAsalKarir, labelKesiapanKarir, labelPengalamanKarir, type AksiLamaran, type LamaranDetail, type TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button, buttonVariants } from '@/komponen/ui/button';
@@ -210,7 +210,6 @@ export function DetailLamaran({
       <KepalaDetail
         data={data}
         tanggal={tanggal}
-        wa={wa}
         aksi={aksi}
         aksiLabel={data.aksi ? LABEL_AKSI_REKRUTMEN[data.aksi] : aksiLama?.label}
         selesai={selesai}
@@ -250,6 +249,8 @@ export function DetailLamaran({
         {data.konversi.dw_pekerja_id && <p className="text-sm">Terdaftar di pool DW</p>}
       </Bagian>}
       {konversiTerbuka && <section className="rounded-2xl border border-hairline p-4">{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} /> : <MasukkanPool id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
+      <KartuLowongan data={data} />
+      <KartuDataDiri data={data} wa={wa} />
       <BagianLamaran data={data} id={id} simpanPatch={simpanPatch} />
       {(data.sumber === 'WEBSITE' ||
         data.formulir ||
@@ -313,7 +314,6 @@ export function DetailLamaran({
           {versiTerbuka && data.penawaran?.slice(1).map((item) => <RincianPenawaran key={item.id} item={item} />)}
         </>}
       </section>}
-      <BagianKandidat kandidat={kandidat} />
       <BagianLamaranLain data={data} />
       <BagianRiwayat data={data} />
       <DialogLamaran
@@ -369,10 +369,13 @@ function RincianPenawaran({ item }: { item: import('@laksamana/api').Penawaran }
   return <article className="rounded-xl border border-hairline p-3 text-sm"><p className="font-medium">{item.posisi}</p><p className="mt-1">Rp {new Intl.NumberFormat('id-ID').format(item.nominal)} {labelSatuan(item.satuan)}</p><p className="mt-1 text-steel">Mulai {mulai}</p><Badge variant="netral" className="mt-2 bg-surface-yellow text-ink">{jawaban[item.jawaban] ?? item.jawaban}</Badge></article>;
 }
 
+function inisialNama(nama: string): string {
+  return nama.split(/\s+/).slice(0, 2).map((k) => k[0]?.toUpperCase() ?? '').join('');
+}
+
 function KepalaDetail({
   data,
   tanggal,
-  wa,
   aksi,
   aksiLabel,
   selesai,
@@ -386,7 +389,6 @@ function KepalaDetail({
 }: {
   data: LamaranDetail;
   tanggal: string;
-  wa: string;
   aksi?: AksiLamaran | TahapLamaran;
   aksiLabel?: string;
   selesai: boolean;
@@ -399,32 +401,31 @@ function KepalaDetail({
   jalankanAksi: () => void;
 }) {
   return (
-    <header>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-ink text-lg font-bold lg:text-xl">
-            {data.kandidat.nama}
-          </h2>
-          <p className="mt-1 text-sm text-steel">
-            {data.posisi} · melamar {tanggal} lewat{' '}
-            {labelSumberLamaran(data.sumber)}
-          </p>
-          {data.sumber === 'WEBSITE' && (
-            <Badge variant="info" className="mt-2">
-              Website
-              {data.asal ? ` · dari ${labelAsalKarir(data.asal)}` : ''}
+    <header className="flex flex-col gap-4">
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-yellow-light text-sm font-bold text-gold-deep">
+          {inisialNama(data.kandidat.nama)}
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-ink text-xl font-bold lg:text-2xl">{data.kandidat.nama}</h2>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <Badge variant="netral" className={TINT_STATUS_REKRUTMEN[data.tahap]}>
+              {labelStatusRekrutmen(data.tahap)}
             </Badge>
-          )}
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <Badge variant="netral" className={TINT_STATUS_REKRUTMEN[data.tahap]}>
-            {labelStatusRekrutmen(data.tahap)}
-          </Badge>
-          <LencanaSla sla={data} />
+            <LencanaSla sla={data} />
+            {data.sumber === 'WEBSITE' && (
+              <Badge variant="info">
+                Website{data.asal ? ` · dari ${labelAsalKarir(data.asal)}` : ''}
+              </Badge>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-steel">
+            {data.posisi} · melamar {tanggal} lewat {labelSumberLamaran(data.sumber)}
+          </p>
         </div>
       </div>
       {selesai ? (
-        <div className="mt-4 rounded-xl bg-surface p-3 text-sm">
+        <div className="rounded-xl bg-surface p-3 text-sm">
           {data.tahap === 'DITERIMA' && (aksi === 'JADIKAN_KARYAWAN' || aksi === 'MASUKKAN_POOL' || aksi === 'LANJUTKAN_KONVERSI') && (
             <Button disabled={sibuk} className="mb-3 w-full" onClick={jalankanAksi}>{aksiLabel ?? 'Lanjutkan'}</Button>
           )}
@@ -436,37 +437,33 @@ function KepalaDetail({
             </p>
           )}
           {data.konversi?.status !== 'SELESAI' && (
-            <Button
-              variant="outline"
-              className="mt-3 w-full"
-              onClick={() => setDialog('batalkan')}
-            >
+            <Button variant="outline" className="mt-3 w-full" onClick={() => setDialog('batalkan')}>
               Batalkan keputusan
             </Button>
           )}
         </div>
       ) : (
-        <div className="mt-4 flex flex-col gap-2">
-          <Button asChild className="bg-mint-light text-ink hover:bg-mint">
-            <a href={wa} target="_blank" rel="noopener">
-              Hubungi via WA
-            </a>
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
           {aksi && (
             <Button disabled={sibuk} onClick={jalankanAksi}>
+              <Check size={18} aria-hidden />
               {aksiLabel}
             </Button>
           )}
+          <Button variant="outline" onClick={() => setDialog('pindah')}>
+            <ArrowsLeftRight size={18} aria-hidden />
+            Pindah tahap
+          </Button>
           <Button variant="bahaya" onClick={() => setDialog('tolak')}>
             Tolak lamaran
           </Button>
           <div className="relative">
-            <Button variant="ghost" onClick={() => setMenu(!menu)}>
+            <Button variant="ghost" aria-expanded={menu} onClick={() => setMenu(!menu)}>
               <DotsThree size={20} />
               Lainnya
             </Button>
             {menu && (
-              <div className="absolute z-10 rounded-xl border bg-canvas p-2 shadow-lg">
+              <div className="absolute right-0 z-10 min-w-44 rounded-xl border bg-canvas p-2 shadow-lg">
                 {tahapLebihTinggi.map((t) => (
                   <button
                     key={t}
@@ -488,18 +485,121 @@ function KepalaDetail({
                 >
                   Kandidat mundur
                 </button>
-                <button
-                  className="block min-h-10 w-full px-3 text-left text-sm"
-                  onClick={() => setDialog('pindah')}
-                >
-                  Pindah tahap
-                </button>
               </div>
             )}
           </div>
         </div>
       )}
     </header>
+  );
+}
+
+/** The vacancy this application is for, with how far it got and the CV keyword match. */
+function KartuLowongan({ data }: { data: LamaranDetail }) {
+  const sampai = TAHAP.indexOf(data.tahap);
+  const tercapai = new Map<string, number>([['BARU', data.dibuat]]);
+  for (const r of [...data.riwayat].sort((x, y) => x.waktu - y.waktu)) tercapai.set(r.ke, r.waktu);
+  // A rejected or withdrawn application has no stage of its own: mark the ones it passed.
+  const jauh = sampai >= 0 ? sampai : Math.max(0, ...TAHAP.map((t, i) => (tercapai.has(t) ? i : 0)));
+  const hari = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
+  const cocok = data.cocok;
+  return (
+    <section aria-label="Lowongan yang dilamar" className={`${cardVariants()} flex flex-col gap-4 p-4`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-base font-bold text-ink">{data.posisi}</h3>
+          <p className="text-sm text-steel">{data.divisi_nama ?? data.divisi}</p>
+        </div>
+        <Link className={buttonVariants({ variant: 'outline', size: 'sm' })} to="/kelola/rekrutmen/lowongan">
+          Buka lowongan
+        </Link>
+      </div>
+      <ol aria-label="Tahap seleksi" className="grid grid-cols-5">
+        {TAHAP.map((t, i) => {
+          const sekarang = i === sampai;
+          const lewat = i <= jauh && !sekarang;
+          const waktu = tercapai.get(t);
+          return (
+            <li key={t} aria-current={sekarang ? 'step' : undefined} className="relative flex flex-col items-center gap-1 text-center">
+              {i > 0 && (
+                <span aria-hidden className={`absolute top-3.5 right-1/2 h-0.5 w-full ${i <= jauh ? 'bg-gold-bright' : 'bg-hairline'}`} />
+              )}
+              <span
+                aria-hidden
+                className={`relative grid size-7 place-items-center rounded-full border-2 ${
+                  sekarang ? 'border-gold-deep bg-gold-deep text-white' : lewat ? 'border-gold-bright bg-canvas text-gold-deep' : 'border-hairline bg-canvas'
+                }`}
+              >
+                {sekarang ? <Clock size={14} /> : lewat ? <Check size={14} /> : null}
+              </span>
+              <span className={`text-[11px] leading-tight sm:text-xs ${sekarang ? 'font-semibold text-ink' : 'text-steel'}`}>
+                {labelStatusRekrutmen(t)}
+              </span>
+              {waktu !== undefined && i <= jauh && (
+                <span className="text-[11px] font-semibold text-ink">{hari.format(waktu)}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {cocok ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 className="text-base font-bold text-ink">Kecocokan {cocok.persen}%</h4>
+            <p className="text-xs text-steel">Bantuan menyaring, bukan keputusan.</p>
+          </div>
+          <div aria-hidden className="h-4 overflow-hidden rounded bg-surface">
+            <div className="h-full bg-gold-bright" style={{ width: `${cocok.persen}%` }} />
+          </div>
+          {cocok.ditemukan.length > 0 && <p className="text-xs text-steel">Terlihat di CV: {cocok.ditemukan.join(', ')}.</p>}
+          {cocok.belum.length > 0 && <p className="text-xs text-steel">Belum terlihat di CV: {cocok.belum.join(', ')}.</p>}
+        </div>
+      ) : (
+        <p className="text-xs text-steel">Kecocokan belum bisa dihitung. Perlu CV yang teksnya terbaca dan kriteria di lowongan.</p>
+      )}
+    </section>
+  );
+}
+
+function KartuDataDiri({ data, wa }: { data: LamaranDetail; wa: string }) {
+  const k = data.kandidat;
+  const butir: Array<[string, string | null | undefined]> = [
+    ['WhatsApp', formatHpIndonesia(k.hp)],
+    ['Email', k.email],
+    ['Domisili', k.domisili],
+    ['Sumber', labelSumberLamaran(data.sumber)],
+  ];
+  return (
+    <section aria-label="Data diri" className={`${cardVariants()} flex flex-col gap-3 p-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-bold text-ink">Data diri</h3>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" className="bg-moss-dark text-white hover:bg-moss-dark/90">
+            <a href={wa} target="_blank" rel="noopener">Hubungi via WA</a>
+          </Button>
+          <Link className={buttonVariants({ variant: 'outline', size: 'sm' })} to={`/kelola/rekrutmen/arsip?tampil=semua&kandidat=${data.kandidat_id}`}>
+            Ubah data
+          </Link>
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+        {butir.map(([label, nilai]) =>
+          nilai?.trim() ? (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-steel">{label}</dt>
+              <dd className="font-semibold break-words text-ink">{nilai}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      {k.tag.length > 0 && (
+        <ul aria-label="Tag" className="flex flex-wrap gap-1.5">
+          {k.tag.map((tag) => (
+            <li key={tag}><Badge variant="netral">{tag}</Badge></li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -661,40 +761,6 @@ function BagianWebsite({ data }: { data: LamaranDetail }) {
         </div>
       )}
     </Bagian>
-  );
-}
-
-function BagianKandidat({ kandidat }: { kandidat: LamaranDetail['kandidat'] }) {
-  return (
-    <Bagian judul="KANDIDAT">
-      <dl className="grid gap-2 text-sm">
-        <BarisKandidat label="HP" nilai={formatHpIndonesia(kandidat.hp)} />
-        <BarisKandidat label="Email" nilai={kandidat.email} />
-        <BarisKandidat label="Domisili" nilai={kandidat.domisili} />
-        {kandidat.tag.length > 0 && (
-          <div className="grid grid-cols-[6rem_1fr] gap-3">
-            <dt className="text-steel">Tag</dt>
-            <dd className="flex flex-wrap gap-2">
-              {kandidat.tag.map((tag) => (
-                <span className="rounded-md bg-surface px-3 py-1" key={tag}>
-                  {tag}
-                </span>
-              ))}
-            </dd>
-          </div>
-        )}
-      </dl>
-    </Bagian>
-  );
-}
-
-function BarisKandidat({ label, nilai }: { label: string; nilai?: string | null }) {
-  if (!nilai?.trim()) return null;
-  return (
-    <div className="grid grid-cols-[6rem_1fr] gap-3">
-      <dt className="text-steel">{label}</dt>
-      <dd className="break-words text-ink">{nilai}</dd>
-    </div>
   );
 }
 
