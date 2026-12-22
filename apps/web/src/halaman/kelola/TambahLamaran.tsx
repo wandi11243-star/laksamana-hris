@@ -16,7 +16,7 @@ interface HasilCari {
   lamaran_terakhir: { posisi: string; tahap: string; tanggal: string } | null;
 }
 
-const SUMBER: { nilai: SumberLamaran; label: string }[] = [
+export const SUMBER: { nilai: SumberLamaran; label: string }[] = [
   { nilai: 'WA', label: 'WhatsApp' },
   { nilai: 'DATANG', label: 'Datang langsung' },
   { nilai: 'RUJUKAN', label: 'Rujukan' },
@@ -31,7 +31,7 @@ function bulanTahun(tanggal: string): string {
   }).format(new Date(`${tanggal}T00:00:00`));
 }
 
-function base64(file: File): Promise<string> {
+export function base64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');

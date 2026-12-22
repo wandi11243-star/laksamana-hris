@@ -165,15 +165,27 @@ function upahHarian(senin) {
 const settings = {
   awalMenit: 120, toleransiTelat: 10, akurasiMaks: 100, pulangLewatMenit: 180, tanpaShiftBoleh: true, hr: ['admin-demo'], finance: [], jatahCuti: 12, kpiInputAktif: true, perhatianTelatMenit: 15, perhatianPulangMenit: 60, koreksiMaksHari: 7,
   rekrutmenPenyetuju: ['admin-demo'], rekrutmenRetensiBulan: 12, rekrutmenTag: ['Barista', 'Kitchen'], rekrutmenAlasanTolak: ['Belum sesuai kriteria', 'Jadwal tidak cocok'], rekrutmenLokasiWawancara: 'Kantor Laksamana Muda',
+  rekrutmenBatasHari: { BARU: 1, DISARING: 2, INTERVIEW: 4, DITAWARI: 3 }, rekrutmenTargetHari: 21, rekrutmenTargetLevel: { CREW: 14, STAFF: 21, LEAD: 30, MANAGER: 45 },
 };
 
-const permintaan = [{ id: 'PM1', divisi: '1', divisi_nama: 'Bar', lowongan_status: 'BUKA', posisi: 'Barista', jumlah: 1, jenis: 'TAMBAHAN', jenis_kerja: 'KARYAWAN', alasan: 'Outlet makin ramai', dibutuhkan_tgl: hari(20), kualifikasi: 'Pengalaman 1 tahun', status: 'DISETUJUI', pemohon_id: 'admin-demo', jumlah_final: 1, alasan_ubah: '', berubah: lalu(5) }];
+const permintaan = [{ id: 'PM1', level: 'CREW', mendesak: true, divisi: '1', divisi_nama: 'Bar', lowongan_status: 'BUKA', posisi: 'Barista', jumlah: 1, jenis: 'TAMBAHAN', jenis_kerja: 'KARYAWAN', alasan: 'Outlet makin ramai', dibutuhkan_tgl: hari(20), kualifikasi: 'Pengalaman 1 tahun', status: 'DISETUJUI', pemohon_id: 'admin-demo', jumlah_final: 1, alasan_ubah: '', berubah: lalu(5), ditunda: false, ditunda_sejak: null, ditunda_alasan: '', jeda_hari: 0, lama: { menunggu_persetujuan: 2, proses_hr: 24, menunggu_mulai: 0, total: 26, target: 14, lewat: true, sisa: -10, selesai: false }, pemenuhan: { label: 'SEDANG_DICARI', terisi: 0, jumlah: 1, mulai_kerja: null } },
+  { id: 'PM2', level: 'LEAD', mendesak: false, divisi: '2', divisi_nama: 'Kitchen', lowongan_status: 'BUKA', posisi: 'Cook', jumlah: 2, jenis: 'PENGGANTI', jenis_kerja: 'KARYAWAN', alasan: 'Dua orang resign', dibutuhkan_tgl: hari(30), kualifikasi: '', status: 'DISETUJUI', pemohon_id: 'admin-demo', jumlah_final: 2, alasan_ubah: '', berubah: lalu(5), ditunda: true, ditunda_sejak: lalu(3), ditunda_alasan: 'Anggaran belum turun', jeda_hari: 2, lama: { menunggu_persetujuan: 1, proses_hr: 9, menunggu_mulai: 0, total: 10, target: 21, lewat: false, sisa: 12, selesai: false }, pemenuhan: { label: 'SEDANG_DICARI', terisi: 0, jumlah: 2, mulai_kerja: null } }];
 const ringkasanTahap = { BARU: 1, DISARING: 0, INTERVIEW: 1, DITAWARI: 0, DITERIMA: 0, DITOLAK: 0, MUNDUR: 0 };
 const lowongan = [{ id: 'LW1', permintaan_id: 'PM1', posisi: 'Barista', divisi: '1', divisi_nama: 'Bar', jenis_kerja: 'KARYAWAN', jumlah: 1, kriteria: 'Ramah dan teliti', status: 'BUKA', berubah: lalu(4), hitung: ringkasanTahap, diterima: 0, asal_hitung: {}, terbit_at: hari(-4), tutup_tgl: hari(20) }];
 const lamaran = [
-  { id: 'LM1', kandidat_id: 'KD1', nama: 'Gita Contoh', lowongan_id: 'LW1', posisi: 'Barista', divisi: '1', divisi_nama: 'Bar', jenis_kerja: 'KARYAWAN', tahap: 'BARU', sumber: 'WEBSITE', ada_cv: false, dibuat: lalu(1), berubah: lalu(1), aksi: 'SARING', jadwal_berikut: null },
-  { id: 'LM2', kandidat_id: 'KD2', nama: 'Hadi Contoh', lowongan_id: 'LW1', posisi: 'Barista', divisi: '1', divisi_nama: 'Bar', jenis_kerja: 'KARYAWAN', tahap: 'INTERVIEW', sumber: 'WA', ada_cv: false, dibuat: lalu(3), berubah: lalu(2), aksi: 'LIHAT_JADWAL', jadwal_berikut: { id: 'W1', mulai_at: Date.now() + 24 * jam, jenis: 'WAWANCARA', status: 'TERJADWAL' } },
+  { id: 'LM1', hari_di_tahap: 1, batas_hari: 1, status_sla: 'batas', kandidat_id: 'KD1', nama: 'Gita Contoh', lowongan_id: 'LW1', posisi: 'Barista', divisi: '1', divisi_nama: 'Bar', jenis_kerja: 'KARYAWAN', tahap: 'BARU', sumber: 'WEBSITE', ada_cv: false, dibuat: lalu(1), berubah: lalu(1), aksi: 'SARING', jadwal_berikut: null },
+  { id: 'LM2', hari_di_tahap: 6, batas_hari: 4, status_sla: 'lewat', kandidat_id: 'KD2', nama: 'Hadi Contoh', lowongan_id: 'LW1', posisi: 'Barista', divisi: '1', divisi_nama: 'Bar', jenis_kerja: 'KARYAWAN', tahap: 'INTERVIEW', sumber: 'WA', ada_cv: false, dibuat: lalu(3), berubah: lalu(2), aksi: 'LIHAT_JADWAL', jadwal_berikut: { id: 'W1', mulai_at: Date.now() + 24 * jam, jenis: 'WAWANCARA', status: 'TERJADWAL' } },
 ];
+const calon = (id, nama, tahap, hariDi, batas, aksi, o = {}) => ({ id, hari_di_tahap: hariDi, batas_hari: batas, status_sla: batas == null ? null : hariDi > batas ? 'lewat' : hariDi === batas ? 'batas' : 'ok', kandidat_id: `K${id}`, nama, lowongan_id: 'LW1', posisi: 'Barista', divisi: '1', divisi_nama: 'Bar', jenis_kerja: 'KARYAWAN', tahap, sumber: 'WA', ada_cv: false, dibuat: lalu(hariDi + 1), berubah: lalu(1), aksi, jadwal_berikut: null, ...o });
+lamaran.push(
+  calon('LM3', 'Nadia Rahmawati', 'BARU', 0, 1, 'SARING', { ada_cv: true, cocok: 100 }),
+  calon('LM4', 'Bagas Wicaksono', 'BARU', 0, 1, 'SARING', { ada_cv: true, cocok: 33 }),
+  calon('LM5', 'Putri Maharani', 'DISARING', 3, 2, 'PANGGIL', { ada_cv: true, cocok: 67 }),
+  calon('LM6', 'Fajar Nugroho', 'DISARING', 1, 2, 'PANGGIL'),
+  calon('LM7', 'Dimas Saputra', 'INTERVIEW', 2, 4, 'LIHAT_JADWAL', { jadwal_berikut: { id: 'W2', mulai_at: Date.now() + 2 * 24 * jam, jenis: 'WAWANCARA', status: 'TERJADWAL' } }),
+  calon('LM8', 'Salsa Nabila', 'DITAWARI', 3, 3, 'CATAT_JAWABAN'),
+  calon('LM9', 'Tiara Kusuma', 'DITERIMA', 0, null, 'JADIKAN_KARYAWAN'),
+);
 
 const pengumuman = [{ id: 'PG1', judul: 'Briefing mingguan', cuplikan: 'Briefing tim hari Senin pukul 09.00.', status: 'published', semua: true, divisi_ids: [], divisi_nama: [], author_id: 'admin-demo', author_name: 'Admin Demo', created_at: `${hari(-1)}T09:00:00+07:00`, published_at: `${hari(-1)}T09:00:00+07:00`, updated_at: `${hari(-1)}T09:00:00+07:00`, berubah: lalu(1) }];
 
@@ -289,9 +301,33 @@ export function contohKelola(path, q) {
     '/hris/slip': () => isi(slip(cari(q.get('user_id') ?? 'admin-demo'), bulan)),
     '/hris/karir/ringkas': () => isi({ lamaran_baru: 1 }),
     '/hris/permintaan': () => isi(permintaan),
+    '/hris/rekrutmen/buffer': () => isi({
+      total: 3, retensi_bulan: 12,
+      kelompok: [
+        { posisi: 'Barista', jenis_kerja: 'KARYAWAN', jumlah: 2, kandidat: [
+          { id: 'KD7', nama: 'Rina Contoh', hp_samar: '0812-****-4410', domisili: 'Depok', tag: ['Barista Berpengalaman'], alasan: 'KUOTA', kesimpulan: 'LANJUT', lamaran_id: 'LM7', terakhir_aktif_at: Date.now() - 86400000, hapus_setelah: '2027-10-01' },
+          { id: 'KD8', nama: 'Tono Contoh', hp_samar: '0813-****-7720', domisili: 'Bekasi', tag: [], alasan: 'MUNDUR', kesimpulan: null, lamaran_id: 'LM8', terakhir_aktif_at: Date.now() - 5 * 86400000, hapus_setelah: '2027-09-12' },
+        ] },
+        { posisi: 'Cook', jenis_kerja: 'KARYAWAN', jumlah: 1, kandidat: [
+          { id: 'KD9', nama: 'Sari Contoh', hp_samar: '0857-****-1203', domisili: 'Jakarta Selatan', tag: ['Kitchen'], alasan: 'KUOTA', kesimpulan: 'PERTIMBANGKAN', lamaran_id: 'LM9', terakhir_aktif_at: Date.now() - 9 * 86400000, hapus_setelah: '2027-09-01' },
+        ] },
+      ],
+    }),
+    '/hris/rekrutmen/dasbor': () => isi({
+      kartu: { orang_dibutuhkan: 3, kandidat_proses: 6, buffer_siap: 3, rata_proses_hr: 12.5, rata_contoh: 4, rata_bulan: 6, perlu_ditindak: 3 },
+      berjalan: [
+        { id: 'PM1', posisi: 'Barista', divisi_nama: 'Bar', level: 'CREW', mendesak: true, ditunda: false, jumlah: 1, terisi: 0, lowongan_status: 'BUKA', tahap: { BARU: 2, DISARING: 1, INTERVIEW: 1, DITAWARI: 0, DITERIMA: 0 }, proses_hr: 24, target: 14, lewat: true },
+        { id: 'PM2', posisi: 'Cook', divisi_nama: 'Kitchen', level: 'LEAD', mendesak: false, ditunda: true, jumlah: 2, terisi: 1, lowongan_status: 'BUKA', tahap: { BARU: 0, DISARING: 1, INTERVIEW: 0, DITAWARI: 1, DITERIMA: 1 }, proses_hr: 9, target: 30, lewat: false },
+      ],
+      perlu_ditindak: [
+        { jenis: 'PROSES_LEWAT_TARGET', ref: 'PM1', teks: 'Mencari Barista sudah lewat 10 hari dari target 14 hari.' },
+        { jenis: 'PERMINTAAN_BARU', ref: 'PM3', teks: 'Permintaan Kasir menunggu pemeriksaan HR sejak 2 hari lalu.' },
+        { jenis: 'LAMARAN_LEWAT_BATAS', ref: 'LM1', teks: 'Gita Contoh (Barista) lewat 2 hari di tahap Baru.' },
+      ],
+    }),
     '/hris/permintaan/divisi': () => isi(divisi.map((d) => ({ id: String(d.id), nama: d.nama }))),
     '/hris/lowongan': () => isi(lowongan),
-    '/hris/lamaran': () => ({ data: lamaran, meta: { total: lamaran.length, halaman: 1, per_halaman: 20, ringkasan: { per_tahap: ringkasanTahap, aktif: 2, selesai: 0, diterima: 0, jumlah: 2 } } }),
+    '/hris/lamaran': () => { const dipilih = q.get('tahap') ? lamaran.filter((l) => l.tahap === q.get('tahap')) : lamaran; return ({ data: dipilih, meta: { total: dipilih.length, halaman: 1, per_halaman: 20, ringkasan: { per_tahap: Object.fromEntries(Object.keys(ringkasanTahap).map((t) => [t, lamaran.filter((l) => l.tahap === t).length])), aktif: lamaran.length - 1, selesai: 1, diterima: 1, jumlah: 2 } } }); },
     '/hris/kandidat': () => halaman([{ id: 'KD3', nama: 'Intan Contoh', hp_samar: '0800••••003', domisili: 'Pekanbaru', catatan: null, tag: ['Barista'], sumber_awal: 'WA', terakhir_aktif_at: lalu(30), hapus_setelah: null, berubah: lalu(30), jumlah_lamaran: 1, lamaran_terakhir: { posisi: 'Barista', tahap: 'DITOLAK', tanggal: hari(-30) } }]),
     '/hris/rekrutmen/jadwal': () => isi([{ id: 'W1', lamaran_id: 'LM2', jenis: 'WAWANCARA', mulai_at: Date.now() + 24 * jam, lokasi: 'Kantor Laksamana Muda', status: 'TERJADWAL', nama: 'Hadi Contoh', posisi: 'Barista', lewat: false }]),
     '/hris/coordination': () => isi([{ id: 'T1', judul: 'Perbaiki lampu bar', dariDivisi: 'Bar', keDivisi: 'HRD', pemohon: 'Budi Demo', pelaksana: 'admin-demo', pelaksana_nama: 'Admin Demo', status: 'BARU', prioritas: 'NORMAL', tenggat: hari(3), proyek: '', detail: 'Lampu di meja racik mati.', berubah: lalu(1) }]),

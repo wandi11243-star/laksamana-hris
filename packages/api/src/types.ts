@@ -645,6 +645,9 @@ export type SumberLamaran =
   | 'LAINNYA'
   | 'WEBSITE';
 
+// Days in the current stage against the allowed days; null for final stages.
+export type StatusSla = 'ok' | 'batas' | 'lewat';
+
 export interface LamaranBaris {
   id: string;
   kandidat_id: string;
@@ -657,6 +660,8 @@ export interface LamaranBaris {
   tahap: TahapLamaran;
   sumber: SumberLamaran;
   ada_cv: boolean;
+  /** Share of the vacancy criteria found in the CV text; null when there is nothing to compare. */
+  cocok?: number | null;
   dibuat: number;
   berubah: number;
   asal?: string | null;
@@ -664,6 +669,9 @@ export interface LamaranBaris {
   aksi?: AksiLamaran;
   jadwal_berikut?: Pick<Wawancara, 'id' | 'mulai_at' | 'jenis' | 'status'> | null;
   konversi?: string;
+  hari_di_tahap?: number | null;
+  batas_hari?: number | null;
+  status_sla?: StatusSla | null;
 }
 
 export type AksiLamaran =
@@ -796,6 +804,9 @@ export interface LamaranDetail {
   formulir?: FormulirKarir | null;
   nomor_sama?: boolean;
   nomor_bukti?: string | null;
+  hari_di_tahap?: number | null;
+  batas_hari?: number | null;
+  status_sla?: StatusSla | null;
   persetujuan?: PersetujuanKarirLamaran[];
   aksi?: AksiLamaran;
   wawancara?: Wawancara[];
@@ -942,6 +953,20 @@ export interface RekapMeal {
   total: number;
 }
 
+// Elapsed days of a manpower request, WIB calendar days.
+export interface LamaProsesPermintaan {
+  menunggu_persetujuan: number;
+  proses_hr: number;
+  menunggu_mulai: number;
+  total: number;
+  target: number;
+  lewat: boolean;
+  sisa: number;
+  selesai: boolean;
+}
+
+export type LevelPermintaan = 'CREW' | 'STAFF' | 'LEAD' | 'MANAGER';
+
 export interface PermintaanTenaga {
   id: string;
   divisi: string;
@@ -958,6 +983,8 @@ export interface PermintaanTenaga {
   pemohon_id: string;
   jumlah_final: number | null;
   alasan_ubah: string;
+  level?: LevelPermintaan | null;
+  mendesak?: boolean;
   biaya_per_orang?: number | null;
   hr_oleh?: string;
   hr_nota?: string;
@@ -965,6 +992,69 @@ export interface PermintaanTenaga {
   penyetuju_nota?: string;
   berubah: number;
   pemenuhan?: Pemenuhan;
+  ditunda?: boolean;
+  ditunda_sejak?: number | null;
+  ditunda_alasan?: string;
+  jeda_hari?: number;
+  lama?: LamaProsesPermintaan | null;
+}
+
+export type JenisTindakRekrutmen =
+  | 'PERMINTAAN_BARU'
+  | 'PROSES_LEWAT_TARGET'
+  | 'DRAF_BELUM_TERBIT'
+  | 'LAMARAN_LEWAT_BATAS';
+
+/** GET /hris/rekrutmen/dasbor. Hand-written: the OpenAPI response is the generic envelope. */
+export interface DasborRekrutmen {
+  kartu: {
+    orang_dibutuhkan: number;
+    kandidat_proses: number;
+    buffer_siap: number;
+    rata_proses_hr: number | null;
+    rata_contoh: number;
+    rata_bulan: number;
+    perlu_ditindak: number;
+  };
+  berjalan: Array<{
+    id: string;
+    posisi: string;
+    divisi_nama: string | null;
+    level: LevelPermintaan | null;
+    mendesak: boolean;
+    ditunda: boolean;
+    jumlah: number;
+    terisi: number;
+    lowongan_status: string;
+    tahap: Record<'BARU' | 'DISARING' | 'INTERVIEW' | 'DITAWARI' | 'DITERIMA', number>;
+    proses_hr: number;
+    target: number | null;
+    lewat: boolean;
+  }>;
+  perlu_ditindak: Array<{ jenis: JenisTindakRekrutmen; ref: string; teks: string }>;
+}
+
+/** GET /hris/rekrutmen/buffer. Hand-written: the OpenAPI response is the generic envelope. */
+export interface BufferRekrutmen {
+  kelompok: Array<{
+    posisi: string;
+    jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
+    jumlah: number;
+    kandidat: Array<{
+      id: string;
+      nama: string;
+      hp_samar: string;
+      domisili: string | null;
+      tag: string[];
+      alasan: 'KUOTA' | 'MUNDUR';
+      kesimpulan: 'LANJUT' | 'PERTIMBANGKAN' | null;
+      lamaran_id: string;
+      terakhir_aktif_at: number;
+      hapus_setelah: string | null;
+    }>;
+  }>;
+  total: number;
+  retensi_bulan: number;
 }
 
 export interface Lowongan {
@@ -2363,3 +2453,20 @@ export interface PersetujuanKarirSetting {
 }
 
 export interface RingkasKarir { lamaran_baru: number }
+
+/** Result of `POST /hris/rekrutmen/scan-cv`; nothing is stored by that call. */
+export interface PindaiCv {
+  teks_terbaca: boolean;
+  catatan: string;
+  kontak: {
+    nama: string | null;
+    hp: string | null;
+    email: string | null;
+    domisili: string | null;
+  };
+  cocok: {
+    persen: number;
+    ditemukan: string[];
+    belum: string[];
+  } | null;
+}

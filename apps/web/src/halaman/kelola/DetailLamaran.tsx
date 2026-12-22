@@ -18,6 +18,7 @@ import {
   tindakanBerikutnya,
   LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
+import { LencanaSla } from './waktu-rekrutmen';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { formatHpIndonesia } from './format-hp';
 import { PanggilLamaran } from './PanggilLamaran';
@@ -415,9 +416,12 @@ function KepalaDetail({
             </Badge>
           )}
         </div>
-        <Badge variant="netral" className={TINT_STATUS_REKRUTMEN[data.tahap]}>
-          {labelStatusRekrutmen(data.tahap)}
-        </Badge>
+        <div className="flex flex-col items-end gap-1">
+          <Badge variant="netral" className={TINT_STATUS_REKRUTMEN[data.tahap]}>
+            {labelStatusRekrutmen(data.tahap)}
+          </Badge>
+          <LencanaSla sla={data} />
+        </div>
       </div>
       {selesai ? (
         <div className="mt-4 rounded-xl bg-surface p-3 text-sm">
@@ -584,7 +588,7 @@ function PeringatanNomorSama() {
       <Warning aria-hidden size={18} className="mt-0.5 shrink-0" />
       <span>
         Nomor HP sama dengan kandidat lain. Bisa nomor keluarga, bisa pelamar
-        yang sama. Cek Arsip sebelum memproses, jangan digabung otomatis.
+        yang sama. Cek Buffer Karyawan sebelum memproses, jangan digabung otomatis.
       </span>
     </p>
   );
@@ -881,7 +885,7 @@ function DialogTolak({
 }) {
   return (
     <>
-      <p>{nama} tetap ada di Arsip.</p>
+      <p>{nama} tetap ada di Buffer Karyawan.</p>
       <NativeSelect
         aria-label="Alasan"
         value={alasan}

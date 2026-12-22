@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import type {
   LamaranBaris,
   Lowongan,
@@ -13,12 +14,16 @@ import {
   CheckCircle,
   Clock,
   Gift,
+  Kanban,
+  Table,
   UsersThree,
   XCircle,
 } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import {
@@ -27,11 +32,14 @@ import {
   TINT_STATUS_REKRUTMEN,
   LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
+import { LencanaCocok } from './cocok-cv';
+import { LencanaSla } from './waktu-rekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { TambahLamaran } from './TambahLamaran';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { PanggilLamaran } from './PanggilLamaran';
+import { PapanLamaran, type TahapPapan } from './PapanLamaran';
 
 interface MetaLamaran {
   total: number;
@@ -85,6 +93,14 @@ export function LamaranRekrutmen() {
   const lowonganId = params.get('lowongan') ?? '';
   const tahap = params.get('tahap') ?? '';
   const bukaId = params.get('buka');
+  // The board is the default; the table stays for long lists and filtering by stage.
+  const tampil: 'papan' | 'tabel' = params.get('tampil') === 'tabel' ? 'tabel' : 'papan';
+  const [tahapPapan, setTahapPapan] = useState<TahapPapan>('BARU');
+  const qc = useQueryClient();
+  const segarkanPapan = () => void qc.invalidateQueries({ queryKey: ['kelola-lamaran-papan'] });
+  const pengaturan = useQueryAman(['hris-settings'], () =>
+    klien.get<{ rekrutmenBatasHari?: Record<string, number> }>('/hris/settings'),
+  );
   const halaman = Math.max(1, Number(params.get('halaman')) || 1);
   const daftarLowongan = useQueryAman(['kelola-lowongan-semua'], () =>
     klien.get<Lowongan[]>('/hris/lowongan?tutup=1'),
@@ -195,6 +211,7 @@ export function LamaranRekrutmen() {
     setPesan('');
     try {
       await pindahTahapLamaran(lamaran.id, 'DISARING', lamaran.berubah);
+      segarkanPapan();
       const refreshed = await query.refetch();
       const rows = refreshed.data?.data ?? [];
       setBaris((old) =>
@@ -217,6 +234,7 @@ export function LamaranRekrutmen() {
             : 'Tahap lamaran belum bisa diperbarui. Coba lagi.',
         );
         if (e instanceof ApiError && e.code === 'conflict') {
+          segarkanPapan();
           const latest = await query.refetch();
           setBaris(latest.data?.data ?? []);
         }
@@ -252,32 +270,43 @@ export function LamaranRekrutmen() {
 
   return (
     <div className="relative flex flex-col gap-4">
-      {lowonganTampil.length > 0 && (
-        <div
-          className="flex gap-2 overflow-x-auto pb-1"
-          aria-label="Pilih lowongan"
-        >
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Tampilan" className={kelasRel}>
           <button
             type="button"
-            onClick={() => pilih('lowongan', '')}
-            aria-pressed={!lowonganId}
-            className={`min-h-11 shrink-0 rounded-field border px-4 text-sm ${!lowonganId ? 'border-primary bg-primary text-on-primary' : 'border-hairline bg-canvas text-steel'}`}
+            aria-pressed={tampil === 'papan'}
+            onClick={() => pilih('tampil', '')}
+            className={kelasSegmen(tampil === 'papan')}
           >
-            Semua lowongan
+            <Kanban aria-hidden size={16} />
+            Papan
           </button>
-          {lowonganTampil.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              onClick={() => pilih('lowongan', l.id)}
-              aria-pressed={lowonganId === l.id}
-              className={`min-h-11 shrink-0 rounded-field border px-4 text-sm ${lowonganId === l.id ? 'border-primary bg-primary text-on-primary' : 'border-hairline bg-canvas text-steel'}`}
-            >
-              {l.posisi}
-            </button>
-          ))}
+          <button
+            type="button"
+            aria-pressed={tampil === 'tabel'}
+            onClick={() => pilih('tampil', 'tabel')}
+            className={kelasSegmen(tampil === 'tabel')}
+          >
+            <Table aria-hidden size={16} />
+            Tabel
+          </button>
         </div>
-      )}
+        {lowonganTampil.length > 0 && (
+          <NativeSelect
+            aria-label="Pilih lowongan"
+            value={lowonganId}
+            onChange={(e) => pilih('lowongan', e.target.value)}
+            className="w-full sm:w-72"
+          >
+            <option value="">Semua lowongan</option>
+            {lowonganTampil.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.posisi}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </div>
       {lowonganTerpilih && (
         <p className="rounded-xl bg-sky-light px-4 py-3 text-sm text-ink">
           Diterima {ringkasan?.diterima ?? lowonganTerpilih.diterima ?? 0} dari{' '}
@@ -306,9 +335,9 @@ export function LamaranRekrutmen() {
           </ul>
         </section>
       )}
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 empty:hidden md:grid-cols-3">
         {kartu
-          .filter((k) => k.n > 0)
+          .filter((k) => tampil === 'tabel' && k.n > 0)
           .map((k) => {
             const Icon = k.ikon;
             return (
@@ -337,10 +366,10 @@ export function LamaranRekrutmen() {
           })}
       </div>
       <div
-        className="flex gap-2 overflow-x-auto pb-1"
+        className="flex gap-2 overflow-x-auto pb-1 empty:hidden"
         aria-label="Filter tahap"
       >
-        {PIL_TAHAP.map((p) => {
+        {(tampil === 'tabel' ? PIL_TAHAP : []).map((p) => {
           const n =
             p.nilai === ''
               ? ((ringkasan?.aktif ?? 0) + (ringkasan?.selesai ?? 0))
@@ -365,7 +394,43 @@ export function LamaranRekrutmen() {
           {pesan}
         </p>
       )}
-      {query.isPending ? (
+      {tampil === 'papan' ? (
+        <>
+          <PapanLamaran
+            lowonganId={lowonganId}
+            batasHari={pengaturan.data?.rekrutmenBatasHari}
+            sibuk={sibuk}
+            aksi={(l) => void ubahTahap(l)}
+            buka={bukaLamaran}
+            pesan={setPesan}
+            tahapAktif={tahapPapan}
+            gantiTahap={setTahapPapan}
+          />
+          {bukaId && (
+            <aside className="fixed inset-y-0 right-0 z-30 hidden w-[420px] max-w-full flex-col overflow-y-auto border-l border-hairline bg-canvas shadow-lg lg:flex">
+              <div className="flex justify-end p-2">
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    const next = new URLSearchParams(params);
+                    next.delete('buka');
+                    setParams(next);
+                  }}
+                >
+                  Tutup
+                </Button>
+              </div>
+              <DetailLamaran
+                id={bukaId}
+                setelahAksi={() => {
+                  void query.refetch();
+                  segarkanPapan();
+                }}
+              />
+            </aside>
+          )}
+        </>
+      ) : query.isPending ? (
         <p role="status" className="text-sm text-steel">
           Memuat lamaran…
         </p>
@@ -421,13 +486,17 @@ export function LamaranRekrutmen() {
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge
-                        variant="netral"
-                        className={TINT_STATUS_REKRUTMEN[l.tahap]}
-                      >
-                        <IkonTahap tahap={l.tahap} />
-                        {labelStatusRekrutmen(l.tahap)}
-                      </Badge>
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge
+                          variant="netral"
+                          className={TINT_STATUS_REKRUTMEN[l.tahap]}
+                        >
+                          <IkonTahap tahap={l.tahap} />
+                          {labelStatusRekrutmen(l.tahap)}
+                        </Badge>
+                        <LencanaSla sla={l} />
+                        <LencanaCocok persen={l.cocok} />
+                      </div>
                     </td>
                     <td className={`px-4 py-3 ${bukaId ? 'lg:hidden' : ''}`}>{tanggal(l.dibuat)}</td>
                     <td className="px-4 py-3 text-right">
@@ -464,6 +533,7 @@ export function LamaranRekrutmen() {
                 id={bukaId}
                 setelahAksi={() => {
                   void query.refetch();
+                  segarkanPapan();
                 }}
               />
             </aside>
@@ -487,13 +557,16 @@ export function LamaranRekrutmen() {
                       {labelSumberLamaran(l.sumber)} · {relatif(l.dibuat)}
                     </p>
                   </div>
-                  <Badge
-                    variant="netral"
-                    className={TINT_STATUS_REKRUTMEN[l.tahap]}
-                  >
-                    <IkonTahap tahap={l.tahap} />
-                    {labelStatusRekrutmen(l.tahap)}
-                  </Badge>
+                  <div className="flex flex-col items-end gap-1">
+                    <Badge
+                      variant="netral"
+                      className={TINT_STATUS_REKRUTMEN[l.tahap]}
+                    >
+                      <IkonTahap tahap={l.tahap} />
+                      {labelStatusRekrutmen(l.tahap)}
+                    </Badge>
+                    <LencanaSla sla={l} />
+                  </div>
                 </div>
                 <div>
                   <p className="font-medium text-ink">{l.posisi}</p>
@@ -551,6 +624,7 @@ export function LamaranRekrutmen() {
                 })
                   .then(async () => {
                     setKuotaPenuh(null);
+                    segarkanPapan();
                     const fresh = await query.refetch();
                     setBaris(fresh.data?.data ?? []);
                   })
@@ -603,6 +677,7 @@ export function LamaranRekrutmen() {
           tutup={() => setPanggil(null)}
           tersimpan={() => {
             void query.refetch();
+            segarkanPapan();
             void jadwalHariIni.refetch();
           }}
         />

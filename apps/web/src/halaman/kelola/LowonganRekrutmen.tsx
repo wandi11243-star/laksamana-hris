@@ -456,7 +456,7 @@ export function LowonganRekrutmen() {
                   (l.hitung?.DISARING ?? 0) +
                   (l.hitung?.INTERVIEW ?? 0) +
                   (l.hitung?.DITAWARI ?? 0)}{' '}
-                lamaran aktif · Lihat di tab Lamaran
+                lamaran aktif · Lihat di Pipeline Kandidat
               </Link>
               {l.asal_hitung && Object.values(l.asal_hitung).some((n) => n > 0) && (
                 <p className="text-xs text-steel">
@@ -480,7 +480,7 @@ export function LowonganRekrutmen() {
                 <>
                   <p className="text-sm text-steel">
                     Diterbitkan{l.terbit_oleh ? ` oleh ${l.terbit_oleh}` : ''}.
-                    Lamaran bisa dicatat di tab Lamaran.
+                    Lamaran bisa dicatat di Pipeline Kandidat.
                   </p>
                   <TautanLowongan lowongan={l} />
                   <Button

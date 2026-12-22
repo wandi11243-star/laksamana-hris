@@ -20,7 +20,8 @@ import { cardVariants } from '@/komponen/ui/card';
 import { cn } from '@/lib/utils';
 import { PilihPengguna } from '../../../komponen/PilihPengguna';
 import { ApiError, klien, pesanError } from '../../../lib/api';
-import type { PenggunaResponse } from '@laksamana/api';
+import type { LevelPermintaan, PenggunaResponse } from '@laksamana/api';
+import { LEVEL_REKRUTMEN } from '../level-rekrutmen';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { KartuPertanyaan } from './KartuPertanyaan';
@@ -35,8 +36,30 @@ interface PengaturanRekrutmenData extends DataKarir {
   rekrutmenTemplatePesan?: Record<string, string>;
   rekrutmenKriteriaNilai?: Record<string, string[]>;
   rekrutmenLokasiWawancara?: string;
+  rekrutmenBatasHari?: Record<TahapBatas, number>;
+  rekrutmenTargetHari?: number;
+  rekrutmenTargetLevel?: Record<LevelPermintaan, number>;
   rekrutmenSuratPenawaran?: SuratPenawaranSetting;
 }
+
+const TARGET_LEVEL_BAWAAN: Record<LevelPermintaan, number> = Object.fromEntries(
+  LEVEL_REKRUTMEN.map((l) => [l.kode, l.targetAwal]),
+) as Record<LevelPermintaan, number>;
+
+const TAHAP_BATAS = ['BARU', 'DISARING', 'INTERVIEW', 'DITAWARI'] as const;
+type TahapBatas = (typeof TAHAP_BATAS)[number];
+const BATAS_BAWAAN: Record<TahapBatas, number> = {
+  BARU: 1,
+  DISARING: 2,
+  INTERVIEW: 4,
+  DITAWARI: 3,
+};
+const LABEL_BATAS: Record<TahapBatas, string> = {
+  BARU: 'Baru masuk',
+  DISARING: 'Disaring',
+  INTERVIEW: 'Wawancara',
+  DITAWARI: 'Ditawari',
+};
 
 interface SuratPenawaranSetting {
   perusahaan: string;
@@ -413,6 +436,28 @@ export function PengaturanRekrutmen() {
                       nilai={query.data?.rekrutmenLokasiWawancara ?? ''}
                       simpan={simpanNilai}
                       sibuk={sibuk}
+                    />
+                  }
+                />
+
+                <KartuPertanyaan
+                  tata="tumpuk"
+                  tint="bg-sky-light"
+                  ikon={<Clock size={20} weight="bold" />}
+                  judul="Berapa hari batas tiap tahap?"
+                  jawab="Pelamar ditandai terlambat bila lewat batas. Target proses HR tiap permintaan mengikuti level jabatannya."
+                  efek="Hari dihitung per tanggal kalender WIB. Hanya Admin Modul HRIS yang bisa mengubahnya."
+                  bisaUbah={bolehUbah}
+                  isi={
+                    <EditorBatasHari
+                      batas={query.data?.rekrutmenBatasHari ?? BATAS_BAWAAN}
+                      target={query.data?.rekrutmenTargetHari ?? 21}
+                      targetLevel={
+                        query.data?.rekrutmenTargetLevel ?? TARGET_LEVEL_BAWAAN
+                      }
+                      simpan={simpanNilai}
+                      sibuk={sibuk}
+                      boleh={bolehUbah}
                     />
                   }
                 />
@@ -1175,6 +1220,136 @@ function EditorLokasi({
       >
         Simpan
       </Button>
+    </div>
+  );
+}
+
+function EditorBatasHari({
+  batas,
+  target,
+  targetLevel,
+  simpan,
+  sibuk,
+  boleh,
+}: {
+  batas: Record<TahapBatas, number>;
+  target: number;
+  targetLevel: Record<LevelPermintaan, number>;
+  simpan: (data: Record<string, unknown>) => Promise<void>;
+  sibuk: boolean;
+  boleh: boolean;
+}) {
+  const [isi, setIsi] = useState<Record<TahapBatas, string>>(() => ({
+    BARU: String(batas.BARU),
+    DISARING: String(batas.DISARING),
+    INTERVIEW: String(batas.INTERVIEW),
+    DITAWARI: String(batas.DITAWARI),
+  }));
+  const [targetIsi, setTargetIsi] = useState(String(target));
+  const [levelIsi, setLevelIsi] = useState<Record<LevelPermintaan, string>>(
+    () =>
+      Object.fromEntries(
+        LEVEL_REKRUTMEN.map((l) => [l.kode, String(targetLevel[l.kode])]),
+      ) as Record<LevelPermintaan, string>,
+  );
+  const angka = (v: string, maks: number) => {
+    const n = Number(v);
+    return v.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= maks ? n : null;
+  };
+  const batasBaru = TAHAP_BATAS.map((t) => angka(isi[t], 60));
+  const targetBaru = angka(targetIsi, 365);
+  const levelBaru = LEVEL_REKRUTMEN.map((l) => angka(levelIsi[l.kode], 365));
+  const sah =
+    batasBaru.every((n) => n !== null) &&
+    targetBaru !== null &&
+    levelBaru.every((n) => n !== null);
+  const sama =
+    TAHAP_BATAS.every((t) => Number(isi[t]) === batas[t]) &&
+    Number(targetIsi) === target &&
+    LEVEL_REKRUTMEN.every((l) => Number(levelIsi[l.kode]) === targetLevel[l.kode]);
+  return (
+    <div className="flex max-w-xl flex-col gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {TAHAP_BATAS.map((t) => (
+          <label key={t} className="flex flex-col gap-1 text-xs font-medium text-steel">
+            {LABEL_BATAS[t]}
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={60}
+              value={isi[t]}
+              disabled={!boleh}
+              onChange={(e) => setIsi({ ...isi, [t]: e.target.value })}
+              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+            />
+          </label>
+        ))}
+      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-xs font-medium text-steel">
+          Target proses HR per level jabatan (hari)
+        </legend>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {LEVEL_REKRUTMEN.map((l) => (
+            <label
+              key={l.kode}
+              className="flex flex-col gap-1 text-xs font-medium text-steel"
+            >
+              {l.label}
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                value={levelIsi[l.kode]}
+                disabled={!boleh}
+                onChange={(e) =>
+                  setLevelIsi({ ...levelIsi, [l.kode]: e.target.value })
+                }
+                className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+              />
+            </label>
+          ))}
+          <label className="flex flex-col gap-1 text-xs font-medium text-steel">
+            Tanpa level
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={365}
+              value={targetIsi}
+              disabled={!boleh}
+              onChange={(e) => setTargetIsi(e.target.value)}
+              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+            />
+          </label>
+        </div>
+      </fieldset>
+      {!sah && (
+        <p role="alert" className="text-xs text-coral-dark">
+          Batas tahap 1 sampai 60 hari, target 1 sampai 365 hari.
+        </p>
+      )}
+      <div>
+        <Button
+          memproses={sibuk}
+          disabled={!boleh || !sah || sama}
+          onClick={() =>
+            void simpan({
+              rekrutmenBatasHari: Object.fromEntries(
+                TAHAP_BATAS.map((t) => [t, Number(isi[t])]),
+              ),
+              rekrutmenTargetHari: Number(targetIsi),
+              rekrutmenTargetLevel: Object.fromEntries(
+                LEVEL_REKRUTMEN.map((l) => [l.kode, Number(levelIsi[l.kode])]),
+              ),
+            })
+          }
+        >
+          Simpan
+        </Button>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useState, type MouseEvent } from 'react';
+import { Link } from 'react-router';
+import {
+  DndContext,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
+import { CSS } from '@dnd-kit/utilities';
+import { ArrowRight, CalendarBlank } from '@phosphor-icons/react';
+import type { AksiLamaran, LamaranBaris, RingkasanLamaran } from '@laksamana/api';
+import { Button } from '@/komponen/ui/button';
+import { NativeSelect } from '@/komponen/ui/native-select';
+import { cn } from '@/lib/utils';
+import { klien } from '../../lib/api';
+import { useQueryAman } from '../../lib/query-aman';
+import { LencanaCocok } from './cocok-cv';
+import { labelStatusRekrutmen, LABEL_AKSI_REKRUTMEN } from './rekrutmen-status';
+import { LencanaSla } from './waktu-rekrutmen';
+
+export const TAHAP_PAPAN = ['BARU', 'DISARING', 'INTERVIEW', 'DITAWARI', 'DITERIMA'] as const;
+export type TahapPapan = (typeof TAHAP_PAPAN)[number];
+
+/** Each column shows at most one server page; the rest is reached through the table. */
+const PER_KOLOM = 30;
+
+interface MetaKolom {
+  total: number;
+  halaman: number;
+  ringkasan: RingkasanLamaran;
+}
+
+/**
+ * The stage a card moves to when its next step runs. Dragging is only a shortcut
+ * for that step: the server still decides, and steps that need input open the
+ * same dialog as the card's button.
+ */
+export function tahapTujuan(aksi: AksiLamaran | undefined): TahapPapan | null {
+  switch (aksi) {
+    case 'SARING':
+      return 'DISARING';
+    case 'PANGGIL':
+      return 'INTERVIEW';
+    case 'TAWARKAN':
+      return 'DITAWARI';
+    case 'CATAT_JAWABAN':
+      return 'DITERIMA';
+    default:
+      return null;
+  }
+}
+
+export function inisial(nama: string): string {
+  const kata = nama.trim().split(/\s+/).filter(Boolean);
+  if (kata.length === 0) return '?';
+  const awal = kata[0]?.[0] ?? '';
+  const akhir = kata.length > 1 ? (kata[kata.length - 1]?.[0] ?? '') : (kata[0]?.[1] ?? '');
+  return `${awal}${akhir}`.toUpperCase();
+}
+
+function waktuJadwal(mulai: number): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Jakarta',
+  }).format(mulai);
+}
+
+interface PropsPapan {
+  lowonganId: string;
+  batasHari?: Partial<Record<string, number>>;
+  sibuk: string | null;
+  aksi: (l: LamaranBaris) => void;
+  buka: (e: MouseEvent, id: string) => void;
+  pesan: (teks: string) => void;
+  /** The stage shown below xl, where the board is one column at a time. */
+  tahapAktif: TahapPapan;
+  gantiTahap: (t: TahapPapan) => void;
+}
+
+export function PapanLamaran({
+  lowonganId,
+  batasHari,
+  sibuk,
+  aksi,
+  buka,
+  pesan,
+  tahapAktif,
+  gantiTahap,
+}: PropsPapan) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const [seret, setSeret] = useState<LamaranBaris | null>(null);
+  const [jumlah, setJumlah] = useState<Partial<Record<TahapPapan, number>>>({});
+
+  const catatJumlah = useCallback((t: TahapPapan, n: number) => {
+    setJumlah((lama) => (lama[t] === n ? lama : { ...lama, [t]: n }));
+  }, []);
+
+  const mulai = (e: DragStartEvent) => setSeret((e.active.data.current?.lamaran as LamaranBaris) ?? null);
+  const selesai = (e: DragEndEvent) => {
+    const l = seret;
+    setSeret(null);
+    const ke = e.over?.id as TahapPapan | undefined;
+    if (!l || !ke || ke === l.tahap) return;
+    const tujuan = tahapTujuan(l.aksi);
+    if (tujuan === ke) {
+      aksi(l);
+      return;
+    }
+    pesan(
+      tujuan
+        ? `${l.nama} hanya bisa dipindah ke ${labelStatusRekrutmen(tujuan)}. Pakai tombol di kartunya.`
+        : `${l.nama} belum punya langkah pindah tahap. Buka kartunya untuk melihat langkah berikutnya.`,
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Below xl one stage at a time; the board needs the width of five columns. */}
+      <NativeSelect
+        aria-label="Pilih tahap"
+        value={tahapAktif}
+        onChange={(e) => gantiTahap(e.target.value as TahapPapan)}
+        className="xl:hidden"
+      >
+        {TAHAP_PAPAN.map((t) => (
+          <option key={t} value={t}>
+            {labelStatusRekrutmen(t)} ({jumlah[t] ?? '—'})
+          </option>
+        ))}
+      </NativeSelect>
+      <DndContext sensors={sensors} onDragStart={mulai} onDragEnd={selesai} onDragCancel={() => setSeret(null)}>
+        <div className="grid items-start gap-3 xl:grid-cols-5">
+          {TAHAP_PAPAN.map((t) => (
+            <KolomPapan
+              key={t}
+              tahap={t}
+              lowonganId={lowonganId}
+              batas={batasHari?.[t]}
+              tampil={t === tahapAktif}
+              seret={seret}
+              sibuk={sibuk}
+              aksi={aksi}
+              buka={buka}
+              catatJumlah={catatJumlah}
+            />
+          ))}
+        </div>
+      </DndContext>
+    </div>
+  );
+}
+
+function KolomPapan({
+  tahap,
+  lowonganId,
+  batas,
+  tampil,
+  seret,
+  sibuk,
+  aksi,
+  buka,
+  catatJumlah,
+}: {
+  tahap: TahapPapan;
+  lowonganId: string;
+  batas?: number | undefined;
+  tampil: boolean;
+  seret: LamaranBaris | null;
+  sibuk: string | null;
+  aksi: (l: LamaranBaris) => void;
+  buka: (e: MouseEvent, id: string) => void;
+  catatJumlah: (t: TahapPapan, n: number) => void;
+}) {
+  const q = useQueryAman(['kelola-lamaran-papan', lowonganId, tahap], () => {
+    const p = new URLSearchParams({ tahap, halaman: '1' });
+    if (lowonganId) p.set('lowongan', lowonganId);
+    return klien.halaman<LamaranBaris[], MetaKolom>(`/hris/lamaran?${p}`);
+  });
+  const baris = q.data?.data ?? [];
+  const total = q.data?.meta.total ?? 0;
+  useEffect(() => {
+    if (q.data) catatJumlah(tahap, q.data.meta.total);
+  }, [q.data, tahap, catatJumlah]);
+  const tujuanSeret = seret ? tahapTujuan(seret.aksi) : null;
+  const { setNodeRef, isOver } = useDroppable({ id: tahap });
+  const sah = seret !== null && tujuanSeret === tahap;
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={labelStatusRekrutmen(tahap)}
+      className={cn(
+        'min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 transition-shadow',
+        tampil ? 'flex' : 'hidden xl:flex',
+        sah && 'ring-2 ring-gold-bright',
+        sah && isOver && 'bg-gold-soft',
+        seret && !sah && seret.tahap !== tahap && 'opacity-60',
+      )}
+    >
+      <header className="flex items-center justify-between gap-2 px-1 pt-1">
+        <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
+          <span className="truncate">{labelStatusRekrutmen(tahap)}</span>
+          <span className="rounded-md bg-canvas px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate">
+            {q.isPending ? '—' : total}
+          </span>
+        </h2>
+        {batas != null && <span className="shrink-0 text-xs text-steel">batas {batas} hari</span>}
+      </header>
+      {q.isError ? (
+        <p role="alert" className="px-1 py-3 text-sm text-coral-dark">
+          Kolom ini belum bisa dimuat.
+        </p>
+      ) : q.isPending ? (
+        <p role="status" className="px-1 py-3 text-sm text-steel">
+          Memuat…
+        </p>
+      ) : baris.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-hairline px-3 py-6 text-center text-xs text-steel">
+          Belum ada kandidat
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {baris.map((l) => (
+            <li key={l.id}>
+              <KartuKandidat l={l} sibuk={sibuk === l.id} aksi={aksi} buka={buka} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {total > PER_KOLOM && (
+        <Link
+          to={`/kelola/rekrutmen/lamaran?tampil=tabel&tahap=${tahap}${lowonganId ? `&lowongan=${encodeURIComponent(lowonganId)}` : ''}`}
+          className="px-1 pb-1 text-xs font-medium text-gold-deep hover:underline"
+        >
+          Menampilkan {PER_KOLOM} dari {total}. Lihat semuanya di Tabel.
+        </Link>
+      )}
+    </section>
+  );
+}
+
+function KartuKandidat({
+  l,
+  sibuk,
+  aksi,
+  buka,
+}: {
+  l: LamaranBaris;
+  sibuk: boolean;
+  aksi: (l: LamaranBaris) => void;
+  buka: (e: MouseEvent, id: string) => void;
+}) {
+  const bisaSeret = tahapTujuan(l.aksi) !== null;
+  const { setNodeRef, listeners, transform, isDragging } = useDraggable({
+    id: l.id,
+    data: { lamaran: l },
+    disabled: !bisaSeret || sibuk,
+  });
+  return (
+    <article
+      ref={setNodeRef}
+      {...(bisaSeret ? listeners : {})}
+      style={transform ? { transform: CSS.Translate.toString(transform) } : undefined}
+      className={cn(
+        'relative flex flex-col gap-2 rounded-xl border border-hairline-soft bg-canvas p-3 shadow-panel',
+        bisaSeret && 'cursor-grab touch-pan-y',
+        isDragging && 'z-20 cursor-grabbing shadow-lg',
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <span
+          aria-hidden
+          className="grid size-7 shrink-0 place-items-center rounded-full bg-gold-soft text-[11px] font-bold text-gold-deep"
+        >
+          {inisial(l.nama)}
+        </span>
+        <div className="min-w-0">
+          <Link
+            to={`/kelola/rekrutmen/lamaran/${l.id}`}
+            onClick={(e) => buka(e, l.id)}
+            className="block truncate text-sm font-semibold text-ink hover:underline"
+          >
+            {l.nama}
+          </Link>
+          <p className="truncate text-xs text-steel">{l.posisi}</p>
+        </div>
+      </div>
+      {l.jadwal_berikut && (
+        <p className="flex items-center gap-1.5 text-xs text-ink">
+          <CalendarBlank aria-hidden size={14} className="shrink-0 text-steel" />
+          <span className="truncate">{waktuJadwal(l.jadwal_berikut.mulai_at)}</span>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <LencanaSla sla={l} />
+        <LencanaCocok persen={l.cocok} />
+      </div>
+      {l.aksi && (
+        <Button
+          size="sm"
+          variant="outline"
+          memproses={sibuk}
+          onClick={() => aksi(l)}
+          className="w-full"
+        >
+          {LABEL_AKSI_REKRUTMEN[l.aksi]}
+          <ArrowRight aria-hidden size={14} />
+        </Button>
+      )}
+    </article>
+  );
+}

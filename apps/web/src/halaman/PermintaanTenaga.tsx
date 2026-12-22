@@ -8,11 +8,16 @@ import {
   UsersThree,
 } from '@phosphor-icons/react';
 import { Navigate } from 'react-router';
-import type { DwPermintaan, PermintaanTenaga as Permintaan } from '@laksamana/api';
+import type {
+  DwPermintaan,
+  LevelPermintaan,
+  PermintaanTenaga as Permintaan,
+} from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { Checkbox } from '@/komponen/ui/checkbox';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
 import { Textarea } from '@/komponen/ui/textarea';
@@ -33,6 +38,11 @@ import {
   statusPermintaan,
   TINT_STATUS_REKRUTMEN,
 } from './kelola/rekrutmen-status';
+import {
+  labelLevel,
+  LencanaMendesak,
+  LEVEL_REKRUTMEN,
+} from './kelola/level-rekrutmen';
 
 function Rupiah({ nilai }: { nilai: number | null | undefined }) {
   return (
@@ -182,6 +192,8 @@ export function PermintaanTenaga() {
     'KARYAWAN',
   );
   const [jenis, setJenis] = useState<'TAMBAHAN' | 'PENGGANTI'>('TAMBAHAN');
+  const [level, setLevel] = useState<LevelPermintaan | ''>('');
+  const [mendesak, setMendesak] = useState(false);
   const [tanggal, setTanggal] = useState('');
   const [alasan, setAlasan] = useState('');
   const [kualifikasi, setKualifikasi] = useState('');
@@ -228,6 +240,8 @@ export function PermintaanTenaga() {
     setJumlah('1');
     setJenisKerja('KARYAWAN');
     setJenis('TAMBAHAN');
+    setLevel('');
+    setMendesak(false);
     setTanggal('');
     setAlasan('');
     setKualifikasi('');
@@ -256,6 +270,8 @@ export function PermintaanTenaga() {
         jumlah: n,
         jenis_kerja: jenisKerja,
         jenis,
+        level: level || null,
+        mendesak,
         dibutuhkan_tgl: tanggal || null,
         alasan: alasan.trim(),
         kualifikasi: kualifikasi.trim() || null,
@@ -284,6 +300,8 @@ export function PermintaanTenaga() {
     setJumlah(String(m.jumlah));
     setJenisKerja(m.jenis_kerja);
     setJenis(m.jenis === 'PENGGANTI' ? 'PENGGANTI' : 'TAMBAHAN');
+    setLevel(m.level ?? '');
+    setMendesak(m.mendesak ?? false);
     setTanggal(m.dibutuhkan_tgl ?? '');
     setAlasan(m.alasan);
     setKualifikasi(m.kualifikasi ?? '');
@@ -313,6 +331,8 @@ export function PermintaanTenaga() {
           jumlah: n,
           jenis_kerja: jenisKerja,
           jenis,
+          level: level || null,
+          mendesak,
           dibutuhkan_tgl: tanggal || null,
           alasan: alasan.trim(),
           kualifikasi: kualifikasi.trim() || null,
@@ -465,6 +485,26 @@ export function PermintaanTenaga() {
         </ToggleGroup>
       </fieldset>
       <Label>
+        Level jabatan{' '}
+        <span className="text-xs font-normal text-steel">
+          Menentukan target waktu HR
+        </span>
+        <NativeSelect
+          value={level}
+          onChange={(e) => setLevel(e.target.value as LevelPermintaan | '')}
+        >
+          <option value="">Belum ditentukan</option>
+          {LEVEL_REKRUTMEN.map((l) => (
+            <option key={l.kode} value={l.kode}>
+              {l.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </Label>
+      <Checkbox isSelected={mendesak} onChange={setMendesak}>
+        Mendesak, perlu dicarikan lebih dulu
+      </Checkbox>
+      <Label>
         Kapan dibutuhkan?
         <Input
           type="date"
@@ -567,6 +607,7 @@ export function PermintaanTenaga() {
                       <h2 className="flex flex-wrap items-center gap-2 text-ink text-lg font-bold lg:text-xl">
                         {m.posisi}
                         <Badge variant="netral">Rekrutmen</Badge>
+                        <LencanaMendesak mendesak={m.mendesak} />
                       </h2>
                       <p className="flex items-center gap-1 text-sm text-steel">
                         <Briefcase aria-hidden size={14} />
@@ -575,6 +616,7 @@ export function PermintaanTenaga() {
                           ? 'Pekerja Harian'
                           : 'Karyawan'}
                         {m.jenis === 'PENGGANTI' ? ' · Pengganti' : ''}
+                        {labelLevel(m.level) ? ` · ${labelLevel(m.level)}` : ''}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">

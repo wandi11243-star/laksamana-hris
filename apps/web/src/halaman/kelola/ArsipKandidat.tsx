@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Lowongan, TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
@@ -99,7 +99,9 @@ export function ArsipKandidat() {
   const [sampai, setSampai] = useState('');
   const [halaman, setHalaman] = useState(1);
   const [semuaKandidat, setSemuaKandidat] = useState<Kandidat[]>([]);
-  const [kandidatId, setKandidatId] = useState('');
+  // The Buffer page links here with the candidate to open.
+  const [params] = useSearchParams();
+  const [kandidatId, setKandidatId] = useState(params.get('kandidat') ?? '');
   const [lowonganUntuk, setLowonganUntuk] = useState<Kandidat | null>(null);
   const undang = useUndanganKarir();
   const settings = useQueryAman(['hris-settings'], () =>
@@ -279,7 +281,7 @@ export function ArsipKandidat() {
           setSalah('Kandidat sudah memiliki lamaran di lowongan ini.');
         } else
           setSalah(
-            'Lamaran sudah ada pada lowongan ini. Buka tab Lamaran untuk menemukannya.',
+            'Lamaran sudah ada pada lowongan ini. Buka Pipeline Kandidat untuk menemukannya.',
           );
       } else
         setSalah(
