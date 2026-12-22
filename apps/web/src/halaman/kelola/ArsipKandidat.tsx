@@ -9,6 +9,7 @@ import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Pilih } from '@/komponen/Pilih';
+import { HpKandidat } from '../../komponen/HpKandidat';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -394,7 +395,9 @@ export function ArsipKandidat() {
                   </Badge>
                 )}
               </div>
-              <p className="mt-2 text-sm text-steel">{item.hp_samar}</p>
+              <p className="mt-2 text-sm text-steel">
+                <HpKandidat id={item.id} nama={item.nama} samar={item.hp_samar} />
+              </p>
               {item.tag.length > 0 && (
                 <ul className="mt-2 flex flex-wrap gap-1">
                   {item.tag.map((tagKandidat) => (

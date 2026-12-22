@@ -8,6 +8,7 @@ import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { InputUang } from '@/komponen/ui/isian-uang';
 import { cn } from '@/lib/utils';
+import { HpKandidat } from '../../komponen/HpKandidat';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -59,7 +60,8 @@ function BarisKandidat({ k, posisi }: { k: Kandidat; posisi: string }) {
           <Badge variant="netral">{k.alasan === 'MUNDUR' ? 'Mundur sendiri' : 'Kuota penuh'}</Badge>
         </p>
         <p className="mt-0.5 text-xs text-steel">
-          {[posisi, k.domisili, k.hp_samar].filter(Boolean).join(' · ')}
+          {[posisi, k.domisili].filter(Boolean).join(' · ')}{' '}
+          <HpKandidat id={k.id} nama={k.nama} samar={k.hp_samar} />
         </p>
         {k.tag.length > 0 && (
           <ul className="mt-1.5 flex flex-wrap gap-1">

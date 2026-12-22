@@ -8,6 +8,7 @@ import {
   pesanError, type Divisi, type JabatanResponse, type Karyawan, type KaryawanDetail,
   type Kontrak, type KontrakMeta, type Pelanggaran, type PunchesResponse, type RosterBulan, type SaldoRow, type Shift
 } from '@laksamana/api';
+import { NilaiTersamar } from '../../../komponen/NilaiTersamar';
 import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -82,7 +83,7 @@ function nilaiAwal(d: KaryawanDetail, bagian: FormBagian): FormProfil {
   };
 }
 
-function InfoBaris({ label, nilai }: { label: string; nilai: string | null | undefined }) {
+function InfoBaris({ label, nilai }: { label: string; nilai: React.ReactNode }) {
   if (nilai == null || nilai === '') return null;
   return <div className="grid grid-cols-[minmax(7rem,0.7fr)_minmax(0,1.3fr)] gap-3 border-b border-hairline-soft py-2 last:border-0">
     <dt className="text-sm text-steel">{label}</dt>
@@ -772,7 +773,14 @@ function TabGaji({ userId, nama, statusKerja, menunggu, gagal, cobaLagi, data }:
         <InfoBaris label="Kategori TER" nilai={data.struktur.kategoriTer} />
         <InfoBaris label="Status" nilai={statusKerja !== '' ? statusKerja : 'Belum diisi'} />
         <InfoBaris label="Bank" nilai={data.bank !== '' ? data.bank : 'Belum diisi'} />
-        <InfoBaris label="Rekening" nilai={samarkanRekening(data.rekening)} />
+        {data.rekening.trim() === '' ? (
+          <InfoBaris label="Rekening" nilai="Belum diisi" />
+        ) : (
+          <InfoBaris
+            label="Rekening"
+            nilai={<NilaiTersamar key={userId} label="nomor rekening" samar={samarkanRekening(data.rekening)} buka={() => data.rekening} />}
+          />
+        )}
         <InfoBaris label="NPWP" nilai={data.npwp !== '' ? data.npwp : 'Belum diisi'} />
         <InfoBaris label="PTKP" nilai={data.ptkp} />
       </dl>

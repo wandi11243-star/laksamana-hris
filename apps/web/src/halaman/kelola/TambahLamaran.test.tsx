@@ -93,7 +93,7 @@ describe('TambahLamaran', () => {
     });
     expect(await screen.findByText('Agus Setiawan')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pilih' }));
-    expect(screen.getByText(/Agus Setiawan · 0811/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Agus Setiawan · 0811/ })).toBeTruthy();
   });
 
   it('+ Orang baru mengisi nama dari pencarian', async () => {
