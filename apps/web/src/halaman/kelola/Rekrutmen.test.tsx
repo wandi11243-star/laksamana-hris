@@ -36,14 +36,15 @@ describe('Rekrutmen', () => {
       ['Pengajuan Tim', '/kelola/rekrutmen/kebutuhan'],
       ['Pipeline Kandidat', '/kelola/rekrutmen/lamaran'],
       ['Buffer Karyawan', '/kelola/rekrutmen/arsip'],
-      ['Scan CV', '/kelola/rekrutmen/scan-cv'],
+      ['Input & Scan CV', '/kelola/rekrutmen/scan-cv'],
     ]);
   });
 
-  it('opens Scan CV without an add button of its own', () => {
+  it('opens Input & Scan CV with Isi manual as its only add button', () => {
     buka('/kelola/rekrutmen/scan-cv');
-    expect(screen.getByRole('heading', { level: 1, name: 'Scan CV' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Input & Scan CV' })).toBeInTheDocument();
     expect(screen.getByText('isi scan cv')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Isi manual' })).toHaveAttribute('href', '/kelola/rekrutmen/lamaran?tambah=1');
     expect(screen.queryByRole('link', { name: /Buka lowongan|Tambah lamaran/ })).not.toBeInTheDocument();
   });
 

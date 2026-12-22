@@ -6,9 +6,8 @@ import type { PindaiCv } from '@laksamana/api';
 import { ApiError } from '../../lib/api';
 import { ScanCv } from './ScanCv';
 
-const mocks = vi.hoisted(() => ({ useQueryAman: vi.fn(), post: vi.fn(), navigate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ useQueryAman: vi.fn(), post: vi.fn() }));
 vi.mock('../../lib/query-aman', () => ({ useQueryAman: mocks.useQueryAman }));
-vi.mock('react-router', async (asli) => ({ ...(await asli<typeof import('react-router')>()), useNavigate: () => mocks.navigate }));
 vi.mock('../../lib/api', async (asli) => ({
   ...(await asli<typeof import('../../lib/api')>()),
   klien: { get: vi.fn(), post: mocks.post },
@@ -37,23 +36,44 @@ function tampil() {
   );
 }
 
-async function bacaCv() {
-  fireEvent.change(screen.getByLabelText('Untuk lowongan'), { target: { value: 'w1' } });
+async function bacaCv(untuk = 'w1') {
+  fireEvent.change(screen.getByLabelText('CV ini untuk'), { target: { value: untuk } });
   const berkas = new File(['isi'], 'budi.pdf', { type: 'application/pdf' });
-  fireEvent.change(screen.getByLabelText(/Berkas CV/), { target: { files: [berkas] } });
-  fireEvent.click(screen.getByRole('button', { name: 'Baca CV' }));
-  await screen.findByText('Periksa hasil bacaan');
+  fireEvent.change(screen.getByLabelText('Berkas CV'), { target: { files: [berkas] } });
+  await screen.findByLabelText('Nama');
 }
 
 beforeEach(() => mocks.post.mockReset());
 afterEach(cleanup);
 
 describe('ScanCv', () => {
-  it('offers only vacancies that are not closed and needs a file before reading', () => {
+  it('offers "Belum ditentukan" and only vacancies that are not closed', () => {
     tampil();
+    expect(screen.getByRole('option', { name: 'Belum ditentukan' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Kasir' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Cook Lama' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Baca CV' })).toBeDisabled();
+    expect(screen.getByText('Tarik CV ke sini atau pilih file')).toBeInTheDocument();
+  });
+
+  it('reads without a vacancy, and needs one before saving', async () => {
+    mocks.post.mockResolvedValueOnce({ ...hasil, cocok: null });
+    tampil();
+    await bacaCv('');
+    expect(mocks.post.mock.calls[0]?.[1]).not.toHaveProperty('lowongan_id');
+    expect(screen.getByText('Pilih lowongan untuk melihat kecocokan dengan kriterianya.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Simpan sebagai lamaran' })).toBeDisabled();
+  });
+
+  it('reads several CVs, one section each', async () => {
+    mocks.post.mockResolvedValue(hasil);
+    tampil();
+    fireEvent.change(screen.getByLabelText('Berkas CV'), {
+      target: { files: [new File(['a'], 'a.pdf'), new File(['b'], 'b.docx')] },
+    });
+    expect(await screen.findByRole('region', { name: 'Hasil a.pdf' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Hasil b.docx' })).toBeInTheDocument();
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getAllByLabelText('Nama')).toHaveLength(2));
   });
 
   it('fills the form from the scan and shows which criteria were found', async () => {
@@ -68,13 +88,13 @@ describe('ScanCv', () => {
     expect(screen.getByText('Belum terlihat: sim c')).toBeInTheDocument();
   });
 
-  it('saves the corrected data as an application and opens it', async () => {
+  it('saves the corrected data as an application and links to it', async () => {
     mocks.post.mockResolvedValueOnce(hasil).mockResolvedValueOnce({ id: 'lam-9' });
     tampil();
     await bacaCv();
     fireEvent.change(screen.getByLabelText('Nama'), { target: { value: 'Budi S.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan sebagai lamaran' }));
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/kelola/rekrutmen/lamaran/lam-9'));
+    expect(await screen.findByRole('link', { name: 'Buka lamaran' })).toHaveAttribute('href', '/kelola/rekrutmen/lamaran/lam-9');
     expect(mocks.post).toHaveBeenLastCalledWith(
       '/hris/lowongan/w1/lamaran',
       expect.objectContaining({ nama: 'Budi S.', hp: '+6281234567890', sumber: 'LAINNYA', cv_nama: 'budi.pdf' }),
@@ -90,14 +110,14 @@ describe('ScanCv', () => {
     } satisfies PindaiCv);
     tampil();
     await bacaCv();
-    expect(screen.getByRole('status')).toHaveTextContent('Foto CV belum bisa dibaca otomatis');
+    expect(screen.getByText(/Foto CV belum bisa dibaca otomatis/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Simpan sebagai lamaran' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Nama'), { target: { value: 'Ani Lestari' } });
     fireEvent.change(screen.getByLabelText('Nomor HP'), { target: { value: '081200000000' } });
     expect(screen.getByRole('button', { name: 'Simpan sebagai lamaran' })).toBeEnabled();
   });
 
-  it('points to Tambah lamaran when the number is already in the archive', async () => {
+  it('points to Isi manual when the number is already in the archive', async () => {
     mocks.post
       .mockResolvedValueOnce(hasil)
       .mockRejectedValueOnce(new ApiError(409, { code: 'hp_sudah_ada', message: 'ada', details: { kandidat: { nama: 'Budi Lama' } } }));
@@ -105,7 +125,6 @@ describe('ScanCv', () => {
     await bacaCv();
     fireEvent.click(screen.getByRole('button', { name: 'Simpan sebagai lamaran' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('atas nama Budi Lama');
-    expect(screen.getByRole('link', { name: 'Buka Tambah lamaran' })).toBeInTheDocument();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Buka Isi manual' })).toBeInTheDocument();
   });
 });
