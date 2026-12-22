@@ -57,7 +57,7 @@ function BarisKandidat({ k, posisi }: { k: Kandidat; posisi: string }) {
           {k.nama}
           {k.kesimpulan === 'LANJUT' && <Badge variant="sukses">Disarankan pewawancara</Badge>}
           {k.kesimpulan === 'PERTIMBANGKAN' && <Badge variant="tunggu">Perlu dipertimbangkan</Badge>}
-          <Badge variant="netral">{k.alasan === 'MUNDUR' ? 'Mundur sendiri' : 'Kuota penuh'}</Badge>
+          <Badge variant="netral">{k.alasan === 'MUNDUR' ? 'Mundur sendiri' : k.alasan === 'DISIMPAN' ? 'Disimpan HR' : 'Kuota penuh'}</Badge>
         </p>
         <p className="mt-0.5 text-xs text-steel">
           {[posisi, k.domisili].filter(Boolean).join(' · ')}{' '}

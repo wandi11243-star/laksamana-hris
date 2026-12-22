@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -124,7 +125,7 @@ describe('DetailLamaran', () => {
     expect(
       await screen.findByRole('button', { name: 'Tandai diterima' }),
     ).toBeTruthy();
-    const wa = screen.getByRole('link', { name: 'Hubungi via WA' });
+    const wa = screen.getByRole('link', { name: 'Hubungi via WhatsApp' });
     expect(wa.getAttribute('href')).toBe('https://wa.me/628123456789');
     expect(wa.getAttribute('target')).toBe('_blank');
     expect(screen.getByText('Wawancara selesai')).toBeTruthy();
@@ -186,13 +187,43 @@ describe('DetailLamaran', () => {
     );
     mock.post.mockResolvedValue({});
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Saring' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lanjut ke Disaring' }));
     await waitFor(() =>
       expect(mock.post).toHaveBeenCalledWith(
         `/hris/lamaran/${detail.id}/tahap`,
         expect.objectContaining({ tahap: 'DISARING' }),
       ),
     );
+  });
+  it('menyimpan kandidat ke buffer setelah konfirmasi', async () => {
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : detail));
+    mock.post.mockResolvedValue({});
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Simpan ke buffer' }));
+    expect(mock.post).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog', { name: 'Simpan Nadia Putri ke buffer?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Simpan ke buffer' }));
+    await waitFor(() =>
+      expect(mock.post).toHaveBeenCalledWith('/hris/lamaran/lam-1/tahap', {
+        tahap: 'DITOLAK',
+        berubah: 3,
+        alasan: 'Disimpan ke buffer',
+        catatan: '',
+      }),
+    );
+  });
+  it('menampilkan kecocokan per bagian serta pendidikan dan pengalaman dari CV', async () => {
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : {
+      ...detail,
+      cocok: { persen: 65, ditemukan: [], belum: ['upselling'], rincian: [{ bagian: 'POSISI', persen: 100 }, { bagian: 'KEAHLIAN', persen: 30 }] },
+      profil_cv: { pendidikan: 'SMA/SMK', pengalaman_tahun: 0 },
+    }));
+    tampil();
+    expect(await screen.findByText('Kecocokan 65%')).toBeTruthy();
+    expect(screen.getByText('Posisi')).toBeTruthy();
+    expect(screen.getByText('30%')).toBeTruthy();
+    expect(screen.getByText('SMA/SMK')).toBeTruthy();
+    expect(screen.getByText('0 tahun')).toBeTruthy();
   });
   it('menampilkan tombol konversi utama untuk lamaran yang diterima', async () => {
     mock.get.mockImplementation((path: string) =>
