@@ -235,7 +235,7 @@ export function PekerjaHarian() {
             {bisaAbsen && <Button variant="outline" onClick={() => setManual(true)}><Plus size={18} weight="bold" aria-hidden />Tambah absen manual</Button>}
             {bisaMinta && (
               <>
-                <Button variant="outline" onClick={() => setAjukan({})}><Plus size={18} weight="bold" aria-hidden />Tambah shift</Button>
+                <Button variant="outline" onClick={() => setAjukan({ tgl })}><Plus size={18} weight="bold" aria-hidden />Tambah shift</Button>
                 <Button onClick={() => setMinta({})}><Plus size={18} weight="bold" aria-hidden />Minta DW</Button>
               </>
             )}
@@ -380,8 +380,8 @@ export function PekerjaHarian() {
         <TabOrangDw data={umum} ajuan={semuaAjuan} senin={senin} tanggalHariIni={hari} segarkan={() => void segarkan()} tambahShift={bisaMinta ? (dwId, tanggal) => setAjukan({ dwId, tgl: tanggal }) : undefined} />
       )}
 
-      <FormMinta terbuka={minta !== null} tutup={() => setMinta(null)} data={umum} awal={minta?.awal} selesai={selesai} />
-      <FormAbsenManual terbuka={manual || isi !== null} shift={isi} tutup={() => { setManual(false); setIsi(null); }} data={umum} selesai={(t) => { setManual(false); setIsi(null); selesai(t); }} />
+      <FormMinta terbuka={minta !== null} tutup={() => setMinta(null)} data={umum} awal={minta?.awal} tglAwal={tgl} selesai={selesai} />
+      <FormAbsenManual terbuka={manual || isi !== null} shift={isi} awalTgl={tgl} tutup={() => { setManual(false); setIsi(null); }} data={umum} selesai={(t) => { setManual(false); setIsi(null); selesai(t); }} />
       <FormAjukan terbuka={ajukan !== null} awal={ajukan} tutup={() => setAjukan(null)} data={umum} selesai={selesai} />
       <SheetTunjuk permintaan={tunjuk} data={umum} tutup={() => setTunjuk(null)} selesai={selesai} />
       <SheetShift mode={shift?.mode ?? 'hadir'} ajuan={shift?.a ?? null} pekerja={data.pekerja} tutup={() => setShift(null)} selesai={selesai} />

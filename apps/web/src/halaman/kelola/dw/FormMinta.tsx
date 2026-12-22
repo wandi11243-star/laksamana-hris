@@ -22,13 +22,15 @@ import { KolomWaktu } from './KolomWaktu';
 const KOSONG = { divisi: '', tgl: '', m: '', s: '', posisi: '', jumlah: '1', catatan: '' };
 
 export function FormMinta({
-  terbuka, tutup, data, awal, selesai,
+  terbuka, tutup, data, awal, tglAwal, selesai,
 }: {
   terbuka: boolean;
   tutup: () => void;
   data: DwOverview;
   /** The request being edited; absent when adding. */
   awal?: DwPermintaan;
+  /** Date picked in the calendar; a past one falls back to today. */
+  tglAwal?: string;
   selesai: (pesan: string) => void;
 }) {
   const [f, setF] = useState(KOSONG);
@@ -50,7 +52,7 @@ export function FormMinta({
     const jam = setting?.jam?.[0];
     const divisi = kuasa[0] ?? '';
     setF({
-      divisi, tgl: hariIniWib(), m: jam?.m ?? '16:00', s: jam?.s ?? '23:00',
+      divisi, tgl: tglAwal && tglAwal > hariIniWib() ? tglAwal : hariIniWib(), m: jam?.m ?? '16:00', s: jam?.s ?? '23:00',
       posisi: pilihanPosisiDw(setting, [divisi])[0] ?? '', jumlah: '1', catatan: '',
     });
     setUsulan([]);
