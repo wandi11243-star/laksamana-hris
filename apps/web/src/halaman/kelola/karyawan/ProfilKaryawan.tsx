@@ -26,6 +26,7 @@ import { inisial, tintDivisi } from '../organisasi/warna';
 import { KUNCI_KARYAWAN, hariIniWib, kelengkapan, labelJenisDivisi, labelStatusKerja, sisaHari, teksSisa, type TabProfil } from './kontrak';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { KartuPin } from './KartuPin';
+import { TombolHapusKaryawan } from './HapusKaryawan';
 import { ProsesKeluar, TombolBatalKeluar } from './ProsesKeluar';
 import { KUNCI_KONTRAK, TabKontrak, type AwalanKeluar } from './TabKontrak';
 import { TabDokumen } from './TabDokumen';
@@ -322,7 +323,8 @@ export function ProfilKaryawan() {
       {bolehTulis && <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => bukaEditor(tab === 'pribadi' ? 'pribadi' : 'pekerjaan')}>
           <PencilSimple aria-hidden="true" />Ubah</Button>{d.tanggal_keluar ? <TombolBatalKeluar karyawan={d} tersimpan={() =>
-            void karyawan.refetch()} /> : <Button variant="outline" onClick={() => { setAwalanKeluar(undefined); setKeluarBuka(true); }}>Proses keluar</Button>}</div>}
+            void karyawan.refetch()} /> : <Button variant="outline" onClick={() => { setAwalanKeluar(undefined); setKeluarBuka(true); }}>Proses keluar</Button>}
+        <TombolHapusKaryawan karyawan={d} /></div>}
     </header>
     {pesan && <p role="status" className="text-sm font-medium text-moss-dark">{pesan}</p>}
     <div className="max-w-full overflow-x-auto pb-1"><div role="tablist" aria-label="Bagian profil" className={kelasJalurHalaman}>
