@@ -1053,6 +1053,9 @@ export interface BufferRekrutmen {
       hapus_setelah: string | null;
     }>;
   }>;
+  /** Ready stock against the target per position, lowest fill first. */
+  stok?: Array<{ posisi: string; siap: number; target: number; dibutuhkan: boolean }>;
+  di_bawah_target?: number;
   total: number;
   retensi_bulan: number;
 }

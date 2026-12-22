@@ -302,7 +302,13 @@ export function contohKelola(path, q) {
     '/hris/karir/ringkas': () => isi({ lamaran_baru: 1 }),
     '/hris/permintaan': () => isi(permintaan),
     '/hris/rekrutmen/buffer': () => isi({
-      total: 3, retensi_bulan: 12,
+      total: 3, retensi_bulan: 12, di_bawah_target: 3,
+      stok: [
+        { posisi: 'Kasir', siap: 0, target: 1, dibutuhkan: false },
+        { posisi: 'Server', siap: 0, target: 3, dibutuhkan: true },
+        { posisi: 'Cook', siap: 1, target: 2, dibutuhkan: true },
+        { posisi: 'Barista', siap: 2, target: 2, dibutuhkan: true },
+      ],
       kelompok: [
         { posisi: 'Barista', jenis_kerja: 'KARYAWAN', jumlah: 2, kandidat: [
           { id: 'KD7', nama: 'Rina Contoh', hp_samar: '0812-****-4410', domisili: 'Depok', tag: ['Barista Berpengalaman'], alasan: 'KUOTA', kesimpulan: 'LANJUT', lamaran_id: 'LM7', terakhir_aktif_at: Date.now() - 86400000, hapus_setelah: '2027-10-01' },
