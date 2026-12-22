@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
   DndContext,
@@ -80,7 +80,7 @@ interface PropsPapan {
   batasHari?: Partial<Record<string, number>>;
   sibuk: string | null;
   aksi: (l: LamaranBaris) => void;
-  /** A card was dropped on a later stage; the page asks before saving. */
+  /** A card was dropped on a later stage: the move is saved right away. */
   pindah: (l: LamaranBaris, ke: TahapPapan) => void;
   buka: (e: MouseEvent, id: string) => void;
   pesan: (teks: string) => void;
@@ -105,6 +105,29 @@ export function PapanLamaran({
   const [jumlah, setJumlah] = useState<Partial<Record<TahapPapan, number>>>({});
   const jalur = useRef<HTMLDivElement>(null);
   const geser = (arah: -1 | 1) => jalur.current?.scrollBy({ left: arah * 336, behavior: 'smooth' });
+
+  /** Dragging an empty part of the board with the mouse pans it; cards keep their own drag. */
+  const tarikPapan = (e: PointerEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (e.pointerType !== 'mouse' || e.button !== 0 || el.scrollWidth <= el.clientWidth) return;
+    if ((e.target as HTMLElement).closest('article, a, button')) return;
+    // A press on the board's own scrollbar must keep scrolling it.
+    if (e.clientY > el.getBoundingClientRect().top + el.clientHeight) return;
+    e.preventDefault();
+    const x = e.clientX;
+    const awal = el.scrollLeft;
+    const tarik = (g: globalThis.PointerEvent) => {
+      el.scrollLeft = awal - (g.clientX - x);
+    };
+    const lepas = () => {
+      window.removeEventListener('pointermove', tarik);
+      window.removeEventListener('pointerup', lepas);
+      window.removeEventListener('pointercancel', lepas);
+    };
+    window.addEventListener('pointermove', tarik);
+    window.addEventListener('pointerup', lepas);
+    window.addEventListener('pointercancel', lepas);
+  };
 
   const catatJumlah = useCallback((t: TahapPapan, n: number) => {
     setJumlah((lama) => (lama[t] === n ? lama : { ...lama, [t]: n }));
@@ -137,7 +160,7 @@ export function PapanLamaran({
         ))}
       </NativeSelect>
       <div className="hidden items-center justify-between gap-3 lg:flex">
-        <p className="text-xs text-steel">Tarik kartu ke tahap berikutnya. Kolom lain: tombol panah atau Shift + scroll.</p>
+        <p className="text-xs text-steel">Tarik kartu untuk pindah tahap. Geser ke samping: tombol panah, tarik area kosong, atau Shift + scroll.</p>
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="outline" aria-label="Geser ke kiri" onClick={() => geser(-1)}>
             <CaretLeft aria-hidden size={16} />
@@ -148,7 +171,7 @@ export function PapanLamaran({
         </div>
       </div>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={mulai} onDragEnd={selesai} onDragCancel={() => setSeret(null)}>
-        <div ref={jalur} className={cn('grid items-start gap-3 lg:flex lg:overflow-x-auto lg:p-0.5 lg:pb-2', !seret && 'lg:snap-x')}>
+        <div ref={jalur} onPointerDown={tarikPapan} className="grid gap-4 lg:flex lg:overflow-x-auto lg:p-0.5 lg:pb-2">
           {TAHAP_PAPAN.map((t) => (
             <KolomPapan
               key={t}
@@ -215,24 +238,25 @@ function KolomPapan({
       ref={setNodeRef}
       aria-label={labelStatusRekrutmen(tahap)}
       className={cn(
-        'min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 transition-shadow lg:w-80 lg:shrink-0 lg:snap-start',
+        'min-w-0 flex-col overflow-hidden rounded-panel border border-hairline bg-shell transition-shadow lg:w-80 lg:shrink-0',
         tampil ? 'flex' : 'hidden lg:flex',
-        sah && 'ring-2 ring-gold-bright',
+        sah && 'border-gold-bright ring-1 ring-gold-bright',
         sah && isOver && 'bg-gold-soft',
         seret && !sah && seret.tahap !== tahap && 'opacity-60',
       )}
     >
-      <header className="flex items-center justify-between gap-2 border-b border-hairline-soft px-2 pb-2 pt-1">
+      <header className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
         <div className="min-w-0">
-          <h2 className="truncate text-xs font-bold uppercase tracking-wider text-ink">
+          <h2 className="truncate text-sm font-bold uppercase tracking-wider text-ink">
             {labelStatusRekrutmen(tahap)}
           </h2>
           {batas != null && <p className="text-xs text-steel">batas {batas} hari</p>}
         </div>
-        <span className="grid min-w-7 shrink-0 place-items-center rounded-full bg-canvas px-2 py-0.5 text-xs font-semibold tabular-nums text-ink">
+        <span className="grid min-w-7 shrink-0 place-items-center rounded-full bg-canvas border border-hairline px-2.5 py-0.5 text-xs font-bold tabular-nums text-ink">
           {q.isPending ? '—' : total}
         </span>
       </header>
+      <div className="flex min-h-0 flex-col gap-2 p-3 lg:min-h-40">
       {q.isError ? (
         <p role="alert" className="px-1 py-3 text-sm text-coral-dark">
           Kolom ini belum bisa dimuat.
@@ -242,11 +266,11 @@ function KolomPapan({
           Memuat…
         </p>
       ) : baris.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-hairline px-3 py-6 text-center text-xs text-steel">
+        <p className="rounded-lg border border-dashed border-hairline-strong px-3 py-6 text-center text-xs text-steel">
           Belum ada kandidat
         </p>
       ) : (
-        <ul className="flex flex-col gap-3 lg:max-h-[calc(100vh-20rem)] lg:overflow-y-auto lg:p-0.5">
+        <ul className="flex flex-col gap-3 lg:-mr-2 lg:max-h-[calc(100vh-20rem)] lg:overflow-y-auto lg:p-0.5 lg:pr-2 lg:[scrollbar-width:thin]">
           {baris.map((l) => (
             <li key={l.id}>
               <KartuKandidat l={l} sibuk={sibuk === l.id} aksi={aksi} buka={buka} />
@@ -262,6 +286,7 @@ function KolomPapan({
           Menampilkan {PER_KOLOM} dari {total}. Lihat semuanya di Tabel.
         </Link>
       )}
+      </div>
     </section>
   );
 }

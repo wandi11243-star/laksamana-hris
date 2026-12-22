@@ -40,7 +40,6 @@ import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { PanggilLamaran } from './PanggilLamaran';
 import { PapanLamaran, type TahapPapan } from './PapanLamaran';
-import { PindahTahap, type RencanaPindah } from './PindahTahap';
 
 interface MetaLamaran {
   total: number;
@@ -124,7 +123,7 @@ export function LamaranRekrutmen() {
     terisi: number;
     jumlah: number;
   } | null>(null);
-  const [rencana, setRencana] = useState<RencanaPindah | null>(null);
+  const [kabar, setKabar] = useState('');
   const [panggil, setPanggil] = useState<LamaranBaris | null>(null);
   const [mingguTerbuka, setMingguTerbuka] = useState(false);
   const jadwalHariIni = useQueryAman(['rekrutmen-jadwal', 'hari_ini'], () =>
@@ -211,11 +210,33 @@ export function LamaranRekrutmen() {
     }
     await kirimPindah(lamaran, 'DISARING');
   };
+  /** Shows the card in its new column at once; any refusal reloads the real position. */
+  const taruhKartu = async (lamaran: LamaranBaris, ke: TahapPapan) => {
+    await qc.cancelQueries({ queryKey: ['kelola-lamaran-papan'] });
+    qc.setQueriesData<{ data: LamaranBaris[]; meta: MetaLamaran }>(
+      {
+        queryKey: ['kelola-lamaran-papan'],
+        predicate: (q) => q.queryKey[2] === lamaran.tahap || q.queryKey[2] === ke,
+      },
+      (lama) => {
+        if (!lama) return lama;
+        const sisa = lama.data.filter((x) => x.id !== lamaran.id);
+        const keluar = sisa.length < lama.data.length;
+        return {
+          data: keluar ? sisa : [{ ...lamaran, tahap: ke, aksi: null, hari_di_tahap: 0, batas_hari: null, status_sla: null }, ...sisa],
+          meta: { ...lama.meta, total: Math.max(0, lama.meta.total + (keluar ? -1 : 1)) },
+        };
+      },
+    );
+  };
   const kirimPindah = async (lamaran: LamaranBaris, ke: TahapPapan) => {
     setSibuk(lamaran.id);
     setPesan('');
+    setKabar('');
     try {
+      await taruhKartu(lamaran, ke);
       await pindahTahapLamaran(lamaran.id, ke, lamaran.berubah);
+      setKabar(`${lamaran.nama} dipindah ke ${labelStatusRekrutmen(ke)}.`);
       segarkanPapan();
       const refreshed = await query.refetch();
       const rows = refreshed.data?.data ?? [];
@@ -225,6 +246,7 @@ export function LamaranRekrutmen() {
           : [...old.filter((x) => !rows.some((y) => y.id === x.id)), ...rows],
       );
     } catch (e) {
+      segarkanPapan();
       if (e instanceof ApiError && e.code === 'kuota_penuh') {
         const d = e.details as { terisi?: number; jumlah?: number } | undefined;
         setKuotaPenuh({
@@ -239,7 +261,6 @@ export function LamaranRekrutmen() {
             : 'Tahap lamaran belum bisa diperbarui. Coba lagi.',
         );
         if (e instanceof ApiError && e.code === 'conflict') {
-          segarkanPapan();
           const latest = await query.refetch();
           setBaris(latest.data?.data ?? []);
         }
@@ -394,6 +415,9 @@ export function LamaranRekrutmen() {
           );
         })}
       </div>
+      <p role="status" className="sr-only">
+        {kabar}
+      </p>
       {pesan && (
         <p role="alert" className="text-sm font-medium text-coral-dark">
           {pesan}
@@ -406,7 +430,7 @@ export function LamaranRekrutmen() {
             batasHari={pengaturan.data?.rekrutmenBatasHari}
             sibuk={sibuk}
             aksi={(l) => void ubahTahap(l)}
-            pindah={(lamaran, ke) => setRencana({ lamaran, ke })}
+            pindah={(lamaran, ke) => void kirimPindah(lamaran, ke)}
             buka={bukaLamaran}
             pesan={setPesan}
             tahapAktif={tahapPapan}
@@ -566,16 +590,6 @@ export function LamaranRekrutmen() {
         setelahAksi={() => {
           void query.refetch();
           segarkanPapan();
-        }}
-      />
-      <PindahTahap
-        rencana={rencana}
-        sibuk={sibuk !== null}
-        tutup={() => setRencana(null)}
-        pindahkan={(r) => void kirimPindah(r.lamaran, r.ke).finally(() => setRencana(null))}
-        jalankan={(r, langkah) => {
-          setRencana(null);
-          void ubahTahap({ ...r.lamaran, aksi: langkah });
         }}
       />
       <LembarBawah

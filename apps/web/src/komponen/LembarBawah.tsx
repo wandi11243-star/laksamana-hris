@@ -60,16 +60,16 @@ export function LembarBawah({
   sisi?: 'bawah' | 'kanan';
   /** true = modal tengah opt-in untuk form Kelola (desktop >=768px). */
   pusat?: boolean;
-  /** ringkas = 36rem, lebar = 48rem; selalu dibatasi viewport minus gutter. */
-  ukuran?: 'ringkas' | 'lebar';
+  /** ringkas = 36rem, lebar = 48rem, detail = 56rem dengan latar halaman; selalu dibatasi viewport minus gutter. */
+  ukuran?: 'ringkas' | 'lebar' | 'detail';
   /** true = request berjalan; X dan Escape diblokir sampai selesai. */
   sibuk?: boolean;
   /** false = pemanggil mengatur fokus sendiri setelah tutup; jangan kembalikan ke pemicu. */
   pulihkanFokus?: boolean;
   kontenPenuh?: ReactNode;
-  /** Panel kanan lebar: gambar di kiri judul, mis. inisial orang. */
+  /** Gambar di kiri judul, mis. inisial orang. */
   ikonJudul?: ReactNode;
-  /** Panel kanan lebar: baris lencana di bawah judul. */
+  /** Baris lencana di bawah judul. */
   subjudul?: ReactNode;
   /** Tombol aksi form (Batal/Simpan); di modal tengah tetap terlihat saat isi digulir. */
   kaki?: ReactNode;
@@ -269,7 +269,20 @@ export function LembarBawah({
     }
   };
 
-  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}${!pusat && sisi === 'kanan' ? ` lembar-kanan${ukuran === 'lebar' ? ' lembar-kanan-lebar' : ''}` : ''}${pusat ? ` lembar-pusat lembar-pusat-${ukuran}` : ''}`;
+  const kelasPanel = `lembar${ganda ? (mode === 'penuh' ? ' lembar-penuh' : ' lembar-ringkas') : ''}${menutup && !bisaDitutup ? ' lembar-keluar' : ''}${!pusat && sisi === 'kanan' ? ' lembar-kanan' : ''}${pusat ? ` lembar-pusat lembar-pusat-${ukuran}` : ''}`;
+
+  const judulIsi =
+    ikonJudul || subjudul ? (
+      <div className="flex min-w-0 items-start gap-3">
+        {ikonJudul}
+        <div className="min-w-0">
+          <Heading className="lembar-judul">{judul}</Heading>
+          {subjudul && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{subjudul}</div>}
+        </div>
+      </div>
+    ) : (
+      <Heading className="lembar-judul">{judul}</Heading>
+    );
 
   const kepala = (
     <div
@@ -296,7 +309,7 @@ export function LembarBawah({
       )}
       {bisaDitutup && pusat ? (
         <div className="lembar-judul-baris">
-          <Heading className="lembar-judul">{judul}</Heading>
+          {judulIsi}
           {pusat && (
             <button
               type="button"
@@ -311,17 +324,7 @@ export function LembarBawah({
         </div>
       ) : bisaDitutup ? (
         <>
-          {ikonJudul || subjudul ? (
-            <div className="flex items-start gap-3">
-              {ikonJudul}
-              <div className="min-w-0">
-                <Heading className="lembar-judul">{judul}</Heading>
-                {subjudul && <div className="mt-1.5 flex flex-wrap items-center gap-1.5">{subjudul}</div>}
-              </div>
-            </div>
-          ) : (
-            <Heading className="lembar-judul">{judul}</Heading>
-          )}
+          {judulIsi}
           {!ganda && (
             <button
               type="button"

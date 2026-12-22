@@ -42,7 +42,7 @@ const TAHAP: TahapLamaran[] = [
 const ALASAN_BUFFER = 'Disimpan ke buffer';
 type Dialog = '' | 'tolak' | 'mundur' | 'pindah' | 'buffer' | 'batalkan';
 
-/** The candidate detail as a wide right panel, over whichever list opened it. */
+/** The candidate detail as a centered dialog, over whichever list opened it. */
 export function PanelLamaran({
   id,
   tutup,
@@ -60,8 +60,8 @@ export function PanelLamaran({
   const data = id ? detail.data : undefined;
   return (
     <LembarBawah
-      sisi="kanan"
-      ukuran="lebar"
+      pusat
+      ukuran="detail"
       tutupLuar
       terbuka={Boolean(id)}
       tutup={tutup}
@@ -564,7 +564,7 @@ function KartuLowongan({ data }: { data: LamaranDetail }) {
               )}
               <span
                 aria-hidden
-                className={`relative grid size-7 place-items-center rounded-full border-2 ${
+                className={`relative z-10 grid size-7 place-items-center rounded-full border-2 ${
                   sekarang ? 'border-gold-deep bg-gold-deep text-white' : lewat ? 'border-gold-bright bg-canvas text-gold-deep' : 'border-hairline bg-canvas'
                 }`}
               >

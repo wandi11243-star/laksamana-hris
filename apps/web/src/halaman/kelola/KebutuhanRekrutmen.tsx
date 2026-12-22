@@ -622,8 +622,8 @@ export function KebutuhanRekrutmen() {
       )}
 
       <LembarBawah
-        sisi="kanan"
-        ukuran="lebar"
+        pusat
+        ukuran="detail"
         terbuka={fokus !== null}
         tutup={() => setFokus(null)}
         tutupLuar
