@@ -142,6 +142,18 @@ describe('Header: kalender, hari, ringkasan', () => {
     expect(screen.getByRole('button', { name: new RegExp(labelHariIni) })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('Tambah shift memakai tanggal yang sedang dipilih di kalender', async () => {
+    pasang(hrd);
+    tampil();
+    const hariLain = (await screen.findAllByRole('button', { name: /, \d+ shift$/ })).find((b) => b.getAttribute('aria-pressed') === 'false')!;
+    fireEvent.click(hariLain);
+    const url = new URLSearchParams(screen.getByTestId('query-url').textContent ?? '');
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah shift' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tambah shift' });
+    expect(url.get('tgl')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dialog.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe(url.get('tgl'));
+  });
+
   it('memperbarui deep link tanggal tanpa menghapus tab yang sedang terbuka', async () => {
     pasang(hrd);
     tampil('?tab=penugasan&tgl=2026-10-12');
