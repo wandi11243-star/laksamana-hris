@@ -368,7 +368,7 @@ export function PayrollStruktur() {
         <div>
           <h1 className="judul-halaman text-ink">Struktur gaji</h1>
           <p className="mt-0.5 text-base text-steel">
-            Atur gaji pokok, komponen tunjangan aktif, uang makan per hadir, dan nomor rekening per karyawan.
+            Atur gaji pokok, tunjangan aktif, uang makan per hari hadir, dan nomor rekening tiap karyawan.
           </p>
         </div>
         <Link

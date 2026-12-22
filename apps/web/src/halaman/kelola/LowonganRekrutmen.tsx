@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useSearchParams } from 'react-router';
@@ -607,11 +608,9 @@ export function LowonganRekrutmen() {
             <Label>
               Perkiraan biaya per orang{' '}
               {jenisKerja === 'PEKERJA_HARIAN' ? 'per shift' : 'per bulan'}
-              <Input
-                type="number"
-                min={0}
+              <InputUang
                 value={biaya}
-                onChange={(e) => setBiaya(e.target.value)}
+                onValueChange={(n) => setBiaya(n === null ? '' : String(n))}
                 placeholder="Boleh dikosongkan"
               />
             </Label>
@@ -695,11 +694,9 @@ export function LowonganRekrutmen() {
                 {fokus.jenis_kerja === 'PEKERJA_HARIAN'
                   ? 'per shift'
                   : 'per bulan'}
-                <Input
-                  type="number"
-                  min={0}
+                <InputUang
                   value={biaya}
-                  onChange={(e) => setBiaya(e.target.value)}
+                  onValueChange={(n) => setBiaya(n === null ? '' : String(n))}
                 />
               </Label>
               <Label>

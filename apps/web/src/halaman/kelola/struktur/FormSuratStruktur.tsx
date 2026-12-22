@@ -1,9 +1,9 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useState } from 'react';
 import { Plus } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Checkbox } from '@/komponen/ui/checkbox';
-import { Input } from '@/komponen/ui/input';
 import { labelStatusKerja, rp } from './helpers';
 import type { BarisKatalogForm, FormStrukturData, KaryawanProfilRingkas } from './types';
 
@@ -40,7 +40,7 @@ export function FormSuratStruktur({
   return (
     <div className="flex flex-col gap-5 rounded-panel border border-hairline-soft bg-card shadow-panel p-5 sm:p-6">
       {/* 1. Identitas dan Status Kru */}
-      <section aria-label="Identitas Karyawan" className="border-b border-hairline pb-4">
+      <section aria-label="Identitas karyawan" className="border-b border-hairline pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-ink text-lg font-bold lg:text-xl">{karyawan.nama}</h2>
@@ -55,30 +55,24 @@ export function FormSuratStruktur({
       </section>
 
       {/* 2. Gaji Pokok */}
-      <section aria-label="Gaji Pokok" className="rounded-xl border border-hairline-soft bg-surface p-4">
+      <section aria-label="Gaji pokok" className="rounded-xl border border-hairline-soft bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <label htmlFor="input-gaji-pokok" className="text-sm font-bold text-ink">
-              Gaji Pokok (Rp)
+              Gaji pokok (Rp)
             </label>
-            <p className="mt-0.5 text-xs text-steel">Upah pokok bulanan kru.</p>
+            <p className="mt-0.5 text-xs text-steel">Upah pokok per bulan.</p>
           </div>
           <span className="text-xs text-steel">
-            Dibayar saat cuti, PH, izin dibayar
+            Tetap dibayar saat cuti, libur nasional, dan izin berbayar
           </span>
         </div>
 
         <div className="mt-2.5">
-          <Input
+          <InputUang
             id="input-gaji-pokok"
-            type="number"
-            min={0}
-            step={50000}
             value={form.pokok}
-            onChange={(e) => {
-              const v = e.target.value.trim();
-              onUbahPokok(v === '' ? 0 : Number(v));
-            }}
+            onValueChange={(n) => onUbahPokok(n ?? 0)}
             placeholder="0"
             className="max-w-xs font-semibold"
           />
@@ -86,10 +80,10 @@ export function FormSuratStruktur({
       </section>
 
       {/* 3. Tunjangan dari Katalog Aktif & Baris Lama */}
-      <section aria-label="Tunjangan Tetap" className="flex flex-col gap-3">
+      <section aria-label="Tunjangan tetap" className="flex flex-col gap-3">
         <div>
-          <h3 className="text-sm font-bold text-ink">Tunjangan Tetap</h3>
-          <p className="text-xs text-steel">Komponen tunjangan bulanan yang disepakati dalam surat penawaran.</p>
+          <h3 className="text-sm font-bold text-ink">Tunjangan tetap</h3>
+          <p className="text-xs text-steel">Komponen tunjangan bulanan yang disepakati di surat penawaran.</p>
         </div>
 
         <div className="flex flex-col gap-3">
@@ -125,16 +119,10 @@ export function FormSuratStruktur({
                   <label htmlFor={`tunjangan-${idx}`} className="sr-only">
                     {baris.nama} (Rp)
                   </label>
-                  <Input
+                  <InputUang
                     id={`tunjangan-${idx}`}
-                    type="number"
-                    min={0}
-                    step={25000}
                     value={baris.nominal}
-                    onChange={(e) => {
-                      const v = e.target.value.trim();
-                      onUbahBarisTunjangan(idx, { nominal: v === '' ? 0 : Number(v) });
-                    }}
+                    onValueChange={(n) => onUbahBarisTunjangan(idx, { nominal: n ?? 0 })}
                     placeholder="0"
                   />
                 </div>
@@ -208,7 +196,7 @@ export function FormSuratStruktur({
       </section>
 
       {/* 4. Uang Makan (Tarif Harian) */}
-      <section aria-label="Uang Makan" className="rounded-xl border border-hairline-soft bg-surface p-4">
+      <section aria-label="Uang makan" className="rounded-xl border border-hairline-soft bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <label htmlFor="input-tarif-makan" className="text-sm font-bold text-ink">
@@ -225,16 +213,10 @@ export function FormSuratStruktur({
 
         <div className="mt-3 flex flex-col gap-2">
           <div className="max-w-xs">
-            <Input
+            <InputUang
               id="input-tarif-makan"
-              type="number"
-              min={0}
-              step={5000}
-              value={form.tarifMakan ?? ''}
-              onChange={(e) => {
-                const v = e.target.value.trim();
-                onUbahTarifMakan(v === '' ? null : Number(v));
-              }}
+              value={form.tarifMakan}
+              onValueChange={onUbahTarifMakan}
               placeholder="Memakai tarif divisi"
             />
           </div>

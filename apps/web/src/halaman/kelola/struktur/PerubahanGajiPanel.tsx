@@ -1,6 +1,7 @@
 // Scheduled salary change management panel.
 // Allows scheduling future salary revisions and canceling pending ones.
 
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useState } from 'react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -96,7 +97,7 @@ export function PerubahanGajiPanel({
       className="flex flex-col gap-4 rounded-panel border border-hairline-soft bg-card shadow-panel p-5 sm:p-6"
     >
       <div>
-        <h3 className="text-base font-bold text-ink">Perubahan Gaji Terjadwal</h3>
+        <h3 className="text-base font-bold text-ink">Perubahan gaji terjadwal</h3>
         <p className="text-xs text-steel">
           {perTanggal
             ? 'Gaji bulan itu dibagi per tanggal: gaji lama sampai sehari sebelum tanggal ini, gaji baru mulai tanggal ini.'
@@ -142,7 +143,7 @@ export function PerubahanGajiPanel({
 
       {/* Form to schedule a new change */}
       <div className="flex flex-col gap-3 rounded-xl border border-hairline-soft bg-surface p-4">
-        <span className="text-xs font-bold text-ink">Jadwalkan Perubahan Baru</span>
+        <span className="text-xs font-bold text-ink">Jadwalkan perubahan baru</span>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Label>
             {perTanggal ? 'Berlaku mulai tanggal' : 'Berlaku mulai'}
@@ -165,12 +166,9 @@ export function PerubahanGajiPanel({
 
           <Label>
             Gaji pokok baru (Rp)
-            <Input
-              type="number"
-              min={0}
-              step={50000}
+            <InputUang
               value={pokokBaru}
-              onChange={(e) => setPokokBaru(Math.max(0, Number(e.target.value)))}
+              onValueChange={(n) => setPokokBaru(n ?? 0)}
               className="mt-1"
             />
           </Label>

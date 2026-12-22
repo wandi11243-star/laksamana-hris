@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { Link } from 'react-router';
 import { ArrowRight, Plus, Trash, UserMinus, Wallet } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
@@ -278,10 +279,9 @@ export function Tahap2BonusPotongan({
 
               <Label>
                 Nominal (Rp)
-                <Input
-                  inputMode="numeric"
+                <InputUang
                   value={itemNominal}
-                  onChange={(e) => setItemNominal(e.target.value.replace(/[^0-9]/g, ''))}
+                  onValueChange={(n) => setItemNominal(n === null ? '' : String(n))}
                   placeholder="0"
                 />
               </Label>
