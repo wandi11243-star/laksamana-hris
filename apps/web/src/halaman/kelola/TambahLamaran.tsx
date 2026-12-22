@@ -4,6 +4,7 @@ import type { Lowongan, SumberLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button, buttonVariants } from '@/komponen/ui/button';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import { HpKandidat } from '../../komponen/HpKandidat';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -255,7 +256,7 @@ export function TambahLamaran({
                       key={item.id}
                       className="rounded-xl border border-hairline p-3"
                     >
-                      <strong>{item.nama}</strong> — {item.hp_samar}
+                      <strong>{item.nama}</strong> — <HpKandidat id={item.id} nama={item.nama} samar={item.hp_samar} />
                       {item.lamaran_terakhir && (
                         <p className="mt-1 text-xs text-steel">
                           {item.lamaran_terakhir.posisi},{' '}
@@ -292,7 +293,7 @@ export function TambahLamaran({
         {kandidat ? (
           <>
             <h3 className="font-semibold">
-              {kandidat.nama} · {kandidat.hp_samar}
+              {kandidat.nama} · <HpKandidat key={kandidat.id} id={kandidat.id} nama={kandidat.nama} samar={kandidat.hp_samar} />
             </h3>
             <PilSumber sumber={sumber} ubah={setSumber} arsip />
             <label className="grid gap-1 text-sm">
