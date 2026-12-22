@@ -27,7 +27,7 @@ export function aturanCutiDari(dibayarSaat?: JenisHariDibayar[]): string {
   const adaIzin = dibayarSaat.includes('izin_dibayar');
 
   if (adaCuti && adaPh && adaIzin) {
-    return 'Dibayar saat cuti, PH, izin dibayar';
+    return 'Tetap dibayar saat cuti, libur nasional, dan izin berbayar';
   }
   const daftar: string[] = [];
   if (adaCuti) daftar.push('cuti');
@@ -164,7 +164,7 @@ export function inisialisasiForm(
           kenaBpjs: t.kenaBpjs,
           nonaktif: false,
           baru: false,
-          aturanCuti: 'Dibayar saat cuti, PH, izin dibayar',
+          aturanCuti: 'Tetap dibayar saat cuti, libur nasional, dan izin berbayar',
           catatan: 'Tidak ikut dibayar selama belum memakai komponen katalog. Pindahkan ke komponen yang sesuai.',
         });
         continue;
@@ -178,7 +178,7 @@ export function inisialisasiForm(
         kenaBpjs: t.kenaBpjs,
         nonaktif: false,
         baru: false,
-        aturanCuti: 'Dibayar saat cuti, PH, izin dibayar',
+        aturanCuti: 'Tetap dibayar saat cuti, libur nasional, dan izin berbayar',
       });
     }
   }

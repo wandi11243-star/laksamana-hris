@@ -128,6 +128,7 @@ describe('KebutuhanRekrutmen: tunda dan lanjut', () => {
 
   it('hides pause for a request that is already filled', async () => {
     tampil([{ ...dasar, pemenuhan: { label: 'TERPENUHI', terisi: 1, jumlah: 1, mulai_kerja: null } }]);
+    fireEvent.click(screen.getByRole('button', { name: /^Selesai/ }));
     await bukaLembar();
     expect(screen.queryByRole('button', { name: 'Tunda proses' })).not.toBeInTheDocument();
   });
@@ -137,7 +138,25 @@ describe('KebutuhanRekrutmen: level dan mendesak', () => {
   it('shows the urgent badge and the level on the row', () => {
     tampil([{ ...dasar, level: 'LEAD', mendesak: true }]);
     expect(screen.getAllByText('Mendesak').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Karyawan · Lead/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Karyawan')).toBeInTheDocument();
+    expect(screen.getByText('Lead')).toBeInTheDocument();
+  });
+
+  it('filters the cards by status group and by unit', () => {
+    tampil([
+      dasar,
+      { ...dasar, id: 'pm-2', posisi: 'Cook', divisi_nama: 'Kitchen', status: 'MENUNGGU_HR', lowongan_status: null },
+      { ...dasar, id: 'pm-3', posisi: 'Kasir', status: 'DITOLAK' },
+    ]);
+    expect(screen.getByRole('button', { name: /^Belum selesai 2/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Kasir')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Ditolak/ }));
+    expect(screen.getByText('Kasir')).toBeInTheDocument();
+    expect(screen.queryByText('Cook')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Belum selesai/ }));
+    fireEvent.change(screen.getByLabelText('Pilih unit'), { target: { value: 'Kitchen' } });
+    expect(screen.getByText('Cook')).toBeInTheDocument();
+    expect(screen.queryByText('Barista')).not.toBeInTheDocument();
   });
 
   it('keeps Simpan level off until something changes, then saves with the version', async () => {
@@ -161,6 +180,7 @@ describe('KebutuhanRekrutmen: level dan mendesak', () => {
 
   it('does not offer level for a rejected request', async () => {
     tampil([{ ...dasar, status: 'DITOLAK' }]);
+    fireEvent.click(screen.getByRole('button', { name: /^Ditolak/ }));
     fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat' }))[0]!);
     expect(screen.queryByRole('button', { name: 'Simpan level' })).not.toBeInTheDocument();
   });

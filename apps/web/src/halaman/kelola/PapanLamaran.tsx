@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
 import {
   DndContext,
@@ -11,7 +11,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowRight, CalendarBlank } from '@phosphor-icons/react';
+import { ArrowRight, CalendarBlank, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import type { AksiLamaran, LamaranBaris, RingkasanLamaran } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { NativeSelect } from '@/komponen/ui/native-select';
@@ -99,6 +99,8 @@ export function PapanLamaran({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [seret, setSeret] = useState<LamaranBaris | null>(null);
   const [jumlah, setJumlah] = useState<Partial<Record<TahapPapan, number>>>({});
+  const jalur = useRef<HTMLDivElement>(null);
+  const geser = (arah: -1 | 1) => jalur.current?.scrollBy({ left: arah * 336, behavior: 'smooth' });
 
   const catatJumlah = useCallback((t: TahapPapan, n: number) => {
     setJumlah((lama) => (lama[t] === n ? lama : { ...lama, [t]: n }));
@@ -137,8 +139,19 @@ export function PapanLamaran({
           </option>
         ))}
       </NativeSelect>
+      <div className="hidden items-center justify-between gap-3 xl:flex">
+        <p className="text-xs text-steel">Geser ke samping: tombol panah, tarik area kosong, atau Shift + scroll.</p>
+        <div className="flex gap-2">
+          <Button type="button" size="sm" variant="outline" aria-label="Geser ke kiri" onClick={() => geser(-1)}>
+            <CaretLeft aria-hidden size={16} />
+          </Button>
+          <Button type="button" size="sm" variant="outline" aria-label="Geser ke kanan" onClick={() => geser(1)}>
+            <CaretRight aria-hidden size={16} />
+          </Button>
+        </div>
+      </div>
       <DndContext sensors={sensors} onDragStart={mulai} onDragEnd={selesai} onDragCancel={() => setSeret(null)}>
-        <div className="grid items-start gap-3 xl:grid-cols-5">
+        <div ref={jalur} className="grid items-start gap-3 xl:flex xl:snap-x xl:overflow-x-auto xl:pb-2">
           {TAHAP_PAPAN.map((t) => (
             <KolomPapan
               key={t}
@@ -198,21 +211,23 @@ function KolomPapan({
       ref={setNodeRef}
       aria-label={labelStatusRekrutmen(tahap)}
       className={cn(
-        'min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 transition-shadow',
+        'min-w-0 flex-col gap-2 rounded-panel bg-surface p-2 transition-shadow xl:w-80 xl:shrink-0 xl:snap-start',
         tampil ? 'flex' : 'hidden xl:flex',
         sah && 'ring-2 ring-gold-bright',
         sah && isOver && 'bg-gold-soft',
         seret && !sah && seret.tahap !== tahap && 'opacity-60',
       )}
     >
-      <header className="flex items-center justify-between gap-2 px-1 pt-1">
-        <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
-          <span className="truncate">{labelStatusRekrutmen(tahap)}</span>
-          <span className="rounded-md bg-canvas px-1.5 py-0.5 text-xs font-semibold tabular-nums text-slate">
-            {q.isPending ? '—' : total}
-          </span>
-        </h2>
-        {batas != null && <span className="shrink-0 text-xs text-steel">batas {batas} hari</span>}
+      <header className="flex items-center justify-between gap-2 border-b border-hairline-soft px-2 pb-2 pt-1">
+        <div className="min-w-0">
+          <h2 className="truncate text-xs font-bold uppercase tracking-wider text-ink">
+            {labelStatusRekrutmen(tahap)}
+          </h2>
+          {batas != null && <p className="text-xs text-steel">batas {batas} hari</p>}
+        </div>
+        <span className="grid min-w-7 shrink-0 place-items-center rounded-full bg-canvas px-2 py-0.5 text-xs font-semibold tabular-nums text-ink">
+          {q.isPending ? '—' : total}
+        </span>
       </header>
       {q.isError ? (
         <p role="alert" className="px-1 py-3 text-sm text-coral-dark">
@@ -227,7 +242,7 @@ function KolomPapan({
           Belum ada kandidat
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-3 xl:max-h-[calc(100vh-20rem)] xl:overflow-y-auto xl:p-0.5">
           {baris.map((l) => (
             <li key={l.id}>
               <KartuKandidat l={l} sibuk={sibuk === l.id} aksi={aksi} buka={buka} />
@@ -270,7 +285,7 @@ function KartuKandidat({
       {...(bisaSeret ? listeners : {})}
       style={transform ? { transform: CSS.Translate.toString(transform) } : undefined}
       className={cn(
-        'relative flex flex-col gap-2 rounded-xl border border-hairline-soft bg-canvas p-3 shadow-panel',
+        'relative flex flex-col gap-2 rounded-2xl bg-canvas p-4 shadow-panel',
         bisaSeret && 'cursor-grab touch-pan-y',
         isDragging && 'z-20 cursor-grabbing shadow-lg',
       )}
@@ -290,7 +305,9 @@ function KartuKandidat({
           >
             {l.nama}
           </Link>
-          <p className="truncate text-xs text-steel">{l.posisi}</p>
+          <span className="mt-1 inline-block max-w-full truncate rounded-full bg-lilac-light px-2.5 py-0.5 text-xs font-medium text-ink">
+            {l.posisi}
+          </span>
         </div>
       </div>
       {l.jadwal_berikut && (

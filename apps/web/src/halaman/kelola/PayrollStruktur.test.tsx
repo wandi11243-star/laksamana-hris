@@ -219,7 +219,7 @@ describe('PayrollStruktur', () => {
     const f = pasangMock();
 
     // Wait until Budi is loaded
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     // Old row without code is displayed as-is
     expect(screen.getByText('Tunjangan Lama Tanpa Kode')).toBeInTheDocument();
@@ -256,7 +256,7 @@ describe('PayrollStruktur', () => {
       },
     });
 
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     // Inactive component with balance is shown and marked "Nonaktif"
     expect(screen.getByText('TJ Nonaktif Lama')).toBeInTheDocument();
@@ -269,7 +269,7 @@ describe('PayrollStruktur', () => {
     // Active component "TJ Kerajinan" is shown with default 0
     expect(screen.getByText('TJ Kerajinan')).toBeInTheDocument();
     const kerajinanInput = screen.getByLabelText('TJ Kerajinan (Rp)');
-    expect(kerajinanInput).toHaveValue(0);
+    expect(kerajinanInput).toHaveValue('0');
 
     // Fill TJ Kerajinan with 150000; leave TJ Project at 0
     fireEvent.change(kerajinanInput, { target: { value: '150000' } });
@@ -298,7 +298,7 @@ describe('PayrollStruktur', () => {
 
   it('4. mengisi tarif uang makan per hari dan menyimpan tarif_harian', async () => {
     const f = pasangMock();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     const tarifInput = screen.getByLabelText(/uang makan \(tarif per hari\)/i);
     fireEvent.change(tarifInput, { target: { value: '25000' } });
@@ -319,7 +319,7 @@ describe('PayrollStruktur', () => {
       strukturSemua: [], // Both u1 and u2 are unfilled
     });
 
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     const simpanLanjutBtn = screen.getByRole('button', { name: /simpan & lanjut/i });
     fireEvent.click(simpanLanjutBtn);
@@ -335,7 +335,7 @@ describe('PayrollStruktur', () => {
 
   it('6. konfirmasi saat kotor mencegah kehilangan data tanpa sengaja', async () => {
     pasangMock();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     // Dirty the form
     fireEvent.change(screen.getByLabelText(/gaji pokok \(rp\)/i), { target: { value: '4500000' } });
@@ -349,7 +349,7 @@ describe('PayrollStruktur', () => {
 
     // Cancel: stays on Budi with dirty value
     fireEvent.click(screen.getByRole('button', { name: /^Batal$/i }));
-    expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(4500000);
+    expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('4.500.000');
 
     // Switch again, and click "Buang & Pindah"
     fireEvent.click(screen.getByText('Siti Aminah'));
@@ -357,12 +357,12 @@ describe('PayrollStruktur', () => {
     fireEvent.click(screen.getByRole('button', { name: /buang & pindah/i }));
 
     // Now switched to Siti Aminah
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3500000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.500.000'));
   });
 
   it('7. simpan gagal: tetap di orang itu, isian utuh, galat role="alert"', async () => {
     pasangMock({ gagalPut: true });
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     fireEvent.change(screen.getByLabelText(/gaji pokok \(rp\)/i), { target: { value: '3800000' } });
     fireEvent.click(screen.getByRole('button', { name: /^Simpan struktur$/i }));
@@ -371,12 +371,12 @@ describe('PayrollStruktur', () => {
     expect(alert).toHaveTextContent(/periksa kembali|gagal|HTTP 422/i);
 
     // Remains on the same employee with inputs intact
-    expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3800000);
+    expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.800.000');
   });
 
   it('8. simulasi live dengan debounce dan pencegahan balapan respons telat', async () => {
     pasangMock();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     // Check THP and simulation disclaimer
     expect(await screen.findByTestId('preview-thp')).toHaveTextContent(/Rp3\.500\.000/);
@@ -401,7 +401,7 @@ describe('PayrollStruktur', () => {
       },
     });
 
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     // Neither tax nor BPJS checkboxes should be present
     expect(screen.queryByRole('checkbox', { name: /kena pajak/i })).not.toBeInTheDocument();
@@ -410,7 +410,7 @@ describe('PayrollStruktur', () => {
 
   it('10. menjadwalkan perubahan gaji mulai bulan tertentu', async () => {
     const f = pasangMock();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     fireEvent.change(screen.getByLabelText(/berlaku mulai/i), { target: { value: '2027-01' } });
     fireEvent.change(screen.getByLabelText(/gaji pokok baru/i), { target: { value: '4000000' } });
@@ -422,16 +422,13 @@ describe('PayrollStruktur', () => {
     expect(JSON.parse(String(post[1]?.body))).toMatchObject({ berlaku_bulan: '2027-01', pokok: 4000000 });
   });
 
-  it('11. menolak nominal negatif tanpa mengirim ke server', async () => {
-    const f = pasangMock();
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+  it('11. kolom nominal tidak menerima tanda minus, jadi tidak ada nominal negatif', async () => {
+    pasangMock();
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     fireEvent.change(screen.getByLabelText(/gaji pokok \(rp\)/i), { target: { value: '-100' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Simpan struktur$/i }));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/negatif/i);
-    expect(f.mock.calls.some(([, i]) => i?.method === 'PUT')).toBe(false);
+    expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('100');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('12. tarif makan 0 tersimpan sebagai tarif_harian: 0 dan mempertahankan bendera pajak/bpjs', async () => {
@@ -449,7 +446,7 @@ describe('PayrollStruktur', () => {
       },
     });
 
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     const tarifInput = screen.getByLabelText(/uang makan \(tarif per hari\)/i);
     fireEvent.change(tarifInput, { target: { value: '0' } });
@@ -497,7 +494,7 @@ describe('PayrollStruktur', () => {
       },
     });
 
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     // The legacy rows are displayed
     expect(screen.getByText('Tunjangan Jabatan Lama')).toBeInTheDocument();
@@ -526,7 +523,7 @@ describe('PayrollStruktur', () => {
       },
     });
 
-    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue(3000000));
+    await waitFor(() => expect(screen.getByLabelText(/gaji pokok \(rp\)/i)).toHaveValue('3.000.000'));
 
     // Case 1: 0-nominal legacy meal row is hidden from form
     expect(screen.queryByText('Uang Makan Lama')).not.toBeInTheDocument();

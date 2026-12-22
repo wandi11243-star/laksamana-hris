@@ -25,7 +25,7 @@ const TAB_REKRUTMEN = [
   },
   { ke: '/kelola/rekrutmen/lamaran', label: 'Pipeline Kandidat', pendek: 'Pipeline', Ikon: Users },
   { ke: '/kelola/rekrutmen/arsip', label: 'Buffer Karyawan', pendek: 'Buffer', Ikon: Tray },
-  { ke: '/kelola/rekrutmen/scan-cv', label: 'Scan CV', pendek: 'Scan CV', Ikon: FileMagnifyingGlass },
+  { ke: '/kelola/rekrutmen/scan-cv', label: 'Input & Scan CV', pendek: 'Scan CV', Ikon: FileMagnifyingGlass },
 ];
 
 const BAGIAN_PENGAJUAN = [
@@ -55,8 +55,8 @@ const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
     ringkas: 'Kandidat yang tersimpan dan layak dipanggil saat ada kebutuhan baru.',
   },
   'scan-cv': {
-    judul: 'Scan CV',
-    ringkas: 'Baca CV yang masuk, periksa hasilnya, lalu simpan sebagai lamaran.',
+    judul: 'Input & Scan CV',
+    ringkas: 'Pilih dulu CV ini untuk kebutuhan apa, lalu unggah. Nama, kontak, dan kriteria terisi otomatis.',
   },
 };
 
@@ -102,7 +102,14 @@ export function Rekrutmen() {
             {bagian?.ringkas ?? 'Kelola pengajuan, kandidat, dan buffer karyawan.'}
           </p>
         </div>
-        {pathname.endsWith('/dasbor') || pathname.endsWith('/scan-cv') ? null : tabLamaran ? (
+        {pathname.endsWith('/dasbor') ? null : pathname.endsWith('/scan-cv') ? (
+          <Button asChild variant="outline">
+            <Link to="/kelola/rekrutmen/lamaran?tambah=1">
+              <Plus aria-hidden size={18} />
+              Isi manual
+            </Link>
+          </Button>
+        ) : tabLamaran ? (
           <Button asChild>
             <Link to="/kelola/rekrutmen/lamaran?tambah=1">
               <Plus aria-hidden size={18} />
