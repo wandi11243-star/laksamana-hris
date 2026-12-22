@@ -8,6 +8,7 @@ import {
   pesanError, type Divisi, type JabatanResponse, type Karyawan, type KaryawanDetail,
   type Kontrak, type KontrakMeta, type Pelanggaran, type PunchesResponse, type RosterBulan, type SaldoRow, type Shift
 } from '@laksamana/api';
+import { useSaklarNominal } from '../../../komponen/SaklarNominal';
 import { NilaiTersamar } from '../../../komponen/NilaiTersamar';
 import { Button, buttonVariants } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
@@ -747,7 +748,7 @@ function TabGaji({ userId, nama, statusKerja, menunggu, gagal, cobaLagi, data }:
   cobaLagi: () => void;
   data: StrukturKaryawan | null;
 }) {
-  const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
+  const { rp, tombol: tombolMata } = useSaklarNominal('nominal gaji');
   if (menunggu) {
     return <p role="status" className="rounded-xl border border-hairline bg-white p-4 text-sm text-steel">Memuat struktur gaji…</p>;
   }
@@ -760,7 +761,7 @@ function TabGaji({ userId, nama, statusKerja, menunggu, gagal, cobaLagi, data }:
   return (
     <section aria-label="Gaji" className="rounded-xl border border-hairline bg-white p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-ink text-lg font-bold lg:text-xl">Gaji · {nama}</h2>
+        <h2 className="flex items-center gap-1 text-ink text-lg font-bold lg:text-xl">Gaji · {nama} {tombolMata}</h2>
         <Button variant="outline" asChild>
           <Link to={`/kelola/payroll/struktur?id=${encodeURIComponent(userId)}`}>Ubah di Struktur gaji</Link>
         </Button>

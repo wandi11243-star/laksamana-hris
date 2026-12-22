@@ -7,6 +7,7 @@ import { Button, buttonVariants } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
 import { KonfirmasiBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
+import { useSaklarNominal } from '../../komponen/SaklarNominal';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import {
@@ -67,9 +68,6 @@ function bulanLalu(): string {
 }
 
 const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
-
-/** A deduction cell never shows minus zero: zero is plain Rp0. */
-const rpKurang = (n: number): string => (Math.round(n) > 0 ? `−${rp(n)}` : rp(0));
 
 /** One person's bonus and deduction lines while HR is editing them. */
 export interface ItemKru {
@@ -196,6 +194,9 @@ export function hitungTahapAktif(run: RunBaca | null, berubah: boolean): number 
 }
 
 export function PayrollRun() {
+  const { tampil: nominalTampil, rp: rpAman, tombol: tombolMata } = useSaklarNominal('nominal gaji');
+  // A deduction cell never shows minus zero: zero is plain Rp0.
+  const rpKurangAman = (n: number): string => (Math.round(n) > 0 ? `−${rpAman(n)}` : rpAman(0));
   const [cari] = useSearchParams();
   const [bulan, setBulan] = useState(() => {
     const q = cari.get('bulan') ?? '';
@@ -378,7 +379,7 @@ export function PayrollRun() {
       const hasil = await rapelRun(bulan, { user_id: rapelKru, selisih });
       setRapelKru('');
       setRapelNominal('');
-      return `Rapel ${rp(hasil.selisih)} dibayar di gaji bulanan ${hasil.bulanTarget}.`;
+      return `Rapel ${rpAman(hasil.selisih)} dibayar di gaji bulanan ${hasil.bulanTarget}.`;
     }, 'Gagal membuat rapel.');
 
   const ekspor = async () => {
@@ -484,7 +485,7 @@ export function PayrollRun() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="judul-halaman text-ink">Gaji bulanan</h1>
+            <h1 className="judul-halaman flex items-center gap-1 text-ink">Gaji bulanan {tombolMata}</h1>
             <Badge variant={status.varian}>{status.teks}</Badge>
           </div>
           <p className="mt-1 max-w-prose text-sm text-slate">
@@ -521,7 +522,7 @@ export function PayrollRun() {
           <dl className="flex flex-wrap gap-x-8 gap-y-2">
             <div>
               <dt className="text-xs text-slate">Total THP</dt>
-              <dd className="text-[22px] font-semibold tracking-tight tabular-nums text-ink">{drafTersimpan ? rp(run?.total_thp ?? 0) : <span className="text-base font-medium tracking-normal text-slate">Muncul setelah draf disusun</span>}</dd>
+              <dd className="text-[22px] font-semibold tracking-tight tabular-nums text-ink">{drafTersimpan ? rpAman(run?.total_thp ?? 0) : <span className="text-base font-medium tracking-normal text-slate">Muncul setelah draf disusun</span>}</dd>
             </div>
             <div>
               <dt className="text-xs text-slate">Kru dalam gaji</dt>
@@ -672,7 +673,7 @@ export function PayrollRun() {
                 tambahItem={tambahItem}
                 terkunci={terkunci}
                 financeSaja={financeSaja}
-                rp={rp}
+                rp={rpAman}
                 hariRaya={hariRayaAktif}
                 setHariRaya={setHariRaya}
                 thrHMinus={pengaturanQ.data.thrHMinus}
@@ -692,8 +693,8 @@ export function PayrollRun() {
                 terkunci={terkunci}
                 financeSaja={financeSaja}
                 berubah={berubah}
-                rp={rp}
-                rpKurang={rpKurang}
+                rp={rpAman}
+                rpKurang={rpKurangAman}
                 kodeKomponenUnik={kodeKomponenUnik}
                 adaTunjanganJabatan={adaTunjanganJabatan}
                 adaTransportMakan={adaTransportMakan}
@@ -723,7 +724,7 @@ export function PayrollRun() {
                 terkunci={terkunci}
                 prasyarat={prasyarat}
                 tautanPrasyarat={TAUTAN_PRASYARAT}
-                rp={rp}
+                rp={rpAman}
                 onLanjut={() => setTahapManual(5)}
               />
             )}
@@ -732,6 +733,7 @@ export function PayrollRun() {
               <>
                 <Tahap6Bayar
                   bulan={bulan}
+                  rekeningTampil={nominalTampil}
                   run={run}
                   baris={baris}
                   terkunci={terkunci}
@@ -745,7 +747,7 @@ export function PayrollRun() {
                   setRapelNominal={setRapelNominal}
                   kirimRapel={kirimRapel}
                   sibuk={sibuk}
-                  rp={rp}
+                  rp={rpAman}
                 />
               </>
             )}
