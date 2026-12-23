@@ -2808,7 +2808,8 @@ export interface paths {
         get: operations["getApiV1HrisKelolaKaryawanUserId"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a former Karyawan and their Office login (Admin Modul HRIS). Slips, attendance and requests stay; the name is archived. 409 masih_aktif / masih_punya_bawahan / masih_kepala_divisi / akun_gagal_dihapus */
+        delete: operations["deleteApiV1HrisKelolaKaryawanUserId"];
         options?: never;
         head?: never;
         /** Change a Karyawan (berubah, berlaku_dari, catatan); history for Divisi/Jabatan/atasan/status. Once the Karyawan has contract rows, changing status_kerja/akhir_kontrak/akhir_percobaan is 422 kontrak_dikelola (unchanged values pass) */
@@ -17496,6 +17497,64 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteApiV1HrisKelolaKaryawanUserId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
