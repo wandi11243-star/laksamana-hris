@@ -6,6 +6,7 @@ import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { useSaklarNominal } from '../komponen/SaklarNominal';
 import { StatusAsync, useDaring } from '../komponen/StatusAsync';
 import { useAuth } from '../lib/auth';
 import { muatSlip } from '../lib/payroll-api';
@@ -18,8 +19,6 @@ import { unduhTerlindungi } from '../lib/unduh';
 // breakdown cards, separate THR/rapel, month + locked badges, PDF download,
 // no edit button anywhere. Opening someone else's slip answers 403; the
 // server audits every view.
-
-const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
 // Payday is the 5th of the next month, so the slip to read is last month's.
 function bulanLalu(): string {
@@ -49,6 +48,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
   const [unduhSibuk, setUnduhSibuk] = useState(false);
   const [pesanGagal, setPesanGagal] = useState<string | null>(null);
   const daring = useDaring();
+  const { tampil, rp, tombol: tombolMata } = useSaklarNominal('nominal slip gaji');
 
   // HR/Finance open one person's slip from the run screen. The crew route
   // keeps its own :kruId gate below.
@@ -104,6 +104,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="judul-halaman text-ink">{judul}</h1>
         <Badge variant="netral">{bulan}</Badge>
+        {tombolMata}
         {terkunci ? (
           <Badge variant="sukses"><Lock size={14} aria-hidden /> Terkunci</Badge>
         ) : (
@@ -161,7 +162,7 @@ export function SlipGaji({ bulanAwal, kelola = false }: { bulanAwal?: string; ke
                     Kotor {rp(slip.thp + potongan)} - potongan {rp(potongan)}
                   </p>
                 )}
-                <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${baris.rekening}` : 'rekening belum diisi'}</p>
+                <p className="mt-1 text-xs text-steel">{bulan} · {baris.bank !== '' ? `${baris.bank} ${tampil ? baris.rekening : '••••••'}` : 'rekening belum diisi'}</p>
                 {baris.pergantianGaji !== undefined && (
                   <p className="mt-1 text-xs text-steel">Gaji berubah mulai {labelTanggalPanjang(baris.pergantianGaji.tanggal)}</p>
                 )}
