@@ -49,9 +49,14 @@ function RingkasanAbsenDw() {
   // A MASUK without PULANG means the next punch is the clock-out.
   // No assignment today: a punch becomes a "dadakan" day that HRD validates later.
   // Match on the server's work date: after midnight a night shift still belongs to yesterday.
-  const dadakan = ajuan.length === 0 ? (t?.dadakan ?? []).find((d) => d.tgl === (t?.tgl || hariIniWib())) : undefined;
-  const bukaPulang = dadakan ? !!dadakan.masuk && !dadakan.pulang : ajuan.some((a) => keadaanAbsenDw(a.absen) === 'sudah_masuk');
-  const semuaSelesai = dadakan ? !!dadakan.pulang : ajuan.length > 0 && ajuan.every((a) => keadaanAbsenDw(a.absen) === 'sudah_pulang');
+  // HRD may add the shift after the DW punched: the waiting dadakan still counts until it is linked,
+  // otherwise the screen would ask for a second clock-in and never offer the clock-out.
+  const dadakanHariIni = (t?.dadakan ?? []).find((d) => d.tgl === (t?.tgl || hariIniWib()));
+  const dadakan = ajuan.length === 0 || dadakanHariIni?.status === 'MENUNGGU' ? dadakanHariIni : undefined;
+  const bukaPulang = (!!dadakan?.masuk && !dadakan.pulang) || ajuan.some((a) => keadaanAbsenDw(a.absen) === 'sudah_masuk');
+  // A finished dadakan takes the place of one shift of the day.
+  const jumlahSelesai = ajuan.filter((a) => keadaanAbsenDw(a.absen) === 'sudah_pulang').length + (dadakan?.pulang ? 1 : 0);
+  const semuaSelesai = !bukaPulang && jumlahSelesai >= Math.max(1, ajuan.length);
   // Without an enrolled face the punch flow is locked: say so here, nav kept,
   // and only the enrolment itself goes full-screen.
   const perluWajah = t?.wajahTerdaftar === false;
@@ -78,20 +83,21 @@ function RingkasanAbsenDw() {
 
             <section aria-label="Shift hari ini" className="flex flex-col gap-3">
               <h2 className="text-ink text-lg font-bold lg:text-xl">Shift hari ini</h2>
-              {dadakan ? (
+              {dadakan && (
                 <Card className="flex flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium text-ink">Tidak ada shift hari ini.</p>
+                    <p className="font-medium text-ink">{ajuan.length === 0 ? 'Tidak ada shift hari ini.' : 'Absen sebelum shift dibuat'}</p>
                     <span className="ml-auto"><Badge variant={VARIAN_DADAKAN[dadakan.status]}>{dadakan.status === 'MENUNGGU' ? 'Menunggu disahkan HRD' : STATUS_DADAKAN[dadakan.status]}</Badge></span>
                   </div>
                   <span className="text-sm tabular-nums text-slate">{jamDadakan(dadakan.masuk, dadakan.pulang)}</span>
                   {dadakan.status === 'MENUNGGU' && <p className="text-sm text-steel">Absenmu sudah masuk. HRD akan mengecek dan mengesahkannya.</p>}
                   {dadakan.status === 'DITOLAK' && <p className="text-sm text-ink">Tidak dibayar.{dadakan.catatan !== '' ? ` ${dadakan.catatan}` : ''}</p>}
                 </Card>
-              ) : ajuan.length === 0 ? (
+              )}
+              {ajuan.length === 0 ? !dadakan && (
                 <Card className="flex flex-col gap-1">
                   <p className="font-medium text-ink">Tidak ada shift hari ini.</p>
-                  {aktif && <p className="text-sm text-steel">Kalau tetap absen, catatanmu dikirim ke HRD untuk dicek. Alasan wajib diisi.</p>}
+                  {aktif && <p className="text-sm text-steel">Kamu tetap bisa absen. Tulis alasannya, lalu absenmu diajukan ke HRD untuk disahkan.</p>}
                 </Card>
               ) : (
                 <ul className="flex flex-col gap-3">
