@@ -35,6 +35,9 @@ function tampil(aktif = false) {
   );
 }
 
+const ketikNama = async (nama: string) =>
+  fireEvent.change(await screen.findByLabelText(/Ketik nama karyawan/), { target: { value: nama } });
+
 const dipanggilHapus = () => vi.mocked(global.fetch).mock.calls.filter(([, i]) => i?.method === 'DELETE');
 
 afterEach(cleanup);
@@ -45,15 +48,35 @@ describe('Hapus karyawan nonaktif', () => {
     tampil();
     fireEvent.click(await screen.findByRole('button', { name: 'Hapus karyawan' }));
     expect(dipanggilHapus()).toHaveLength(0);
+    await ketikNama(' andi ');
     fireEvent.click(await screen.findByRole('button', { name: 'Hapus permanen' }));
     expect(await screen.findByText('Daftar karyawan')).toBeTruthy();
     expect(String(dipanggilHapus()[0]?.[0])).toContain('/hris/kelola/karyawan/u1');
+  });
+
+  it('tombol hapus mati sampai nama karyawan diketik benar, dan kosong lagi setelah batal', async () => {
+    pasang(['hris']);
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Hapus karyawan' }));
+    const tombol = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Hapus permanen' });
+    await screen.findByLabelText(/Ketik nama karyawan/);
+    expect(tombol().disabled).toBe(true);
+    await ketikNama('And');
+    expect(tombol().disabled).toBe(true);
+    fireEvent.click(tombol());
+    expect(dipanggilHapus()).toHaveLength(0);
+    await ketikNama('Andi');
+    expect(tombol().disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hapus karyawan' }));
+    expect((await screen.findByLabelText<HTMLInputElement>(/Ketik nama karyawan/)).value).toBe('');
   });
 
   it('menampilkan alasan server saat ditolak', async () => {
     pasang(['*'], 'Akun superadmin tidak bisa dihapus dari HRIS.');
     tampil();
     fireEvent.click(await screen.findByRole('button', { name: 'Hapus karyawan' }));
+    await ketikNama('Andi');
     fireEvent.click(await screen.findByRole('button', { name: 'Hapus permanen' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText('Akun superadmin tidak bisa dihapus dari HRIS.')).toBeTruthy();

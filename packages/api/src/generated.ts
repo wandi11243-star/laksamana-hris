@@ -2808,7 +2808,7 @@ export interface paths {
         get: operations["getApiV1HrisKelolaKaryawanUserId"];
         put?: never;
         post?: never;
-        /** Delete a former Karyawan and their Office login (Admin Modul HRIS). Slips, attendance and requests stay; the name is archived. 409 masih_aktif / masih_punya_bawahan / masih_kepala_divisi / akun_gagal_dihapus */
+        /** Delete a former Karyawan and their Office login (Admin Modul HRIS). Slips, attendance and requests stay; the name is archived. 409 masih_aktif / masih_punya_bawahan / masih_kepala_divisi / belum_catat_keluar / gaji_belum_terkunci / akun_gagal_dihapus */
         delete: operations["deleteApiV1HrisKelolaKaryawanUserId"];
         options?: never;
         head?: never;

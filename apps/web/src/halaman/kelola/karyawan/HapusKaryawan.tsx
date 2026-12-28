@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { pesanError, type KaryawanDetail } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
+import { Input } from '@/komponen/ui/input';
+import { Label } from '@/komponen/ui/label';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { useAdminHris } from '../../../lib/akses';
 import { ApiError, klien } from '../../../lib/api';
@@ -14,6 +16,10 @@ import { KUNCI_KARYAWAN } from './kontrak';
 // and requests under the archived name. Only Admin Modul HRIS sees it; the
 // server enforces the same rule.
 
+// Same name, ignoring capitals and extra spaces: the point is that HR read
+// whose record this is, not that they typed it perfectly.
+const rapikan = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID');
+
 export function TombolHapusKaryawan({ karyawan }: { karyawan: Pick<KaryawanDetail, 'user_id' | 'nama' | 'aktif'> }) {
   const qc = useQueryClient();
   const pindah = useNavigate();
@@ -21,15 +27,19 @@ export function TombolHapusKaryawan({ karyawan }: { karyawan: Pick<KaryawanDetai
   const [buka, setBuka] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   const [salah, setSalah] = useState('');
+  const [ketikan, setKetikan] = useState('');
+  const cocok = rapikan(ketikan) !== '' && rapikan(ketikan) === rapikan(karyawan.nama);
 
   if (karyawan.aktif || !admin) return null;
 
   const tutup = () => {
     setBuka(false);
     setSalah('');
+    setKetikan('');
   };
 
   const hapus = async () => {
+    if (!cocok || sibuk) return;
     setSibuk(true);
     setSalah('');
     try {
@@ -55,7 +65,7 @@ export function TombolHapusKaryawan({ karyawan }: { karyawan: Pick<KaryawanDetai
         kaki={(
           <>
             <Button variant="outline" onClick={tutup} disabled={sibuk}>Batal</Button>
-            <Button variant="bahaya" memproses={sibuk} onClick={() => void hapus()}>Hapus permanen</Button>
+            <Button variant="bahaya" memproses={sibuk} disabled={!cocok} onClick={() => void hapus()}>Hapus permanen</Button>
           </>
         )}
       >
@@ -63,6 +73,10 @@ export function TombolHapusKaryawan({ karyawan }: { karyawan: Pick<KaryawanDetai
           <p>Hapus <strong>{karyawan.nama}</strong>? Tindakan ini tidak bisa dibatalkan.</p>
           <p>Yang dihapus: akun login (juga akun di aplikasi Teams), data pribadi, struktur gaji, wajah terdaftar, dan dokumen.</p>
           <p>Yang tetap tersimpan: slip gaji, absensi, dan pengajuan, dengan nama {karyawan.nama}.</p>
+          <Label>
+            Ketik nama karyawan untuk melanjutkan: {karyawan.nama}
+            <Input value={ketikan} onChange={(e) => setKetikan(e.target.value)} autoComplete="off" disabled={sibuk} />
+          </Label>
           {salah !== '' && <p role="alert" className="font-medium text-coral-dark">{salah}</p>}
         </div>
       </LembarBawah>
