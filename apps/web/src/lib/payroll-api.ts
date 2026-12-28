@@ -1044,6 +1044,17 @@ export interface Laporan {
   total: number;
 }
 
+export type GajiTalentaImpor = Skema['HrisGajiTalentaImpor'];
+
+/** Talenta salary report. Without `simpan` nothing is stored; bulan '' takes the month in the file title. */
+export async function imporGajiTalenta(berkas: File, b: string, simpan: boolean): Promise<GajiTalentaImpor> {
+  const fd = new FormData();
+  fd.append('berkas', berkas);
+  if (b !== '') fd.append('bulan', b);
+  fd.append('simpan', simpan ? '1' : '0');
+  return panggil(async () => klien.post<GajiTalentaImpor>(`${AWAL}/impor-talenta`, fd));
+}
+
 /** Month report over the frozen snapshot; null while the month is not locked. */
 export async function muatLaporan(b: string, divisi?: string): Promise<Laporan | null> {
   return panggil(async () => {

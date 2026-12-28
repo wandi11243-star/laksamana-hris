@@ -2122,6 +2122,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/payroll/impor-talenta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a past month from the Talenta salary report (HR; simpan=1 stores, else preview) */
+        post: operations["postApiV1HrisPayrollImporTalenta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/pelanggaran": {
         parameters: {
             query?: never;
@@ -6757,6 +6774,24 @@ export interface components {
             jumlah_orang: number;
             /** @description Employer-cost total, whole rupiah. */
             total: number;
+        };
+        HrisGajiTalentaImpor: {
+            bulan: string;
+            periode_berkas: string;
+            /**
+             * @description What the month already holds
+             * @enum {string|null}
+             */
+            tersimpan: "impor" | "sistem" | null;
+            jumlah_orang: number;
+            total: number;
+            baris: {
+                user_id: string;
+                nama: string;
+                jabatan: string;
+                divisi: string;
+                total: number;
+            }[];
         };
         HrisKontrak: {
             /** @description null for the synthesized profil entry. */
@@ -15019,6 +15054,75 @@ export interface operations {
                 };
             };
             /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisPayrollImporTalenta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    berkas: string;
+                    /** @description Month to store under; required with simpan=1, else the month in the file title */
+                    bulan?: string;
+                    /** @enum {string} */
+                    simpan?: "0" | "1";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: components["schemas"]["HrisGajiTalentaImpor"];
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (not HR) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description run_sudah_ada: the month was drafted in HRIS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description berkas_tidak_valid (figures do not add up) or bulan_tidak_bisa_diimpor */
             422: {
                 headers: {
                     [name: string]: unknown;

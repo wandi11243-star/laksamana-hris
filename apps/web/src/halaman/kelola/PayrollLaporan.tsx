@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChartBar, Download } from '@phosphor-icons/react';
+import { ChartBar, Download, UploadSimple } from '@phosphor-icons/react';
 import type { Divisi } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
@@ -13,6 +13,9 @@ import { klien } from '../../lib/api';
 import { muatLaporan } from '../../lib/payroll-api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
+import { useToday } from '../../lib/today';
+import { namaBulan } from '../../lib/payroll/persetujuan';
+import { ImporGajiTalenta } from './ImporGajiTalenta';
 
 // Payroll cost report (Task 7): month + division filter over the frozen
 // snapshot, xlsx export. The server audits every view and answers nothing for
@@ -31,7 +34,10 @@ export function PayrollLaporan() {
   const [divisi, setDivisi] = useState('');
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [salah, setSalah] = useState('');
+  const [impor, setImpor] = useState(false);
+  const [kabar, setKabar] = useState('');
   const daring = useDaring();
+  const bolehImpor = useToday().data?.lingkup === 'semua';
   const { rp, tombol: tombolMata } = useSaklarNominal('nominal laporan gaji');
 
   const divisiQ = useQueryAman(['laporan-divisi'], async (): Promise<Divisi[]> => {
@@ -77,6 +83,25 @@ export function PayrollLaporan() {
           <span> · {laporan?.jumlah_orang ?? 0} orang{divisi !== '' ? ` · ${divisi}` : ''}</span>
         </p>
       </section>
+      {bolehImpor && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" onClick={() => { setKabar(''); setImpor(true); }}>
+            <UploadSimple size={18} aria-hidden /> Impor dari Talenta
+          </Button>
+          {kabar !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{kabar}</p>}
+        </div>
+      )}
+      {impor && (
+        <ImporGajiTalenta
+          tutup={() => setImpor(false)}
+          selesai={(h) => {
+            setImpor(false);
+            setBulan(h.bulan);
+            setDivisi('');
+            setKabar(`Gaji ${namaBulan(h.bulan)} tersimpan untuk ${h.jumlah_orang} orang.`);
+          }}
+        />
+      )}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
 
       <section aria-label="Filter" className={cardVariants()}>
