@@ -35,6 +35,10 @@ function tanggalHariIni(): string {
   }).format(new Date());
 }
 
+// First period HRIS computes. Earlier pay was handled in Talenta, so the home
+// page does not present it as unfinished work.
+const BULAN_AWAL_GAJI = '2027-01';
+
 function bulanPayrollLalu(): string {
   const k = new Date();
   k.setDate(1);
@@ -126,10 +130,11 @@ export function BerandaKelola() {
   // Payroll query for the processed month (previous month)
   const bolehPayroll = today.data?.lingkup === 'semua' || today.data?.bolehFinance === true;
   const bulanPayroll = bulanPayrollLalu();
+  const gajiSudahMulai = bulanPayroll >= BULAN_AWAL_GAJI;
   const payrollQ = useQueryAman(
     ['payroll-run', bulanPayroll],
     () => bacaRun(bulanPayroll),
-    { enabled: bolehPayroll },
+    { enabled: bolehPayroll && gajiSudahMulai },
   );
 
   // Leave balance expiry warning
@@ -334,7 +339,18 @@ export function BerandaKelola() {
       )}
 
       {/* 3. Payroll progress (HR & Finance). */}
-      {bolehPayroll && !payrollQ.isError && (
+      {bolehPayroll && !gajiSudahMulai && (
+        <section aria-label="Status gaji bulanan" className={`${cardVariants()} flex flex-wrap items-center justify-between gap-3 p-5 lg:p-6`}>
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="text-ink text-lg font-bold lg:text-xl">Gaji bulanan mulai periode Januari 2027</h2>
+            <p className="text-[13px] text-steel">Belum ada gaji yang perlu disusun. Gaji sebelum Januari tidak dihitung di sini.</p>
+          </div>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/kelola/payroll/run">Buka Gaji Bulanan</Link>
+          </Button>
+        </section>
+      )}
+      {bolehPayroll && gajiSudahMulai && !payrollQ.isError && (
         <section
           aria-label="Status gaji bulan ini"
           className={`${cardVariants({ variant: 'kuning' })} flex flex-col gap-4 p-5 lg:p-6`}
