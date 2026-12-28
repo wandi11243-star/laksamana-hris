@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useEffect, useRef, useState } from 'react';
 import {
   Briefcase,
@@ -372,11 +373,9 @@ export function PengaturanLemburKlaim() {
 
           <Label>
             Tarif lembur per jam (Rp)
-            <Input
-              type="number"
-              min={0}
+            <InputUang
               value={dTarifLemburJam}
-              onChange={(e) => setDTarifLemburJam(e.target.value)}
+              onValueChange={(n) => setDTarifLemburJam(n === null ? '' : String(n))}
             />
             <span className="text-xs font-normal text-steel">
               Nominal yang dibayarkan per jam lembur kru yang disetujui HR.
@@ -566,12 +565,10 @@ export function PengaturanLemburKlaim() {
             {DAFTAR_KATEGORI.map((k) => (
               <Label key={k}>
                 {LABEL_KATEGORI[k]} (Rp)
-                <Input
-                  type="number"
-                  min={0}
+                <InputUang
                   value={dPlafonKlaim[k]}
-                  onChange={(e) => {
-                    const val = Number(e.target.value) || 0;
+                  onValueChange={(n) => {
+                    const val = n ?? 0;
                     setDPlafonKlaim({ ...dPlafonKlaim, [k]: val >= 0 ? val : 0 });
                   }}
                 />

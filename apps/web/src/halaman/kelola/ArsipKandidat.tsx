@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Lowongan, TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
@@ -9,6 +9,7 @@ import { Label } from '@/komponen/ui/label';
 import { Textarea } from '@/komponen/ui/textarea';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { Pilih } from '@/komponen/Pilih';
+import { HpKandidat } from '../../komponen/HpKandidat';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -99,7 +100,9 @@ export function ArsipKandidat() {
   const [sampai, setSampai] = useState('');
   const [halaman, setHalaman] = useState(1);
   const [semuaKandidat, setSemuaKandidat] = useState<Kandidat[]>([]);
-  const [kandidatId, setKandidatId] = useState('');
+  // The Buffer page links here with the candidate to open.
+  const [params] = useSearchParams();
+  const [kandidatId, setKandidatId] = useState(params.get('kandidat') ?? '');
   const [lowonganUntuk, setLowonganUntuk] = useState<Kandidat | null>(null);
   const undang = useUndanganKarir();
   const settings = useQueryAman(['hris-settings'], () =>
@@ -279,7 +282,7 @@ export function ArsipKandidat() {
           setSalah('Kandidat sudah memiliki lamaran di lowongan ini.');
         } else
           setSalah(
-            'Lamaran sudah ada pada lowongan ini. Buka tab Lamaran untuk menemukannya.',
+            'Lamaran sudah ada pada lowongan ini. Buka Pipeline Kandidat untuk menemukannya.',
           );
       } else
         setSalah(
@@ -392,7 +395,9 @@ export function ArsipKandidat() {
                   </Badge>
                 )}
               </div>
-              <p className="mt-2 text-sm text-steel">{item.hp_samar}</p>
+              <p className="mt-2 text-sm text-steel">
+                <HpKandidat id={item.id} nama={item.nama} samar={item.hp_samar} />
+              </p>
               {item.tag.length > 0 && (
                 <ul className="mt-2 flex flex-wrap gap-1">
                   {item.tag.map((tagKandidat) => (

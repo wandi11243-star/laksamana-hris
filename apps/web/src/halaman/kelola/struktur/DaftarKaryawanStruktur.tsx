@@ -43,7 +43,7 @@ export function DaftarKaryawanStruktur({
   jumlahSudah,
 }: DaftarKaryawanStrukturProps) {
   return (
-    <aside aria-label="Daftar Karyawan" className="flex flex-col gap-3 rounded-panel border border-hairline-soft bg-card shadow-panel p-4">
+    <aside aria-label="Daftar karyawan" className="flex flex-col gap-3 rounded-panel border border-hairline-soft bg-card shadow-panel p-4">
       {/* Status tabs */}
       <div role="tablist" aria-label="Filter status struktur" className={cn(kelasRel, 'flex-nowrap self-stretch')}>
         <button

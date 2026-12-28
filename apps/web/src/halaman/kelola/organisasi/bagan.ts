@@ -42,7 +42,10 @@ export const simpulSemu = (id: string) => id === ID_AKAR_VIRTUAL || id.startsWit
 /**
  * Heads of one Divisi are equals, but the server hangs their automatic
  * members under the first of them. When a Divisi has several heads, move
- * those members under a shared team card and link every head to it.
+ * those members under a shared team card and link every head to it. Someone
+ * of the Divisi placed by hand under one of the heads is in the same team.
+ * A peer of the heads (same Divisi, same superior, at least the lowest head's
+ * level) is linked too, even when not registered as Kepala Divisi.
  */
 function timBersama(semua: NodeStruktur[]): { orang: NodeStruktur[]; tambahan: GarisBagan[] } {
   const perDivisi = new Map<number, NodeStruktur[]>();
@@ -54,7 +57,7 @@ function timBersama(semua: NodeStruktur[]): { orang: NodeStruktur[]; tambahan: G
   for (const [divisiId, kepala] of perDivisi) {
     if (kepala.length < 2) continue;
     const ids = new Set(kepala.map((k) => k.user_id));
-    const anggota = new Set(orang.filter((n) => n.atasan_otomatis && n.divisi_id === divisiId && ids.has(n.atasan_user_id ?? '')));
+    const anggota = new Set(orang.filter((n) => !n.kepala && n.divisi_id === divisiId && ids.has(n.atasan_user_id ?? '')));
     const utama = [...anggota][0]?.atasan_user_id;
     if (!utama) continue;
     const id = `${AWALAN_TIM}${divisiId}`;
@@ -63,7 +66,11 @@ function timBersama(semua: NodeStruktur[]): { orang: NodeStruktur[]; tambahan: G
       user_id: id, nama: `Tim ${contoh.divisi ?? ''}`.trim(), jabatan: `${kepala.length} kepala`, level_urutan: 0,
       divisi_id: divisiId, divisi: contoh.divisi, atasan_user_id: utama, atasan_otomatis: false,
     }];
-    for (const k of kepala) if (k.user_id !== utama) tambahan.push({ id: `${k.user_id}->${id}`, dari: k.user_id, ke: id });
+    const levelTerendah = Math.min(...kepala.map((k) => k.level_urutan));
+    const atasanKepala = new Set(kepala.map((k) => k.atasan_user_id));
+    const setara = semua.filter((n) => !n.kepala && n.divisi_id === divisiId && levelTerendah > 0
+      && n.level_urutan >= levelTerendah && atasanKepala.has(n.atasan_user_id));
+    for (const k of [...kepala, ...setara]) if (k.user_id !== utama) tambahan.push({ id: `${k.user_id}->${id}`, dari: k.user_id, ke: id });
   }
   return { orang, tambahan };
 }
@@ -116,7 +123,11 @@ function susun(semua: NodeStruktur[], tutup: ReadonlySet<string>, rapat: boolean
     orang.set(n.user_id, n);
     g.setNode(n.user_id, { width: LEBAR_KARTU, height: TINGGI_KARTU });
     if (tutup.has(n.user_id) && !n.anak.some((a) => a.user_id.startsWith(AWALAN_TIM))) return;
-    const semuaDaun = n.anak.filter((a) => a.anak.length === 0 && !a.kepala && !a.user_id.startsWith(AWALAN_TIM));
+    // A leaf of a Divisi whose head stands in this row stays beside that head
+    // instead of joining the stack; the superior's own Divisi may still stack.
+    const divisiKepala = new Set(n.anak.filter((a) => a.kepala && a.divisi_id !== n.divisi_id).map((a) => a.divisi_id));
+    const semuaDaun = n.anak.filter((a) => a.anak.length === 0 && !a.kepala && !a.user_id.startsWith(AWALAN_TIM)
+      && (a.divisi_id == null || !divisiKepala.has(a.divisi_id)));
     const tumpuk = semuaDaun.length > MAKS_DAUN_SEJAJAR || semuaDaun.length === n.anak.length;
     const ditumpuk = new Set(semuaDaun);
     const daun = tumpuk ? urutSaudara(semuaDaun) : [];
@@ -199,6 +210,7 @@ export function turunan(semua: NodeStruktur[], id: string): Set<string> {
  */
 export function alasanTolak(semua: NodeStruktur[], orangId: string, targetId: string): string | null {
   if (targetId === ID_AKAR_VIRTUAL) return 'Pilih orang sebagai atasan.';
+  if (simpulSemu(targetId)) return 'Lepas di salah satu kepala tim ini.';
   const nama = (id: string) => semua.find((n) => n.user_id === id)?.nama ?? id;
   if (orangId === targetId) return 'Tidak bisa menjadi atasan diri sendiri.';
   if (!semua.some((n) => n.user_id === targetId)) return 'Atasan ini tidak aktif. Pilih karyawan aktif.';

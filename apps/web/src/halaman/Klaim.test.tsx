@@ -135,7 +135,7 @@ describe('Klaim', () => {
     siapkanKanvasGaleri();
     const f = tampil();
 
-    const inputNominal = await screen.findByPlaceholderText('Contoh: 50000');
+    const inputNominal = await screen.findByPlaceholderText('Contoh: 50.000');
     fireEvent.change(inputNominal, { target: { value: '25000' } });
 
     const inputBerkas = document.getElementById('struk-klaim') as HTMLInputElement;
@@ -214,7 +214,7 @@ describe('Klaim', () => {
     } as unknown as typeof Image);
     tampil();
 
-    await screen.findByPlaceholderText('Contoh: 50000');
+    await screen.findByPlaceholderText('Contoh: 50.000');
     const inputBerkas = document.getElementById('struk-klaim') as HTMLInputElement;
     const berkasRusak = new File(['rusak'], 'rusak.jpg', { type: 'image/jpeg' });
     fireEvent.change(inputBerkas, { target: { files: [berkasRusak] } });

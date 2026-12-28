@@ -133,6 +133,46 @@ describe('kepala setara', () => {
   });
 });
 
+describe('tim Floor dengan beberapa captain', () => {
+  const floor = { divisi_id: 1, divisi: 'Floor' };
+  const orang = [
+    n('dir', null, { divisi_id: 9, divisi: 'Office', level_urutan: 9 }),
+    n('sri', 'dir', { ...floor, kepala: true, level_urutan: 4, jabatan: 'Captain Floor' }),
+    n('rizky', 'dir', { ...floor, kepala: true, level_urutan: 5, jabatan: 'Senior Captain' }),
+    n('mella', 'dir', { ...floor, kepala: true, level_urutan: 5, jabatan: 'Senior Captain' }),
+    n('yasmin', 'dir', { ...floor, level_urutan: 4, jabatan: 'Captain Floor' }),
+    n('ayu', 'rizky', { ...floor, atasan_otomatis: true }),
+    n('salman', 'mella', { ...floor, jabatan: 'Waiter' }),
+    n('arif', 'dir', { divisi_id: 2, divisi: 'Bar', kepala: true, level_urutan: 5 }),
+    n('condro', 'arif', { divisi_id: 2, divisi: 'Bar', atasan_otomatis: true }),
+    ...Array.from({ length: 8 }, (_, i) => n(`office${i}`, 'dir', { divisi_id: 9, divisi: 'Office' })),
+  ];
+  const { simpul, garis } = tataLetak(orang, new Set());
+  const di = (id: string) => simpul.find((s) => s.id === id)!;
+
+  it('anggota yang atasannya dipilih langsung ke satu captain tetap masuk tim', () => {
+    expect(di('salman').orang.atasan_user_id).toBe('__tim:1');
+    expect(di('__tim:1').jumlahBawahan).toBe(2);
+    expect(garis.some((g) => g.dari === 'mella' && g.ke === 'salman')).toBe(false);
+  });
+
+  it('captain yang bukan Kepala Divisi berdiri di samping captain lain dan terhubung ke tim', () => {
+    expect(di('yasmin').y).toBe(di('sri').y);
+    expect(garis.filter((g) => g.ke === '__tim:1').map((g) => g.dari).sort()).toEqual(['mella', 'rizky', 'sri', 'yasmin']);
+    const baris = simpul.filter((s) => s.y === di('sri').y).sort((a, b) => a.x - b.x).map((s) => s.id);
+    const posisi = ['sri', 'rizky', 'mella', 'yasmin'].map((id) => baris.indexOf(id)).sort((a, b) => a - b);
+    expect(posisi[3]! - posisi[0]!).toBe(3);
+  });
+
+  it('staf Office tetap ditumpuk', () => {
+    expect(new Set(simpul.filter((s) => s.id.startsWith('office')).map((s) => s.y)).size).toBeGreaterThan(1);
+  });
+
+  it('menjelaskan ke mana harus melepas saat diseret ke kartu tim', () => {
+    expect(alasanTolak(orang, 'yasmin', '__tim:1')).toBe('Lepas di salah satu kepala tim ini.');
+  });
+});
+
 describe('tumpukan tinggi', () => {
   it('tidak mendorong baris di bawahnya', () => {
     const orang = [

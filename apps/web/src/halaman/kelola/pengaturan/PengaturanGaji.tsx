@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useEffect, useRef, useState } from 'react';
 import {
   Bank,
@@ -737,11 +738,9 @@ export function PengaturanGaji() {
 
           <Label>
             Denda telat per kejadian (Rp)
-            <Input
-              type="number"
-              min={0}
+            <InputUang
               value={dTelatRupiah}
-              onChange={(e) => setDTelatRupiah(e.target.value)}
+              onValueChange={(n) => setDTelatRupiah(n === null ? '' : String(n))}
             />
             <span className="text-xs font-normal text-steel">
               Dikenakan setiap kali kru probation absen masuk melewati batas toleransi shift.
@@ -750,11 +749,9 @@ export function PengaturanGaji() {
 
           <Label>
             Denda alpa per hari (Rp)
-            <Input
-              type="number"
-              min={0}
+            <InputUang
               value={dAlpaRupiah}
-              onChange={(e) => setDAlpaRupiah(e.target.value)}
+              onValueChange={(n) => setDAlpaRupiah(n === null ? '' : String(n))}
             />
             <span className="text-xs font-normal text-steel">
               Dikenakan setiap hari kerja yang tidak dihadiri tanpa keterangan izin sah.
@@ -851,12 +848,10 @@ export function PengaturanGaji() {
                         </Label>
                         <Label>
                           Penghasilan sampai (Rp)
-                          <Input
-                            type="number"
-                            min={0}
+                          <InputUang
                             value={b.penghasilanSampai}
-                            onChange={(e) => {
-                              const val = Number(e.target.value) || 0;
+                            onValueChange={(n) => {
+                              const val = n ?? 0;
                               setDTerPerTahun(
                                 dTerPerTahun.map((item, i) =>
                                   i === ti
@@ -970,12 +965,10 @@ export function PengaturanGaji() {
                     </Label>
                     <Label>
                       Batas upah kesehatan (Rp)
-                      <Input
-                        type="number"
-                        min={0}
+                      <InputUang
                         value={t.batasUpahKesehatan}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
+                        onValueChange={(n) => {
+                          const val = n ?? 0;
                           setDBpjsPerTahun(
                             dBpjsPerTahun.map((item, i) => (i === ti ? { ...item, batasUpahKesehatan: val } : item))
                           );
@@ -1040,12 +1033,10 @@ export function PengaturanGaji() {
                     </Label>
                     <Label>
                       Batas upah JP (Rp)
-                      <Input
-                        type="number"
-                        min={0}
+                      <InputUang
                         value={t.batasUpahJp}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0;
+                        onValueChange={(n) => {
+                          const val = n ?? 0;
                           setDBpjsPerTahun(
                             dBpjsPerTahun.map((item, i) => (i === ti ? { ...item, batasUpahJp: val } : item))
                           );

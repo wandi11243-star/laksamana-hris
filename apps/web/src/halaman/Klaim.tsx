@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useMemo, useRef, useState } from 'react';
 import { Camera, Eye, Images, PaperPlaneTilt, Receipt } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
@@ -251,11 +252,10 @@ export function Klaim() {
           </Label>
           <Label>
             Nominal (Rp)
-            <Input
-              inputMode="numeric"
+            <InputUang
               value={nominalTeks}
-              onChange={(e) => setNominalTeks(e.target.value)}
-              placeholder="Contoh: 50000"
+              onValueChange={(n) => setNominalTeks(n === null ? '' : String(n))}
+              placeholder="Contoh: 50.000"
             />
           </Label>
           <Label>

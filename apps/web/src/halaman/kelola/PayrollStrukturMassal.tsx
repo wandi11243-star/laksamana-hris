@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { FloppyDisk } from '@phosphor-icons/react';
@@ -9,6 +10,7 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import { useSaklarNominal } from '../../komponen/SaklarNominal';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import {
@@ -77,6 +79,7 @@ export function PayrollStrukturMassal() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const daring = useDaring();
+  const { tampil: nominalTampil, penutup } = useSaklarNominal();
 
   const karyawanQ = useQueryAman(['payroll-massal-karyawan'], () => klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'));
   const strukturQ = useQueryAman(['payroll-massal-struktur'], muatStrukturSemua);
@@ -210,7 +213,7 @@ export function PayrollStrukturMassal() {
           </Label>
           <Checkbox isSelected={belumSaja} onChange={setBelumSaja}>Yang belum diisi saja</Checkbox>
         </div>
-        <StatusAsync
+        {!nominalTampil ? <div className="mt-3">{penutup}</div> : <StatusAsync
           status={memuat ? 'memuat' : gagal ? 'gagal' : 'siap'}
           kosong={tampil.length === 0}
           salah="Gagal memuat data karyawan."
@@ -252,11 +255,10 @@ export function PayrollStrukturMassal() {
                           <span className="block text-xs text-steel">{[k.divisi?.nama, k.jabatan?.nama].filter(Boolean).join(' · ')}</span>
                         </td>
                         <td className="py-2 pr-2">
-                          <Input
-                            inputMode="numeric"
-                            className="ml-auto w-28 text-right"
+                          <InputUang
+                            className="ml-auto w-32 text-right"
                             value={pokokVal}
-                            onChange={(e) => ubah(k.user_id, { pokok: e.target.value.replace(/[^0-9]/g, '') })}
+                            onValueChange={(n) => ubah(k.user_id, { pokok: n === null ? '' : String(n) })}
                             aria-label={`Gaji pokok ${k.nama}`}
                           />
                         </td>
@@ -264,23 +266,21 @@ export function PayrollStrukturMassal() {
                           const nilai = u.komponen?.[c.kode] !== undefined ? u.komponen[c.kode] : isiAwal.komponen[c.kode];
                           return (
                             <td key={c.kode} className="py-2 pr-2">
-                              <Input
-                                inputMode="numeric"
-                                className="ml-auto w-28 text-right"
+                              <InputUang
+                                className="ml-auto w-32 text-right"
                                 value={nilai}
-                                onChange={(e) => ubahKomponen(k.user_id, c.kode, e.target.value)}
+                                onValueChange={(n) => ubahKomponen(k.user_id, c.kode, n === null ? '' : String(n))}
                                 aria-label={`${c.nama} ${k.nama}`}
                               />
                             </td>
                           );
                         })}
                         <td className="py-2 pr-2">
-                          <Input
-                            inputMode="numeric"
+                          <InputUang
                             placeholder="Tarif divisi"
-                            className="ml-auto w-28 text-right"
+                            className="ml-auto w-32 text-right"
                             value={tarifMakanVal}
-                            onChange={(e) => ubah(k.user_id, { tarifMakan: e.target.value.replace(/[^0-9]/g, '') })}
+                            onValueChange={(n) => ubah(k.user_id, { tarifMakan: n === null ? '' : String(n) })}
                             aria-label={`Uang makan per hari ${k.nama}`}
                           />
                         </td>
@@ -300,7 +300,7 @@ export function PayrollStrukturMassal() {
               </table>
             </div>
           )}
-        </StatusAsync>
+        </StatusAsync>}
         <div className="mt-3">
           <Button onClick={() => void simpan()} disabled={sibuk || jumlahUbah === 0}>
             <FloppyDisk size={18} aria-hidden /> {jumlahUbah > 0 ? `Simpan ${jumlahUbah} karyawan` : 'Simpan'}

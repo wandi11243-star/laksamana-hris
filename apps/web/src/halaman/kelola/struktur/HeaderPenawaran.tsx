@@ -47,7 +47,7 @@ export function HeaderPenawaran({
         {/* Total penawaran */}
         <div>
           <span className="block text-xs font-medium text-steel">
-            Total Surat Penawaran (Bulan Hadir Penuh {hariKerjaSebulan} Hari)
+            Total surat penawaran (bulan hadir penuh, {hariKerjaSebulan} hari)
           </span>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
             <span className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -91,7 +91,7 @@ export function HeaderPenawaran({
             disabled={sedangSimpan}
             onClick={onSimpanDanLanjut}
             className="flex-1 sm:flex-initial"
-            aria-label="Simpan & Lanjut ke karyawan berikutnya yang belum diisi"
+            aria-label="Simpan & lanjut ke karyawan berikutnya yang belum diisi"
           >
             <Check size={18} aria-hidden />
             {sedangSimpan ? 'Menyimpan…' : 'Simpan & lanjut'}

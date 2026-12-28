@@ -24,6 +24,8 @@ export interface Tahap6BayarProps {
   kirimRapel: () => void;
   sibuk: boolean;
   rp: (n: number) => string;
+  // Account numbers follow the same eye as the amounts.
+  rekeningTampil?: boolean;
 }
 
 export function Tahap6Bayar({
@@ -42,6 +44,7 @@ export function Tahap6Bayar({
   kirimRapel,
   sibuk,
   rp,
+  rekeningTampil = true,
 }: Tahap6BayarProps) {
   const totalThp = baris.reduce((total, b) => total + b.slip.thp, 0);
 
@@ -122,7 +125,7 @@ export function Tahap6Bayar({
               <div className="min-w-0">
                 <p className="font-medium text-ink truncate">{b.nama}</p>
                 <p className="text-xs text-steel">
-                  {b.bank ? `${b.bank} · ${b.rekening || 'Tanpa no rek'}` : 'Tanpa rekening'}
+                  {b.bank ? `${b.bank} · ${b.rekening ? (rekeningTampil ? b.rekening : '••••••') : 'Tanpa no rek'}` : 'Tanpa rekening'}
                 </p>
               </div>
 

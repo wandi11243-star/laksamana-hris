@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useSearchParams } from 'react-router';
@@ -415,7 +416,11 @@ export function LowonganRekrutmen() {
             <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-gold' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-ink text-lg font-bold lg:text-xl">{l.posisi}</h2>
+                  <h2 className="text-ink text-lg font-bold lg:text-xl">
+                    <Link className="hover:underline" to={`/kelola/rekrutmen/kebutuhan?buka=${encodeURIComponent(l.permintaan_id)}`}>
+                      {l.posisi}
+                    </Link>
+                  </h2>
                   <p className="text-sm text-steel">
                     {l.divisi_nama || l.divisi || 'Divisi belum diisi'} ·{' '}
                     {l.jenis_kerja === 'PEKERJA_HARIAN'
@@ -456,7 +461,7 @@ export function LowonganRekrutmen() {
                   (l.hitung?.DISARING ?? 0) +
                   (l.hitung?.INTERVIEW ?? 0) +
                   (l.hitung?.DITAWARI ?? 0)}{' '}
-                lamaran aktif · Lihat di tab Lamaran
+                lamaran aktif · Lihat di Pipeline Kandidat
               </Link>
               {l.asal_hitung && Object.values(l.asal_hitung).some((n) => n > 0) && (
                 <p className="text-xs text-steel">
@@ -480,7 +485,7 @@ export function LowonganRekrutmen() {
                 <>
                   <p className="text-sm text-steel">
                     Diterbitkan{l.terbit_oleh ? ` oleh ${l.terbit_oleh}` : ''}.
-                    Lamaran bisa dicatat di tab Lamaran.
+                    Lamaran bisa dicatat di Pipeline Kandidat.
                   </p>
                   <TautanLowongan lowongan={l} />
                   <Button
@@ -607,11 +612,9 @@ export function LowonganRekrutmen() {
             <Label>
               Perkiraan biaya per orang{' '}
               {jenisKerja === 'PEKERJA_HARIAN' ? 'per shift' : 'per bulan'}
-              <Input
-                type="number"
-                min={0}
+              <InputUang
                 value={biaya}
-                onChange={(e) => setBiaya(e.target.value)}
+                onValueChange={(n) => setBiaya(n === null ? '' : String(n))}
                 placeholder="Boleh dikosongkan"
               />
             </Label>
@@ -695,11 +698,9 @@ export function LowonganRekrutmen() {
                 {fokus.jenis_kerja === 'PEKERJA_HARIAN'
                   ? 'per shift'
                   : 'per bulan'}
-                <Input
-                  type="number"
-                  min={0}
+                <InputUang
                   value={biaya}
-                  onChange={(e) => setBiaya(e.target.value)}
+                  onValueChange={(n) => setBiaya(n === null ? '' : String(n))}
                 />
               </Label>
               <Label>

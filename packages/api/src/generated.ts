@@ -2352,6 +2352,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/permintaan/{id}/tunda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause the HR clock of an approved manpower request */
+        post: operations["postApiV1HrisPermintaanIdTunda"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/permintaan/{id}/lanjut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a paused manpower request */
+        post: operations["postApiV1HrisPermintaanIdLanjut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/permintaan/{id}/decision": {
         parameters: {
             query?: never;
@@ -5218,6 +5252,66 @@ export interface paths {
         patch: operations["patchHrisKandidatId"];
         trace?: never;
     };
+    "/api/v1/hris/rekrutmen/dasbor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recruitment dashboard
+         * @description HR or superadmin only; no cost figures. `data.kartu`: orang_dibutuhkan (open seats of approved, unfilled, not closed requests), kandidat_proses (applications in BARU to DITAWARI), buffer_siap (candidates in the buffer, see /hris/rekrutmen/buffer), rata_proses_hr (mean HR days of requests whose last needed offer was accepted in the last rata_bulan months, paused days left out; null with no sample, rata_contoh is the sample size), perlu_ditindak (items needing action). `data.berjalan`: running requests, mendesak first, each with level, jumlah, terisi, tahap counts, proses_hr and target. `data.perlu_ditindak`: items with jenis (PERMINTAAN_BARU, PROSES_LEWAT_TARGET, DRAF_BELUM_TERBIT, LAMARAN_LEWAT_BATAS), ref (request or application id) and teks.
+         */
+        get: operations["getHrisRekrutmenDasbor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/rekrutmen/buffer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recruitment buffer
+         * @description HR or superadmin only. Candidates worth calling again, grouped by the position of their latest application. A candidate is in the buffer when no application of theirs is running or accepted, the latest one ended as DITOLAK with alasan "Kuota sudah penuh" or as MUNDUR, and no attended interview ended in TIDAK. `data.kelompok[]`: posisi, jenis_kerja, jumlah, kandidat[] (id, nama, hp_samar, domisili, tag, alasan KUOTA or MUNDUR, kesimpulan LANJUT, PERTIMBANGKAN or null, lamaran_id, terakhir_aktif_at, hapus_setelah); LANJUT first, MUNDUR last. `data.stok[]`: posisi, siap (ready candidates), target (from rekrutmenTargetBuffer, 0 when unset), dibutuhkan (an open vacancy exists); lowest fill ratio first. `data.di_bawah_target`: positions with a target and fewer ready candidates. `data.total`, `data.retensi_bulan`. At most 300 candidates are read. Nothing is stored for the buffer.
+         */
+        get: operations["getHrisRekrutmenBuffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/rekrutmen/scan-cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan a CV
+         * @description HR or superadmin only. Reads one CV and stores nothing: the file is read on this server and sent nowhere else. Body: `cv` (base64), `cv_nama` (PDF, DOCX or TXT), optional `lowongan_id`. `data`: `teks_terbaca` (false for photos and scanned PDFs, with `catatan` saying why), `kontak` (nama, hp, email, domisili; each may be null and HR must confirm), `cocok` (null when no vacancy is given or it lists no criteria; otherwise `persen`, `ditemukan[]`, `belum[]`, from a keyword check of the vacancy criteria against the CV text). It is not a verdict on the person and never moves a stage.
+         */
+        post: operations["postHrisRekrutmenScanCv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/rekrutmen/jadwal": {
         parameters: {
             query?: never;
@@ -6444,6 +6538,25 @@ export interface components {
             cutiPencairanAktif?: boolean;
             cutiBatasTerbawa?: number | null;
             rekrutmenRetensiBulan?: number;
+            rekrutmenTargetHari?: number;
+            /** @description HR time target in days per job level of a manpower request. Admin Modul HRIS only. */
+            rekrutmenTargetLevel?: {
+                CREW: number;
+                STAFF: number;
+                LEAD: number;
+                MANAGER: number;
+            };
+            /** @description Buffer stock target: how many ready candidates to keep per position name. A target of 0 removes the position. Admin Modul HRIS only. */
+            rekrutmenTargetBuffer?: {
+                [key: string]: number;
+            };
+            /** @description Days a candidate may stay in each active stage before the row is flagged late. */
+            rekrutmenBatasHari?: {
+                BARU: number;
+                DISARING: number;
+                INTERVIEW: number;
+                DITAWARI: number;
+            };
             rekrutmenAlasanTolak?: string[];
             rekrutmenTag?: string[];
             /** @description Consent wording of the career website. Saving different text raises `versi` by one; `versi` in the request is ignored. */
@@ -15547,6 +15660,13 @@ export interface operations {
                     /** Format: date */
                     dibutuhkan_tgl?: string;
                     kualifikasi?: string;
+                    /**
+                     * @description Job level; sets the HR time target (rekrutmenTargetLevel). Saved only after the level columns exist in the database.
+                     * @enum {string|null}
+                     */
+                    level?: "CREW" | "STAFF" | "LEAD" | "MANAGER" | null;
+                    /** @description Urgent flag. */
+                    mendesak?: boolean;
                 };
             };
         };
@@ -15666,6 +15786,135 @@ export interface operations {
             };
             /** @description Forbidden (module not granted, wrong role, or feature gated) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisPermintaanIdTunda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                    alasan: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version conflict or wrong pause state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postApiV1HrisPermintaanIdLanjut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    berubah: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, wrong role, or feature gated) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version conflict or wrong pause state */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15850,6 +16099,13 @@ export interface operations {
                     /** Format: date */
                     dibutuhkan_tgl?: string;
                     kualifikasi?: string;
+                    /**
+                     * @description Job level; sets the HR time target (rekrutmenTargetLevel). Saved only after the level columns exist in the database.
+                     * @enum {string|null}
+                     */
+                    level?: "CREW" | "STAFF" | "LEAD" | "MANAGER" | null;
+                    /** @description Urgent flag. */
+                    mendesak?: boolean;
                     biaya_per_orang?: number;
                 };
             };
@@ -24190,6 +24446,137 @@ export interface operations {
                 };
             };
             /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHrisRekrutmenDasbor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHrisRekrutmenBuffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisRekrutmenScanCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cv: string;
+                    cv_nama: string;
+                    lowongan_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

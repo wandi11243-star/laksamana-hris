@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PayrollStrukturMassal } from './PayrollStrukturMassal';
 import { PenyediaAuth } from '../../lib/auth';
 
+vi.mock('../../komponen/SaklarNominal', async () => import('../../komponen/saklar-nominal-terbuka'));
+
 const json = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
 
 function tampil(
@@ -84,9 +86,9 @@ describe('PayrollStrukturMassal', () => {
   it('menandai yang belum diisi dan memuat angka yang sudah ada sesuai katalog aktif', async () => {
     tampil();
     expect(await screen.findByText('Belum diisi')).toBeTruthy();
-    expect(screen.getByLabelText('Gaji pokok Ayu')).toHaveValue('3000000');
-    expect(screen.getByLabelText('TJ Kesehatan Ayu')).toHaveValue('250000');
-    expect(screen.getByLabelText('Uang makan per hari Ayu')).toHaveValue('20000');
+    expect(screen.getByLabelText('Gaji pokok Ayu')).toHaveValue('3.000.000');
+    expect(screen.getByLabelText('TJ Kesehatan Ayu')).toHaveValue('250.000');
+    expect(screen.getByLabelText('Uang makan per hari Ayu')).toHaveValue('20.000');
     // Komponen nonaktif tidak ada kolomnya
     expect(screen.queryByLabelText('TJ Kerajinan Ayu')).toBeNull();
     // Baris lama tanpa kode tidak ada kolomnya

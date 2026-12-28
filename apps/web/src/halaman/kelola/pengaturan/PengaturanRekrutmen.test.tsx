@@ -248,6 +248,24 @@ describe('PengaturanRekrutmen UI dan Interaksi', () => {
     );
   });
 
+  it('menyimpan target hari per level jabatan beserta target tanpa level', async () => {
+    mocks.put.mockResolvedValue({});
+    render(<PengaturanRekrutmen />);
+
+    // No stored value: the editor starts from the built-in 14/21/30/45.
+    expect(screen.getByLabelText('Crew')).toHaveValue(14);
+    expect(screen.getByLabelText('Manager')).toHaveValue(45);
+    fireEvent.change(screen.getByLabelText('Manager'), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('Tanpa level'), { target: { value: '25' } });
+    const kartu = screen.getByLabelText('Crew').closest('section, div[class*="max-w-xl"]') as HTMLElement;
+    fireEvent.click(kartu.querySelector('button')!);
+
+    await waitFor(() => expect(mocks.put).toHaveBeenCalled());
+    const data = mocks.put.mock.calls[0]![1].data;
+    expect(data.rekrutmenTargetLevel).toEqual({ CREW: 14, STAFF: 21, LEAD: 30, MANAGER: 60 });
+    expect(data.rekrutmenTargetHari).toBe(25);
+  });
+
   it('menambah dan menghapus tag kandidat', async () => {
     mocks.put.mockResolvedValue({});
     render(<PengaturanRekrutmen />);

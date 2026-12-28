@@ -6,6 +6,8 @@ import { SlipGaji } from './SlipGaji';
 import { PenyediaAuth } from '../lib/auth';
 import { unduhTerlindungi } from '../lib/unduh';
 
+vi.mock('../komponen/SaklarNominal', async () => import('../komponen/saklar-nominal-terbuka'));
+
 vi.mock('../lib/unduh', () => ({
   unduhTerlindungi: vi.fn(),
 }));

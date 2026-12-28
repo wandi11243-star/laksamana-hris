@@ -1,3 +1,4 @@
+import { InputUang } from '@/komponen/ui/isian-uang';
 import { useState } from 'react';
 import { ArrowRight, PencilSimple } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
@@ -265,10 +266,9 @@ export function Tahap1Kehadiran({
 
             <Label>
               THR Manual (Rp)
-              <Input
-                inputMode="numeric"
+              <InputUang
                 value={nilai(diedit).thrManual}
-                onChange={(e) => ubahHadir(diedit.kru, { thrManual: e.target.value.replace(/[^0-9]/g, '') })}
+                onValueChange={(n) => ubahHadir(diedit.kru, { thrManual: n === null ? '' : String(n) })}
                 placeholder="Kosongkan untuk mengikuti THR otomatis"
               />
               <span className="text-[12.5px] text-steel">Isi angka bila nominal THR ingin ditentukan manual untuk kru ini.</span>

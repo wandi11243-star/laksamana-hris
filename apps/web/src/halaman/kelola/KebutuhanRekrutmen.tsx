@@ -1,19 +1,20 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { InputUang } from '@/komponen/ui/isian-uang';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import {
-  ArrowRight,
+  Buildings,
   Check,
-  Clock,
-  UsersThree,
-  WarningCircle,
 } from '@phosphor-icons/react';
-import type { PermintaanTenaga, Lowongan } from '@laksamana/api';
+import type { LamaranBaris, LevelPermintaan, PermintaanTenaga, Lowongan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { cn } from '@/lib/utils';
 import { Textarea } from '@/komponen/ui/textarea';
 import { Badge } from '@/komponen/ui/badge';
+import { Checkbox } from '@/komponen/ui/checkbox';
+import { NativeSelect } from '@/komponen/ui/native-select';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
@@ -24,6 +25,30 @@ import {
   statusPermintaan,
   TINT_STATUS_REKRUTMEN,
 } from './rekrutmen-status';
+import {
+  labelLevel,
+  LencanaMendesak,
+  LEVEL_REKRUTMEN,
+} from './level-rekrutmen';
+import { RincianLama, ringkasLama } from './waktu-rekrutmen';
+import { PosisiStruktur } from './PosisiStruktur';
+
+/** Status badge plus, for approved requests, the pause flag and the HR clock. */
+function KeadaanPermintaan({ m }: { m: PermintaanTenaga }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-1">
+      <StatusKebutuhan status={statusPermintaan(m)} />
+      {m.ditunda && <Badge variant="tunggu">Ditunda</Badge>}
+      {m.lama && m.status === 'DISETUJUI' && (
+        <p
+          className={`text-xs ${m.lama.lewat && !m.lama.selesai ? 'font-medium text-coral-dark' : 'text-steel'}`}
+        >
+          {ringkasLama(m.lama)}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function StatusKebutuhan({ status }: { status: string }) {
   return (
@@ -47,6 +72,174 @@ function rupiah(nilai: number | null | undefined): string {
       }).format(nilai);
 }
 
+type Saringan = 'BELUM' | 'MENUNGGU' | 'BERJALAN' | 'DITUNDA' | 'SELESAI' | 'DITOLAK';
+
+const SARINGAN: ReadonlyArray<{ kode: Saringan; label: string }> = [
+  { kode: 'BELUM', label: 'Belum selesai' },
+  { kode: 'MENUNGGU', label: 'Menunggu persetujuan' },
+  { kode: 'BERJALAN', label: 'Berjalan' },
+  { kode: 'DITUNDA', label: 'Ditunda' },
+  { kode: 'SELESAI', label: 'Selesai' },
+  { kode: 'DITOLAK', label: 'Ditolak / batal' },
+];
+
+/** The one group a request belongs to; "Belum selesai" is the union of the three open ones. */
+function golongan(m: PermintaanTenaga): Exclude<Saringan, 'BELUM'> {
+  if (m.status === 'DITOLAK' || m.status === 'DIBATALKAN') return 'DITOLAK';
+  if (m.status === 'MENUNGGU_HR' || m.status === 'MENUNGGU_SETUJU' || m.status === 'DIKEMBALIKAN') return 'MENUNGGU';
+  if (m.pemenuhan?.label === 'TERPENUHI' || m.pemenuhan?.label === 'DITUTUP' || m.lowongan_status === 'TUTUP')
+    return 'SELESAI';
+  return m.ditunda ? 'DITUNDA' : 'BERJALAN';
+}
+
+function cocokSaring(m: PermintaanTenaga, saring: Saringan): boolean {
+  const g = golongan(m);
+  return saring === 'BELUM' ? g === 'MENUNGGU' || g === 'BERJALAN' || g === 'DITUNDA' : g === saring;
+}
+
+const AKSEN_GOLONGAN: Record<Exclude<Saringan, 'BELUM'>, string> = {
+  MENUNGGU: 'border-l-gold-bright',
+  BERJALAN: 'border-l-moss-dark',
+  DITUNDA: 'border-l-steel',
+  SELESAI: 'border-l-hairline',
+  DITOLAK: 'border-l-coral-dark',
+};
+
+function tanggalPendek(iso: string): string {
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(`${iso.slice(0, 10)}T00:00:00`));
+}
+
+function tanggalPanjang(ms: number | string): string {
+  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(
+    new Date(typeof ms === 'string' ? `${ms.slice(0, 10)}T00:00:00+07:00` : ms),
+  );
+}
+
+function butirTeks(teks?: string | null): string[] {
+  return (teks ?? '').split(/\r?\n/).map((b) => b.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+}
+
+function Kartu({ judul, children }: { judul: string; children: ReactNode }) {
+  return (
+    <section aria-label={judul} className={`${cardVariants()} flex flex-col gap-2 p-4`}>
+      <h3 className="text-base font-bold text-ink">{judul}</h3>
+      {children}
+    </section>
+  );
+}
+
+function DaftarButir({ isi, kosong }: { isi: string[]; kosong: string }) {
+  if (isi.length === 0) return <p className="text-sm text-steel">{kosong}</p>;
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-sm text-ink">
+      {isi.map((b, i) => (
+        <li key={i}>{b}</li>
+      ))}
+    </ul>
+  );
+}
+
+function keteranganLama(m: PermintaanTenaga): string {
+  if (m.ditunda) return `Sedang ditunda: ${m.ditunda_alasan || 'tanpa alasan'}. Hari tunda tidak dihitung.`;
+  if (m.status !== 'DISETUJUI' || !m.lama) return 'Hitungan proses HR dimulai setelah disetujui.';
+  return `Proses HR: ${ringkasLama(m.lama).toLowerCase()}.`;
+}
+
+/** Read-only summary of a request: time spent, candidates, who asked, what for, and where it sits. */
+function RingkasanPermintaan({ m, lowongan, biaya }: { m: PermintaanTenaga; lowongan?: Lowongan; biaya: string | null }) {
+  const kandidat = useQueryAman(
+    ['kelola-lamaran', lowongan?.id ?? '', '', '1'],
+    () => klien.halaman<LamaranBaris[], { total: number }>(`/hris/lamaran?lowongan=${lowongan?.id}&halaman=1`),
+    { enabled: Boolean(lowongan?.id) },
+  );
+  const orang = Array.isArray(kandidat.data?.data) ? kandidat.data.data : [];
+  const total = kandidat.data?.meta?.total ?? orang.length;
+  const disetujui = m.status === 'DISETUJUI' ? m.penyetuju_at || m.hr_at : 0;
+  const butir: Array<[string, string]> = [
+    ['Diajukan oleh', m.pemohon_nama || '–'],
+    ['Tanggal pengajuan', m.dibuat ? tanggalPanjang(m.dibuat) : '–'],
+    ['Disetujui', disetujui ? tanggalPanjang(disetujui) : '–'],
+    ['Dibutuhkan mulai', m.dibutuhkan_tgl ? tanggalPanjang(m.dibutuhkan_tgl) : '–'],
+    ['Alasan', m.alasan || (m.jenis === 'PENGGANTI' ? 'Pengganti' : 'Tambahan orang')],
+    ['Status kerja', [m.jenis_kerja === 'PEKERJA_HARIAN' ? 'Pekerja Harian' : 'Karyawan', labelLevel(m.level)].filter(Boolean).join(' · ')],
+    ['Diperiksa HR', m.hr_oleh || '–'],
+    ...(biaya ? ([['Biaya per orang', biaya]] as Array<[string, string]>) : []),
+  ];
+  const keahlian = (lowongan?.kriteria ?? '').split(/[\n,;]+/).map((b) => b.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  return (
+    <>
+      {m.lama && (
+        <Kartu judul={m.lama.selesai ? `Selesai dalam ${m.lama.total} hari` : `Sudah berjalan ${m.lama.total} hari`}>
+          <p className={`-mt-1 text-sm ${m.lama.lewat && !m.lama.selesai && !m.ditunda ? 'font-medium text-coral-dark' : 'text-steel'}`}>
+            {keteranganLama(m)}
+          </p>
+          <RincianLama lama={m.lama} />
+        </Kartu>
+      )}
+      <Kartu judul={`Kandidat (${total})`}>
+        {lowongan && kandidat.isPending ? (
+          <p role="status" className="text-sm text-steel">Memuat kandidat…</p>
+        ) : kandidat.isError ? (
+          <p role="alert" className="text-sm text-coral-dark">Daftar kandidat belum bisa dimuat.</p>
+        ) : orang.length === 0 ? (
+          <p className="text-sm text-steel">
+            {lowongan?.status === 'BUKA'
+              ? 'Belum ada kandidat. Lamaran dari form akan masuk otomatis ke sini.'
+              : 'Belum ada kandidat. Lamaran masuk ke sini setelah lowongannya diterbitkan.'}
+          </p>
+        ) : (
+          <>
+            <ul className="divide-y divide-hairline-soft">
+              {orang.slice(0, 8).map((k) => (
+                <li key={k.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <Link className="font-semibold text-ink underline-offset-2 hover:underline" to={`/kelola/rekrutmen/lamaran?buka=${encodeURIComponent(k.id)}`}>
+                    {k.nama}
+                  </Link>
+                  <Badge variant="netral" className={TINT_STATUS_REKRUTMEN[k.tahap]}>{labelStatusRekrutmen(k.tahap)}</Badge>
+                </li>
+              ))}
+            </ul>
+            {total > 8 && lowongan && (
+              <Link className="text-sm font-semibold text-gold-deep hover:underline" to={`/kelola/rekrutmen/lamaran?lowongan=${encodeURIComponent(lowongan.id)}`}>
+                Lihat semua di Pipeline
+              </Link>
+            )}
+          </>
+        )}
+      </Kartu>
+      <dl aria-label="Info pengajuan" className={`${cardVariants()} grid grid-cols-2 gap-x-3 gap-y-4 p-4 text-sm md:grid-cols-4`}>
+        {butir.map(([label, nilai]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-steel">{label}</dt>
+            <dd className="font-semibold break-words text-ink">{nilai}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Kartu judul="Job desc">
+          <DaftarButir isi={butirTeks(lowongan?.tanggung_jawab || lowongan?.deskripsi)} kosong="Belum diisi. HR mengisinya di lowongan." />
+        </Kartu>
+        <Kartu judul="Kualifikasi">
+          <DaftarButir isi={butirTeks(m.kualifikasi)} kosong="Belum diisi pemohon." />
+          {keahlian.length > 0 && (
+            <ul aria-label="Kriteria" className="flex flex-wrap gap-1.5">
+              {keahlian.map((k) => (
+                <li key={k}><Badge variant="netral" className="whitespace-normal">{k}</Badge></li>
+              ))}
+            </ul>
+          )}
+        </Kartu>
+      </div>
+      <PosisiStruktur
+        divisi={m.divisi_nama ?? m.divisi}
+        posisi={m.posisi}
+        jumlah={m.jumlah_final ?? m.jumlah}
+        terisi={m.pemenuhan?.label === 'TERPENUHI' || m.status === 'DITOLAK' || m.status === 'DIBATALKAN'}
+      />
+    </>
+  );
+}
+
 export function KebutuhanRekrutmen() {
   const permintaan = useQueryAman(['kelola-permintaan'], () =>
     klien.get<PermintaanTenaga[]>('/hris/permintaan'),
@@ -58,22 +251,27 @@ export function KebutuhanRekrutmen() {
     klien.get<Record<string, unknown>>('/hris/settings'),
   );
   const today = useToday();
-  const navigate = useNavigate();
   const [fokus, setFokus] = useState<PermintaanTenaga | null>(null);
   const [jumlahFinal, setJumlahFinal] = useState('');
   const [biaya, setBiaya] = useState('');
   const [alasanUbah, setAlasanUbah] = useState('');
   const [nota, setNota] = useState('');
+  const [langkah, setLangkah] = useState<'' | 'DISETUJUI' | 'DIKEMBALIKAN' | 'DITOLAK'>('');
+  const [params, setParams] = useSearchParams();
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  const [alasanTunda, setAlasanTunda] = useState('');
+  const [levelIsi, setLevelIsi] = useState<LevelPermintaan | ''>('');
+  const [mendesakIsi, setMendesakIsi] = useState(false);
+  const [saring, setSaring] = useState<Saringan>('BELUM');
+  const [unit, setUnit] = useState('');
   const rows = permintaan.data ?? [];
-  const menungguHr = useMemo(
-    () => rows.filter((m) => m.status === 'MENUNGGU_HR'),
-    [rows],
-  );
-  const menungguSetuju = rows.filter((m) => m.status === 'MENUNGGU_SETUJU');
-  const draft = (lowongan.data ?? []).filter((l) => l.status === 'DRAF');
+  const hitung = Object.fromEntries(
+    SARINGAN.map(({ kode }) => [kode, rows.filter((m) => cocokSaring(m, kode)).length]),
+  ) as Record<Saringan, number>;
+  const unitAda = [...new Set(rows.map((m) => m.divisi_nama ?? m.divisi))].sort();
+  const tampil = rows.filter((m) => cocokSaring(m, saring) && (!unit || (m.divisi_nama ?? m.divisi) === unit));
   const penyetuju = Array.isArray(settings.data?.rekrutmenPenyetuju)
     ? (settings.data.rekrutmenPenyetuju as string[])
     : [];
@@ -98,14 +296,93 @@ export function KebutuhanRekrutmen() {
     }
   };
 
+  // Pause or resume the HR clock. The sheet shows the server's row, never a guess.
+  const ubahTunda = async (aksi: 'tunda' | 'lanjut') => {
+    if (!fokus) return;
+    if (aksi === 'tunda' && alasanTunda.trim() === '') {
+      setSalah('Tulis alasan menunda agar tercatat.');
+      return;
+    }
+    setSibuk(true);
+    setSalah('');
+    try {
+      const baru = await klien.post<PermintaanTenaga>(
+        `/hris/permintaan/${fokus.id}/${aksi}`,
+        {
+          berubah: fokus.berubah,
+          ...(aksi === 'tunda' ? { alasan: alasanTunda.trim() } : {}),
+        },
+      );
+      setFokus(baru);
+      setAlasanTunda('');
+      setOk(
+        aksi === 'tunda'
+          ? 'Permintaan ditunda. Jam proses HR berhenti.'
+          : 'Permintaan dilanjutkan. Jam proses HR berjalan lagi.',
+      );
+      void permintaan.refetch();
+    } catch (e) {
+      setSalah(
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : 'Permintaan belum bisa diubah. Muat ulang lalu coba lagi.',
+      );
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  // Level and the urgent flag can change until the request is closed, even after approval.
+  const simpanLevel = async () => {
+    if (!fokus) return;
+    setSibuk(true);
+    setSalah('');
+    try {
+      const baru = await klien.patch<PermintaanTenaga>(
+        `/hris/permintaan/${fokus.id}`,
+        { level: levelIsi || null, mendesak: mendesakIsi, berubah: fokus.berubah },
+      );
+      setFokus(baru);
+      setOk('Level dan penanda mendesak tersimpan.');
+      void permintaan.refetch();
+    } catch (e) {
+      setSalah(
+        e instanceof ApiError
+          ? pesanError(e.code, e.message)
+          : 'Level belum tersimpan. Muat ulang lalu coba lagi.',
+      );
+    } finally {
+      setSibuk(false);
+    }
+  };
+
   const pilih = (m: PermintaanTenaga) => {
     setFokus(m);
+    setAlasanTunda('');
+    setLevelIsi(m.level ?? '');
+    setMendesakIsi(m.mendesak ?? false);
     setJumlahFinal(String(m.jumlah_final ?? m.jumlah));
     setBiaya(m.biaya_per_orang == null ? '' : String(m.biaya_per_orang));
     setAlasanUbah(m.alasan_ubah ?? '');
     setNota('');
+    setLangkah('');
     setSalah('');
   };
+
+  // Links from a candidate or a vacancy land here with ?buka=<request id>.
+  const bukaId = params.get('buka');
+  const daftar = permintaan.data;
+  useEffect(() => {
+    if (!bukaId || !daftar) return;
+    const m = daftar.find((x) => x.id === bukaId);
+    if (m) pilih(m);
+    else setSalah('Pengajuan ini tidak ditemukan.');
+    setParams((p) => {
+      const sisa = new URLSearchParams(p);
+      sisa.delete('buka');
+      return sisa;
+    }, { replace: true });
+  }, [bukaId, daftar, setParams]);
 
   const putuskan = async (status: 'DISETUJUI' | 'DIKEMBALIKAN' | 'DITOLAK') => {
     if (!fokus) return;
@@ -167,77 +444,53 @@ export function KebutuhanRekrutmen() {
     }
   };
 
-  const ringkasan = [
-    {
-      jumlah: menungguHr.length,
-      teks: 'permintaan baru',
-      Ikon: Clock,
-      tint: 'bg-yellow-light',
-    },
-    {
-      jumlah: menungguSetuju.length,
-      teks: 'menunggu persetujuan',
-      Ikon: UsersThree,
-      tint: 'bg-lilac-light',
-    },
-    {
-      jumlah: draft.length,
-      teks: 'draf belum terbit',
-      Ikon: ArrowRight,
-      tint: 'bg-sky-light',
-    },
-  ];
+  const bisaPutus =
+    fokus?.status === 'MENUNGGU_HR' ||
+    (fokus?.status === 'MENUNGGU_SETUJU' && Boolean(today.data?.bolehSetujuRekrutmen));
 
   return (
     <div className="flex flex-col gap-4">
-      <section
-        aria-label="Perlu ditindak"
-        className="grid gap-3 sm:grid-cols-3"
-      >
-        {ringkasan.map(({ jumlah, teks, Ikon, tint }) => (
-          <div
-            key={teks}
-            className={`${cardVariants()} flex flex-col items-start gap-3`}
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Filter status" className="flex max-w-full flex-wrap gap-1 rounded-xl bg-surface p-1">
+          {SARINGAN.map(({ kode, label }) => (
+            <button
+              key={kode}
+              type="button"
+              aria-pressed={saring === kode}
+              onClick={() => setSaring(kode)}
+              className={cn(
+                'min-h-9 cursor-pointer rounded-lg px-3 text-sm font-semibold whitespace-nowrap',
+                saring === kode ? 'bg-canvas text-gold-deep shadow-panel' : 'text-slate hover:text-ink',
+              )}
+            >
+              {label} {hitung[kode]}
+            </button>
+          ))}
+        </div>
+        {unitAda.length > 1 && (
+          <NativeSelect
+            aria-label="Pilih unit"
+            value={unit}
+            onChange={(e) => setUnit(e.target.value)}
+            className="max-w-56"
           >
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className={`grid size-10 shrink-0 place-items-center rounded-full ${tint}`}
-              >
-                <Ikon size={20} weight="bold" />
-              </span>
-              <p className="min-w-0 text-sm text-steel">
-                <strong className="mr-1 text-xl text-ink">{jumlah}</strong>
-                {teks}
-              </p>
-            </div>
-            {teks === 'draf belum terbit' && draft.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate('/kelola/rekrutmen/lowongan')}
-              >
-                Lengkapi draf
-              </Button>
-            )}
-            {teks === 'permintaan baru' && menungguHr.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const first = menungguHr[0];
-                  if (first) pilih(first);
-                }}
-              >
-                Periksa permintaan
-              </Button>
-            )}
-          </div>
-        ))}
-      </section>
+            <option value="">Semua unit</option>
+            {unitAda.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+      </div>
       {ok && (
         <p role="status" className="text-sm font-medium text-moss-dark">
           {ok}
+        </p>
+      )}
+      {salah && !fokus && (
+        <p role="alert" className="text-sm font-medium text-coral-dark">
+          {salah}
         </p>
       )}
       {permintaan.isError && (
@@ -258,376 +511,360 @@ export function KebutuhanRekrutmen() {
         </section>
       ) : (
         <>
-          <div className="hidden overflow-hidden rounded-panel border border-hairline-soft bg-canvas shadow-panel md:block">
-            <div className="grid grid-cols-[minmax(12rem,1fr)_4rem_4rem_8rem_12rem_15rem] gap-3 border-b border-hairline bg-surface px-4 py-3 text-xs font-semibold text-slate">
-              <span>Posisi</span>
-              <span className="text-right">Diminta</span>
-              <span className="text-right">Final</span>
-              <span className="text-right">Biaya / orang</span>
-              <span>Keadaan</span>
-              <span />
-            </div>
-            {rows.map((m) => (
-              <div
-                key={m.id}
-                className="grid grid-cols-[minmax(12rem,1fr)_4rem_4rem_8rem_12rem_15rem] items-center gap-3 border-b border-hairline-soft [&>*:last-child]:justify-self-end px-4 py-3 last:border-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {m.posisi}
-                  </p>
-                  <p className="text-xs text-steel">
-                    {m.divisi_nama ?? m.divisi} ·{' '}
-                    {m.jenis_kerja === 'PEKERJA_HARIAN'
-                      ? 'Pekerja Harian'
-                      : 'Karyawan'}
-                  </p>
-                  {m.status === 'DIKEMBALIKAN' && (
-                    <p className="mt-1 truncate text-xs text-steel">
-                      Catatan:{' '}
-                      {m.penyetuju_nota || m.hr_nota || 'Tidak ada catatan.'}
-                    </p>
-                  )}
-                </div>
-                <span className="text-right text-sm">{m.jumlah}</span>
-                <span className="text-right text-sm">
-                  {m.jumlah_final ?? '—'}
-                </span>
-                <span className="text-right text-sm">
-                  {rupiah(m.biaya_per_orang)}
-                </span>
-                <StatusKebutuhan status={statusPermintaan(m)} />
-                {m.status === 'DIKEMBALIKAN' ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void kirimUlang(m)}
-                    disabled={sibuk}
+          {tampil.length === 0 ? (
+            <p className="rounded-panel border border-dashed border-hairline p-6 text-center text-sm text-steel">
+              Tidak ada permintaan di filter ini.
+            </p>
+          ) : (
+            <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              {tampil.map((m) => {
+                const orang = m.jumlah_final ?? m.jumlah;
+                const terisi = m.pemenuhan?.terisi ?? 0;
+                const target = m.pemenuhan?.jumlah ?? orang;
+                return (
+                  <li
+                    key={m.id}
+                    className={cn(
+                      cardVariants(),
+                      'relative flex flex-col gap-3 border-l-4 hover:ring-2 hover:ring-gold-soft',
+                      AKSEN_GOLONGAN[golongan(m)],
+                    )}
                   >
-                    Kirim ulang untuk diperiksa
-                  </Button>
-                ) : m.status === 'DISETUJUI' ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link to="/kelola/rekrutmen/lowongan">
-                      {m.lowongan_status === 'DRAF'
-                        ? 'Lengkapi lowongan'
-                        : 'Lihat lowongan'}
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant={m.status === 'MENUNGGU_HR' ? 'default' : 'outline'}
-                    onClick={() => pilih(m)}
-                  >
-                    {m.status === 'MENUNGGU_HR' ? 'Periksa' : 'Lihat'}
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-          <ul className="flex flex-col gap-3 md:hidden">
-            {rows.map((m) => (
-              <li
-                key={m.id}
-                className={`${cardVariants()} flex flex-col gap-3`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-ink text-lg font-bold lg:text-xl">{m.posisi}</h2>
-                    <p className="text-sm text-steel">
-                      {m.divisi_nama ?? m.divisi} ·{' '}
-                      {m.jenis_kerja === 'PEKERJA_HARIAN'
-                        ? 'Pekerja Harian'
-                        : 'Karyawan'}{' '}
-                      · {m.jumlah} orang
-                    </p>
-                  </div>
-                  <StatusKebutuhan status={statusPermintaan(m)} />
-                </div>
-                {m.jumlah_final != null && (
-                  <p className="text-sm text-steel">
-                    Jumlah akhir {m.jumlah_final} orang
-                    {m.alasan_ubah ? ` · ${m.alasan_ubah}` : ''}
-                  </p>
-                )}
-                {m.status === 'DIKEMBALIKAN' && (
-                  <p className="rounded-lg bg-surface p-3 text-sm text-ink">
-                    <strong>Catatan pengembalian:</strong>{' '}
-                    {m.penyetuju_nota || m.hr_nota || 'Tidak ada catatan.'}
-                  </p>
-                )}
-                {m.status === 'DIKEMBALIKAN' ? (
-                  <Button
-                    className="w-full"
-                    variant="outline"
-                    onClick={() => void kirimUlang(m)}
-                    disabled={sibuk}
-                  >
-                    Kirim ulang untuk diperiksa
-                  </Button>
-                ) : m.status === 'DISETUJUI' ? (
-                  <Button asChild className="w-full" variant="outline">
-                    <Link to="/kelola/rekrutmen/lowongan">
-                      {m.lowongan_status === 'DRAF'
-                        ? 'Lengkapi lowongan'
-                        : 'Lihat lowongan'}
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    className="w-full"
-                    variant={m.status === 'MENUNGGU_HR' ? 'default' : 'outline'}
-                    onClick={() => pilih(m)}
-                  >
-                    {m.status === 'MENUNGGU_HR' ? 'Periksa' : 'Lihat'}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+                    <div className="flex flex-col gap-2">
+                      <h2 className="text-lg font-bold text-ink">
+                        <button
+                          type="button"
+                          onClick={() => pilih(m)}
+                          className="cursor-pointer text-left after:absolute after:inset-0 after:content-['']"
+                        >
+                          {m.posisi}
+                          {orang > 1 && <span className="font-semibold text-steel"> × {orang}</span>}
+                        </button>
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="netral">{m.divisi_nama ?? m.divisi}</Badge>
+                        <Badge variant="netral">
+                          {m.jenis_kerja === 'PEKERJA_HARIAN' ? 'Pekerja Harian' : 'Karyawan'}
+                        </Badge>
+                        {labelLevel(m.level) && <Badge variant="netral">{labelLevel(m.level)}</Badge>}
+                        <LencanaMendesak mendesak={m.mendesak} />
+                        {m.lama?.lewat && !m.lama.selesai && <Badge variant="tolak">Lewat target</Badge>}
+                      </div>
+                      <KeadaanPermintaan m={m} />
+                    </div>
+                    {m.dibutuhkan_tgl && (
+                      <p className="text-xs text-steel">Dibutuhkan {tanggalPendek(m.dibutuhkan_tgl)}</p>
+                    )}
+                    {m.jumlah_final != null && m.jumlah_final !== m.jumlah && (
+                      <p className="text-xs text-steel">
+                        Diminta {m.jumlah}, jumlah akhir {m.jumlah_final} orang
+                        {m.alasan_ubah ? ` · ${m.alasan_ubah}` : ''}
+                      </p>
+                    )}
+                    {m.status === 'DIKEMBALIKAN' && (
+                      <p className="rounded-lg bg-surface p-3 text-sm text-ink">
+                        <strong>Catatan pengembalian:</strong>{' '}
+                        {m.penyetuju_nota || m.hr_nota || 'Tidak ada catatan.'}
+                      </p>
+                    )}
+                    {m.status === 'DISETUJUI' && (
+                      <div className="flex items-center gap-3">
+                        <div
+                          role="progressbar"
+                          aria-label="Terisi"
+                          aria-valuemin={0}
+                          aria-valuemax={target}
+                          aria-valuenow={terisi}
+                          className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface"
+                        >
+                          <div
+                            className="h-full rounded-full bg-moss-dark"
+                            style={{ width: `${target > 0 ? Math.min(100, (terisi / target) * 100) : 0}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-semibold tabular-nums text-slate">
+                          {terisi}/{target} terisi
+                        </span>
+                      </div>
+                    )}
+                    <div className="relative z-10 mt-auto flex flex-wrap gap-2 self-start">
+                      {m.status === 'DIKEMBALIKAN' ? (
+                        <Button size="sm" variant="outline" onClick={() => void kirimUlang(m)} disabled={sibuk}>
+                          Kirim ulang untuk diperiksa
+                        </Button>
+                      ) : m.status === 'DISETUJUI' ? (
+                        <>
+                          <Button size="sm" variant="ghost" onClick={() => pilih(m)}>
+                            Lihat detail
+                          </Button>
+                          <Button asChild size="sm" variant="outline">
+                            <Link to="/kelola/rekrutmen/lowongan">
+                              {m.lowongan_status === 'DRAF' ? 'Lengkapi lowongan' : 'Lihat lowongan'}
+                            </Link>
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant={m.status === 'MENUNGGU_HR' ? 'default' : 'outline'}
+                          onClick={() => pilih(m)}
+                        >
+                          {m.status === 'MENUNGGU_HR' ? 'Periksa' : 'Lihat'}
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </>
       )}
 
       <LembarBawah
         pusat
-        ukuran="lebar"
+        ukuran="detail"
         terbuka={fokus !== null}
         tutup={() => setFokus(null)}
-        judul="Periksa permintaan tenaga"
+        tutupLuar
+        judul={fokus ? `${fokus.posisi}${(fokus.jumlah_final ?? fokus.jumlah) > 1 ? ` × ${fokus.jumlah_final ?? fokus.jumlah}` : ''}` : 'Permintaan tenaga'}
+        subjudul={
+          fokus && (
+            <>
+              <StatusKebutuhan status={statusPermintaan(fokus)} />
+              {fokus.ditunda && <Badge variant="tunggu">Ditunda</Badge>}
+              <Badge variant="netral" className="bg-canvas">
+                <Buildings aria-hidden size={14} />
+                {fokus.divisi_nama ?? fokus.divisi}
+              </Badge>
+              <Badge variant="netral" className="bg-canvas">
+                {fokus.jenis_kerja === 'PEKERJA_HARIAN' ? 'Pekerja Harian' : 'Karyawan'}
+              </Badge>
+              <LencanaMendesak mendesak={fokus.mendesak} />
+            </>
+          )
+        }
         sibuk={sibuk}
       >
         {fokus && (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="text-ink text-lg font-bold lg:text-xl">
-                  {fokus.posisi}
-                </h2>
-                <p className="text-sm text-steel">
-                  {fokus.divisi_nama ?? fokus.divisi} ·{' '}
-                  {fokus.jenis_kerja === 'PEKERJA_HARIAN'
-                    ? 'Pekerja Harian'
-                    : 'Karyawan'}{' '}
-                  ·{' '}
-                  {fokus.jenis === 'PENGGANTI' ? 'Pengganti' : 'Tambahan orang'}
-                </p>
-              </div>
-              <StatusKebutuhan status={statusPermintaan(fokus)} />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-steel">
-                Alasan dari pemohon
-              </p>
-              <p className="mt-1 text-sm text-ink">
-                {fokus.alasan || 'Belum ada alasan.'}
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Label>
-                Jumlah diminta
-                <Input value={`${fokus.jumlah} orang`} readOnly />
-              </Label>
-              <Label>
-                Jumlah akhir
-                <Input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={jumlahFinal}
-                  onChange={(e) => setJumlahFinal(e.target.value)}
-                  disabled={fokus.status !== 'MENUNGGU_HR'}
-                />
-              </Label>
-            </div>
-            {Number(jumlahFinal) !== fokus.jumlah &&
-              fokus.status === 'MENUNGGU_HR' && (
-                <Label>
-                  Kenapa jumlahnya diubah?
-                  <Textarea
-                    value={alasanUbah}
-                    onChange={(e) => setAlasanUbah(e.target.value)}
-                    rows={2}
-                    placeholder="Pemohon akan melihat alasan ini"
-                  />
-                </Label>
+            <section aria-label="Keputusan" className="flex flex-col gap-3 rounded-panel bg-gold-soft p-4 empty:hidden">
+              {bisaPutus && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="mr-auto text-sm text-ink">
+                      {fokus.status === 'MENUNGGU_HR'
+                        ? 'Pengajuan ini menunggu diperiksa HR.'
+                        : 'Pengajuan ini menunggu persetujuan kamu.'}
+                    </p>
+                    {langkah === '' && (
+                      <>
+                        <Button size="sm" variant="bahaya" onClick={() => setLangkah('DITOLAK')}>Tolak</Button>
+                        <Button size="sm" variant="outline" onClick={() => setLangkah('DIKEMBALIKAN')}>Kembalikan</Button>
+                        <Button size="sm" onClick={() => setLangkah('DISETUJUI')}>
+                          <Check aria-hidden />
+                          Setujui
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                  {langkah === 'DISETUJUI' && fokus.status === 'MENUNGGU_HR' && (
+                    <>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Label>
+                          Jumlah akhir (diminta {fokus.jumlah})
+                          <Input
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={jumlahFinal}
+                            onChange={(e) => setJumlahFinal(e.target.value)}
+                          />
+                        </Label>
+                        <Label>
+                          Biaya per orang {fokus.jenis_kerja === 'PEKERJA_HARIAN' ? 'per shift' : 'per bulan'}
+                          <InputUang
+                            value={biaya}
+                            onValueChange={(n) => setBiaya(n === null ? '' : String(n))}
+                            placeholder="Boleh dikosongkan"
+                          />
+                        </Label>
+                      </div>
+                      {Number(jumlahFinal) !== fokus.jumlah && (
+                        <Label>
+                          Kenapa jumlahnya diubah?
+                          <Textarea
+                            value={alasanUbah}
+                            onChange={(e) => setAlasanUbah(e.target.value)}
+                            rows={2}
+                            placeholder="Pemohon akan melihat alasan ini"
+                          />
+                        </Label>
+                      )}
+                      <p className="text-sm text-steel">
+                        {biaya !== '' && `Perkiraan total ${rupiah(Number(jumlahFinal) * Number(biaya))}. `}
+                        {penyetuju.length
+                          ? 'Setelah ini pengajuan diteruskan ke penyetuju.'
+                          : 'Setelah ini draf lowongan dibuat, lalu HR melengkapi dan menerbitkannya.'}
+                      </p>
+                    </>
+                  )}
+                  {langkah !== '' && (
+                    <>
+                      <Label>
+                        {langkah === 'DISETUJUI' ? 'Catatan (boleh kosong)' : 'Catatan untuk pemohon'}
+                        <Textarea
+                          value={nota}
+                          onChange={(e) => setNota(e.target.value)}
+                          rows={2}
+                          placeholder={langkah === 'DISETUJUI' ? '' : 'Jelaskan alasannya'}
+                        />
+                      </Label>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={sibuk}
+                          onClick={() => {
+                            setLangkah('');
+                            setSalah('');
+                          }}
+                        >
+                          Batal
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={langkah === 'DITOLAK' ? 'bahaya' : 'default'}
+                          memproses={sibuk}
+                          onClick={() => void putuskan(langkah)}
+                        >
+                          {langkah === 'DITOLAK'
+                            ? 'Tolak pengajuan'
+                            : langkah === 'DIKEMBALIKAN'
+                              ? 'Kembalikan ke pemohon'
+                              : fokus.status === 'MENUNGGU_SETUJU'
+                                ? `Setujui ${jumlahFinal} orang`
+                                : penyetuju.length
+                                  ? 'Setujui dan teruskan'
+                                  : 'Setujui dan buat draf'}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </>
               )}
-            <Label>
-              Perkiraan biaya per orang{' '}
-              {fokus.jenis_kerja === 'PEKERJA_HARIAN'
-                ? 'per shift'
-                : 'per bulan'}
-              <Input
-                type="number"
-                min={0}
-                value={biaya}
-                onChange={(e) => setBiaya(e.target.value)}
-                disabled={fokus.status !== 'MENUNGGU_HR'}
-                placeholder="Boleh dikosongkan"
-              />
-            </Label>
-            {biaya !== '' && (
-              <p className="rounded-xl bg-surface p-3 text-sm text-ink">
-                Perkiraan total: {rupiah(Number(jumlahFinal) * Number(biaya))}
-              </p>
-            )}
-            {biaya === '' && fokus.status === 'MENUNGGU_HR' && (
-              <p className="flex items-start gap-2 rounded-xl bg-yellow-light p-3 text-sm text-ink">
-                <WarningCircle aria-hidden size={18} />
-                Biaya belum diisi. Anda tetap bisa meneruskan permintaan.
-              </p>
-            )}
-            {fokus.hr_nota && (
-              <div>
-                <p className="text-xs font-medium text-steel">Catatan HR</p>
-                <p className="text-sm">{fokus.hr_nota}</p>
-              </div>
-            )}
-            {fokus.status === 'DIKEMBALIKAN' &&
-              (fokus.penyetuju_nota || fokus.hr_nota) && (
-                <div>
-                  <p className="text-xs font-medium text-steel">
-                    Catatan pengembalian
-                  </p>
-                  <p className="text-sm">
-                    {fokus.penyetuju_nota || fokus.hr_nota}
-                  </p>
+              {fokus.status === 'MENUNGGU_SETUJU' && !bisaPutus && (
+                <p className="text-sm text-ink">
+                  Pengajuan ini menunggu salah satu penyetuju yang ditunjuk atau superadmin.
+                </p>
+              )}
+              {fokus.status === 'DIKEMBALIKAN' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="mr-auto text-sm text-ink">Pengajuan ini dikembalikan ke pemohon.</p>
+                  <Button size="sm" memproses={sibuk} onClick={() => void kirimUlang(fokus)}>
+                    Kirim ulang untuk diperiksa
+                  </Button>
                 </div>
               )}
-            {fokus.penyetuju_nota && (
-              <div>
-                <p className="text-xs font-medium text-steel">
-                  Catatan penyetuju
+              {fokus.status === 'DISETUJUI' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="mr-auto text-sm text-ink">
+                    {fokus.lowongan_status === 'DRAF'
+                      ? 'Disetujui. Lowongannya masih draf dan belum diterbitkan.'
+                      : `Terisi ${fokus.pemenuhan?.terisi ?? 0} dari ${fokus.pemenuhan?.jumlah ?? fokus.jumlah_final ?? fokus.jumlah} orang.`}
+                  </p>
+                  <Button asChild size="sm">
+                    <Link to="/kelola/rekrutmen/lowongan">
+                      {fokus.lowongan_status === 'DRAF' ? 'Lengkapi lowongan' : 'Lihat lowongan'}
+                    </Link>
+                  </Button>
+                </div>
+              )}
+              {salah && (
+                <p role="alert" className="text-sm font-medium text-coral-dark">
+                  {salah}
                 </p>
-                <p className="text-sm">{fokus.penyetuju_nota}</p>
-              </div>
+              )}
+            </section>
+            <RingkasanPermintaan
+              m={fokus}
+              lowongan={(lowongan.data ?? []).find((l) => l.permintaan_id === fokus.id)}
+              biaya={fokus.biaya_per_orang == null ? null : rupiah(fokus.biaya_per_orang)}
+            />
+            {(fokus.hr_nota || fokus.penyetuju_nota || fokus.alasan_ubah) && (
+              <Kartu judul="Catatan">
+                {fokus.alasan_ubah && (
+                  <p className="text-sm">
+                    <span className="text-steel">Jumlah diubah dari {fokus.jumlah}:</span> {fokus.alasan_ubah}
+                  </p>
+                )}
+                {fokus.hr_nota && (
+                  <p className="text-sm">
+                    <span className="text-steel">HR:</span> {fokus.hr_nota}
+                  </p>
+                )}
+                {fokus.penyetuju_nota && (
+                  <p className="text-sm">
+                    <span className="text-steel">Penyetuju:</span> {fokus.penyetuju_nota}
+                  </p>
+                )}
+              </Kartu>
             )}
-            {fokus.status === 'MENUNGGU_SETUJU' && (
-              <p className="rounded-xl bg-lilac-light p-3 text-sm text-ink">
-                Jumlah dan biaya sudah diperiksa. Perubahan perlu dikembalikan
-                dulu.
-              </p>
-            )}
-            {fokus.status === 'MENUNGGU_HR' && (
-              <p className="text-sm text-steel">
-                Berikutnya:{' '}
-                {penyetuju.length
-                  ? 'permintaan diteruskan ke penyetuju'
-                  : 'HR melengkapi lalu menerbitkan draf lowongan'}
-                .
-              </p>
-            )}
-            {fokus.status === 'MENUNGGU_SETUJU' && (
-              <p className="text-sm text-steel">
-                Berikutnya: penyetuju memberi keputusan.
-              </p>
-            )}
-            {(fokus.status === 'MENUNGGU_HR' ||
-              fokus.status === 'MENUNGGU_SETUJU') && (
-              <Label>
-                Catatan keputusan
-                <Textarea
-                  value={nota}
-                  onChange={(e) => setNota(e.target.value)}
-                  rows={2}
-                  placeholder="Wajib saat mengembalikan atau menolak"
-                />
-              </Label>
-            )}
-            {salah && (
-              <p role="alert" className="text-sm font-medium text-coral-dark">
-                {salah}
-              </p>
-            )}
-            {fokus.status === 'DIKEMBALIKAN' && (
-              <Button
-                onClick={() => void kirimUlang(fokus)}
-                disabled={sibuk}
-                className="w-full"
-              >
-                Kirim ulang untuk diperiksa
-              </Button>
-            )}
-            {fokus.status === 'DISETUJUI' && (
-              <Button asChild className="w-full">
-                <Link to="/kelola/rekrutmen/lowongan">
-                  {fokus.lowongan_status === 'DRAF'
-                    ? 'Lengkapi lowongan'
-                    : 'Lihat lowongan'}
-                </Link>
-              </Button>
-            )}
-            {fokus.status === 'MENUNGGU_HR' && (
-              <div className="flex flex-col gap-2 border-t border-hairline pt-3">
-                <p className="text-sm text-steel">
-                  {penyetuju.length
-                    ? 'Setelah diperiksa, permintaan diteruskan ke salah satu penyetuju.'
-                    : 'Setelah diperiksa, draf lowongan dibuat dan perlu diterbitkan HR.'}
-                </p>
-                <Button
-                  onClick={() => void putuskan('DISETUJUI')}
-                  disabled={sibuk}
-                  className="w-full"
-                >
-                  <Check aria-hidden />
-                  {penyetuju.length
-                    ? 'Setujui dan teruskan'
-                    : 'Setujui dan buat draf'}
-                </Button>
-                <div className="grid grid-cols-2 gap-2">
+            {['MENUNGGU_HR', 'MENUNGGU_SETUJU', 'DISETUJUI'].includes(fokus.status) && (
+              <Kartu judul="Atur pengajuan">
+                <div className="flex flex-wrap items-end gap-3">
+                  <Label className="min-w-48 flex-1">
+                    Level jabatan
+                    <NativeSelect value={levelIsi} onChange={(e) => setLevelIsi(e.target.value as LevelPermintaan | '')}>
+                      <option value="">Belum ditentukan</option>
+                      {LEVEL_REKRUTMEN.map((l) => (
+                        <option key={l.kode} value={l.kode}>
+                          {l.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </Label>
+                  <Checkbox isSelected={mendesakIsi} onChange={setMendesakIsi}>
+                    Mendesak
+                  </Checkbox>
                   <Button
                     variant="outline"
-                    onClick={() => void putuskan('DIKEMBALIKAN')}
-                    disabled={sibuk}
-                    className="whitespace-normal"
+                    memproses={sibuk}
+                    disabled={levelIsi === (fokus.level ?? '') && mendesakIsi === (fokus.mendesak ?? false)}
+                    onClick={() => void simpanLevel()}
                   >
-                    Kembalikan
-                  </Button>
-                  <Button
-                    variant="bahaya"
-                    onClick={() => void putuskan('DITOLAK')}
-                    disabled={sibuk}
-                    className="whitespace-normal"
-                  >
-                    Tolak
+                    Simpan level
                   </Button>
                 </div>
-              </div>
-            )}
-            {fokus.status === 'MENUNGGU_SETUJU' &&
-              (today.data?.bolehSetujuRekrutmen ? (
-                <div className="flex flex-col gap-2 border-t border-hairline pt-3">
-                  <Button
-                    onClick={() => void putuskan('DISETUJUI')}
-                    disabled={sibuk}
-                    className="w-full"
-                  >
-                    <Check aria-hidden />
-                    Setujui {jumlahFinal} orang
-                  </Button>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => void putuskan('DIKEMBALIKAN')}
-                      disabled={sibuk}
-                    >
-                      Kembalikan
-                    </Button>
-                    <Button
-                      variant="bahaya"
-                      onClick={() => void putuskan('DITOLAK')}
-                      disabled={sibuk}
-                    >
-                      Tolak
-                    </Button>
+                {fokus.lama && fokus.status === 'DISETUJUI' && fokus.pemenuhan?.label !== 'TERPENUHI' && (
+                  <div className="flex flex-wrap items-end gap-3 border-t border-hairline-soft pt-3">
+                    {fokus.ditunda ? (
+                      <Button variant="outline" memproses={sibuk} onClick={() => void ubahTunda('lanjut')}>
+                        Lanjutkan proses
+                      </Button>
+                    ) : (
+                      <>
+                        <Label className="min-w-48 flex-1">
+                          Alasan menunda
+                          <Input
+                            value={alasanTunda}
+                            maxLength={255}
+                            onChange={(e) => setAlasanTunda(e.target.value)}
+                            placeholder="Misalnya anggaran belum turun"
+                          />
+                        </Label>
+                        <Button variant="outline" memproses={sibuk} onClick={() => void ubahTunda('tunda')}>
+                          Tunda proses
+                        </Button>
+                      </>
+                    )}
+                    {(fokus.jeda_hari ?? 0) > 0 && (
+                      <p className="w-full text-xs text-steel">Sudah ditunda {fokus.jeda_hari} hari sebelumnya, tidak dihitung.</p>
+                    )}
                   </div>
-                </div>
-              ) : (
-                <p className="rounded-xl bg-lilac-light p-3 text-sm text-ink">
-                  Permintaan ini menunggu salah satu penyetuju yang ditunjuk
-                  atau superadmin.
-                </p>
-              ))}
+                )}
+              </Kartu>
+            )}
           </div>
         )}
       </LembarBawah>

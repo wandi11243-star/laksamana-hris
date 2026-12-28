@@ -29,13 +29,15 @@ function IsianFoto({ label, file, ubah }: { label: string; file: File | null; ub
 }
 
 export function FormAbsenManual({
-  terbuka, tutup, data, selesai, awalDwId, shift,
+  terbuka, tutup, data, selesai, awalDwId, awalTgl, shift,
 }: {
   terbuka: boolean;
   tutup: () => void;
   data: DwOverview;
   selesai: (pesan: string) => void;
   awalDwId?: string;
+  /** Date picked in the calendar; a future one falls back to today. */
+  awalTgl?: string;
   /** An existing shift whose punches are missing: person, date and hours come from it. */
   shift?: DwAjuan | null;
 }) {
@@ -52,7 +54,7 @@ export function FormAbsenManual({
   useEffect(() => {
     if (!terbuka) return;
     const jam = setting?.jam?.[0];
-    setF({ ...KOSONG, tgl: hariIniWib(), mulai: jam?.m ?? '16:00', selesai: jam?.s ?? '23:00' });
+    setF({ ...KOSONG, tgl: awalTgl && awalTgl < hariIniWib() ? awalTgl : hariIniWib(), mulai: jam?.m ?? '16:00', selesai: jam?.s ?? '23:00' });
     setFotoMasuk(null);
     setFotoPulang(null);
     setSalah('');

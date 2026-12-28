@@ -6,6 +6,8 @@ import { barisSusun, PayrollRun } from './PayrollRun';
 import { PenyediaAuth } from '../../lib/auth';
 import type { RunBaca } from '../../lib/payroll-api';
 
+vi.mock('../../komponen/SaklarNominal', async () => import('../../komponen/saklar-nominal-terbuka'));
+
 function json(data: unknown): Response {
   return new Response(JSON.stringify({ data }), { status: 200 });
 }

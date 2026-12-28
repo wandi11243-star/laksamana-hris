@@ -116,6 +116,24 @@ describe('Minta tambahan orang: pilihan jenis', () => {
     expect(within(form).queryByText(/modul Daily Worker/)).toBeNull();
   });
 
+  it('form rekrutmen mengirim level jabatan dan penanda mendesak', async () => {
+    pasang({ dw: null });
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: /Minta tambahan orang/ }));
+    const form = await screen.findByRole('dialog', { name: 'Minta tambahan orang' });
+    fireEvent.change(within(form).getByLabelText('Posisi'), { target: { value: 'Store Manager' } });
+    fireEvent.change(within(form).getByLabelText(/Level jabatan/), { target: { value: 'MANAGER' } });
+    fireEvent.click(within(form).getByRole('checkbox', { name: /Mendesak/ }));
+    fireEvent.change(within(form).getByLabelText('Ceritakan alasannya'), { target: { value: 'Outlet baru buka' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Kirim ke HR' }));
+    await waitFor(() => expect(kiriman('/hris/permintaan')).toHaveLength(1));
+    expect(JSON.parse(String(kiriman('/hris/permintaan')[0]![1].body))).toMatchObject({
+      posisi: 'Store Manager',
+      level: 'MANAGER',
+      mendesak: true,
+    });
+  });
+
   it('pilihan DW untuk shift: keterangan, tanggal lewat, dan jumlah divalidasi, lalu POST /dw/requests', async () => {
     pasang();
     tampil();
