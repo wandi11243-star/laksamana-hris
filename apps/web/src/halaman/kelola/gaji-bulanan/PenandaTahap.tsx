@@ -19,6 +19,9 @@ export type VarianStatus = 'sukses' | 'info' | 'tunggu' | 'netral' | 'tolak';
 // shows the next step. Before this, the same state was written three times.
 export function statusRun(run: RunBaca | null, terkunci: boolean, berubah: boolean): { teks: string; varian: VarianStatus; berikutnya: string } {
   const setuju = run ? jumlahSetuju(run.persetujuan) : 0;
+  if (run?.dariTalenta) {
+    return { teks: 'Sudah dibayar', varian: 'sukses', berikutnya: '' };
+  }
   if (terkunci) {
     return {
       teks: 'Terkunci',
@@ -53,8 +56,8 @@ export function PenandaTahap({ tahapAktif, tahapTerbuka, onPilihTahap, run, terk
     { no: 1, judul: 'Periksa hadir', sub: `${run?.baris.length ?? 0} kru` },
     { no: 2, judul: 'Bonus & potongan', sub: 'Termasuk THR' },
     { no: 3, judul: 'Susun draf', sub: run?.status === 'BELUM' || !run ? 'Belum disusun' : 'Pratinjau THP' },
-    { no: 4, judul: 'Persetujuan', sub: terkunci ? 'Terkunci' : `${setuju} dari 3 disetujui` },
-    { no: 5, judul: 'Bayar & slip', sub: terkunci ? 'Siap diunduh' : 'File bank & slip' },
+    { no: 4, judul: 'Persetujuan', sub: run?.dariTalenta ? 'Selesai' : terkunci ? 'Terkunci' : `${setuju} dari 3 disetujui` },
+    { no: 5, judul: 'Bayar & slip', sub: run?.dariTalenta ? 'Sudah dibayar' : terkunci ? 'Siap diunduh' : 'File bank & slip' },
   ];
   const { berikutnya } = statusRun(run, terkunci, berubah);
 
@@ -97,7 +100,9 @@ export function PenandaTahap({ tahapAktif, tahapTerbuka, onPilihTahap, run, terk
           })}
         </ol>
       </nav>
-      <p className="text-sm text-ink"><span className="font-semibold">Langkah berikutnya:</span> {berikutnya}</p>
+      {run?.dariTalenta
+        ? <p className="text-sm text-ink">Gaji bulan ini sudah dibayar lewat Talenta. Tidak ada yang perlu dikerjakan.</p>
+        : <p className="text-sm text-ink"><span className="font-semibold">Langkah berikutnya:</span> {berikutnya}</p>}
     </div>
   );
 }
