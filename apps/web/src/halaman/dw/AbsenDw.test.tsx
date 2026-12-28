@@ -66,7 +66,7 @@ describe('Absen DW', () => {
     today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [] } };
     tampil();
     expect(screen.getByText('Tidak ada shift hari ini.')).toBeTruthy();
-    expect(screen.getByText(/dikirim ke HRD untuk dicek/)).toBeTruthy();
+    expect(screen.getByText(/Kamu tetap bisa absen.*diajukan ke HRD/)).toBeTruthy();
     expect(screen.getByRole('link', { name: /Absen masuk/ })).toBeTruthy();
   });
 
@@ -90,6 +90,26 @@ describe('Absen DW', () => {
     expect(screen.getByText('Menunggu disahkan HRD')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Absen/ })).toBeNull();
     expect(screen.getByText('Absen hari ini sudah selesai.')).toBeTruthy();
+  });
+
+  it('shift dibuat setelah absen: absen yang menunggu tetap dihitung dan tombolnya Absen pulang', () => {
+    today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [ajuan('a', '09:00', null)], dadakan: [{ tgl: hariIniWib(), masuk: '09:10', pulang: null, status: 'MENUNGGU', catatan: '' }] } };
+    tampil();
+    expect(screen.getByText('Absen sebelum shift dibuat')).toBeTruthy();
+    expect(screen.getByText('09:00–23:00')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Absen pulang/ })).toHaveAttribute('href', '/absen?arah=pulang');
+    expect(screen.queryByRole('link', { name: /Absen masuk/ })).toBeNull();
+  });
+
+  it('shift dibuat setelah absen masuk dan pulang: selesai, kecuali masih ada shift kedua', () => {
+    const dadakan = [{ tgl: hariIniWib(), masuk: '09:10', pulang: '15:00', status: 'MENUNGGU', catatan: '' }];
+    today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [ajuan('a', '09:00', null)], dadakan } };
+    tampil();
+    expect(screen.getByText('Absen hari ini sudah selesai.')).toBeTruthy();
+    cleanup();
+    today = { isPending: false, data: { absen_dw: AKTIF, ajuan_hari_ini: [ajuan('a', '09:00', null), ajuan('b', '18:00', null)], dadakan } };
+    tampil();
+    expect(screen.getByRole('link', { name: /Absen masuk/ })).toBeTruthy();
   });
 
   it('ditolak: tidak dibayar dan catatan HRD tampil', () => {

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LamaranBaris, TahapLamaran } from '@laksamana/api';
-import { inisial, PapanLamaran, tahapTujuan, type TahapPapan } from './PapanLamaran';
+import { alasanTakBisaPindah, inisial, PapanLamaran, type TahapPapan } from './PapanLamaran';
 
 const mocks = vi.hoisted(() => ({ useQueryAman: vi.fn() }));
 vi.mock('../../lib/query-aman', () => ({ useQueryAman: mocks.useQueryAman }));
@@ -48,6 +48,7 @@ function tampil(props: Partial<Parameters<typeof PapanLamaran>[0]> = {}) {
         batasHari={{ BARU: 1, DISARING: 2, INTERVIEW: 4, DITAWARI: 3 }}
         sibuk={null}
         aksi={aksi}
+        pindah={vi.fn()}
         buka={vi.fn()}
         pesan={vi.fn()}
         tahapAktif={'BARU' as TahapPapan}
@@ -64,19 +65,21 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('tahapTujuan', () => {
-  it('maps each forward step to the stage it enters', () => {
-    expect(tahapTujuan('SARING')).toBe('DISARING');
-    expect(tahapTujuan('PANGGIL')).toBe('INTERVIEW');
-    expect(tahapTujuan('TAWARKAN')).toBe('DITAWARI');
-    expect(tahapTujuan('CATAT_JAWABAN')).toBe('DITERIMA');
+describe('alasanTakBisaPindah', () => {
+  const di = (tahap: TahapLamaran) => ({ nama: 'Gita', tahap });
+
+  it('allows any later stage, also when an interview is already scheduled', () => {
+    expect(alasanTakBisaPindah(di('BARU'), 'DISARING')).toBeNull();
+    expect(alasanTakBisaPindah(di('BARU'), 'DITAWARI')).toBeNull();
+    expect(alasanTakBisaPindah(di('INTERVIEW'), 'DITAWARI')).toBeNull();
+    expect(alasanTakBisaPindah(di('DITAWARI'), 'DITERIMA')).toBeNull();
   });
 
-  it('has no target for steps that do not change the stage', () => {
-    expect(tahapTujuan('LIHAT_JADWAL')).toBeNull();
-    expect(tahapTujuan('CATAT_HASIL')).toBeNull();
-    expect(tahapTujuan(null)).toBeNull();
-    expect(tahapTujuan(undefined)).toBeNull();
+  it('refuses going back and moving a finished application', () => {
+    expect(alasanTakBisaPindah(di('INTERVIEW'), 'BARU')).toMatch(/hanya bisa maju/);
+    expect(alasanTakBisaPindah(di('DISARING'), 'DISARING')).toMatch(/hanya bisa maju/);
+    expect(alasanTakBisaPindah(di('DITERIMA'), 'DITAWARI')).toMatch(/sudah selesai/);
+    expect(alasanTakBisaPindah(di('DITOLAK'), 'DITERIMA')).toMatch(/sudah selesai/);
   });
 });
 

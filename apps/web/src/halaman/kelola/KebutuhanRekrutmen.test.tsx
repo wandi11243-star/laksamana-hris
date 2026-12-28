@@ -54,14 +54,14 @@ const dasar: PermintaanTenaga = {
   },
 };
 
-function tampil(rows: PermintaanTenaga[]) {
+function tampil(rows: PermintaanTenaga[], alamat = '/') {
   mocks.useQueryAman.mockImplementation((key: string[]) => {
     const isi =
       key[0] === 'kelola-permintaan' ? rows : key[0] === 'kelola-lowongan-semua' ? [] : {};
     return { data: isi, isPending: false, isError: false, refetch: mocks.refetch };
   });
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[alamat]}>
       <KebutuhanRekrutmen />
     </MemoryRouter>,
   );
@@ -76,7 +76,7 @@ afterEach(cleanup);
 
 // The table and the mobile list both render the row; the button lives in the sheet.
 async function bukaLembar() {
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Lama proses' }))[0]!);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat detail' }))[0]!);
 }
 
 describe('KebutuhanRekrutmen: tunda dan lanjut', () => {
@@ -183,5 +183,44 @@ describe('KebutuhanRekrutmen: level dan mendesak', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Ditolak/ }));
     fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat' }))[0]!);
     expect(screen.queryByRole('button', { name: 'Simpan level' })).not.toBeInTheDocument();
+  });
+});
+
+describe('KebutuhanRekrutmen: panel detail', () => {
+  const menunggu: PermintaanTenaga = { ...dasar, status: 'MENUNGGU_HR', lowongan_status: null };
+
+  it('opens from the card title and from a ?buka= link', async () => {
+    tampil([dasar]);
+    fireEvent.click(screen.getByRole('button', { name: 'Barista' }));
+    expect(await screen.findByRole('dialog', { name: 'Barista' })).toBeInTheDocument();
+    cleanup();
+    tampil([dasar], '/?buka=pm-1');
+    expect(await screen.findByRole('dialog', { name: 'Barista' })).toBeInTheDocument();
+  });
+
+  it('asks for a note before rejecting', async () => {
+    mocks.post.mockResolvedValue({});
+    tampil([menunggu], '/?buka=pm-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Tolak' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tolak pengajuan' }));
+    expect(await screen.findByText('Tulis catatan agar pemohon tahu tindak lanjutnya.')).toBeInTheDocument();
+    expect(mocks.post).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Catatan untuk pemohon'), { target: { value: 'Tim sudah cukup' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tolak pengajuan' }));
+    await waitFor(() =>
+      expect(mocks.post).toHaveBeenCalledWith('/hris/permintaan/pm-1/decision', { status: 'DITOLAK', nota: 'Tim sudah cukup', berubah: 4 }),
+    );
+  });
+
+  it('approves with the final headcount', async () => {
+    mocks.post.mockResolvedValue({});
+    tampil([menunggu], '/?buka=pm-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Setujui' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Setujui dan buat draf' }));
+    await waitFor(() =>
+      expect(mocks.post).toHaveBeenCalledWith('/hris/permintaan/pm-1/decision', {
+        status: 'DISETUJUI', nota: '', berubah: 4, jumlah_final: 1, alasan_ubah: '', biaya_per_orang: null,
+      }),
+    );
   });
 });

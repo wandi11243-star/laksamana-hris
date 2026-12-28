@@ -34,7 +34,7 @@ import {
 } from './rekrutmen-status';
 import { LencanaCocok } from './cocok-cv';
 import { LencanaSla } from './waktu-rekrutmen';
-import { DetailLamaran } from './DetailLamaran';
+import { PanelLamaran } from './DetailLamaran';
 import { TambahLamaran } from './TambahLamaran';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -123,6 +123,7 @@ export function LamaranRekrutmen() {
     terisi: number;
     jumlah: number;
   } | null>(null);
+  const [kabar, setKabar] = useState('');
   const [panggil, setPanggil] = useState<LamaranBaris | null>(null);
   const [mingguTerbuka, setMingguTerbuka] = useState(false);
   const jadwalHariIni = useQueryAman(['rekrutmen-jadwal', 'hari_ini'], () =>
@@ -207,10 +208,35 @@ export function LamaranRekrutmen() {
       }
       return;
     }
+    await kirimPindah(lamaran, 'DISARING');
+  };
+  /** Shows the card in its new column at once; any refusal reloads the real position. */
+  const taruhKartu = async (lamaran: LamaranBaris, ke: TahapPapan) => {
+    await qc.cancelQueries({ queryKey: ['kelola-lamaran-papan'] });
+    qc.setQueriesData<{ data: LamaranBaris[]; meta: MetaLamaran }>(
+      {
+        queryKey: ['kelola-lamaran-papan'],
+        predicate: (q) => q.queryKey[2] === lamaran.tahap || q.queryKey[2] === ke,
+      },
+      (lama) => {
+        if (!lama) return lama;
+        const sisa = lama.data.filter((x) => x.id !== lamaran.id);
+        const keluar = sisa.length < lama.data.length;
+        return {
+          data: keluar ? sisa : [{ ...lamaran, tahap: ke, aksi: null, hari_di_tahap: 0, batas_hari: null, status_sla: null }, ...sisa],
+          meta: { ...lama.meta, total: Math.max(0, lama.meta.total + (keluar ? -1 : 1)) },
+        };
+      },
+    );
+  };
+  const kirimPindah = async (lamaran: LamaranBaris, ke: TahapPapan) => {
     setSibuk(lamaran.id);
     setPesan('');
+    setKabar('');
     try {
-      await pindahTahapLamaran(lamaran.id, 'DISARING', lamaran.berubah);
+      await taruhKartu(lamaran, ke);
+      await pindahTahapLamaran(lamaran.id, ke, lamaran.berubah);
+      setKabar(`${lamaran.nama} dipindah ke ${labelStatusRekrutmen(ke)}.`);
       segarkanPapan();
       const refreshed = await query.refetch();
       const rows = refreshed.data?.data ?? [];
@@ -220,6 +246,7 @@ export function LamaranRekrutmen() {
           : [...old.filter((x) => !rows.some((y) => y.id === x.id)), ...rows],
       );
     } catch (e) {
+      segarkanPapan();
       if (e instanceof ApiError && e.code === 'kuota_penuh') {
         const d = e.details as { terisi?: number; jumlah?: number } | undefined;
         setKuotaPenuh({
@@ -234,7 +261,6 @@ export function LamaranRekrutmen() {
             : 'Tahap lamaran belum bisa diperbarui. Coba lagi.',
         );
         if (e instanceof ApiError && e.code === 'conflict') {
-          segarkanPapan();
           const latest = await query.refetch();
           setBaris(latest.data?.data ?? []);
         }
@@ -389,6 +415,9 @@ export function LamaranRekrutmen() {
           );
         })}
       </div>
+      <p role="status" className="sr-only">
+        {kabar}
+      </p>
       {pesan && (
         <p role="alert" className="text-sm font-medium text-coral-dark">
           {pesan}
@@ -401,34 +430,12 @@ export function LamaranRekrutmen() {
             batasHari={pengaturan.data?.rekrutmenBatasHari}
             sibuk={sibuk}
             aksi={(l) => void ubahTahap(l)}
+            pindah={(lamaran, ke) => void kirimPindah(lamaran, ke)}
             buka={bukaLamaran}
             pesan={setPesan}
             tahapAktif={tahapPapan}
             gantiTahap={setTahapPapan}
           />
-          {bukaId && (
-            <aside className="fixed inset-y-0 right-0 z-30 hidden w-[420px] max-w-full flex-col overflow-y-auto border-l border-hairline bg-canvas shadow-lg lg:flex">
-              <div className="flex justify-end p-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    const next = new URLSearchParams(params);
-                    next.delete('buka');
-                    setParams(next);
-                  }}
-                >
-                  Tutup
-                </Button>
-              </div>
-              <DetailLamaran
-                id={bukaId}
-                setelahAksi={() => {
-                  void query.refetch();
-                  segarkanPapan();
-                }}
-              />
-            </aside>
-          )}
         </>
       ) : query.isPending ? (
         <p role="status" className="text-sm text-steel">
@@ -447,7 +454,6 @@ export function LamaranRekrutmen() {
         </section>
       ) : (
         <>
-          <div className={bukaId ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]' : ''}>
           <div className="hidden overflow-x-auto rounded-panel border border-hairline-soft bg-canvas shadow-panel sm:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-hairline text-xs text-steel">
@@ -455,7 +461,7 @@ export function LamaranRekrutmen() {
                   <th className="px-4 py-3 font-medium">Nama</th>
                   <th className="px-4 py-3 font-medium">Posisi</th>
                   <th className="px-4 py-3 font-medium">Tahap</th>
-                  <th className={`px-4 py-3 font-medium ${bukaId ? 'lg:hidden' : ''}`}>Masuk</th>
+                  <th className="px-4 py-3 font-medium">Masuk</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -498,7 +504,7 @@ export function LamaranRekrutmen() {
                         <LencanaCocok persen={l.cocok} />
                       </div>
                     </td>
-                    <td className={`px-4 py-3 ${bukaId ? 'lg:hidden' : ''}`}>{tanggal(l.dibuat)}</td>
+                    <td className="px-4 py-3">{tanggal(l.dibuat)}</td>
                     <td className="px-4 py-3 text-right">
                       {l.aksi && (
                         <Button
@@ -514,30 +520,6 @@ export function LamaranRekrutmen() {
                 ))}
               </tbody>
             </table>
-          </div>
-          {bukaId && (
-            <aside className="sticky top-0 hidden max-h-[calc(100vh-1rem)] flex-col overflow-y-auto border border-hairline bg-canvas shadow-lg lg:flex">
-              <div className="flex justify-end p-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    const next = new URLSearchParams(params);
-                    next.delete('buka');
-                    setParams(next);
-                  }}
-                >
-                  Tutup
-                </Button>
-              </div>
-              <DetailLamaran
-                id={bukaId}
-                setelahAksi={() => {
-                  void query.refetch();
-                  segarkanPapan();
-                }}
-              />
-            </aside>
-          )}
           </div>
           <ul className="flex flex-col gap-3 sm:hidden">
             {baris.map((l) => (
@@ -602,6 +584,14 @@ export function LamaranRekrutmen() {
 
         </>
       )}
+      <PanelLamaran
+        id={bukaId}
+        tutup={() => pilih('buka', '')}
+        setelahAksi={() => {
+          void query.refetch();
+          segarkanPapan();
+        }}
+      />
       <LembarBawah
         pusat
         ukuran="ringkas"

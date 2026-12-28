@@ -149,11 +149,6 @@
     height: 100dvh;
     border-radius: 16px 0 0 16px;
   }
-
-  /* Detail panels with cards need more room than a menu drawer. */
-  .lembar-luar-kanan .lembar.lembar-kanan.lembar-kanan-lebar {
-    width: min(46rem, calc(100vw - 48px));
-  }
 }
 
 @keyframes gerak-lembar-kanan {
@@ -334,5 +329,41 @@
     flex-shrink: 0;
     margin: 0 -20px -20px;
     padding: 12px 20px;
+  }
+}
+
+/* Centered detail (ukuran="detail"): cards on the page colour under a header
+ * that stays in view while the cards scroll. */
+.lembar.lembar-pusat-detail {
+  background: var(--color-surface);
+}
+
+.lembar.lembar-pusat-detail .lembar-judul {
+  text-align: left;
+}
+
+@media (min-width: 768px) {
+  .lembar-luar-pusat .lembar.lembar-pusat-detail {
+    width: min(56rem, calc(100vw - 48px));
+    max-height: 90dvh;
+    padding: 0;
+  }
+
+  .lembar.lembar-pusat-detail > .lembar-kepala {
+    padding: 16px 24px 12px;
+    border-bottom: 1px solid var(--color-hairline);
+  }
+
+  .lembar.lembar-pusat-detail .lembar-kepala .lembar-judul {
+    padding-inline: 0;
+    font-size: 1.375rem;
+  }
+
+  .lembar.lembar-pusat-detail .lembar-judul-baris {
+    align-items: flex-start;
+  }
+
+  .lembar.lembar-pusat-detail > .lembar-isi {
+    padding: 20px 24px 24px;
   }
 }

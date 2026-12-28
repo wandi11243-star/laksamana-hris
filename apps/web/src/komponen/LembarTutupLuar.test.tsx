@@ -4,16 +4,15 @@ import type { ReactNode } from 'react';
 import { LembarBawah } from './LembarBawah';
 
 // Dismiss luar milik RAC; yang diuji di sini kontrak milik kita: prop
-// tutupLuar diteruskan sebagai isDismissable ke Modal, default terkunci.
+// tutupLuar diteruskan sebagai isDismissable ke ModalOverlay, default terkunci.
 vi.mock('react-aria-components', async (impor) => {
   const asli = (await impor()) as object;
   return {
     ...asli,
-    Modal: ({ children, className, isDismissable }: { children: ReactNode; className?: string; isDismissable?: boolean }) => (
-      <div className={className} data-uji-tutup-luar={isDismissable === true ? 'ya' : 'tidak'}>
-        {children}
-      </div>
+    ModalOverlay: ({ children, isDismissable }: { children: ReactNode; isDismissable?: boolean }) => (
+      <div data-uji-tutup-luar={isDismissable === true ? 'ya' : 'tidak'}>{children}</div>
     ),
+    Modal: ({ children, className }: { children: ReactNode; className?: string }) => <div className={className}>{children}</div>,
   };
 });
 
@@ -34,12 +33,12 @@ describe('LembarBawah tutupLuar', () => {
   it('default terkunci: isDismissable tidak diset', () => {
     tampil();
     expect(screen.getByRole('dialog', { name: 'Contoh' })).toBeTruthy();
-    expect(document.querySelector('.lembar-luar')?.getAttribute('data-uji-tutup-luar')).toBe('tidak');
+    expect(document.querySelector('[data-uji-tutup-luar]')?.getAttribute('data-uji-tutup-luar')).toBe('tidak');
   });
 
-  it('tutupLuar meneruskan isDismissable ke Modal', () => {
+  it('tutupLuar meneruskan isDismissable ke ModalOverlay', () => {
     tampil(true);
     expect(screen.getByRole('dialog', { name: 'Contoh' })).toBeTruthy();
-    expect(document.querySelector('.lembar-luar')?.getAttribute('data-uji-tutup-luar')).toBe('ya');
+    expect(document.querySelector('[data-uji-tutup-luar]')?.getAttribute('data-uji-tutup-luar')).toBe('ya');
   });
 });

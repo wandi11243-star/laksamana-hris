@@ -784,7 +784,17 @@ export interface LamaranDetail {
   id: string;
   divisi_nama?: string | null;
   /** Vacancy criteria found in the CV text; null when there is nothing to compare. */
-  cocok?: { persen: number; ditemukan: string[]; belum: string[] } | null;
+  cocok?: {
+    persen: number;
+    ditemukan: string[];
+    belum: string[];
+    /** Match per part; a part the vacancy says nothing about is missing. */
+    rincian?: Array<{ bagian: 'POSISI' | 'KEAHLIAN' | 'PENGALAMAN'; persen: number }>;
+  } | null;
+  /** What the CV text mentions; null without readable CV text. */
+  profil_cv?: { pendidikan: string | null; pengalaman_tahun: number | null } | null;
+  /** The manpower request behind the vacancy. */
+  permintaan_id?: string | null;
   kandidat_id: string;
   lowongan_id: string;
   posisi: string;
@@ -995,6 +1005,8 @@ export interface PermintaanTenaga {
   hr_nota?: string;
   penyetuju_oleh?: string;
   penyetuju_nota?: string;
+  hr_at?: number;
+  penyetuju_at?: number;
   berubah: number;
   pemenuhan?: Pemenuhan;
   ditunda?: boolean;
@@ -1051,7 +1063,7 @@ export interface BufferRekrutmen {
       hp_samar: string;
       domisili: string | null;
       tag: string[];
-      alasan: 'KUOTA' | 'MUNDUR';
+      alasan: 'KUOTA' | 'MUNDUR' | 'DISIMPAN';
       kesimpulan: 'LANJUT' | 'PERTIMBANGKAN' | null;
       lamaran_id: string;
       terakhir_aktif_at: number;
