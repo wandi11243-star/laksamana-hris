@@ -24,7 +24,7 @@ export function Masuk() {
   const [lihatPin, setLihatPin] = useState(false);
 
   if (sesi) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/" replace state={{ baruMasuk: true }} />;
   }
 
   const kirim = async (e: React.FormEvent) => {
@@ -37,7 +37,7 @@ export function Masuk() {
     setSalah('');
     try {
       await masuk(login, pin);
-      nav('/', { replace: true });
+      nav('/', { replace: true, state: { baruMasuk: true } });
     } catch (err) {
       setSalah(err instanceof ApiError ? pesanError(err.code, err.message) : 'Tidak bisa masuk. Periksa koneksi lalu coba lagi.');
     } finally {

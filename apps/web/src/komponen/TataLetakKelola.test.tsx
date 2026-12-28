@@ -161,7 +161,7 @@ describe('TataLetakKelola menu', () => {
     const nav = await screen.findByRole('navigation', { name: 'Kelola' });
     const tautan = within(nav).getAllByRole('link').map((a) => a.textContent);
     // Brand and account links frame the menu; the account shows the initials.
-    expect(tautan).toEqual(['Laksamana HRISKelola', 'Gaji bulanan', 'Laporan gaji', 'Panduan penggunaan', 'RHRina HRFinance']);
+    expect(tautan).toEqual(['Laksamana HRISKelola', 'Gaji bulanan', 'Laporan gaji', 'Beranda saya', 'Panduan penggunaan', 'RHRina HRFinance']);
   });
 
   function pasangAkses(ditutup: string[], adminModules: string[]) {
