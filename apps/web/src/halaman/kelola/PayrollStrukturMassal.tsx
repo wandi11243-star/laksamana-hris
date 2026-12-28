@@ -10,6 +10,7 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import { useSaklarNominal } from '../../komponen/SaklarNominal';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import {
@@ -78,6 +79,7 @@ export function PayrollStrukturMassal() {
   const [salah, setSalah] = useState('');
   const [ok, setOk] = useState('');
   const daring = useDaring();
+  const { tampil: nominalTampil, penutup } = useSaklarNominal();
 
   const karyawanQ = useQueryAman(['payroll-massal-karyawan'], () => klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'));
   const strukturQ = useQueryAman(['payroll-massal-struktur'], muatStrukturSemua);
@@ -211,7 +213,7 @@ export function PayrollStrukturMassal() {
           </Label>
           <Checkbox isSelected={belumSaja} onChange={setBelumSaja}>Yang belum diisi saja</Checkbox>
         </div>
-        <StatusAsync
+        {!nominalTampil ? <div className="mt-3">{penutup}</div> : <StatusAsync
           status={memuat ? 'memuat' : gagal ? 'gagal' : 'siap'}
           kosong={tampil.length === 0}
           salah="Gagal memuat data karyawan."
@@ -298,7 +300,7 @@ export function PayrollStrukturMassal() {
               </table>
             </div>
           )}
-        </StatusAsync>
+        </StatusAsync>}
         <div className="mt-3">
           <Button onClick={() => void simpan()} disabled={sibuk || jumlahUbah === 0}>
             <FloppyDisk size={18} aria-hidden /> {jumlahUbah > 0 ? `Simpan ${jumlahUbah} karyawan` : 'Simpan'}

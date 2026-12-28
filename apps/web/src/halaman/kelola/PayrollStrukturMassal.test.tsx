@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PayrollStrukturMassal } from './PayrollStrukturMassal';
 import { PenyediaAuth } from '../../lib/auth';
 
+vi.mock('../../komponen/SaklarNominal', async () => import('../../komponen/saklar-nominal-terbuka'));
+
 const json = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
 
 function tampil(

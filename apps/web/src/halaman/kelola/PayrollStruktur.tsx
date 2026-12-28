@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { useSaklarNominal } from '../../komponen/SaklarNominal';
 import { CaretDown, Stack } from '@phosphor-icons/react';
 import { buttonVariants } from '@/komponen/ui/button';
 import { Card, CardContent } from '@/komponen/ui/card';
@@ -40,6 +41,7 @@ import type {
 } from './struktur/types';
 
 export function PayrollStruktur() {
+  const { tampil: nominalTampil, penutup } = useSaklarNominal();
   // Selected employee ID
   const [dimuat, setDimuat] = useState<string>('');
   const [layarMobile, setLayarMobile] = useState<'daftar' | 'detail'>('daftar');
@@ -426,7 +428,9 @@ export function PayrollStruktur() {
 
         {/* Right Column: Salary Structure Detail (takes remaining space, no cramped 3rd column) */}
         <div className={layarMobile === 'daftar' ? 'hidden lg:flex flex-col gap-4' : 'flex flex-col gap-4'}>
-          {karyawanAktif && form ? (
+          {karyawanAktif && form && !nominalTampil ? (
+            penutup
+          ) : karyawanAktif && form ? (
             <>
               {/* Sticky Offer Header */}
               <HeaderPenawaran
