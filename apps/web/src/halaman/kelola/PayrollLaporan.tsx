@@ -7,6 +7,7 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { Pilih } from '@/komponen/Pilih';
+import { useSaklarNominal } from '../../komponen/SaklarNominal';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { muatLaporan } from '../../lib/payroll-api';
@@ -16,8 +17,6 @@ import { useQueryAman } from '../../lib/query-aman';
 // Payroll cost report (Task 7): month + division filter over the frozen
 // snapshot, xlsx export. The server audits every view and answers nothing for
 // a month that is not locked yet.
-
-const rp = (n: number): string => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
 // Gajian tanggal 5 mengerjakan bulan lalu, so the report opens there too.
 function bulanLalu(): string {
@@ -33,6 +32,7 @@ export function PayrollLaporan() {
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [salah, setSalah] = useState('');
   const daring = useDaring();
+  const { rp, tombol: tombolMata } = useSaklarNominal('nominal laporan gaji');
 
   const divisiQ = useQueryAman(['laporan-divisi'], async (): Promise<Divisi[]> => {
     try {
@@ -67,6 +67,7 @@ export function PayrollLaporan() {
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="judul-halaman text-ink">Laporan payroll</h1>
+          {tombolMata}
           <Badge variant="netral">{bulan}</Badge>
           {laporan ? <Badge variant="sukses">Terkunci</Badge> : <Badge variant="tunggu">Belum terkunci</Badge>}
         </div>
