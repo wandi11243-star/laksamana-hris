@@ -187,6 +187,8 @@ function ambilKodeKomponen(baris: BarisRun[]): { kode: string; nama: string }[] 
 
 export function hitungTahapAktif(run: RunBaca | null, berubah: boolean): number {
   if (!run) return 1;
+  // Paid through Talenta: past the last step, so every step shows as done.
+  if (run.dariTalenta) return 6;
   if (run.status === 'TERKUNCI') return 5;
   if (run.status !== 'BELUM' && (run.draf_berubah || berubah)) return 3;
   if (run.status === 'REVIEW' || run.status === 'DRAF') return 4;
@@ -252,7 +254,7 @@ export function PayrollRun() {
     bolehFinance || peranSaya.includes('finance') ? undefined : 'owner';
 
   const tahapAktif = hitungTahapAktif(run, berubah);
-  const tahapTerbuka = tahapManual ?? tahapAktif;
+  const tahapTerbuka = tahapManual ?? Math.min(tahapAktif, 5);
 
   const gantiBulan = (v: string) => {
     setBulan(v);
@@ -529,7 +531,7 @@ export function PayrollRun() {
               <dd className="text-[22px] font-semibold tracking-tight tabular-nums text-ink">{baris.length}</dd>
             </div>
           </dl>
-          <ul aria-label="Persetujuan" className="flex flex-wrap gap-2">
+          {!run?.dariTalenta && <ul aria-label="Persetujuan" className="flex flex-wrap gap-2">
             {URUTAN_PERAN.map((p) => {
               const sudah = run?.persetujuan[p] != null;
               return (
@@ -540,7 +542,7 @@ export function PayrollRun() {
                 </li>
               );
             })}
-          </ul>
+          </ul>}
         </div>
         <PenandaTahap
           tahapAktif={tahapAktif}

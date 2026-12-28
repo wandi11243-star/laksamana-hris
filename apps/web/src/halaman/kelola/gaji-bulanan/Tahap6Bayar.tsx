@@ -46,6 +46,7 @@ export function Tahap6Bayar({
   rp,
   rekeningTampil = true,
 }: Tahap6BayarProps) {
+  const dariTalenta = run?.dariTalenta === true;
   const totalThp = baris.reduce((total, b) => total + b.slip.thp, 0);
 
   return (
@@ -56,7 +57,9 @@ export function Tahap6Bayar({
           <CardTitle className="text-xl">Pembayaran &amp; Buka Slip</CardTitle>
         </div>
         <p className="text-sm text-steel">
-          Unduh file transfer bank, simpan berkas rekap resmi, buka slip per orang, atau catat rapel koreksi.
+          {dariTalenta
+            ? 'Gaji bulan ini sudah dibayar lewat Talenta. Rinciannya disimpan sebagai catatan.'
+            : 'Unduh file transfer bank, simpan berkas rekap resmi, buka slip per orang, atau catat rapel koreksi.'}
         </p>
       </div>
 
@@ -80,7 +83,7 @@ export function Tahap6Bayar({
         </p>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {terkunci && (
+          {terkunci && !dariTalenta && (
             <Button onClick={unduhBank} disabled={eksporSibuk} className="gap-2">
               <Bank size={18} aria-hidden />
               {eksporSibuk ? 'Menyiapkan…' : 'Unduh file bank BCA'}
@@ -111,7 +114,7 @@ export function Tahap6Bayar({
               Total payroll bulan ini: <strong className="text-ink">{rp(totalThp)}</strong>
             </p>
           </div>
-          {terkunci && (
+          {terkunci && !dariTalenta && (
             <Badge variant="sukses" className="gap-1">
               <CheckCircle size={14} weight="fill" aria-hidden />
               Slip siap dilihat kru
@@ -124,9 +127,9 @@ export function Tahap6Bayar({
             <div key={b.kru} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
               <div className="min-w-0">
                 <p className="font-medium text-ink truncate">{b.nama}</p>
-                <p className="text-xs text-steel">
+                {!dariTalenta && <p className="text-xs text-steel">
                   {b.bank ? `${b.bank} · ${b.rekening ? (rekeningTampil ? b.rekening : '••••••') : 'Tanpa no rek'}` : 'Tanpa rekening'}
-                </p>
+                </p>}
               </div>
 
               <div className="flex items-center gap-4">
@@ -147,7 +150,7 @@ export function Tahap6Bayar({
       </div>
 
       {/* Rapel Koreksi */}
-      {terkunci && !financeSaja && baris.length > 0 && (
+      {terkunci && !dariTalenta && !financeSaja && baris.length > 0 && (
         <div className="rounded-xl border border-hairline bg-surface p-4">
           <h3 className="text-sm font-semibold text-ink">Rapel Koreksi untuk Bulan Berikutnya</h3>
           <p className="mt-1 text-xs text-steel">

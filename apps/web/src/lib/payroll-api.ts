@@ -910,6 +910,8 @@ export interface RunBaca extends RunKepala {
   masukan: { baris: MasukanBaris[]; hari_raya: string };
   keluarBulanIni: KeluarBulanIni[];
   pencairanCuti: UsulanPencairanCuti[];
+  /** A past month paid through Talenta: only a record, nothing left to do. */
+  dariTalenta: boolean;
 }
 
 function petakanTertahan(o: Record<string, unknown>): { tanggal: string; alasan: string; pesan: string } {
@@ -944,6 +946,7 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
   return {
     ...petakanRun(s),
     baris,
+    dariTalenta: mentah.some((b) => b.sumber === 'talenta'),
     total_thp: angka(s.total_thp),
     peringatan: {
       tanpaStruktur: ((s.peringatan as { tanpa_struktur?: OrangRun[] } | undefined)?.tanpa_struktur) ?? [],
