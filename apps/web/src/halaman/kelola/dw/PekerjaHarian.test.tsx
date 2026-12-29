@@ -172,12 +172,12 @@ describe('Header: kalender, hari, ringkasan', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Alfa 1$/ }));
     expect(screen.getByRole('button', { name: /^Alfa 1$/ })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Rina' })).toBeNull());
-    expect(screen.getByRole('link', { name: 'Tono' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Tono' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Hadir 1$/ }));
-    expect(screen.getByRole('link', { name: 'Rina' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Rina' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Tono' })).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: /^Hadir 1$/ }));
-    expect(screen.getByRole('link', { name: 'Sari' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sari' })).toBeInTheDocument();
   });
 });
 
