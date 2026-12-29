@@ -199,11 +199,10 @@ export function PayrollRun() {
   const { tampil: nominalTampil, rp: rpAman, tombol: tombolMata } = useSaklarNominal('nominal gaji');
   // A deduction cell never shows minus zero: zero is plain Rp0.
   const rpKurangAman = (n: number): string => (Math.round(n) > 0 ? `−${rpAman(n)}` : rpAman(0));
-  const [cari] = useSearchParams();
-  const [bulan, setBulan] = useState(() => {
-    const q = cari.get('bulan') ?? '';
-    return /^\d{4}-(0[1-9]|1[0-2])$/.test(q) ? q : bulanLalu();
-  });
+  // The month lives in the address, so Back and a shared link land on it.
+  const [cari, setCari] = useSearchParams();
+  const diminta = cari.get('bulan') ?? '';
+  const bulan = /^\d{4}-(0[1-9]|1[0-2])$/.test(diminta) ? diminta : bulanLalu();
   const [tahapManual, setTahapManual] = useState<number | null>(null);
   const [hariRaya, setHariRaya] = useState<string | null>(null);
   const [ubahan, setUbahan] = useState<Record<string, Partial<KehadiranBaris>>>({});
@@ -257,7 +256,7 @@ export function PayrollRun() {
   const tahapTerbuka = tahapManual ?? Math.min(tahapAktif, 5);
 
   const gantiBulan = (v: string) => {
-    setBulan(v);
+    setCari({ bulan: v }, { replace: true });
     setTahapManual(null);
     setUbahan({});
     setKembali(new Set());
@@ -423,9 +422,16 @@ export function PayrollRun() {
     }
   };
 
+  const tautanTahun = (
+    <Link to={`/kelola/payroll/run?tahun=${bulan.slice(0, 4)}`} className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold">
+      <CaretLeft size={16} aria-hidden /> Kembali ke {bulan.slice(0, 4)}
+    </Link>
+  );
+
   if (pengaturanQ.isPending || pengaturanQ.isError) {
     return (
       <div className="flex flex-col gap-4">
+        {tautanTahun}
         <h1 className="judul-halaman text-ink">Gaji bulanan</h1>
         <StatusAsync
           status={pengaturanQ.isPending ? 'memuat' : 'gagal'}
@@ -484,6 +490,7 @@ export function PayrollRun() {
 
   return (
     <div className="flex flex-col gap-5">
+      {tautanTahun}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">

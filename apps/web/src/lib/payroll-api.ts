@@ -981,6 +981,38 @@ export async function bacaRun(b: string): Promise<RunBaca> {
   return panggil(async () => petakanRunBaca(await klien.get<Skema['HrisPayrollDraf']>(`${AWAL}/run/${bulan(b)}`)));
 }
 
+export interface BulanRingkas {
+  bulan: string;
+  status: string;
+  /** Null until the month is locked. */
+  jumlahOrang: number | null;
+  total: number | null;
+  dariTalenta: boolean;
+}
+
+export interface TahunRingkas {
+  tahun: number;
+  bulan: BulanRingkas[];
+  total: number;
+}
+
+export async function bacaTahun(tahun: number): Promise<TahunRingkas> {
+  return panggil(async () => {
+    const r = await klien.get<{ tahun: number; bulan: Record<string, unknown>[]; total_thp: number }>(`${AWAL}/tahun/${tahun}`);
+    return {
+      tahun: angka(r.tahun),
+      total: angka(r.total_thp),
+      bulan: r.bulan.map((b) => ({
+        bulan: teks(b.bulan),
+        status: teks(b.status, 'BELUM'),
+        jumlahOrang: b.jumlah_orang == null ? null : angka(b.jumlah_orang),
+        total: b.total_thp == null ? null : angka(b.total_thp),
+        dariTalenta: b.dari_talenta === true,
+      })),
+    };
+  });
+}
+
 export interface OpsiSusun {
   hari_raya?: string | null;
   baris?: MasukanBaris[];

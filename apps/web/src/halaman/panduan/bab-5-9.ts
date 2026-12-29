@@ -260,7 +260,7 @@ export const BAB_5_9: BabPanduan[] = [
           ],
         },
         langkah: [
-          'Buka Payroll → Gaji bulanan (/kelola/payroll/run). Sistem otomatis membuka periode bulan lalu (sesuai jadwal gajian tanggal 5).',
+          'Buka Payroll → Gaji bulanan (/kelola/payroll/run), pilih tahun, lalu ketuk bulan yang dikerjakan. Gajian tanggal 5 mengerjakan bulan lalu.',
           'Perhatikan kartu "Perlu perhatian" di atas — misalnya jika masih ada karyawan yang belum memiliki Struktur Gaji atau data kehadiran berubah sejak draf terakhir.',
           'Tahap 1 (Periksa hadir): tinjau ringkasan kehadiran tiap kru. Bila ada koreksi khusus, ubah angka di baris tersebut (angka bawaan server tetap bisa dikembalikan kapan saja).',
           'Tahap 2 (Bonus & potongan): masukkan bonus, insentif, potongan kasbon/lainnya, atau angka THR manual bila bulan berjalan mencakup THR.',
