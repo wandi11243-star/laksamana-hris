@@ -185,9 +185,48 @@ function panggilPunches() {
 describe('Absen', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     sidikAntre.length = 0;
+  });
+
+  // The crew phone clock decides the hint, so these pin only Date.
+  const jamHp = (h: number, m: number) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 17, h, m) });
+  };
+  const office = { kode: 'OFFICE', mulai: '10:00', selesai: '19:00', lintas_hari: false, sumber: 'JADWAL', libur: 0, toleransi: 9, fleksibel_menit: 540 };
+
+  it('shift fleksibel lewat jam masuk wajib catatan sebelum foto', async () => {
+    jamHp(12, 0);
+    pasangMock({ today: { shift: office } });
+    tampil();
+    await keLangkahWajah();
+    expect(screen.getByText(/kerja dihitung 9 jam dari absen masuk/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /isi catatan dahulu/i }));
+    await screen.findByRole('dialog', { name: /catatan absen/i });
+    expect(panggilPunches()).toHaveLength(0);
+    await simpanCatatan('ketemu vendor');
+    fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
+    await waitFor(() => expect(panggilPunches()).toHaveLength(1));
+    expect(JSON.parse(String((panggilPunches()[0]?.[1] as RequestInit).body)).alasan).toBe('ketemu vendor');
+  });
+
+  it('shift fleksibel: dalam toleransi tanpa catatan, datang awal diberi tahu hitungannya', async () => {
+    jamHp(10, 9);
+    pasangMock({ today: { shift: office } });
+    tampil();
+    await keLangkahWajah();
+    expect(screen.getByText('Tambah catatan (opsional)')).toBeTruthy();
+    expect(screen.queryByText(/dari absen masuk/)).toBeNull();
+    cleanup();
+
+    jamHp(9, 30);
+    pasangMock({ today: { shift: office } });
+    tampil();
+    await keLangkahWajah();
+    expect(screen.getByText('Tambah catatan (opsional)')).toBeTruthy();
+    expect(screen.getByText(/Datang lebih awal: kerja dihitung 9 jam dari absen masuk/)).toBeTruthy();
   });
 
   it('langkah 1 lokasi lalu langkah 2 kirim MASUK tercatat', async () => {

@@ -2,6 +2,7 @@ import type { ArahKetukan, FaceCekResult, PunchItem, PunchResult, SisaKemarin, T
 import { ApiError } from '@laksamana/api';
 import { assertDescriptor, FACE_MODEL } from '@laksamana/wajah';
 import { klien } from './api';
+import { formatDurasi } from './durasi';
 import { FixBasiError, ambilPosisi, fixBasi, type PosisiFix } from './lokasi';
 import { jepret } from './wajah/Kamera';
 import { formatHari } from '../halaman/jadwal';
@@ -103,7 +104,7 @@ function blobKeBase64(blob: Blob): Promise<string> {
 // Same rule as the server (PunchRules::tujuanPulang): with a schedule
 // snapshot (roster cell, or the fixed shift of nonshift staff) the goal is
 // the shift's end, so arriving early never moves it; without one it is
-// MASUK + target duration.
+// MASUK + target duration. A flexible MASUK also counts from itself.
 
 function jamKeMenit(hhmm: string): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
@@ -121,12 +122,6 @@ export function msBolehPulang(masuk: PunchItem, t: Pick<TodayResponse, 'targetAs
     }
   }
   return t.targetMenit != null ? masuk.waktu + t.targetMenit * 60000 : null;
-}
-
-function formatDurasi(totalMenit: number): string {
-  const h = Math.floor(totalMenit / 60);
-  const m = Math.round(totalMenit % 60);
-  return m === 0 ? `${h} jam` : `${h} jam ${m} mnt`;
 }
 
 /** Why the goal is what it is, for the "Boleh pulang HH:MM" line. */

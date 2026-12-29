@@ -23,6 +23,9 @@ export interface ShiftHari {
   libur: number;
   // Block shift hours (J4). Absent on old servers and on plain shifts.
   blok?: BlokShift[];
+  // The shift's own punch rules; null = general setting / fixed hours. Absent on old servers.
+  toleransi?: number | null;
+  fleksibel_menit?: number | null;
   // Only on a DW's shift (sumber 'DW'): the assignment it comes from.
   ajuan_id?: string;
   divisi?: string;
@@ -63,6 +66,8 @@ export interface PunchItem {
   blok?: number;
   // Number of configured blocks captured when this punch was recorded.
   jumlah_blok?: number;
+  // Work minutes counted from this MASUK (flexible hours).
+  fleksibel_menit?: number | null;
   skor_wajah: number | null;
   wajah_ok: boolean;
   status: StatusKetukan;
@@ -143,7 +148,7 @@ export interface TodayResponse {
   aturan?: AturanAbsen;
   targetMenit?: number | null;
   /** Clock-out target source, derived from the saved MASUK snapshot. */
-  targetAsal?: 'ROSTER' | 'PER_ORANG' | 'SHIFT_BAWAAN' | 'CADANGAN' | null;
+  targetAsal?: 'ROSTER' | 'PER_ORANG' | 'SHIFT_BAWAAN' | 'FLEKSIBEL' | 'CADANGAN' | null;
   bolehPulang?: string | null;
   // Oldest unclosed MASUK from a past work date (forgot clock-out) within
   // koreksiMaksHari. Clock in is blocked until it is closed. Absent (or null)
@@ -1443,6 +1448,10 @@ export interface Shift {
   aktif: boolean;
   urutan: number;
   terkunci: boolean;
+  /** Late tolerance in minutes; null = the general setting. Absent on old servers. */
+  toleransi?: number | null;
+  /** Work minutes counted from a clock-in outside the hours; null = fixed hours. */
+  fleksibel_menit?: number | null;
 }
 
 export interface RosterKru {
