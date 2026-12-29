@@ -545,6 +545,25 @@ export async function muatStrukturSemua(): Promise<(StrukturKaryawan & { userId:
   });
 }
 
+export interface BarisFormMassal {
+  karyawan: { user_id: string; nama: string; divisi: { nama: string } | null; jabatan: { nama: string } | null };
+  struktur: (StrukturKaryawan & { userId: string }) | undefined;
+}
+
+/** One page of the bulk salary form, with counts over every active employee. */
+export async function muatFormMassal(saring: { q: string; belum: boolean; page: number; per: number }): Promise<{ data: BarisFormMassal[]; meta: { total: number; semua: number; belum: number } }> {
+  const p = new URLSearchParams({ page: String(saring.page), per_page: String(saring.per) });
+  if (saring.q !== '') p.set('q', saring.q);
+  if (saring.belum) p.set('belum', '1');
+  return panggil(async () => {
+    const r = await klien.halaman<{ karyawan: BarisFormMassal['karyawan']; struktur: Skema['HrisGajiStruktur'] | null }[], { total: number; semua: number; belum: number }>(`${AWAL}/struktur/massal?${p.toString()}`);
+    return {
+      meta: r.meta,
+      data: r.data.map((b) => ({ karyawan: b.karyawan, struktur: b.struktur ? { ...petakanStruktur(b.struktur), userId: teks(b.struktur.user_id) } : undefined })),
+    };
+  });
+}
+
 export interface IsianMassal {
   userId: string;
   pokok: number;

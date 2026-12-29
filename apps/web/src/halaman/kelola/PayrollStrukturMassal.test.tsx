@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PayrollStrukturMassal } from './PayrollStrukturMassal';
+import { halamanPalsu } from '../../lib/halaman-palsu';
 import { PenyediaAuth } from '../../lib/auth';
 
 vi.mock('../../komponen/SaklarNominal', async () => import('../../komponen/saklar-nominal-terbuka'));
@@ -27,14 +28,12 @@ function tampil(
       const body = JSON.parse(String(init.body));
       return json({ tersimpan: Array.isArray(body?.baris) ? body.baris.length : 1 });
     }
-    if (u.includes('/hris/kelola/karyawan')) {
-      return json([
+    if (u.includes('/struktur/massal')) {
+      const karyawan = [
         { user_id: 'u1', nama: 'Ayu', divisi: { nama: 'Bar' }, jabatan: null },
         { user_id: 'u2', nama: 'Budi', divisi: null, jabatan: null },
-      ]);
-    }
-    if (u.includes('/struktur/semua')) {
-      return json([
+      ];
+      const struktur = [
         {
           user_id: 'u1',
           pokok: 3000000,
@@ -50,7 +49,12 @@ function tampil(
           ptkp: 'TK/1',
           probation: false,
         },
-      ]);
+      ];
+      const semua = karyawan.map((k) => ({ karyawan: k, struktur: struktur.find((s) => s.user_id === k.user_id) ?? null }));
+      const kosong = semua.filter((b) => !b.struktur);
+      const p = new URL(u, 'http://uji').searchParams;
+      const cocok = (p.has('belum') ? kosong : semua).filter((b) => b.karyawan.nama.toLowerCase().includes((p.get('q') ?? '').toLowerCase()));
+      return halamanPalsu(u, cocok, { semua: semua.length, belum: kosong.length });
     }
     return json({
       versi: 1,
