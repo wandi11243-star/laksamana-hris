@@ -32,7 +32,7 @@ function renderRingkasan(dwProp: DwOverview | null | undefined) {
   render(
     <MemoryRouter>
       <TabRingkasan
-        bulan="2099-01" gantiBulan={() => {}} menunggu={false} gagal={false} data={ringkasan} hal={{ halaman: 1, per: 20, ubah: () => {}, ubahPer: () => {} }} total={1} muatUlang={() => {}}
+        bulan="2099-01" gantiBulan={() => {}} menunggu={false} gagal={false} data={ringkasan} muatUlang={() => {}}
         dw={dwProp} bukaDivisi={() => {}} ubahSelesai={() => {}} mintaKonfirmasi={() => {}}
       />
     </MemoryRouter>,
