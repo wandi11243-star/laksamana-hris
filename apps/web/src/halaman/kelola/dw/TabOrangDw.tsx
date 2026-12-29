@@ -12,6 +12,8 @@ import { FormDw } from '../karyawan/FormDw';
 import { ChipDivisiDw } from './TabelPenugasan';
 import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 // "Orang DW": the pool as a table, and a week matrix (name x day) that shows
 // who is already placed and who is free. Read-only except Tambah DW (HRD).
@@ -55,6 +57,7 @@ export function TabOrangDw({
       && (divisi === '' || daftarCsv(p.divisi).includes(divisi))
       && (q === '' || p.nama.toLowerCase().includes(q) || (p.hp ?? '').includes(q)));
   }, [data.pekerja, cari, status, divisi]);
+  const hal = useHalamanLokal(baris, `${cari}|${status}|${divisi}`);
 
   return (
     <div className="flex flex-col gap-3">
@@ -98,7 +101,7 @@ export function TabOrangDw({
               </tr>
             </thead>
             <tbody className="max-md:block">
-              {baris.map((p) => (
+              {hal.tampil.map((p) => (
                 <tr key={p.id} onClick={() => navigasi(`/kelola/karyawan/dw/${p.id}`)} className="cursor-pointer border-b border-hairline-soft hover:bg-surface max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:gap-y-1 max-md:px-3 max-md:py-2">
                   <td className="min-w-0 px-3 py-1.5 max-md:col-start-1 max-md:row-start-1 max-md:p-0">
                     <Link to={`/kelola/karyawan/dw/${p.id}`} onClick={(e) => e.stopPropagation()} className="flex min-h-9 items-center gap-2 font-medium text-ink hover:underline"><span className="truncate">{p.nama}</span>{p.status !== 'AKTIF' && <Badge variant="netral" className="md:hidden">Nonaktif</Badge>}</Link>
@@ -128,7 +131,7 @@ export function TabOrangDw({
               </tr>
             </thead>
             <tbody>
-              {baris.map((p) => (
+              {hal.tampil.map((p) => (
                 <tr key={p.id} className="border-b border-hairline-soft">
                   <th scope="row" className="sticky left-0 z-10 bg-canvas px-3 py-1.5 text-left font-medium">
                     <Link to={`/kelola/karyawan/dw/${p.id}`} className="hover:underline">{p.nama}</Link>
@@ -169,6 +172,7 @@ export function TabOrangDw({
           </table>
         </div>
       )}
+      {baris.length > 0 && <Paginasi {...hal} satuan="DW" />}
       {tampil === 'lembar' && (
         <p className="text-xs text-steel">Kuning menunggu HRD, biru disetujui, merah tidak hadir. Sel kosong berarti orangnya masih bebas{tambahShift ? '; tekan + untuk menambah shift.' : '.'}</p>
       )}

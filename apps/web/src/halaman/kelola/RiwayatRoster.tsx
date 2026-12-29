@@ -11,6 +11,8 @@ import { Pilih } from '../../komponen/Pilih';
 import { PilihPengguna } from '../../komponen/PilihPengguna';
 import { LembarPutusanUbah } from '../../komponen/PutuskanUbahShift';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { useHalaman } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 
 // Kelola roster history tab (issue #346): append-only cell events with
 // filters, plus the shift changes waiting for the HR fallback decider.
@@ -38,12 +40,12 @@ export function RiwayatRoster() {
   const [user, setUser] = useState('');
   const [cari, setCari] = useState('');
   const [sumber, setSumber] = useState('');
-  const [halaman, setHalaman] = useState(1);
+  const hal = useHalaman();
   const [idPutus, setIdPutus] = useState<string | null>(null);
 
-  const kunci = ['kelola-roster-riwayat', tglDari, tglSampai, diubahPada, divisi, user, cari, sumber, String(halaman)];
+  const kunci = ['kelola-roster-riwayat', tglDari, tglSampai, diubahPada, divisi, user, cari, sumber, String(hal.halaman), String(hal.per)];
   const daftar = useQueryAman(kunci, () => {
-    const q = new URLSearchParams({ page: String(halaman), per_page: '20' });
+    const q = new URLSearchParams({ page: String(hal.halaman), per_page: String(hal.per) });
     if (tglDari !== '') q.set('tanggal_dari', tglDari);
     if (tglSampai !== '') q.set('tanggal_sampai', tglSampai);
     if (diubahPada !== '') {
@@ -58,7 +60,7 @@ export function RiwayatRoster() {
   });
   const divisiDaftar = useQueryAman(['kelola-divisi-ringkas'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
 
-  const atur = (f: (v: string) => void) => (v: string) => { f(v); setHalaman(1); };
+  const atur = (f: (v: string) => void) => (v: string) => { f(v); hal.keAwal(); };
   const data = daftar.data?.data.event ?? [];
   const menunggu: UbahShiftRingkas[] = daftar.data?.data.menunggu_hr ?? [];
   const meta = daftar.data?.meta;
@@ -114,7 +116,7 @@ export function RiwayatRoster() {
           <Pilih label="Divisi" nilai={divisi} ubah={atur(setDivisi)} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(Array.isArray(divisiDaftar.data) ? divisiDaftar.data : []).map((d) => ({ kunci: d.kode, label: d.nama }))]} />
         </div>
         <div className="max-md:col-span-2">
-          <PilihPengguna label="Kru" nilai={user} ubah={(v) => { setUser(v); setHalaman(1); }} semuaLabel="Semua kru" />
+          <PilihPengguna label="Kru" nilai={user} ubah={(v) => { setUser(v); hal.keAwal(); }} semuaLabel="Semua kru" />
         </div>
         <Label className="max-md:col-span-2">
           Cari nama atau aktor
@@ -183,22 +185,7 @@ export function RiwayatRoster() {
               </li>
             ))}
           </ul>
-          <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
-            <p role="status">Total {meta?.total ?? 0} event</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halaman <= 1}>
-                Sebelumnya
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setHalaman((h) => h + 1)}
-                disabled={meta != null && halaman * meta.per_page >= meta.total}
-              >
-                Berikutnya
-              </Button>
-            </div>
-          </nav>
+          <Paginasi {...hal} total={meta?.total ?? 0} satuan="event" sibuk={daftar.isFetching} />
         </>
       )}
 

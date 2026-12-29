@@ -67,7 +67,7 @@ describe('RiwayatRoster', () => {
     expect(await screen.findByText(/menunggu pemutus hr/i)).toBeTruthy();
     expect(screen.getAllByText(/kru uji/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/PAGI.*MALAM|MALAM/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/total 1 event/i)).toBeTruthy();
+    expect(screen.getByText(/1–1 dari 1 event/)).toBeTruthy();
     expect(screen.getAllByText(/Ubah jadwal operasional/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Kepala Uji/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/456789/).length).toBeGreaterThan(0);

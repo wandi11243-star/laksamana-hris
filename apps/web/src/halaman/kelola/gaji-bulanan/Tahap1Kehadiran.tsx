@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { ArrowRight, PencilSimple } from '@phosphor-icons/react';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
+import { cn } from '@/lib/utils';
+import { kelasKepalaBeku, kelasKolomBeku } from '@/komponen/ui/table';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 export interface KehadiranBaris {
   hariKerja: number;
@@ -48,6 +52,7 @@ export function Tahap1Kehadiran({
   onLanjut,
 }: Tahap1KehadiranProps) {
   const [diedit, setDiedit] = useState<BarisRun | null>(null);
+  const hal = useHalamanLokal(baris);
 
   const tanpaStrukturSet = new Set((run?.peringatan.tanpaStruktur ?? []).map((o) => o.user_id));
 
@@ -79,21 +84,21 @@ export function Tahap1Kehadiran({
           Belum ada data kru untuk periode ini. Pastikan struktur gaji sudah diisi di menu Struktur Gaji.
         </p>
       ) : (
-        <div className="w-full overflow-x-auto rounded-xl border border-hairline">
-          <table className="w-full min-w-[760px] border-collapse text-left text-[13px]">
+        <div className="max-h-[70vh] w-full overflow-auto rounded-xl border border-hairline">
+          <table className="w-full min-w-[860px] border-collapse text-left text-[13px] tabular-nums">
             <thead>
-              <tr className="border-b border-hairline bg-surface text-steel">
-                <th scope="col" className="py-3 px-3 font-semibold">Kru &amp; Status</th>
-                <th scope="col" className="py-3 px-2 text-right font-semibold">Hari Kerja</th>
-                <th scope="col" className="py-3 px-2 text-right font-semibold">Hadir</th>
-                <th scope="col" className="py-3 px-2 text-right font-semibold">Dibayar</th>
-                <th scope="col" className="py-3 px-2 text-right font-semibold">Alpa / Telat</th>
-                <th scope="col" className="py-3 px-3 font-semibold">Rincian &amp; Uang Makan</th>
-                <th scope="col" className="py-3 px-3 text-right font-semibold">Aksi</th>
+              <tr className="bg-surface text-steel">
+                <th scope="col" className={cn(kelasKepalaBeku, 'left-0 z-30 px-4 py-3 font-semibold')}>Kru &amp; Status</th>
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-3 py-3 text-right font-semibold whitespace-nowrap')}>Hari Kerja</th>
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-3 py-3 text-right font-semibold whitespace-nowrap')}>Hadir</th>
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-3 py-3 text-right font-semibold whitespace-nowrap')}>Dibayar</th>
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-3 py-3 text-right font-semibold whitespace-nowrap')}>Alpa / Telat</th>
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-3 py-3 font-semibold')}>Rincian &amp; Uang Makan</th>
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-3 py-3 text-right font-semibold')}>Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-soft">
-              {baris.map((b) => {
+              {hal.tampil.map((b) => {
                 const n = nilai(b);
                 const adaAlpa = n.alpa > 0;
                 const belumAdaStruktur = tanpaStrukturSet.has(b.kru);
@@ -107,16 +112,16 @@ export function Tahap1Kehadiran({
                     key={b.kru}
                     className={`transition-colors ${
                       perluPerhatian
-                        ? 'bg-rose-light/20 hover:bg-rose-light/35'
+                        ? 'bg-[color-mix(in_srgb,var(--color-rose-light)_20%,var(--color-canvas))]'
                         : manual
-                          ? 'bg-yellow-light/20 hover:bg-yellow-light/35'
-                          : 'hover:bg-surface'
+                          ? 'bg-[color-mix(in_srgb,var(--color-yellow-light)_20%,var(--color-canvas))]'
+                          : 'bg-canvas hover:bg-surface'
                     }`}
                   >
                     {/* Kru & Status */}
-                    <td className="py-2.5 px-3">
+                    <td className={cn(kelasKolomBeku, 'max-w-44 px-4 py-3 sm:max-w-none')}>
                       <div className="flex flex-col gap-0.5">
-                        <span className="font-semibold text-ink">{b.nama}</span>
+                        <span className="font-semibold text-ink sm:whitespace-nowrap">{b.nama}</span>
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           {manual && <Badge variant="info">Diubah manual</Badge>}
                           {b.sumberHadir === 'absensi' && !manual && (
@@ -133,22 +138,22 @@ export function Tahap1Kehadiran({
                     </td>
 
                     {/* Hari Kerja */}
-                    <td className="py-2.5 px-2 text-right text-ink">
+                    <td className="px-3 py-3 text-right whitespace-nowrap text-ink">
                       {Math.round(n.hariKerja * 10) / 10} hr
                     </td>
 
                     {/* Hadir */}
-                    <td className="py-2.5 px-2 text-right font-mono font-medium text-ink">
+                    <td className="px-3 py-3 text-right font-medium whitespace-nowrap text-ink">
                       {n.hadir} hr
                     </td>
 
                     {/* Dibayar */}
-                    <td className="py-2.5 px-2 text-right font-mono font-medium text-ink">
+                    <td className="px-3 py-3 text-right font-medium whitespace-nowrap text-ink">
                       {n.hariDibayar} hr
                     </td>
 
                     {/* Alpa / Telat */}
-                    <td className="py-2.5 px-2 text-right font-mono">
+                    <td className="px-3 py-3 text-right whitespace-nowrap">
                       {adaAlpa ? (
                         <span className="font-semibold text-coral-dark">{n.alpa} alpa</span>
                       ) : (
@@ -188,6 +193,7 @@ export function Tahap1Kehadiran({
           </table>
         </div>
       )}
+      {baris.length > 0 && <Paginasi {...hal} satuan="kru" />}
 
       {/* Lembar Sesuaikan Kehadiran per Orang */}
       <LembarBawah

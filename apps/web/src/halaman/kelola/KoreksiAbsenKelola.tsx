@@ -8,6 +8,8 @@ import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { LembarPutusanKoreksi } from '../../komponen/PutuskanKoreksi';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { useHalaman } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 
 // Kelola koreksi absen: antrean fallback HR (divisi tanpa kepala, atau
 // pengaju adalah kepala) plus riwayat semua koreksi. Menyetujui menulis
@@ -22,12 +24,12 @@ const STATUS_OPSI = [
 
 export function KoreksiAbsenKelola() {
   const [status, setStatus] = useState('');
-  const [halaman, setHalaman] = useState(1);
+  const hal = useHalaman();
   const [idPutus, setIdPutus] = useState<string | null>(null);
 
-  const kunci = ['kelola-koreksi-absen', status, String(halaman)];
+  const kunci = ['kelola-koreksi-absen', status, String(hal.halaman), String(hal.per)];
   const daftar = useQueryAman(kunci, () => {
-    const q = new URLSearchParams({ page: String(halaman), per_page: '20' });
+    const q = new URLSearchParams({ page: String(hal.halaman), per_page: String(hal.per) });
     if (status !== '') q.set('status', status);
     return klien.halaman<RiwayatKoreksiResponse['data'], MetaHalaman & { menunggu_hr: RiwayatKoreksiResponse['meta']['menunggu_hr'] }>(
       `/hris/kelola/koreksi-absen?${q}`,
@@ -66,7 +68,7 @@ export function KoreksiAbsenKelola() {
       )}
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:items-end">
-        <Pilih label="Tahap" nilai={status} ubah={(v) => { setStatus(v); setHalaman(1); }} opsi={STATUS_OPSI} />
+        <Pilih label="Tahap" nilai={status} ubah={(v) => { setStatus(v); hal.keAwal(); }} opsi={STATUS_OPSI} />
       </div>
 
       {daftar.isPending || daftar.isError ? (
@@ -102,22 +104,7 @@ export function KoreksiAbsenKelola() {
               </li>
             ))}
           </ul>
-          <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
-            <p role="status">Total {meta?.total ?? 0} pengajuan</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halaman <= 1}>
-                Sebelumnya
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setHalaman((h) => h + 1)}
-                disabled={meta != null && halaman * meta.per_page >= meta.total}
-              >
-                Berikutnya
-              </Button>
-            </div>
-          </nav>
+          <Paginasi {...hal} total={meta?.total ?? 0} satuan="pengajuan" sibuk={daftar.isFetching} />
         </>
       )}
 

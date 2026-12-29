@@ -12,9 +12,12 @@ import { alasanPinDitolak, pesanGantiPin } from '../lib/pin';
 // another weak PIN, or a PIN someone else set. The server blocks the rest of the
 // API too (403 pin_wajib_ganti), so this is the only way forward.
 // `sukarela` is the same form opened from Profil by someone who just wants a new PIN.
+// A Pekerja Harian also picks a username here at first login.
 export function GantiPin({ sukarela = false }: { sukarela?: boolean }) {
   const navigate = useNavigate();
   const { sesi, keluar, pinSudahGanti } = useAuth();
+  const buatUsername = !sukarela && sesi?.usernameDw !== undefined;
+  const [username, setUsername] = useState(sesi?.usernameDw ?? '');
   const [lama, setLama] = useState('');
   const [baru, setBaru] = useState('');
   const [ulang, setUlang] = useState('');
@@ -24,6 +27,8 @@ export function GantiPin({ sukarela = false }: { sukarela?: boolean }) {
 
   const kirim = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nama = username.trim().toLowerCase();
+    if (buatUsername && !/^(?=.*[a-z])[a-z0-9._-]{3,30}$/.test(nama)) return setSalah(pesanGantiPin('bad_username') ?? '');
     if (lama === '') return setSalah('Isi PIN yang sekarang dipakai.');
     const ditolak = alasanPinDitolak(baru);
     if (ditolak !== '') return setSalah(ditolak);
@@ -32,7 +37,7 @@ export function GantiPin({ sukarela = false }: { sukarela?: boolean }) {
     setSibuk(true);
     setSalah('');
     try {
-      await gantiPin(lama, baru);
+      await gantiPin(lama, baru, buatUsername ? nama : undefined);
       pinSudahGanti();
       if (sukarela) navigate('/profil');
     } catch (err) {
@@ -50,14 +55,23 @@ export function GantiPin({ sukarela = false }: { sukarela?: boolean }) {
         <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-yellow-light text-ink">
           <LockKey size={26} weight="duotone" />
         </span>
-        <h1 className="judul-halaman mt-5 text-ink">{sukarela ? 'Ganti PIN' : 'Ganti PIN dulu'}</h1>
+        <h1 className="judul-halaman mt-5 text-ink">{sukarela ? 'Ganti PIN' : buatUsername ? 'Buat akunmu' : 'Ganti PIN dulu'}</h1>
         <p className="mt-3 text-sm leading-relaxed text-slate sm:text-base">
           {sukarela
             ? 'PIN baru langsung berlaku. Perangkat lain yang masih masuk akan keluar.'
-            : `${sesi?.nama ? `${sesi.nama}, PIN` : 'PIN'} akunmu masih PIN bawaan (1111) atau terlalu mudah ditebak. Pilih PIN baru sebelum memakai HRIS.`}
+            : buatUsername
+              ? `${sesi?.nama ? `${sesi.nama}, pilih` : 'Pilih'} username dan PIN baru. Selanjutnya masuk pakai keduanya.`
+              : `${sesi?.nama ? `${sesi.nama}, PIN` : 'PIN'} akunmu masih PIN bawaan (1111) atau terlalu mudah ditebak. Pilih PIN baru sebelum memakai HRIS.`}
         </p>
 
         <form onSubmit={(e) => void kirim(e)} aria-busy={sibuk} className="mt-8 flex flex-col gap-5">
+          {buatUsername && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="username">Username</Label>
+              <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={30} className="min-h-12" aria-describedby="username-petunjuk" />
+              <p id="username-petunjuk" className="text-sm text-steel">Contoh: raniputri. Tanpa spasi.</p>
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="pin-lama">PIN sekarang</Label>
             <Input id="pin-lama" value={lama} onChange={(e) => setLama(e.target.value)} type={tipe} inputMode="numeric" autoComplete="current-password" className="min-h-12" />
@@ -87,7 +101,7 @@ export function GantiPin({ sukarela = false }: { sukarela?: boolean }) {
             </p>
           )}
           <Button type="submit" variant="kuning" disabled={sibuk} className="min-h-12 w-full text-base">
-            {sibuk ? 'Menyimpan…' : 'Simpan PIN baru'}
+            {sibuk ? 'Menyimpan…' : buatUsername ? 'Simpan username dan PIN' : 'Simpan PIN baru'}
           </Button>
         </form>
 

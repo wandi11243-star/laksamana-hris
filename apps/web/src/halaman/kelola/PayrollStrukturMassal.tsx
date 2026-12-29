@@ -24,6 +24,8 @@ import {
 import type { KomponenGajiAtur } from '../../lib/payroll/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
 import { gajiTerisi } from './struktur/helpers';
+import { useHalamanLokal } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 
 // Fill many salary structures on one table. Only rows HR touched are sent, and
 // allowances not shown (legacy lines without codes, inactive components) are
@@ -96,6 +98,8 @@ export function PayrollStrukturMassal() {
   const tampil = karyawan.filter((k) =>
     (!belumSaja || !gajiTerisi(peta.get(k.user_id))) && k.nama.toLowerCase().includes(cari.trim().toLowerCase()));
   const jumlahUbah = Object.keys(ubahan).length;
+  // Typed values are kept by user id, so they survive a page change.
+  const hal = useHalamanLokal(tampil, `${cari}|${belumSaja}`);
 
   const ubah = (uid: string, patch: Partial<UbahanBaris>) => {
     setUbahan((s) => ({ ...s, [uid]: { ...s[uid], ...patch } }));
@@ -236,7 +240,7 @@ export function PayrollStrukturMassal() {
                   </tr>
                 </thead>
                 <tbody>
-                  {tampil.map((k) => {
+                  {hal.tampil.map((k) => {
                     const lama = peta.get(k.user_id);
                     const u = ubahan[k.user_id] ?? {};
                     const isiAwal = isianDari(lama, bankUtama, komponenAktif);
@@ -301,6 +305,7 @@ export function PayrollStrukturMassal() {
             </div>
           )}
         </StatusAsync>}
+        {tampil.length > 0 && <Paginasi {...hal} satuan="karyawan" className="mt-3" />}
         <div className="mt-3">
           <Button onClick={() => void simpan()} disabled={sibuk || jumlahUbah === 0}>
             <FloppyDisk size={18} aria-hidden /> {jumlahUbah > 0 ? `Simpan ${jumlahUbah} karyawan` : 'Simpan'}

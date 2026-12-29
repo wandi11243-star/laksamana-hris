@@ -18,6 +18,8 @@ import { Input } from '@/komponen/ui/input';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { ApiError, klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useHalamanLokal } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 
 // Tim from Divisi + Jabatan labels. HR edits the labels, reviews each
 // person's proposed Tim next to what it takes away, and applies per person.
@@ -163,6 +165,7 @@ export function TimOtomatis() {
 
   const baris = useMemo(() => data.data?.baris ?? [], [data.data]);
   const tampil = bedaSaja ? baris.filter((b) => !b.sama) : baris;
+  const hal = useHalamanLokal(tampil, String(bedaSaja));
   const beda = baris.filter(bisaDiterapkan);
   const dipilih = beda.filter((b) => pilih.has(b.user_id));
   const belumPaham = dipilih.filter((b) => b.dampak?.ada_yang_hilang && !paham.has(b.user_id));
@@ -246,7 +249,7 @@ export function TimOtomatis() {
                   </tr>
                 </thead>
                 <tbody>
-                  {tampil.map((b) => {
+                  {hal.tampil.map((b) => {
                     const bisa = bisaDiterapkan(b);
                     const terpilih = pilih.has(b.user_id);
                     const hilang = b.dampak?.ada_yang_hilang === true;
@@ -288,6 +291,7 @@ export function TimOtomatis() {
             </div>
           )}
         </StatusAsync>
+        {tampil.length > 0 && <Paginasi {...hal} satuan="orang" className="mt-3" />}
         {belumPaham.length > 0 && (
           <p role="alert" className="mt-3 text-sm font-medium text-coral-dark">
             Centang konfirmasi untuk {belumPaham.map((b) => b.nama).join(', ')}, atau batalkan pilihannya.

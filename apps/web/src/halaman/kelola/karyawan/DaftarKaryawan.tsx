@@ -20,6 +20,8 @@ import { inisial, tintDivisi } from '../organisasi/warna';
 import { formatHpIndonesia } from '../format-hp';
 import { FormDw } from './FormDw';
 import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } from './kontrak';
+import { jumlahHalaman, useHalaman } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 // Daftar karyawan (mockups 01 and 06): the list reads as HR's to-do list.
 // Four quick filters count what needs action today; the table carries the
@@ -157,6 +159,7 @@ export function DaftarKaryawan() {
   const [q, setQ] = useState('');
   const [jenis, setJenis] = useState<Jenis>('semua');
   const [tambahDw, setTambahDw] = useState(false);
+  const hal = useHalaman();
 
   // Search hits the server; one request per pause, not per letter.
   useEffect(() => {
@@ -212,6 +215,11 @@ export function DaftarKaryawan() {
   const totalDwAktif = dwData ? dwData.pekerja.filter((p) => p.status === 'AKTIF').length : null;
   const baris = jenis === 'dw' ? [] : barisKaryawan;
   const nBaris = baris.length + barisDw.length;
+  // One page runs through employees first, then DW. Both lists are already in
+  // memory: the quick cards count every row and DW comes from another module.
+  const awal = (Math.min(hal.halaman, jumlahHalaman(nBaris, hal.per)) - 1) * hal.per;
+  const barisTampil = baris.slice(awal, awal + hal.per);
+  const dwHalIni = barisDw.slice(Math.max(0, awal - baris.length), Math.max(0, awal + hal.per - baris.length));
   const hanyaDw = jenis === 'dw';
   const memuat = hanyaDw ? dw.isPending : daftar.isPending;
   const gagal = hanyaDw ? dw.isError : daftar.isError;
@@ -226,6 +234,7 @@ export function DaftarKaryawan() {
 
   const gantiCepat = (k: Cepat | '') => {
     const p = new URLSearchParams(params);
+    p.delete('halaman');
     if (k === '' || k === cepat) p.delete('cepat');
     else p.set('cepat', k);
     setParams(p, { replace: true });
@@ -233,6 +242,7 @@ export function DaftarKaryawan() {
 
   const hapusSaring = () => {
     const p = new URLSearchParams(params);
+    p.delete('halaman');
     p.delete('saring');
     setParams(p, { replace: true });
   };
@@ -269,6 +279,7 @@ export function DaftarKaryawan() {
           type="button"
           aria-pressed={jenis === 'karyawan'}
           onClick={() => {
+            hal.keAwal();
             setJenis(jenis === 'karyawan' ? 'semua' : 'karyawan');
             setLingkup('aktif');
           }}
@@ -286,6 +297,7 @@ export function DaftarKaryawan() {
             type="button"
             aria-pressed={jenis === 'dw'}
             onClick={() => {
+              hal.keAwal();
               setJenis(jenis === 'dw' ? 'semua' : 'dw');
               setLingkup('aktif');
             }}
@@ -336,14 +348,14 @@ export function DaftarKaryawan() {
       <div className={`grid grid-cols-2 gap-2 md:items-end ${dwData ? 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr]' : 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]'}`}>
         <Label className="col-span-2 md:col-span-1">
           Cari
-          <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, HP, atau email" />
+          <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); hal.keAwal(); }} placeholder="Cari nama, HP, atau email" />
         </Label>
-        <Pilih label="Divisi" nilai={divisiFilter} ubah={setDivisiFilter} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisi.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />
-        <Pilih label="Status kerja" nilai={statusKerja} ubah={setStatusKerja} opsi={[{ kunci: '', label: 'Semua status kerja' }, ...STATUS_KERJA.map((s) => ({ kunci: s, label: LABEL_STATUS[s] ?? s }))]} />
+        <Pilih label="Divisi" nilai={divisiFilter} ubah={(v) => { setDivisiFilter(v); hal.keAwal(); }} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisi.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />
+        <Pilih label="Status kerja" nilai={statusKerja} ubah={(v) => { setStatusKerja(v); hal.keAwal(); }} opsi={[{ kunci: '', label: 'Semua status kerja' }, ...STATUS_KERJA.map((s) => ({ kunci: s, label: LABEL_STATUS[s] ?? s }))]} />
         {dwData && (
-          <Pilih label="Jenis" nilai={jenis} ubah={(v) => setJenis(v as Jenis)} opsi={[{ kunci: 'semua', label: 'Semua' }, { kunci: 'karyawan', label: 'Karyawan' }, { kunci: 'dw', label: 'DW' }]} />
+          <Pilih label="Jenis" nilai={jenis} ubah={(v) => { setJenis(v as Jenis); hal.keAwal(); }} opsi={[{ kunci: 'semua', label: 'Semua' }, { kunci: 'karyawan', label: 'Karyawan' }, { kunci: 'dw', label: 'DW' }]} />
         )}
-        <Pilih label="Tampilkan" nilai={lingkup} ubah={(v) => setLingkup(v as Lingkup)} opsi={[{ kunci: 'aktif', label: 'Aktif' }, { kunci: 'keluar', label: 'Sudah keluar' }, { kunci: 'semua', label: 'Semua' }]} />
+        <Pilih label="Tampilkan" nilai={lingkup} ubah={(v) => { setLingkup(v as Lingkup); hal.keAwal(); }} opsi={[{ kunci: 'aktif', label: 'Aktif' }, { kunci: 'keluar', label: 'Sudah keluar' }, { kunci: 'semua', label: 'Semua' }]} />
       </div>
 
       {saring !== '' && (
@@ -384,7 +396,7 @@ export function DaftarKaryawan() {
       ) : (
         <>
           <ul aria-label="Daftar karyawan" className="flex flex-col gap-2 md:hidden">
-            {baris.map((k) => (
+            {barisTampil.map((k) => (
               <li key={k.user_id}>
                 <Link to={`/kelola/karyawan/${k.user_id}`} className={cn(cardVariants(), 'baris-tekan flex flex-col gap-3')}>
                   <span className="flex items-center gap-3">
@@ -421,7 +433,7 @@ export function DaftarKaryawan() {
                 </Link>
               </li>
             ))}
-            {barisDw.map((p) => (
+            {dwHalIni.map((p) => (
               <li key={`dw-${p.id}`}>
                 <Link to={`/kelola/karyawan/dw/${p.id}`} className={cn(cardVariants(), 'baris-tekan flex flex-col gap-3')}>
                   <span className="flex items-center gap-3">
@@ -475,7 +487,7 @@ export function DaftarKaryawan() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {baris.map((k) => (
+              {barisTampil.map((k) => (
                 <TableRow key={k.user_id} onClick={() => buka(k)} className="cursor-pointer hover:bg-surface">
                   <TableCell>
                     <Link to={`/kelola/karyawan/${k.user_id}`} className="flex min-h-11 items-center gap-3 font-semibold text-ink">
@@ -504,7 +516,7 @@ export function DaftarKaryawan() {
                   <TableCell><Kelengkapan k={k} /></TableCell>
                 </TableRow>
               ))}
-              {barisDw.map((p) => (
+              {dwHalIni.map((p) => (
                 <TableRow key={`dw-${p.id}`} onClick={() => navigasi(`/kelola/karyawan/dw/${p.id}`)} className="cursor-pointer hover:bg-surface">
                   <TableCell>
                     <Link to={`/kelola/karyawan/dw/${p.id}`} className="flex min-h-11 items-center gap-3 font-semibold text-ink">
@@ -532,9 +544,8 @@ export function DaftarKaryawan() {
               ))}
             </TableBody>
           </Table>
-          <p className="text-sm text-steel">
-            Menampilkan {baris.length} karyawan{barisDw.length > 0 ? ` dan ${barisDw.length} DW` : ''}. Pilih nama untuk membuka profil.
-          </p>
+          <Paginasi {...hal} total={nBaris} satuan={barisDw.length === 0 ? 'karyawan' : baris.length === 0 ? 'DW' : 'karyawan dan DW'} />
+          <p className="text-sm text-steel">Pilih nama untuk membuka profil.</p>
         </>
       )}
 

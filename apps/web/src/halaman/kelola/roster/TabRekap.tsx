@@ -4,6 +4,8 @@ import { Card } from '@/komponen/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { namaDw, ringkasDwDivisi } from '../../../lib/dw';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 // Tab Rekap: hitungan per shift per kru. Murni tampil; query milik Roster.
 export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKunci, bulan }: {
@@ -17,6 +19,9 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
   divisiKunci?: (string | undefined)[];
   bulan?: string;
 }) {
+  const r = dw ? ringkasDwDivisi(dw.ajuan, divisiKunci ?? [], bulan) : null;
+  const halDw = useHalamanLokal(r?.perOrang ?? [], bulan);
+  const halKru = useHalamanLokal(data?.kru ?? [], bulan);
   if (menunggu || gagal || !data) {
     return (
       <StatusAsync
@@ -28,7 +33,6 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
       >{() => null}</StatusAsync>
     );
   }
-  const r = dw ? ringkasDwDivisi(dw.ajuan, divisiKunci ?? [], bulan) : null;
   const bagianDw = dw && r && r.perOrang.length > 0 ? (
     <section aria-label="Jam DW" className="flex flex-col gap-2">
       <h2 className="text-ink text-lg font-bold lg:text-xl">Pekerja harian (DW) · {r.jam} jam · {r.perOrang.reduce((n, o) => n + o.shift, 0)} shift</h2>
@@ -38,7 +42,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
             <TableRow><TableHead>Daily Worker</TableHead><TableHead className="text-right">Shift</TableHead><TableHead className="text-right">Jam</TableHead></TableRow>
           </TableHeader>
           <TableBody>
-            {r.perOrang.map((o) => (
+            {halDw.tampil.map((o) => (
               <TableRow key={o.dwId}>
                 <TableCell className="font-medium"><Link to={`/kelola/karyawan/dw/${o.dwId}`} className="hover:underline">{namaDw(dw.pekerja, o.dwId)}</Link></TableCell>
                 <TableCell className="text-right">{o.shift}</TableCell>
@@ -48,6 +52,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
           </TableBody>
         </Table>
       </div>
+      <Paginasi {...halDw} satuan="DW" />
       <p className="text-xs text-steel">Jam shift DW yang disetujui, tanpa yang tidak hadir. Tidak dihitung ke jam kru di atas.</p>
     </section>
   ) : null;
@@ -77,7 +82,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.kru.map((k) => (
+          {halKru.tampil.map((k) => (
             <TableRow key={k.user_id}>
               <TableCell className="font-medium">{k.nama}</TableCell>
               {(data?.shift ?? []).map((s) => (
@@ -91,6 +96,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
         </TableBody>
       </Table>
     </div>
+    <Paginasi {...halKru} satuan="kru" />
     {bagianDw}
     </div>
   );

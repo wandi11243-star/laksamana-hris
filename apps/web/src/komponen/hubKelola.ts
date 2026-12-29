@@ -73,7 +73,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
       { ke: '/kelola/organisasi', label: 'Organisasi', Ikon: Buildings, perluPeran: true },
       { ke: '/kelola/dw', label: 'Jadwal Parttime', Ikon: UsersThree, perluDw: true },
       { ke: '/kelola/rekrutmen', label: 'Rekrutmen', Ikon: Users, lencana: 'karir' },
-      { ke: '/kelola/delegasi', label: 'Delegasi persetujuan', Ikon: Handshake, perluPeran: true, hanyaHr: true },
+      { ke: '/kelola/delegasi', label: 'Delegasi', Ikon: Handshake, perluPeran: true, hanyaHr: true },
     ],
   },
   {
@@ -103,7 +103,7 @@ export const GRUP_KELOLA: GrupMenu[] = [
     judul: 'Kontrol',
     item: [
       { ke: '/kelola/akses', label: 'Kelola akses', Ikon: Key, hanyaSuper: true },
-      { ke: '/kelola/catatan-akses', label: 'Catatan akses', Ikon: ShieldCheck, hanyaHr: true },
+      { ke: '/kelola/catatan-akses', label: 'Log activity', Ikon: ShieldCheck, hanyaHr: true },
       {
         ke: '/kelola/pengaturan',
         label: 'Pengaturan',

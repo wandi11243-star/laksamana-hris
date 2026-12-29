@@ -200,7 +200,7 @@ describe('TataLetakKelola menu', () => {
     pasangMock(true);
     tampil();
     const menu = await bukaMenu();
-    expect(within(menu).getByRole('link', { name: /^Delegasi persetujuan$/ }).getAttribute('href')).toBe('/kelola/delegasi');
+    expect(within(menu).getByRole('link', { name: /^Delegasi$/ }).getAttribute('href')).toBe('/kelola/delegasi');
   });
 
   const urlDipanggil = () => (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));

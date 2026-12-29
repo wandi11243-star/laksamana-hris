@@ -26,6 +26,8 @@ export function alasanPinDitolak(pin: string): string {
 export function pesanGantiPin(kode: string): string | null {
   switch (kode) {
     case 'invalid_credentials': return 'PIN lama salah.';
+    case 'bad_username': return 'Username 3 sampai 30 karakter: huruf, angka, titik, garis. Tanpa spasi dan harus ada hurufnya.';
+    case 'username_taken': return 'Username itu sudah dipakai. Pilih yang lain.';
     case 'same_pin': return 'PIN baru harus berbeda dari PIN lama.';
     case 'default_pin': return 'PIN 1111 adalah PIN bawaan. Pilih PIN lain.';
     case 'weak_pin': return 'PIN itu terlalu mudah ditebak (angka berulang atau berurutan). Pilih PIN lain.';

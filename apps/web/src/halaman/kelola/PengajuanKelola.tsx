@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { pesanError, type MetaHalaman, type Pengajuan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -8,16 +8,17 @@ import { Label } from '@/komponen/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Textarea } from '@/komponen/ui/textarea';
 import { ApiError, klien } from '../../lib/api';
-import { saringTeks } from '../../lib/saring';
+import { useHalaman } from '../../lib/halaman';
 import { teksMewakili } from '../../lib/delegasi';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { unduhTerlindungi } from '../../lib/unduh';
 import { LencanaStatus } from '../../komponen/LencanaStatus';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
+import { Paginasi } from '../../komponen/Paginasi';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
-import { ambilSemuaPengajuan, cariJenisIzin, useJenisIzin } from '../../lib/pengajuan';
+import { cariJenisIzin, useJenisIzin } from '../../lib/pengajuan';
 
 // Batal hanya masuk akal sebelum vonis akhir, atau sesudah disetujui (HR
 // mengembalikan saldo). DITOLAK dan DIBATALKAN sudah final tanpa refund.
@@ -28,27 +29,29 @@ function bisaBatal(status: Pengajuan['status']): boolean {
 export function PengajuanKelola() {
   const [tahap, setTahap] = useState('');
   const [jenis, setJenis] = useState('');
-  const [halaman, setHalaman] = useState(1);
+  const hal = useHalaman();
   const [cari, setCari] = useState('');
   const [cariTunda, setCariTunda] = useState('');
   useEffect(() => {
-    const t = window.setTimeout(() => setCariTunda(cari), 300);
+    const t = window.setTimeout(() => setCariTunda(cari.trim()), 300);
     return () => window.clearTimeout(t);
   }, [cari]);
 
-  const cariAktif = cariTunda.trim() !== '';
+  const cariAktif = cariTunda !== '';
+  // Page, filter and search are all answered by the server.
   const daftar = useQueryAman<{ data: Pengajuan[]; meta?: Partial<MetaHalaman> }>(
-    ['kelola-pengajuan', tahap, jenis, cariAktif ? 'semua' : 'halaman', cariAktif ? '' : String(halaman)],
-    async () => {
-      if (cariAktif) return { data: await ambilSemuaPengajuan({ status: tahap || undefined, jenis: jenis || undefined }) };
-      const q = new URLSearchParams({ page: String(halaman), per_page: '20' });
+    ['kelola-pengajuan', tahap, jenis, cariTunda, String(hal.halaman), String(hal.per)],
+    () => {
+      const q = new URLSearchParams({ page: String(hal.halaman), per_page: String(hal.per) });
       if (tahap !== '') q.set('status', tahap);
       if (jenis !== '') q.set('jenis', jenis);
+      if (cariTunda !== '') q.set('q', cariTunda);
       return klien.halaman<Pengajuan[], Partial<MetaHalaman>>(`/hris/requests?${q}`);
     },
+    { tahanData: true },
   );
   const baris = daftar.data?.data ?? [];
-  const meta = daftar.data?.meta;
+  const total = daftar.data?.meta?.total ?? baris.length;
   // Siapa yang membuka layar ini: putus-sendiri dicegah di UI bila tahu,
   // server tetap menolak dengan 403 bila lolos.
   const today = useToday();
@@ -78,17 +81,6 @@ export function PengajuanKelola() {
     setDipilih(null);
   };
   const cegah = useTanyaBuang(dipilih !== null, nota.trim() !== '', sibuk || sibukBatal, tutup);
-
-  const hasilCari = useMemo(() => saringTeks(baris, cariTunda, (p) => `${p.nama} ${p.alasan}`), [baris, cariTunda]);
-  const disaring = useMemo(() => {
-    if (cariAktif || meta == null) return hasilCari.slice((halaman - 1) * 20, halaman * 20);
-    return hasilCari;
-  }, [cariAktif, hasilCari, halaman, meta]);
-  const total = cariAktif ? hasilCari.length : meta?.total ?? baris.length;
-  const metaValid = meta?.total != null && meta.per_page != null && meta.per_page > 0;
-  const bisaMaju = metaValid
-    ? halaman * (meta?.per_page ?? 20) < (meta?.total ?? baris.length)
-    : halaman * 20 < (cariAktif ? hasilCari.length : baris.length);
 
   const adalahHr = today.data?.lingkup === 'semua';
   const bukanHr = today.data?.lingkup != null && today.data.lingkup !== 'semua';
@@ -210,7 +202,7 @@ export function PengajuanKelola() {
         <Pilih
           label="Status pengajuan"
           nilai={tahap}
-          ubah={(v) => { setTahap(v); setHalaman(1); }}
+          ubah={(v) => { setTahap(v); hal.keAwal(); }}
           opsi={[
             { kunci: '', label: 'Semua status' },
             { kunci: 'MENUNGGU', label: 'Menunggu Kepala Divisi' },
@@ -223,7 +215,7 @@ export function PengajuanKelola() {
         <Pilih
           label="Jenis"
           nilai={jenis}
-          ubah={(v) => { setJenis(v); setHalaman(1); }}
+          ubah={(v) => { setJenis(v); hal.keAwal(); }}
           opsi={[
             { kunci: '', label: 'Semua' },
             { kunci: 'CUTI', label: 'Cuti' },
@@ -233,7 +225,7 @@ export function PengajuanKelola() {
         />
         <Label>
           Cari nama atau alasan
-          <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); setHalaman(1); }} placeholder="Nama atau alasan" />
+          <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); hal.keAwal(); }} placeholder="Nama atau alasan" />
         </Label>
       </div>
       {salah !== '' && !dipilih && !konfirmBatal && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
@@ -247,13 +239,13 @@ export function PengajuanKelola() {
           cobaLagi={() => daftar.refetch()}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
-      ) : baris.length === 0 && !cariAktif ? (
+      ) : total === 0 && !cariAktif ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             Tidak ada pengajuan pada tahap ini.
           </p>
         </Card>
-      ) : disaring.length === 0 ? (
+      ) : baris.length === 0 ? (
         <Card asChild>
           <p role="status" className="text-sm text-steel">
             Tidak ada nama atau alasan yang cocok dengan pencarian.
@@ -261,7 +253,7 @@ export function PengajuanKelola() {
         </Card>
       ) : (
         <>
-          <ul className="flex flex-col gap-2 md:hidden">{disaring.map(kartu)}</ul>
+          <ul className="flex flex-col gap-2 md:hidden">{baris.map(kartu)}</ul>
           <Table bingkai="hidden md:block">
             <TableHeader>
               <TableRow>
@@ -274,7 +266,7 @@ export function PengajuanKelola() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {disaring.map((p) => (
+              {baris.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>{p.nama}</TableCell>
                   <TableCell>{p.jenis === 'IZIN' && p.izin_jenis_nama ? `${p.jenis} · ${p.izin_jenis_nama}` : p.jenis}</TableCell>
@@ -288,22 +280,7 @@ export function PengajuanKelola() {
               ))}
             </TableBody>
           </Table>
-          <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
-            <p role="status">Total {total} pengajuan</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halaman <= 1}>
-                Sebelumnya
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setHalaman((h) => h + 1)}
-                disabled={!bisaMaju}
-              >
-                Berikutnya
-              </Button>
-            </div>
-          </nav>
+          <Paginasi {...hal} total={total} satuan="pengajuan" sibuk={daftar.isFetching} />
         </>
       )}
 
