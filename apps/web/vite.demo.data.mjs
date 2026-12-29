@@ -272,6 +272,16 @@ function contohPenuh(path, q) {
     '/hris/klaim/saya': () => isi([]),
     '/hris/kelola/dasbor/tim': () => isi({ per_tanggal: hari(), divisi: null, jenis: 'SEMUA', pilihan_divisi: divisi.map((d) => ({ kode: d.kode, nama: d.nama })), aktif: { total: 6, karyawan: 5, pekerja_harian: 1 }, gender: [{ kunci: 'L', label: 'Laki-laki', jumlah: 3 }, { kunci: 'P', label: 'Perempuan', jumlah: 3 }], lama_kerja: { kelompok: [{ kunci: '1-2', label: '1 sampai 2 tahun', jumlah: 5 }], rata_rata_bulan: 18 }, job_level: [{ kunci: 'staff', label: 'Staff', jumlah: 4 }, { kunci: 'manager', label: 'Manager', jumlah: 1 }], status_kerja: [{ kunci: 'TETAP', label: 'Tetap', jumlah: 2 }, { kunci: 'KONTRAK', label: 'Kontrak', jumlah: 2 }, { kunci: 'PROBATION', label: 'Percobaan', jumlah: 1 }], peringatan: [] }),
     '/hris/kelola/karyawan': () => isi(orang.map(karyawan)),
+    '/hris/kelola/direktori': () => {
+      const cari = (q.get('q') ?? '').toLowerCase();
+      const semua = orang.map(karyawan).filter((k) => k.nama.toLowerCase().includes(cari));
+      const page = Number(q.get('page')) || 1;
+      const per = Number(q.get('per_page')) || 20;
+      return {
+        data: semua.slice((page - 1) * per, page * per).map((k) => ({ karyawan: k, dw: null })),
+        meta: { total: semua.length, total_karyawan: semua.length, total_dw: 0, page, per_page: per, ringkasan: { karyawan_aktif: semua.length, dw_aktif: 0, lengkapi: 0, kontrak: 0, percobaan: 0, wajah: 0 } },
+      };
+    },
     '/hris/kelola/jejak-akses': () => halaman(jejakAkses(), { page: 1, per_page: 25, total: jejakAkses().length }),
     '/hris/kelola/karyawan-calon': () => isi([]),
     '/hris/kelola/divisi': () => isi(daftarDivisi),
