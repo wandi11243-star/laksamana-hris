@@ -32,6 +32,7 @@ import {
   type PasanganBlok,
   type PayloadAbsen,
 } from '../lib/absen';
+import { formatDurasi } from '../lib/durasi';
 import { PeringatanBelumPulang } from '../komponen/PeringatanBelumPulang';
 import { GalatSidik } from '../lib/sidik';
 import { ambilPosisiTerbaik, FixBasiError, terkunciAbsen, type PosisiFix } from '../lib/lokasi';
@@ -138,6 +139,17 @@ interface Tebakan {
   label: string;
 }
 
+// Flexible shift (Office), clocking in: whether the clock is before the start
+// or past the tolerance, where the work hours count from the clock-in.
+function posisiFleksibel(t: TodayResponse, jam: { mulai: string } | null): 'awal' | 'lewat' | null {
+  if (!t.shift || t.shift.libur !== 0 || !t.shift.fleksibel_menit || jam == null) return null;
+  const mulai = keMenit(jam.mulai);
+  if (mulai < 0) return null;
+  const kini = menitKini();
+  if (kini < mulai) return 'awal';
+  return kini > mulai + (t.shift.toleransi ?? t.aturan?.toleransiTelat ?? 0) ? 'lewat' : null;
+}
+
 // The client's pre-send guess at "outside the rules" (A26): area and
 // accuracy, early clock in, missing MASUK, over-late clock out. The server
 // stays the source of truth; a 422 still asks for a note and resends. On a
@@ -164,6 +176,9 @@ function tebakLuarKetentuan(
       const mulai = keMenit(jam.mulai);
       if (mulai >= 0 && kini < mulai - awalMenit) {
         return { label: `masuk lebih awal (shift ${t.shift.kode} mulai ${jam.mulai})` };
+      }
+      if (posisiFleksibel(t, jam) === 'lewat') {
+        return { label: `lewat jam masuk ${jam.mulai}, kerja dihitung ${formatDurasi(t.shift.fleksibel_menit ?? 0)} dari absen masuk` };
       }
       const selesai = keMenit(jam.selesai);
       if (!t.shift.lintas_hari && selesai >= 0 && kini > selesai) return { label: 'di luar jam shift' };
@@ -543,6 +558,9 @@ export function Absen() {
   const tebakan = posisi && area
     ? tebakLuarKetentuan(arah, t, area, akurasiMaks, awalMenit, pulangLewatMenit, jamKerja, konteks.masuk)
     : null;
+  const infoFleksibel = arah === 'MASUK' && t.shift && posisiFleksibel(t, jamKerja) === 'awal'
+    ? `Datang lebih awal: kerja dihitung ${formatDurasi(t.shift.fleksibel_menit ?? 0)} dari absen masuk.`
+    : '';
   const catatanWajib = tebakan !== null || perluCatatanUlang || gagalWajah >= 2;
 
   if (!t.wajahTerdaftar) {
@@ -693,6 +711,7 @@ export function Absen() {
         <p role={!kameraSiap ? 'status' : undefined} className="text-center text-xs text-steel">
           {kameraSiap ? 'Posisikan wajah di dalam bingkai.' : 'Menyiapkan kamera…'}
         </p>
+        {infoFleksibel !== '' && !catatanWajib && <p className="text-center text-sm text-ink">{infoFleksibel}</p>}
         <Button variant="ghost" onClick={bukaCatatan} disabled={sibuk} className="h-auto w-full justify-start gap-3 whitespace-normal px-2 py-2 text-left" aria-haspopup="dialog">
           <NotePencil size={22} aria-hidden />
           <span className="min-w-0 flex-1">
@@ -765,7 +784,7 @@ export function Absen() {
               Boleh pulang {t.bolehPulang}, masih kurang {formatKurang(kurangMenit)}. Tetap Absen Pulang?
             </p>
             <p className="text-sm text-steel">
-              Patokannya {keteranganPulang(t)}. Datang lebih awal tidak memajukan jam pulang.
+              Patokannya {keteranganPulang(t)}.{t.targetAsal !== 'FLEKSIBEL' && ' Datang lebih awal tidak memajukan jam pulang.'}
             </p>
             <p className="text-sm text-steel">Pulang awal mengurangi nilai Ketepatan, tidak mengurangi uang makan.</p>
             <div className="flex gap-2" aria-describedby="pulang-awal-rinci">

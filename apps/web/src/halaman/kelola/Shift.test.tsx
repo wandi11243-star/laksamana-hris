@@ -137,6 +137,55 @@ describe('Shift', () => {
     expect(await screen.findByText('11.00–15.00 · 18.00–23.00 · Beberapa blok · Semua divisi')).toBeTruthy();
   });
 
+  it('mengirim toleransi dan jam fleksibel, dan menampilkannya di daftar', async () => {
+    const office = {
+      ...split, kode: 'OFFICE', nama: 'Office', mulai: '10:00', selesai: '19:00',
+      blok: [{ mulai: '10:00', selesai: '19:00' }], toleransi: null, fleksibel_menit: null,
+    };
+    pasangMock(undefined, [office, { ...office, kode: 'OFFICE1', nama: 'Office 1', toleransi: 0, fleksibel_menit: 540 }] as never);
+    tampil();
+    expect(await screen.findByText(/Toleransi telat 0 menit · Fleksibel 9 jam/)).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ubah' })[0] as HTMLElement);
+    fireEvent.change(await screen.findByLabelText(/Toleransi telat/), { target: { value: '9' } });
+    expect(screen.getByText(/Tidak aktif: telat dan jam pulang mengikuti jam shift/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Aktifkan jam fleksibel' }));
+    expect((screen.getByLabelText(/Lama kerja dari absen masuk/) as HTMLInputElement).value).toBe('9');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    await waitFor(() => expect(panggil('PATCH', '/hris/kelola/shift/OFFICE')).toHaveLength(1));
+    const isi = JSON.parse(String((panggil('PATCH', '/hris/kelola/shift/OFFICE')[0]?.[1] as RequestInit).body));
+    expect(isi).toMatchObject({ toleransi: 9, fleksibel_menit: 540 });
+  });
+
+  it('mematikan toggle fleksibel mengembalikan shift ke jamnya sendiri', async () => {
+    const office = {
+      ...split, kode: 'OFFICE', nama: 'Office', mulai: '10:00', selesai: '19:00',
+      blok: [{ mulai: '10:00', selesai: '19:00' }], toleransi: 9, fleksibel_menit: 540,
+    };
+    pasangMock(undefined, [office] as never);
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
+    const toggle = await screen.findByRole('switch', { name: 'Aktifkan jam fleksibel' });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(screen.queryByLabelText(/Lama kerja dari absen masuk/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    await waitFor(() => expect(panggil('PATCH', '/hris/kelola/shift/OFFICE')).toHaveLength(1));
+    const isi = JSON.parse(String((panggil('PATCH', '/hris/kelola/shift/OFFICE')[0]?.[1] as RequestInit).body));
+    expect(isi).toMatchObject({ toleransi: 9, fleksibel_menit: null });
+  });
+
+  it('menolak toleransi di luar 0 sampai 120', async () => {
+    pasangMock();
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ubah' }));
+    expect(screen.queryByRole('switch', { name: 'Aktifkan jam fleksibel' })).toBeNull();
+    fireEvent.change(await screen.findByLabelText(/Toleransi telat/), { target: { value: '121' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
+    expect(await screen.findByText('Toleransi telat harus angka 0 sampai 120 menit.')).toBeTruthy();
+    expect(panggil('PATCH', '/hris/kelola/shift')).toHaveLength(0);
+  });
+
   it('buat shift dua blok mengirim kedua blok', async () => {
     pasangMock();
     tampil();

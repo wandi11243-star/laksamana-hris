@@ -3292,7 +3292,7 @@ export interface paths {
         /** Master shift list (any HRIS user) */
         get: operations["getApiV1HrisKelolaShift"];
         put?: never;
-        /** Create a shift: nama, warna, blok[{mulai,selesai}], divisi[], libur (HR) */
+        /** Create a shift: nama, warna, blok[{mulai,selesai}], divisi[], libur, toleransi, fleksibel_menit (HR) */
         post: operations["postApiV1HrisKelolaShift"];
         delete?: never;
         options?: never;
