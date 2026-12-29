@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import { PayrollLaporan } from './PayrollLaporan';
 import { PenyediaAuth } from '../../lib/auth';
 
@@ -10,11 +11,13 @@ function tampil(laporan: Response) {
   ) as never;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <PayrollLaporan />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <PayrollLaporan />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 

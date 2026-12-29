@@ -28,9 +28,11 @@ function mount(lingkup = 'semua') {
     if (url.endsWith('/hris/me/today')) return new Response(JSON.stringify({ data: { lingkup } }));
     if (url.includes('/hris/kelola/divisi')) return new Response(JSON.stringify({ data: [{ id: 1, nama: 'Dapur' }, { id: 2, nama: 'Bar' }] }));
     if (url.includes('/hris/kelola/rekap')) {
-      // The Divisi filter is applied by the server.
-      const divisi = new URL(url, 'http://x').searchParams.get('divisi_id');
-      const baris = divisi ? payload.baris.filter((b) => b.divisi_id === divisi) : payload.baris;
+      // Divisi and name filters are applied by the server.
+      const q = new URL(url, 'http://x').searchParams;
+      const divisi = q.get('divisi_id');
+      const cari = (q.get('q') ?? '').toLowerCase();
+      const baris = payload.baris.filter((b) => (!divisi || b.divisi_id === divisi) && b.nama.toLowerCase().includes(cari));
       return new Response(JSON.stringify({ data: { ...payload, baris } }));
     }
     if (url.includes('/hris/kelola/periode/')) return new Response(JSON.stringify({ data: payload }));

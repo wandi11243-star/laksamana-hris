@@ -1080,10 +1080,13 @@ export interface Laporan {
 }
 
 /** Month report over the frozen snapshot; null while the month is not locked. */
-export async function muatLaporan(b: string, divisi?: string): Promise<Laporan | null> {
+// With `halaman` the server answers one page (totals still cover the month);
+// without it every row comes back, which the export uses.
+export async function muatLaporan(b: string, divisi?: string, halaman?: { page: number; per: number }): Promise<Laporan | null> {
   return panggil(async () => {
     try {
-      const q = `${AWAL}/laporan?bulan=${bulan(b)}${divisi ? `&divisi=${encodeURIComponent(divisi)}` : ''}`;
+      const potong = halaman ? `&page=${halaman.page}&per_page=${halaman.per}` : '';
+      const q = `${AWAL}/laporan?bulan=${bulan(b)}${divisi ? `&divisi=${encodeURIComponent(divisi)}` : ''}${potong}`;
       const s = await klien.get<Skema['HrisPayrollLaporan']>(q);
       const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Record<string, unknown>[]) : [];
       const baris = mentah.map((r) => ({

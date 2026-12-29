@@ -1,5 +1,4 @@
 import type { ImporMutasiItem, MutasiItem, SaldoRow } from '@laksamana/api';
-import { saringTeks } from '../../lib/saring';
 import { hariIniWib, selisihHariWib } from '../../lib/tanggal-wib';
 
 // Pure helpers for the Kelola Saldo screen (no fetch, no JSX).
@@ -69,55 +68,9 @@ export function selBersih(nilai: string): string {
   return nilai;
 }
 
-export function filterSaldo(baris: SaldoRow[], q: string): SaldoRow[] {
-  return saringTeks(baris, q, (r) => `${r.nama} ${r.user_id}`);
-}
-
-// Keeps only people with at least one PH expiring inside the warning window.
-export function filterHangus(baris: SaldoRow[], ambangHari = 14, kini?: string): SaldoRow[] {
-  return baris.filter((r) => hitungHangusDekat(r, ambangHari, kini).length > 0);
-}
-
-// Keeps rows whose person belongs to `divisi` ('' = no filter). The division
-// comes from the roster directory (id -> divisi), not from the balance row.
-export function filterDivisi(baris: SaldoRow[], divisi: string, divisiPer: ReadonlyMap<string, string>): SaldoRow[] {
-  if (divisi === '') return baris;
-  return baris.filter((r) => divisiPer.get(r.user_id) === divisi);
-}
-
-export interface TotalSaldo {
-  orang: number;
-  cuti: number;
-  ph: number;
-  hangus: number;
-}
-
-export function totalSaldo(baris: SaldoRow[], ambangHari = 14, kini?: string): TotalSaldo {
-  let cuti = 0;
-  let ph = 0;
-  let hangus = 0;
-  for (const r of baris) {
-    cuti += r.CUTI.saldo;
-    ph += r.PH.saldo;
-    if (hitungHangusDekat(r, ambangHari, kini).length > 0) hangus++;
-  }
-  return { orang: baris.length, cuti, ph, hangus };
-}
-
 export function filterMutasi(mutasi: MutasiItem[], jenis: '' | 'CUTI' | 'PH'): MutasiItem[] {
   if (jenis === '') return mutasi;
   return mutasi.filter((m) => m.jenis === jenis);
-}
-
-export function urutSaldo(baris: SaldoRow[], kunci: KunciUrutSaldo, arah: 1 | -1): SaldoRow[] {
-  return [...baris].sort((a, b) => {
-    if (kunci === 'nama') return a.nama.localeCompare(b.nama, 'id') * arah;
-    if (kunci === 'cuti') return (a.CUTI.saldo - b.CUTI.saldo) * arah;
-    if (kunci === 'ph') return (a.PH.saldo - b.PH.saldo) * arah;
-    const ka = kedaluwarsaTerdekat(a) ?? '9999-12-31';
-    const kb = kedaluwarsaTerdekat(b) ?? '9999-12-31';
-    return (ka < kb ? -1 : ka > kb ? 1 : 0) * arah;
-  });
 }
 
 export function barisRingkasanSaldo(baris: SaldoRow[], ambangHari = 14, kini?: string) {
