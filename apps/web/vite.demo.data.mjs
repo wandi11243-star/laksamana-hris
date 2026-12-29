@@ -303,11 +303,9 @@ function contohPenuh(path, q) {
     '/hris/kelola/direktori': () => {
       const cari = (q.get('q') ?? '').toLowerCase();
       const semua = orang.map(karyawan).filter((k) => k.nama.toLowerCase().includes(cari));
-      const page = Number(q.get('page')) || 1;
-      const per = Number(q.get('per_page')) || 20;
       return {
-        data: semua.slice((page - 1) * per, page * per).map((k) => ({ karyawan: k, dw: null })),
-        meta: { total: semua.length, total_karyawan: semua.length, total_dw: 0, page, per_page: per, ringkasan: { karyawan_aktif: semua.length, dw_aktif: 0, lengkapi: 0, kontrak: 0, percobaan: 0, wajah: 0 } },
+        data: semua.map((k) => ({ karyawan: k, dw: null })),
+        meta: { total_karyawan: semua.length, total_dw: 0, ringkasan: { karyawan_aktif: semua.length, dw_aktif: 0, lengkapi: 0, kontrak: 0, percobaan: 0, wajah: 0 } },
       };
     },
     '/hris/kelola/jejak-akses': () => halaman(jejakAkses(), { page: 1, per_page: 25, total: jejakAkses().length }),

@@ -40,10 +40,11 @@ export function useGridHalaman(bulan: string, divisi: string) {
       queryFn: () => klien.halaman<Potongan, { total: number }>(`${dasar}&page=${h.halaman}&per_page=${h.per}`),
       enabled: divisi !== '',
       retry: false,
+      staleTime: 30_000,
     })),
   });
   const [penuh] = useQueries({
-    queries: [{ queryKey: kunciSemua, queryFn: ambilSemua, enabled: m.semua && divisi !== '', retry: false }],
+    queries: [{ queryKey: kunciSemua, queryFn: ambilSemua, enabled: m.semua && divisi !== '', retry: false, staleTime: 30_000 }],
   });
   const salah = hasil.find((q) => q.isError)?.error ?? penuh?.error ?? null;
   useEffect(() => {
@@ -100,7 +101,7 @@ export function useGridHalaman(bulan: string, divisi: string) {
     refetch: () => qc.invalidateQueries({ queryKey: ['roster', bulan, divisi] }),
     /** The whole division, for tools that fill or copy across every crew member. */
     muatSemua: async () => {
-      const semua = await qc.fetchQuery({ queryKey: kunciSemua, queryFn: ambilSemua });
+      const semua = await qc.fetchQuery({ queryKey: kunciSemua, queryFn: ambilSemua, staleTime: 0 });
       setMuatan((s) => ({ ...s, semua: true }));
       return semua;
     },
