@@ -40,7 +40,7 @@ export function Paginasi({
 
   return (
     <nav aria-label="Halaman" className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-steel', className)}>
-      <p role="status">
+      <p aria-live="polite">
         {dari}–{sampai} dari {total} {satuan}
       </p>
       <div className="flex flex-wrap items-center gap-2">

@@ -9,6 +9,8 @@ import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { ChipDivisiDw } from './TabelPenugasan';
 import { StatusDw } from './lencana';
 import { MenuAksi, type AksiMenu } from './MenuAksi';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 // Requests as a table: date, division/position, hours, a fill bar (2/4),
 // who asked, status. Detail and the less common actions sit behind the row.
@@ -24,6 +26,7 @@ export function TabelPermintaan({
   antre: (x: DwPermintaan) => void;
 }) {
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set());
+  const hal = useHalamanLokal(baris);
   const { peran, ajuan, pekerja, setting } = data;
   const hrd = peran.hrd === 1;
   const sentuh = (id: string) => setTerbuka((s) => {
@@ -49,7 +52,7 @@ export function TabelPermintaan({
           </tr>
         </thead>
         <tbody className="max-md:block">
-          {baris.map((x) => {
+          {hal.tampil.map((x) => {
             const dapat = terpenuhiDw(ajuan, x.id);
             const orang = ajuan.filter((a) => a.permintaanId === x.id && ajuanHidup(a));
             const milikku = hrd || peran.divisi.includes(x.divisi);
@@ -119,6 +122,7 @@ export function TabelPermintaan({
           })}
         </tbody>
       </table>
+      {baris.length > 0 && <Paginasi {...hal} satuan="permintaan" className="px-3 py-2" />}
     </div>
   );
 }

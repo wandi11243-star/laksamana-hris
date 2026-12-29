@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils';
 import { kelasKepalaBeku, kelasKolomBeku } from '@/komponen/ui/table';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 export interface Tahap3SusunDrafProps {
   run: RunBaca | null;
@@ -68,6 +70,7 @@ export function Tahap3SusunDraf({
   onLanjut,
 }: Tahap3SusunDrafProps) {
   const drafTersimpan = Boolean(run && run.status !== 'BELUM');
+  const hal = useHalamanLokal(baris);
   const perluSusunUlang = drafTersimpan && (run?.draf_berubah === true || berubah);
 
   return (
@@ -197,7 +200,7 @@ export function Tahap3SusunDraf({
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-soft">
-              {baris.map((b) => {
+              {hal.tampil.map((b) => {
                 const { kru, nama, slip, tambahan, potonganLain, komponen, uangMakan } = b;
                 const punyaKomponen = Array.isArray(komponen) && komponen.length > 0;
                 return (
@@ -295,6 +298,7 @@ export function Tahap3SusunDraf({
           </table>
         </div>
       )}
+      {drafTersimpan && baris.length > 0 && <Paginasi {...hal} satuan="kru" />}
     </section>
   );
 }

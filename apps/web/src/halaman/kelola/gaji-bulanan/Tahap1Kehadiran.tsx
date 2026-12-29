@@ -11,6 +11,8 @@ import { Label } from '@/komponen/ui/label';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 export interface KehadiranBaris {
   hariKerja: number;
@@ -50,6 +52,7 @@ export function Tahap1Kehadiran({
   onLanjut,
 }: Tahap1KehadiranProps) {
   const [diedit, setDiedit] = useState<BarisRun | null>(null);
+  const hal = useHalamanLokal(baris);
 
   const tanpaStrukturSet = new Set((run?.peringatan.tanpaStruktur ?? []).map((o) => o.user_id));
 
@@ -95,7 +98,7 @@ export function Tahap1Kehadiran({
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-soft">
-              {baris.map((b) => {
+              {hal.tampil.map((b) => {
                 const n = nilai(b);
                 const adaAlpa = n.alpa > 0;
                 const belumAdaStruktur = tanpaStrukturSet.has(b.kru);
@@ -190,6 +193,7 @@ export function Tahap1Kehadiran({
           </table>
         </div>
       )}
+      {baris.length > 0 && <Paginasi {...hal} satuan="kru" />}
 
       {/* Lembar Sesuaikan Kehadiran per Orang */}
       <LembarBawah

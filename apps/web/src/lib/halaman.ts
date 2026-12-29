@@ -54,9 +54,15 @@ export function useHalaman(): AturHalaman & { keAwal: () => void } {
 
 // Entry tables (drafts, bulk fills) keep every row in memory because saving
 // and totals cover all of them; only the rows on screen are paged.
-export function useHalamanLokal<T>(baris: T[]) {
+export function useHalamanLokal<T>(baris: T[], saring = '') {
   const [halaman, setHalaman] = useState(1);
   const [per, setPer] = useState(PER_BAWAAN);
+  // Adjusted during render, so a changed filter never flashes a later page.
+  const [saringLama, setSaringLama] = useState(saring);
+  if (saringLama !== saring) {
+    setSaringLama(saring);
+    setHalaman(1);
+  }
   const aktif = Math.min(halaman, jumlahHalaman(baris.length, per));
   return {
     tampil: potong(baris, aktif, per),

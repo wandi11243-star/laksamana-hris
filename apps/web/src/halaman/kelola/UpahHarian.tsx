@@ -1,6 +1,8 @@
 import { JENIS_BAYAR } from '../../lib/dw';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { Paginasi } from '../../komponen/Paginasi';
+import { useHalamanLokal } from '../../lib/halaman';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CaretDown,
@@ -48,6 +50,7 @@ import {
   type TujuanTransfer,
   type UpahHarianData,
 } from '../../lib/upah-harian-api';
+
 
 /** Per-shift wage approval: the DW sees an amount only after HR approves it. */
 interface AksiSetuju {
@@ -219,6 +222,8 @@ export function UpahHarian() {
   const tujuanBayar = tujuanDifilter.filter((t) => t.total > 0);
   const tujuanNol = tujuanDifilter.filter((t) => t.total === 0);
   const daftarTujuan = [...tujuanBayar, ...tujuanNol];
+  const hal = useHalamanLokal(daftarTujuan, `${searchParams.toString()}|${filterJenis}`);
+  const awalNomor = (hal.halaman - 1) * hal.per;
 
   return (
     <div className="flex flex-col gap-5">
@@ -407,14 +412,14 @@ export function UpahHarian() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {daftarTujuan.map((t, idx) => {
+                    {hal.tampil.map((t, idx) => {
                       const isExpanded = dibuka[t.kunci] === true;
                       const isNol = t.total === 0;
 
                       return (
                         <BarisDesktop
                           key={t.kunci}
-                          no={idx + 1}
+                          no={awalNomor + idx + 1}
                           tujuan={t}
                           isExpanded={isExpanded}
                           isNol={isNol}
@@ -438,14 +443,14 @@ export function UpahHarian() {
 
               {/* Mobile Cards: visible below md */}
               <div className="flex flex-col gap-3 md:hidden">
-                {daftarTujuan.map((t, idx) => {
+                {hal.tampil.map((t, idx) => {
                   const isExpanded = dibuka[t.kunci] === true;
                   const isNol = t.total === 0;
 
                   return (
                     <KartuMobile
                       key={t.kunci}
-                      no={idx + 1}
+                      no={awalNomor + idx + 1}
                       tujuan={t}
                       isExpanded={isExpanded}
                       isNol={isNol}
@@ -464,6 +469,7 @@ export function UpahHarian() {
                   );
                 })}
               </div>
+              <Paginasi {...hal} satuan="tujuan" className="mt-3" />
             </>
           )}
         </>
