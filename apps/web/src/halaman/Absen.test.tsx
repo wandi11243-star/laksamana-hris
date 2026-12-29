@@ -168,13 +168,13 @@ async function keLangkahWajah() {
 
 async function simpanCatatan(teks: string) {
   fireEvent.change(screen.getByRole('textbox', { name: /alasan/i }), { target: { value: teks } });
-  fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: /catatan absen/i })).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: /simpan keterangan/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: /keterangan absen/i })).toBeNull());
 }
 
 async function isiCatatan(teks: string) {
-  fireEvent.click(screen.getByRole('button', { name: /tambah catatan|isi catatan wajib|ubah catatan/i }));
-  await screen.findByRole('dialog', { name: /catatan absen/i });
+  fireEvent.click(screen.getByRole('button', { name: /tambah keterangan|^isi keterangan$|ubah keterangan/i }));
+  await screen.findByRole('dialog', { name: /keterangan absen/i });
   await simpanCatatan(teks);
 }
 
@@ -203,10 +203,19 @@ describe('Absen', () => {
     tampil();
     await keLangkahWajah();
     expect(screen.getByText(/kerja dihitung 9 jam dari absen masuk/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /isi catatan dahulu/i }));
-    await screen.findByRole('dialog', { name: /catatan absen/i });
+    expect(screen.queryByRole('button', { name: /foto & kirim absen/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^isi keterangan$/i }));
+    await screen.findByRole('dialog', { name: /keterangan absen/i });
     expect(panggilPunches()).toHaveLength(0);
+    expect(document.querySelector('.absen-penuh')).toBeNull();
+    const kamera = screen.getByTestId('kamera');
     await simpanCatatan('ketemu vendor');
+    // Saved note: full-screen photo on the same camera node, nothing sent yet.
+    expect(document.querySelector('.absen-penuh')).toBeTruthy();
+    expect(screen.getByTestId('kamera')).toBe(kamera);
+    expect(screen.queryByRole('button', { name: /^isi keterangan$/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /ubah keterangan/i })).toBeTruthy();
+    expect(panggilPunches()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     await waitFor(() => expect(panggilPunches()).toHaveLength(1));
     expect(JSON.parse(String((panggilPunches()[0]?.[1] as RequestInit).body)).alasan).toBe('ketemu vendor');
@@ -217,7 +226,7 @@ describe('Absen', () => {
     pasangMock({ today: { shift: office } });
     tampil();
     await keLangkahWajah();
-    expect(screen.getByText('Tambah catatan (opsional)')).toBeTruthy();
+    expect(screen.getByText('Tambah keterangan (opsional)')).toBeTruthy();
     expect(screen.queryByText(/dari absen masuk/)).toBeNull();
     cleanup();
 
@@ -225,7 +234,7 @@ describe('Absen', () => {
     pasangMock({ today: { shift: office } });
     tampil();
     await keLangkahWajah();
-    expect(screen.getByText('Tambah catatan (opsional)')).toBeTruthy();
+    expect(screen.getByText('Tambah keterangan (opsional)')).toBeTruthy();
     expect(screen.getByText(/Datang lebih awal: kerja dihitung 9 jam dari absen masuk/)).toBeTruthy();
   });
 
@@ -264,7 +273,7 @@ describe('Absen', () => {
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     expect(await screen.findByText('Pengenal wajah tidak bisa dihubungi.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /isi catatan dahulu|kirim ulang/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /isi keterangan|kirim ulang/i })).toBeNull();
     expect(panggilPunches()).toHaveLength(0);
     // The next try with a readable face goes through.
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
@@ -284,7 +293,7 @@ describe('Absen', () => {
     expect(await screen.findByText(/belum terbaca asli\. Hadap kamera langsung/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     await waitFor(() => expect(sidikAntre).toHaveLength(0));
-    expect(screen.queryByRole('button', { name: /isi catatan dahulu|kirim ulang/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /isi keterangan|kirim ulang/i })).toBeNull();
     expect(panggilPunches()).toHaveLength(0);
   });
 
@@ -322,7 +331,7 @@ describe('Absen', () => {
     expect(panggilPunches()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
     fireEvent.click(await screen.findByRole('button', { name: /ajukan ke atasan/i }));
-    expect(await screen.findByRole('dialog', { name: /catatan absen/i })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /keterangan absen/i })).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
     await simpanCatatan('lampu redup');
     fireEvent.click(screen.getByRole('button', { name: /ajukan ke atasan/i }));
@@ -348,7 +357,7 @@ describe('Absen', () => {
     tampil();
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
-    expect(await screen.findByText(/butuh catatan/i)).toBeTruthy();
+    expect(await screen.findByText(/butuh keterangan/i)).toBeTruthy();
     await isiCatatan('dinas luar kota');
     fireEvent.click(screen.getByRole('button', { name: /kirim ulang/i }));
     expect(await screen.findByText('Absen tercatat.')).toBeTruthy();
@@ -392,9 +401,9 @@ describe('Absen', () => {
     });
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /isi catatan dahulu/i }));
-    fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
-    expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^isi keterangan$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan keterangan/i }));
+    expect(await screen.findByText(/isi keterangan dulu sebelum melanjutkan/i)).toBeTruthy();
     expect(panggilPunches()).toHaveLength(0);
     await simpanCatatan('dinas luar');
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
@@ -425,10 +434,10 @@ describe('Absen', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(panggilPunches()).toHaveLength(0);
     expect(fotoTerekam).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: /isi catatan dahulu/i }));
-    expect(await screen.findByRole('dialog', { name: /catatan absen/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /simpan catatan/i }));
-    expect(await screen.findByText(/tulis catatan dulu/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^isi keterangan$/i }));
+    expect(await screen.findByRole('dialog', { name: /keterangan absen/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /simpan keterangan/i }));
+    expect(await screen.findByText(/isi keterangan dulu sebelum melanjutkan/i)).toBeTruthy();
     expect(fotoTerekam).toHaveLength(0);
     await simpanCatatan('Absen sebelumnya terlewat.');
     expect(screen.getByTestId('kamera')).toBeTruthy();
@@ -458,10 +467,10 @@ describe('Absen', () => {
     pasangMock();
     tampil();
     await keLangkahWajah();
-    fireEvent.click(screen.getByRole('button', { name: /tambah catatan/i }));
+    fireEvent.click(screen.getByRole('button', { name: /tambah keterangan/i }));
     fireEvent.change(await screen.findByRole('textbox', { name: /alasan/i }), { target: { value: 'Belum disimpan' } });
-    fireEvent.click(screen.getByRole('button', { name: /tutup catatan/i }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /catatan absen/i })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /tutup keterangan/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /keterangan absen/i })).toBeNull());
     expect(screen.queryByText('Belum disimpan')).toBeNull();
     expect(screen.getByTestId('kamera')).toBeTruthy();
     expect(fotoTerekam).toHaveLength(0);
@@ -546,7 +555,7 @@ describe('Absen', () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'Absen Pulang' }));
     expect(await screen.findByRole('heading', { name: /absen pulang/i })).toBeTruthy();
     await keLangkahWajah();
-    expect(screen.getByRole('button', { name: /isi catatan dahulu/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^isi keterangan$/i })).toBeTruthy();
   });
 
   it('hasil VALID: teks langsung di DOM dan bergetar pendek', async () => {
