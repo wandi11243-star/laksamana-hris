@@ -17,6 +17,7 @@ const Konteks = createContext<Auth | null>(null);
 const NAMA_KEY = 'hris_nama';
 const EMAIL_KEY = 'hris_email';
 const NOHP_KEY = 'hris_nohp';
+const USERNAME_DW_KEY = 'hris_dw_username';
 const GANTI_PIN_KEY = 'hris_ganti_pin';
 
 function tandaGantiPin(nilai: boolean) {
@@ -34,7 +35,8 @@ function sesiAwal(): Sesi | null {
   if (!token || !nama) return null;
   const email = localStorage.getItem(EMAIL_KEY) ?? '';
   const noHp = localStorage.getItem(NOHP_KEY) ?? '';
-  return { id: nama, nama, email, noHp, no_hp: noHp, ...(localStorage.getItem(GANTI_PIN_KEY) === '1' ? { harusGantiPin: true } : {}) };
+  const usernameDw = localStorage.getItem(USERNAME_DW_KEY);
+  return { id: nama, nama, email, noHp, no_hp: noHp, ...(localStorage.getItem(GANTI_PIN_KEY) === '1' ? { harusGantiPin: true } : {}), ...(usernameDw === null ? {} : { usernameDw }) };
 }
 
 export function PenyediaAuth({ children }: { children: React.ReactNode }) {
@@ -46,6 +48,8 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
     localStorage.setItem(EMAIL_KEY, s.email ?? '');
     localStorage.setItem(NOHP_KEY, s.noHp ?? s.no_hp ?? '');
     tandaGantiPin(s.harusGantiPin === true);
+    if (s.usernameDw === undefined) localStorage.removeItem(USERNAME_DW_KEY);
+    else localStorage.setItem(USERNAME_DW_KEY, s.usernameDw);
     queryClient.clear();
     setSesi(s);
   }, []);
@@ -78,6 +82,7 @@ export function PenyediaAuth({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(NAMA_KEY);
     localStorage.removeItem(EMAIL_KEY);
     localStorage.removeItem(NOHP_KEY);
+    localStorage.removeItem(USERNAME_DW_KEY);
     tandaGantiPin(false);
     queryClient.clear();
     setSesi(null);
