@@ -56,16 +56,13 @@ export function FormSuratStruktur({
 
       {/* 2. Gaji Pokok */}
       <section aria-label="Gaji pokok" className="rounded-xl border border-hairline-soft bg-surface p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <label htmlFor="input-gaji-pokok" className="text-sm font-bold text-ink">
-              Gaji pokok (Rp)
-            </label>
-            <p className="mt-0.5 text-xs text-steel">Upah pokok per bulan.</p>
-          </div>
-          <span className="text-xs text-steel">
-            Tetap dibayar saat cuti, libur nasional, dan izin berbayar
-          </span>
+        <div>
+          <label htmlFor="input-gaji-pokok" className="text-sm font-bold text-ink">
+            Gaji pokok (Rp)
+          </label>
+          <p className="mt-0.5 text-xs text-steel">
+            Upah pokok per bulan. Tetap dibayar saat cuti, libur nasional, dan izin berbayar.
+          </p>
         </div>
 
         <div className="mt-2.5">
@@ -96,7 +93,7 @@ export function FormSuratStruktur({
                 key={`${baris.kode || 'lama'}-${idx}`}
                 className="flex flex-col gap-2 rounded-xl border border-hairline-soft p-3.5 transition-colors hover:border-hairline"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col items-start gap-1">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-ink">{baris.nama}</span>
                     {baris.nonaktif && (

@@ -6,10 +6,12 @@ import { Button } from '@/komponen/ui/button';
 import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { Pilih } from '@/komponen/Pilih';
 import { useSaklarNominal } from '../../komponen/SaklarNominal';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
+import { namaBulan } from '../../lib/payroll/persetujuan';
 import { muatLaporan } from '../../lib/payroll-api';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
 import { useQueryAman } from '../../lib/query-aman';
@@ -63,12 +65,12 @@ export function PayrollLaporan() {
     <div className="flex flex-col gap-4">
       <section aria-label="Laporan payroll" className={cardVariants({ variant: 'teal' })}>
         <p className="flex items-center gap-2 text-[13px] font-semibold text-steel">
-          <ChartBar size={18} aria-hidden /> Biaya perusahaan bulan {bulan}
+          <ChartBar size={18} aria-hidden /> Biaya perusahaan bulan {namaBulan(bulan)}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="judul-halaman text-ink">Laporan payroll</h1>
           {tombolMata}
-          <Badge variant="netral">{bulan}</Badge>
+          <Badge variant="netral">{namaBulan(bulan)}</Badge>
           {laporan ? <Badge variant="sukses">Terkunci</Badge> : <Badge variant="tunggu">Belum terkunci</Badge>}
         </div>
         <p className="mt-3 text-sm text-steel">
@@ -101,29 +103,27 @@ export function PayrollLaporan() {
           {() => (
             !laporan || laporan.baris.length === 0 ? (
               <p className="mt-2 text-sm text-steel">
-                {laporan ? 'Tidak ada baris untuk filter ini.' : `Laporan ${bulan} muncul setelah gaji bulan ini dikunci di layar Gaji Bulanan.`}
+                {laporan ? 'Tidak ada baris untuk filter ini.' : `Laporan ${namaBulan(bulan)} muncul setelah gaji bulan ini dikunci di layar Gaji Bulanan.`}
               </p>
             ) : (
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full min-w-[480px] border-collapse text-sm">
-                  <thead>
-                    <tr className="text-left text-steel">
-                      <th scope="col" className="py-1 pr-2 font-medium">Kru</th>
-                      <th scope="col" className="py-1 pr-2 font-medium">Divisi</th>
-                      <th scope="col" className="py-1 pr-2 text-right font-medium">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {laporan.baris.map((b) => (
-                      <tr key={b.user_id} className="border-t border-hairline-soft text-ink">
-                        <td className="py-1 pr-2">{b.nama}</td>
-                        <td className="py-1 pr-2">{b.divisi}</td>
-                        <td className="py-1 pr-2 text-right">{rp(b.total)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table bingkai="mt-3 shadow-none" className="min-w-[480px] tabular-nums">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="px-4">Kru</TableHead>
+                    <TableHead className="px-4">Divisi</TableHead>
+                    <TableHead className="px-4 text-right">Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {laporan.baris.map((b) => (
+                    <TableRow key={b.user_id}>
+                      <TableCell className="px-4 py-3">{b.nama}</TableCell>
+                      <TableCell className="px-4 py-3">{b.divisi}</TableCell>
+                      <TableCell className="px-4 py-3 text-right whitespace-nowrap">{rp(b.total)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )
           )}
         </StatusAsync>

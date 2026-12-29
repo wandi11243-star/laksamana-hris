@@ -1,5 +1,7 @@
 import { ArrowRight, Download, FileText, Warning } from '@phosphor-icons/react';
 import { Button } from '@/komponen/ui/button';
+import { cn } from '@/lib/utils';
+import { kelasKepalaBeku, kelasKolomBeku } from '@/komponen/ui/table';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
 
@@ -32,6 +34,9 @@ export interface Tahap3SusunDrafProps {
   adaDenda: boolean;
   onLanjut: () => void;
 }
+
+const kelasAngka = (teks: string, lain?: string) =>
+  cn('px-4 py-3 text-right whitespace-nowrap', lain, teks === 'Rp0' && 'text-stone');
 
 export function Tahap3SusunDraf({
   run,
@@ -163,32 +168,32 @@ export function Tahap3SusunDraf({
 
       {/* Tabel Slip Gaji Per Kru (Hanya tampil bila draf tersimpan sudah ada) */}
       {drafTersimpan && baris.length > 0 && (
-        <div className="w-full overflow-x-auto rounded-xl border border-hairline">
-          <table className="w-full min-w-[880px] border-collapse text-left text-sm">
+        <div className="max-h-[70vh] w-full overflow-auto rounded-xl border border-hairline">
+          <table className="w-full min-w-[880px] border-collapse text-left text-sm tabular-nums">
             <thead>
-              <tr className="border-b border-hairline bg-surface text-steel">
-                <th scope="col" className="py-2.5 px-3 font-semibold">Kru</th>
-                <th scope="col" className="py-2.5 px-2 text-right font-semibold">Pokok</th>
+              <tr className="bg-surface text-steel">
+                <th scope="col" className={cn(kelasKepalaBeku, 'left-0 z-30 px-4 py-3 font-semibold')}>Kru</th>
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Pokok</th>
                 {kodeKomponenUnik.map((k) => (
-                  <th key={k.kode} scope="col" className="py-2.5 px-2 text-right font-semibold">
+                  <th key={k.kode} scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>
                     {k.nama}
                   </th>
                 ))}
-                {adaTunjanganJabatan && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Tunj. jabatan</th>}
-                {adaTransportMakan && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Transport + makan</th>}
-                {adaTunjanganKehadiran && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Tunj. kehadiran</th>}
-                {adaUangMakan && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Uang makan</th>}
-                {adaLembur && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Lembur</th>}
-                {adaThr && <th scope="col" className="py-2.5 px-2 text-right font-semibold">THR</th>}
-                {adaKlaim && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Klaim</th>}
-                {adaRapel && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Rapel</th>}
-                {adaBonus && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Bonus</th>}
-                {adaPajak && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Tunjangan pajak</th>}
-                {adaPajak && <th scope="col" className="py-2.5 px-2 text-right font-semibold" title="PPh 21 dengan tarif efektif rata-rata (TER)">PPh 21</th>}
-                {adaBpjs && <th scope="col" className="py-2.5 px-2 text-right font-semibold">BPJS karyawan</th>}
-                {adaPotonganLain && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Potongan</th>}
-                {adaDenda && <th scope="col" className="py-2.5 px-2 text-right font-semibold">Denda</th>}
-                <th scope="col" className="py-2.5 px-3 text-right font-bold text-ink" title="Take home pay: yang diterima karyawan">Gaji bersih</th>
+                {adaTunjanganJabatan && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Tunj. jabatan</th>}
+                {adaTransportMakan && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Transport + makan</th>}
+                {adaTunjanganKehadiran && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Tunj. kehadiran</th>}
+                {adaUangMakan && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Uang makan</th>}
+                {adaLembur && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Lembur</th>}
+                {adaThr && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>THR</th>}
+                {adaKlaim && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Klaim</th>}
+                {adaRapel && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Rapel</th>}
+                {adaBonus && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Bonus</th>}
+                {adaPajak && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Tunjangan pajak</th>}
+                {adaPajak && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')} title="PPh 21 dengan tarif efektif rata-rata (TER)">PPh 21</th>}
+                {adaBpjs && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>BPJS karyawan</th>}
+                {adaPotonganLain && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Potongan</th>}
+                {adaDenda && <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-semibold whitespace-nowrap')}>Denda</th>}
+                <th scope="col" className={cn(kelasKepalaBeku, 'px-4 py-3 text-right font-bold whitespace-nowrap text-ink')} title="Take home pay: yang diterima karyawan">Gaji bersih</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-soft">
@@ -196,60 +201,60 @@ export function Tahap3SusunDraf({
                 const { kru, nama, slip, tambahan, potonganLain, komponen, uangMakan } = b;
                 const punyaKomponen = Array.isArray(komponen) && komponen.length > 0;
                 return (
-                  <tr key={kru} className="hover:bg-surface text-[13px]">
-                    <td className="py-2 px-3 font-medium text-ink">{nama}</td>
-                    <td className="py-2 px-2 text-right font-mono">{rp(slip.pokok)}</td>
+                  <tr key={kru} className="bg-canvas text-[13px] hover:bg-surface">
+                    <td className={cn(kelasKolomBeku, 'max-w-40 px-4 py-3 font-medium text-ink sm:max-w-none sm:whitespace-nowrap')}>{nama}</td>
+                    <td className={kelasAngka(rp(slip.pokok))}>{rp(slip.pokok)}</td>
                     {kodeKomponenUnik.map((k) => {
                       const itemK = komponen?.find((x) => x.kode === k.kode);
                       return (
-                        <td key={k.kode} className="py-2 px-2 text-right font-mono">
+                        <td key={k.kode} className={kelasAngka(rp(itemK?.nilai ?? 0))}>
                           {rp(itemK?.nilai ?? 0)}
                         </td>
                       );
                     })}
                     {adaTunjanganJabatan && (
-                      <td className="py-2 px-2 text-right font-mono">
+                      <td className={kelasAngka(rp(punyaKomponen ? 0 : slip.tunjanganJabatan))}>
                         {rp(punyaKomponen ? 0 : slip.tunjanganJabatan)}
                       </td>
                     )}
                     {adaTransportMakan && (
-                      <td className="py-2 px-2 text-right font-mono">
+                      <td className={kelasAngka(rp(punyaKomponen ? 0 : slip.transportMakan))}>
                         {rp(punyaKomponen ? 0 : slip.transportMakan)}
                       </td>
                     )}
                     {adaTunjanganKehadiran && (
-                      <td className="py-2 px-2 text-right font-mono">
+                      <td className={kelasAngka(rp(punyaKomponen ? 0 : slip.tunjanganKehadiran))}>
                         {rp(punyaKomponen ? 0 : slip.tunjanganKehadiran)}
                       </td>
                     )}
-                    {adaUangMakan && <td className="py-2 px-2 text-right font-mono">{rp(uangMakan)}</td>}
-                    {adaLembur && <td className="py-2 px-2 text-right font-mono">{rp(slip.lembur)}</td>}
-                    {adaThr && <td className="py-2 px-2 text-right font-mono">{rp(slip.thr)}</td>}
-                    {adaKlaim && <td className="py-2 px-2 text-right font-mono">{rp(slip.klaim)}</td>}
-                    {adaRapel && <td className="py-2 px-2 text-right font-mono">{rp(slip.rapel)}</td>}
+                    {adaUangMakan && <td className={kelasAngka(rp(uangMakan))}>{rp(uangMakan)}</td>}
+                    {adaLembur && <td className={kelasAngka(rp(slip.lembur))}>{rp(slip.lembur)}</td>}
+                    {adaThr && <td className={kelasAngka(rp(slip.thr))}>{rp(slip.thr)}</td>}
+                    {adaKlaim && <td className={kelasAngka(rp(slip.klaim))}>{rp(slip.klaim)}</td>}
+                    {adaRapel && <td className={kelasAngka(rp(slip.rapel))}>{rp(slip.rapel)}</td>}
                     {adaBonus && (
-                      <td className="py-2 px-2 text-right font-mono">
+                      <td className={kelasAngka(rp(tambahan.reduce((n, t) => n + t.nominal, 0)))}>
                         {rp(tambahan.reduce((n, t) => n + t.nominal, 0))}
                       </td>
                     )}
-                    {adaPajak && <td className="py-2 px-2 text-right font-mono">{rp(slip.tunjanganPajak)}</td>}
-                    {adaPajak && <td className="py-2 px-2 text-right font-mono">{rp(slip.pphTer)}</td>}
+                    {adaPajak && <td className={kelasAngka(rp(slip.tunjanganPajak))}>{rp(slip.tunjanganPajak)}</td>}
+                    {adaPajak && <td className={kelasAngka(rp(slip.pphTer))}>{rp(slip.pphTer)}</td>}
                     {adaBpjs && (
-                      <td className="py-2 px-2 text-right font-mono text-coral-dark">
+                      <td className={kelasAngka(rpKurang(slip.bpjsKaryawan.total), 'text-coral-dark')}>
                         {rpKurang(slip.bpjsKaryawan.total)}
                       </td>
                     )}
                     {adaPotonganLain && (
-                      <td className="py-2 px-2 text-right font-mono text-coral-dark">
+                      <td className={kelasAngka(rpKurang(potonganLain.reduce((n, p) => n + p.nominal, 0)), 'text-coral-dark')}>
                         {rpKurang(potonganLain.reduce((n, p) => n + p.nominal, 0))}
                       </td>
                     )}
                     {adaDenda && (
-                      <td className="py-2 px-2 text-right font-mono text-coral-dark">
+                      <td className={kelasAngka(rpKurang(slip.dendaTelat + slip.dendaAlpa), 'text-coral-dark')}>
                         {rpKurang(slip.dendaTelat + slip.dendaAlpa)}
                       </td>
                     )}
-                    <td className="py-2 px-3 text-right font-mono font-bold text-ink">
+                    <td className="px-4 py-3 text-right font-bold whitespace-nowrap text-ink">
                       {rp(slip.thp)}
                     </td>
                   </tr>
@@ -259,11 +264,12 @@ export function Tahap3SusunDraf({
             {drafTersimpan && (
               <tfoot>
                 <tr className="border-t-2 border-hairline bg-surface font-semibold text-ink text-[13px]">
-                  <td colSpan={2} className="py-2.5 px-3">
+                  <td className={cn(kelasKolomBeku, 'px-4 py-3 sm:whitespace-nowrap')}>
                     Total Gaji Bersih ({baris.length} kru)
                   </td>
                   <td
                     colSpan={
+                      1 +
                       kodeKomponenUnik.length +
                       (adaTunjanganJabatan ? 1 : 0) +
                       (adaTransportMakan ? 1 : 0) +
@@ -280,7 +286,7 @@ export function Tahap3SusunDraf({
                       (adaDenda ? 1 : 0)
                     }
                   />
-                  <td className="py-2.5 px-3 text-right font-mono font-bold text-base text-ink">
+                  <td className="px-4 py-3 text-right text-base font-bold whitespace-nowrap text-ink">
                     {rp(run?.total_thp ?? 0)}
                   </td>
                 </tr>
