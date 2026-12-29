@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TimOtomatis, daftarHilang } from './TimOtomatis';
+import { halamanPalsu } from '../../lib/halaman-palsu';
 import { PenyediaAuth } from '../../lib/auth';
 
 const json = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
@@ -34,7 +35,16 @@ function tampil() {
       return json({ hasil: body.user_ids.map((id) => ({ user_id: id, nama: id, status: 'diterapkan', pesan: 'ok' })) });
     }
     if (init?.method === 'PUT' && u.includes('/tim-otomatis/label')) return json({ label: { j2: 'Head' } });
-    if (u.includes('/hris/kelola/tim-otomatis')) return json({ label: { j2: 'Head' }, baris });
+    if (u.includes('/hris/kelola/tim-otomatis')) {
+      const semua = baris as { user_id: string; nama: string; sama: boolean; tim_usulan: string | null; dampak: { ada_yang_hilang: boolean } | null }[];
+      const berbeda = semua.filter((b) => !b.sama && b.tim_usulan !== null);
+      const tampil = new URL(u, 'http://uji').searchParams.has('beda') ? semua.filter((b) => !b.sama) : semua;
+      return halamanPalsu(u, tampil, {
+        semua: semua.length,
+        berbeda: berbeda.length,
+        aman: berbeda.filter((b) => !b.dampak?.ada_yang_hilang).map((b) => ({ user_id: b.user_id, nama: b.nama })),
+      }, (potongan) => ({ label: { j2: 'Head' }, baris: potongan }));
+    }
     if (u.includes('/hris/kelola/jabatan')) {
       return json({
         level: [],
