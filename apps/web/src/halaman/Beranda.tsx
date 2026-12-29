@@ -6,9 +6,8 @@ import {
   GearSix,
   Megaphone,
   PencilSimple,
-  CaretRight,
+  CheckSquare,
   ClipboardText,
-  Clock,
   ClockCountdown,
   Fingerprint,
   Receipt,
@@ -18,48 +17,19 @@ import {
   Users,
   Wallet,
 } from '@phosphor-icons/react';
-import { humanAlasan, pesanError, type JadwalSayaItem, type PengumumanDetail, type PengumumanRingkas, type TodayResponse } from '@laksamana/api';
+import { pesanError, type PengumumanDetail, type PengumumanRingkas } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import { klien } from '../lib/api';
 import { useQueryAman } from '../lib/query-aman';
 import { useToday } from '../lib/today';
-import { blokKerja, keteranganPulang, pasanganBlok, pulangTerlewat, tautanTutup } from '../lib/absen';
+import { blokKerja, pasanganBlok, pulangTerlewat, tautanTutup } from '../lib/absen';
 import { PeringatanBelumPulang } from '../komponen/PeringatanBelumPulang';
 import { LencanaStatus } from '../komponen/LencanaStatus';
 import { StatusAsync } from '../komponen/StatusAsync';
 import { LembarBawah } from '../komponen/LembarBawah';
 import { TautanLayar } from '../komponen/TautanLayar';
-import { geserHari, ringkasShift, tanggalKini } from './jadwal';
 import { tertutup } from '../lib/halaman-akses';
-
-function labelShift(shift: TodayResponse['shift']): string {
-  if (shift === false) return 'Jadwal tidak terbaca.';
-  if (shift === null) return 'Tidak ada jadwal hari ini.';
-  return `${shift.kode} ${shift.mulai}–${shift.selesai}`;
-}
-
-// Where the shift came from (P0-1): roster cell vs fallback, so HR and crew
-// can tell why this time applies. Unknown sources fall back to the raw code.
-function labelSumber(shift: TodayResponse['shift']): string | null {
-  if (shift === false) return 'Jadwal tak terbaca — absen dicatat, antrean menunggu.';
-  if (shift === null) return 'Tanpa jadwal — absen akan masuk antrean HR.';
-  if (shift.libur) return 'Hari libur.';
-  if (shift.sumber === 'JADWAL') return 'Sumber: Jadwal Roster';
-  if (shift.sumber === 'BAWAAN') return 'Sumber: Shift bawaan';
-  return shift.sumber !== '' ? `Sumber: ${shift.sumber}` : null;
-}
-
-function jadwalBerbedaDariSnapshot(t: TodayResponse): boolean {
-  if (t.masuk == null) return false;
-  const kini = t.shift;
-  if (kini === false || kini === null) return t.masuk.shift_sumber !== '';
-  const nomorBlok = Math.max(1, t.masuk.blok ?? 1);
-  const jamSnapshot = kini.blok?.[nomorBlok - 1] ?? kini;
-  return kini.kode !== t.masuk.shift_kode || jamSnapshot.mulai !== t.masuk.shift_mulai ||
-    jamSnapshot.selesai !== t.masuk.shift_selesai || kini.sumber !== t.masuk.shift_sumber ||
-    (t.masuk.jumlah_blok != null && kini.blok != null && kini.blok.length !== t.masuk.jumlah_blok);
-}
 
 // Pastel icon chips echo the sticky-note palette; the rotation is fixed so
 // each destination keeps one recognizable color.
@@ -84,21 +54,7 @@ export function Beranda() {
   const detailPengumuman = useQueryAman(['pengumuman-detail', pilihPengumuman ?? ''], () =>
     klien.get<PengumumanDetail>(`/hris/pengumuman/${pilihPengumuman}`), { enabled: pilihPengumuman !== null },
   );
-  // Tomorrow's cell comes from the same "Jadwal Saya" contract; a failure
-  // here only hides one line, it never blocks the punch card.
-  const kini = tanggalKini();
-  const besok = geserHari(kini, 1);
-  const jadwal = useQueryAman(['jadwal-ringkas', kini, besok], () =>
-    klien.get<JadwalSayaItem[]>(`/hris/me/jadwal?dari=${kini}&sampai=${besok}`),
-  );
-  const itemBesok = jadwal.data?.find((j) => j.tanggal === besok);
-  const teksBesok = !jadwal.isSuccess
-    ? ''
-    : itemBesok == null
-      ? 'Besok belum dijadwalkan.'
-      : itemBesok.libur
-        ? 'Besok libur.'
-        : `Besok ${ringkasShift(itemBesok)}`;
+  const [semuaMemo, setSemuaMemo] = useState(false);
   const [susul] = useState(() => {
     if (sudahSusul) return false;
     sudahSusul = true;
@@ -129,51 +85,48 @@ export function Beranda() {
   // Only mature crew features are tiled for now (absensi first); the
   // hidden routes still resolve directly for testing.
   const menu = [
-    { ke: '/absen', label: 'Absen', Ikon: Clock },
     { ke: '/jadwal', label: 'Jadwal saya', Ikon: CalendarDots },
+    { ke: '/riwayat', label: 'Daftar kehadiran', Ikon: ClipboardText },
     { ke: '/roster', label: 'Roster tim', Ikon: Table },
     { ke: '/direktori', label: 'Direktori', Ikon: Users },
     { ke: '/lembur', label: 'Lembur', Ikon: ClockCountdown },
     { ke: '/klaim', label: 'Klaim', Ikon: Receipt },
     { ke: '/slip', label: 'Slip gaji', Ikon: Wallet },
-    // Riwayat and Akun live in the bottom bar, so they are not tiled here.
+    // Absen and Akun live in the bottom bar, so they are not tiled here.
     ...(t.wajahTerdaftar ? [] : [{ ke: '/daftar-wajah', label: 'Daftar Wajah', Ikon: Fingerprint }]),
     // A wakil (F12) only gets the approval queue: lingkup stays 'sendiri', so the
     // team tiles below keep depending on lingkup alone.
-    ...(t.lingkup === 'divisi' || (t.mewakili ?? []).length > 0 ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: ClipboardText }] : []),
+    ...(t.lingkup === 'divisi' || (t.mewakili ?? []).length > 0 ? [{ ke: '/persetujuan', label: 'Persetujuan', Ikon: CheckSquare }] : []),
     ...(t.lingkup === 'divisi' || t.bolehSetujuRekrutmen ? [{ ke: '/permintaan-tenaga', label: t.bolehSetujuRekrutmen ? 'Persetujuan rekrutmen' : 'Permintaan tenaga', Ikon: Users }] : []),
   ].filter((m) => !tertutup(m.ke, t.halamanDitutup));
-  // Attendance history moved out of the bottom bar into the schedule panel.
-  const riwayatBuka = !tertutup('/riwayat', t.halamanDitutup);
+  const memo = pengumuman.data ?? [];
+  const belumMasuk = t.perhatian.find((p) => p.kode === 'belum_masuk');
+  const kemarinTanpaAbsen = t.perhatian.find((p) => p.kode === 'kemarin_tanpa_absen');
+  const perhatianLain = t.perhatian.filter((p) => p.kode !== 'belum_masuk' && p.kode !== 'kemarin_tanpa_absen');
+  const bolehPulang = t.bolehPulang != null && (punyaBlok
+    ? kerja.blok === (t.blokAktif ?? 1) && pasanganBlok(ketukan, kerja.blok).masuk != null && pasanganBlok(ketukan, kerja.blok).pulang == null
+    : t.masuk != null && t.pulang == null);
 
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Jadwal shift hari ini" className="rounded-panel border border-hairline-soft bg-canvas shadow-panel text-ink">
-        <header className="flex items-center justify-center gap-3 rounded-t-2xl bg-gold-soft px-4 py-3">
-          <CalendarDots size={24} aria-hidden className="shrink-0" />
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold">{new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(`${t.tgl}T12:00:00+07:00`))}</h2>
-            <p className="text-xs text-charcoal">Jadwal hari ini</p>
-          </div>
-        </header>
+        <h2 className="rounded-t-2xl bg-gold-soft px-4 py-3 text-center text-sm font-semibold">
+          Jadwal {new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(`${t.tgl}T12:00:00+07:00`))}
+        </h2>
         <div className="px-4 py-4">
         <div className="mb-4 text-center">
           <p className="text-lg font-semibold leading-snug tracking-tight">
-            {t.shift === false ? 'Jadwal tidak terbaca' : t.shift === null ? 'Belum ada jadwal' : t.shift.libur ? 'Hari libur' : `Shift ${t.shift.kode}`}
+            {t.shift === false ? 'Jadwal tidak terbaca' : t.shift === null ? 'Belum ada jadwal' : t.shift.libur ? 'Hari libur' : t.shift.kode}
           </p>
           {!punyaBlok && t.shift !== false && t.shift !== null && !t.shift.libur && (
             <p className="mt-1 text-base tabular-nums">{t.shift.mulai}–{t.shift.selesai}{t.shift.selesai < t.shift.mulai ? ' (+1 hari)' : ''}</p>
           )}
-          {t.shift !== false && t.shift !== null && !t.shift.libur && labelSumber(t.shift) && <p className="mt-1 text-xs text-charcoal">{labelSumber(t.shift)}</p>}
-          {t.shift === null && <p className="mt-1 text-sm text-charcoal">Absen tetap bisa dengan catatan untuk HR.</p>}
-          {t.shift === false && <p className="mt-1 text-sm text-charcoal">Absen tetap dicatat untuk diperiksa HR.</p>}
         </div>
         {!punyaBlok && t.shift !== false && t.shift !== null && t.shift.kode.toUpperCase().includes('SPLIT') && (
           <p className="mb-3 text-xs text-charcoal">Jam blok split belum diatur HR. Absen tetap tercatat.</p>
         )}
-        <div className="flex flex-col gap-1 text-center text-sm">
-          {punyaBlok ? (
-            <ul aria-label="Ringkasan blok hari ini" className="flex flex-col gap-2 text-left">
+        {punyaBlok && (
+            <ul aria-label="Ringkasan blok hari ini" className="flex flex-col gap-2 text-left text-sm">
               {blokList.map((b, i) => {
                 const nomor = i + 1;
                 const p = pasanganBlok(ketukan, nomor);
@@ -216,41 +169,9 @@ export function Beranda() {
                   </li>
                 );
               })}
-              {t.bolehPulang != null && kerja.blok === (t.blokAktif ?? 1) && pasanganBlok(ketukan, kerja.blok).masuk != null && (
-                <li>
-                  Boleh pulang <span className="font-semibold">{t.bolehPulang}</span> (akhir blok {kerja.blok})
-                  {keteranganPulang(t) !== '' && <span className="text-charcoal"> ({keteranganPulang(t)})</span>}
-                </li>
-              )}
             </ul>
-          ) : (
-            <>
-              {t.masuk ? (
-                <p>
-                  Anda sudah absen masuk pukul <span className="font-semibold">{t.masuk.jam}</span>{' '}
-                  <LencanaStatus status={t.masuk.status} />
-                  {t.masuk.alasan_antrean.length > 0 && (
-                    <span className="text-charcoal"> ({humanAlasan(t.masuk.alasan_antrean)})</span>
-                  )}
-                </p>
-              ) : (
-                <p className="text-charcoal">Belum absen masuk hari ini.</p>
-              )}
-              {t.masuk && t.bolehPulang != null && (
-                <p>
-                  Boleh pulang <span className="font-semibold">{t.bolehPulang}</span>
-                  {keteranganPulang(t) !== '' && <span className="text-charcoal"> ({keteranganPulang(t)})</span>}
-                </p>
-              )}
-              {t.pulang && (
-                <p>
-                  Absen pulang <span className="font-semibold">{t.pulang.jam}</span> <LencanaStatus status={t.pulang.status} />
-                </p>
-              )}
-            </>
-          )}
-        </div>
-        <div className="mt-4 grid grid-cols-2 rounded-full bg-primary" role="group" aria-label="Pilih absen masuk atau absen pulang">
+        )}
+        <div className="mt-4 grid grid-cols-2 rounded-field bg-primary" role="group" aria-label="Pilih absen masuk atau absen pulang">
           {t.sisaKemarin ? (
             // Locked until the open date is closed: a real disabled button, not a dead link.
             <Button size="sm" disabled className="min-h-12 min-w-0 gap-1.5 rounded-r-none px-2 text-xs sm:text-sm">
@@ -265,24 +186,18 @@ export function Beranda() {
             <TautanLayar ke={t.sisaKemarin ? tautanTutup(t.sisaKemarin) : '/absen?arah=pulang'}><SignOut size={20} aria-hidden /> Absen Pulang</TautanLayar>
           </Button>
         </div>
+        {belumMasuk && <p className="mt-2 text-center text-sm font-medium text-coral-dark">{belumMasuk.judul}</p>}
         {punyaBlok && <p className="mt-2 text-center text-xs text-charcoal">{kerja.selesai ? 'Semua blok sudah selesai.' : `Absen untuk Blok ${kerja.blok}`}</p>}
-        {t.masuk && jadwalBerbedaDariSnapshot(t) && (
-          <p className="mt-2 text-xs text-steel">Jadwal yang terbaca sekarang ({labelShift(t.shift)}) berbeda dari sumber jam yang tersimpan saat masuk ({t.masuk.shift_sumber || 'tanpa jadwal'}{t.masuk.shift_kode ? ` · ${t.masuk.shift_kode} ${t.masuk.shift_mulai}–${t.masuk.shift_selesai}` : ''}). Target tetap memakai sumber ketukan masuk.</p>
+        {!punyaBlok && t.masuk && (
+          <p className="mt-3 text-center text-sm">
+            Masuk <span className="font-semibold">{t.masuk.jam}</span>
+            {t.masuk.status !== 'VALID' && <> <LencanaStatus status={t.masuk.status} /></>}
+            {t.pulang && <> · Pulang <span className="font-semibold">{t.pulang.jam}</span></>}
+            {t.pulang && t.pulang.status !== 'VALID' && <> <LencanaStatus status={t.pulang.status} /></>}
+          </p>
         )}
+        {bolehPulang && <p className="mt-1 text-center text-sm">Boleh pulang <span className="font-semibold">{t.bolehPulang}</span></p>}
         </div>
-        <footer className="border-t border-hairline-soft">
-          <div className={riwayatBuka ? 'grid grid-cols-2 divide-x divide-hairline-soft' : ''}>
-            <TautanLayar ke="/jadwal" className={`flex min-h-12 items-center justify-center gap-2 px-3 py-3 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${riwayatBuka ? 'rounded-bl-2xl' : 'rounded-b-2xl'}`}>
-              Lihat semua jadwal <CaretRight size={18} aria-hidden />
-            </TautanLayar>
-            {riwayatBuka && (
-              <TautanLayar ke="/riwayat" className="flex min-h-12 items-center justify-center gap-2 rounded-br-2xl px-3 py-3 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                Daftar kehadiran <CaretRight size={18} aria-hidden />
-              </TautanLayar>
-            )}
-          </div>
-          {teksBesok !== '' && <p className="px-4 pb-3 text-center text-xs text-charcoal">{teksBesok}</p>}
-        </footer>
       </section>
 
       {t.sisaKemarin && (
@@ -292,11 +207,23 @@ export function Beranda() {
             <Button asChild className="mt-3 w-full">
               <TautanLayar ke={tautanTutup(t.sisaKemarin)}>
                 {t.sisaKemarin.perlu_koreksi ? <PencilSimple size={18} aria-hidden /> : <SignOut size={18} aria-hidden />}
-                {t.sisaKemarin.perlu_koreksi ? 'Isi jam pulang' : 'Clock out sekarang'}
+                {t.sisaKemarin.perlu_koreksi ? 'Isi jam pulang' : 'Absen pulang sekarang'}
               </TautanLayar>
             </Button>
           }
         />
+      )}
+
+      {kemarinTanpaAbsen && (
+        <section aria-label={kemarinTanpaAbsen.judul} className={cardVariants({ variant: 'kuning' })}>
+          <p className="font-medium text-ink">{kemarinTanpaAbsen.judul}</p>
+          <p className="mt-1 text-sm text-charcoal">{kemarinTanpaAbsen.pesan}</p>
+          {!tertutup('/pengajuan/koreksi', t.halamanDitutup) && (
+            <Button asChild variant="outline" className="mt-3 w-full">
+              <TautanLayar ke={kemarinTanpaAbsen.layar}>Ajukan koreksi</TautanLayar>
+            </Button>
+          )}
+        </section>
       )}
 
       {t.wajahTerdaftar && (t.wajahJumlah ?? 0) >= 1 && (t.wajahJumlah ?? 0) < 3 && (
@@ -311,16 +238,22 @@ export function Beranda() {
 
       {(pengumuman.isPending || pengumuman.isError || (pengumuman.data?.length ?? 0) > 0) && (
         <section aria-label="Memo dari HRD" className={cardVariants()}>
-          <CardTitle>Memo dari HRD</CardTitle>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>Memo dari HRD</CardTitle>
+            {memo.length > 1 && (
+              <Button variant="link" onClick={() => setSemuaMemo((v) => !v)} aria-expanded={semuaMemo} className="min-h-11 text-sm">
+                {semuaMemo ? 'Ringkas' : `Lihat semua (${memo.length})`}
+              </Button>
+            )}
+          </div>
           {pengumuman.isPending && <p role="status" className="mt-2 text-sm text-steel">Memuat memo…</p>}
           {pengumuman.isError && <div className="mt-2 flex items-center justify-between gap-3"><p role="alert" className="text-sm text-coral-dark">Memo tidak dapat dimuat.</p><Button variant="outline" size="sm" onClick={() => void pengumuman.refetch()}><ArrowClockwise size={18} aria-hidden />Coba lagi</Button></div>}
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
-            {pengumuman.data?.map((p) => (
+            {(semuaMemo ? memo : memo.slice(0, 1)).map((p) => (
               <li key={p.id} className="py-3 first:pt-1 last:pb-0">
                 <button type="button" onClick={() => setPilihPengumuman(p.id)} className="min-h-11 w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-deep">
                   <span className="block whitespace-normal break-words text-sm font-medium text-ink [overflow-wrap:anywhere]">{p.judul}</span>
-                  <span className="mt-0.5 block line-clamp-2 whitespace-normal break-words text-sm text-steel [overflow-wrap:anywhere]">{p.cuplikan}</span>
-                  <span className="mt-1 block text-xs text-steel">{p.author_name} · {p.published_at ? new Date(p.published_at).toLocaleDateString('id-ID') : ''}</span>
+                  <span className="mt-0.5 block text-xs text-steel">{p.published_at ? new Date(p.published_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span>
                 </button>
               </li>
             ))}
@@ -344,11 +277,11 @@ export function Beranda() {
         ))}
       </nav>
 
-      {t.perhatian.length > 0 && (
+      {perhatianLain.length > 0 && (
         <section aria-label="Perlu perhatian" className={cardVariants()}>
           <CardTitle>Perlu perhatian</CardTitle>
           <ul className="mt-2 flex flex-col divide-y divide-hairline-soft">
-            {t.perhatian.map((p, i) => {
+            {perhatianLain.map((p, i) => {
               const isi = (
                 <>
                   <span className="block text-sm font-medium text-ink">
