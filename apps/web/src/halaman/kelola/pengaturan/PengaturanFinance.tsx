@@ -111,7 +111,7 @@ export function PengaturanFinance() {
                   className="flex items-center justify-between rounded-xl border border-hairline bg-surface px-4 py-2.5 text-sm text-ink"
                 >
                   <span className="font-medium">
-                    {nama(id)} <span className="font-mono text-xs text-steel">({id})</span>
+                    {nama(id)} <span className="text-xs tabular-nums text-steel">({id})</span>
                   </span>
                   <Button
                     size="sm"

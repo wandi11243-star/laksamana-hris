@@ -409,7 +409,7 @@ export const BAB_1_4: BabPanduan[] = [
           'Untuk memproses banyak pengajuan sejenis sekaligus, aktifkan kotak centang di kiri baris item lalu gunakan tombol keputusan massal.',
           'Untuk melihat arsip yang sudah pernah diputus sebelumnya, klik tautan "Semua pengajuan", "Koreksi absen", "Perubahan profil", atau "Perubahan roster" tepat di bawah tab kategori.',
           'Di menu Kehadiran → Saldo cuti (/kelola/saldo), HR bisa memantau sisa cuti/PH tiap karyawan, melihat daftar saldo yang mendekati tanggal hangus, melakukan penyesuaian saldo tercatat (+ / − dengan alasan wajib), hingga impor mutasi saldo.',
-          'Di menu Tim → Delegasi persetujuan (/kelola/delegasi), HR menunjuk Wakil sementara untuk seorang Kepala Divisi pada rentang tanggal tertentu (misalnya saat kepala cuti). Wakil hanya melihat antrean divisi tersebut di /persetujuan dan otomatis berhenti saat tanggal berakhir.',
+          'Di menu Tim → Delegasi (/kelola/delegasi), HR menunjuk Wakil sementara untuk seorang Kepala Divisi pada rentang tanggal tertentu (misalnya saat kepala cuti). Wakil hanya melihat antrean divisi tersebut di /persetujuan dan otomatis berhenti saat tanggal berakhir.',
         ],
         gambar: [
           {

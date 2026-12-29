@@ -28,7 +28,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe('CatatanAkses', () => {
   it('menampilkan siapa membuka data siapa, dari perangkat apa', async () => {
     mock();
-    const daftar = await screen.findByRole('list', { name: 'Catatan akses' });
+    const daftar = await screen.findByRole('list', { name: 'Log activity' });
     expect(within(daftar).getByText('Membuka profil karyawan')).toBeTruthy();
     expect(within(daftar).getByText('Sari')).toBeTruthy();
     expect(within(daftar).getByText('Bulan 2026-11')).toBeTruthy();

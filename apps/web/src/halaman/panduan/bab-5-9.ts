@@ -450,13 +450,13 @@ export const BAB_5_9: BabPanduan[] = [
           judul: 'Peta 8 Topik Pengaturan (/kelola/pengaturan/:topik)',
           kolom: ['Topik', 'Pengaturan yang Dikelola'],
           baris: [
-            ['1. Absensi dan jam', 'Jendela jam masuk paling awal, batas pulang terlewat, batas akurasi GPS (meter), dan tanggal mulai penyusunan roster bulan depan.'],
-            ['2. Cuti dan izin', 'Jatah cuti bulanan, masa berlaku/pencairan sisa cuti, serta daftar jenis izin (termasuk wajib foto bukti & alur tanpa kepala divisi).'],
-            ['3. Gaji dan komponen', 'Katalog komponen pendapatan/potongan gaji, aturan prorata tanggal, rekening bank perusahaan, serta setelan pajak & BPJS.'],
-            ['4. Lembur dan klaim', 'Tarif lembur per jam, daftar jabatan yang berhak mengajukan lembur, kategori klaim, dan plafon nominal bulanan.'],
+            ['1. Absensi', 'Jendela jam masuk paling awal, batas pulang terlewat, batas akurasi GPS (meter), dan tanggal mulai penyusunan roster bulan depan.'],
+            ['2. Cuti', 'Jatah cuti bulanan, masa berlaku/pencairan sisa cuti, serta daftar jenis izin (termasuk wajib foto bukti & alur tanpa kepala divisi).'],
+            ['3. Gaji', 'Katalog komponen pendapatan/potongan gaji, aturan prorata tanggal, rekening bank perusahaan, serta setelan pajak & BPJS.'],
+            ['4. Lembur & klaim', 'Tarif lembur per jam, daftar jabatan yang berhak mengajukan lembur, kategori klaim, dan plafon nominal bulanan.'],
             ['5. Akses Finance', 'Menentukan akun mana saja yang berwenang memeriksa dan menyetujui draf Gaji bulanan sebagai Finance.'],
             ['6. Lokasi', 'Titik koordinat peta kedai/venue/gudang dan besaran radius area kehadiran (dalam meter) untuk validasi GPS absen.'],
-            ['7. Kalender libur', 'Daftar hari libur nasional dan libur operasional kedai sebagai acuan roster & perhitungan saldo PH.'],
+            ['7. Libur', 'Daftar hari libur nasional dan libur operasional kedai sebagai acuan roster & perhitungan saldo PH.'],
             ['8. Rekrutmen', 'Menentukan akun penyetuju permintaan tenaga dan persetujuan draf lowongan sebelum ditayangkan.'],
           ],
         },
@@ -538,7 +538,7 @@ export const BAB_5_9: BabPanduan[] = [
           },
           {
             tanya: 'Kepala Divisi sedang cuti, siapa yang memutus pengajuan tim?',
-            jawab: 'HR dapat menunjuk wakil sementara di Kelola → Delegasi persetujuan (/kelola/delegasi) untuk rentang tanggal tertentu. Wakil akan otomatis melihat menu Persetujuan tim di HP-nya.',
+            jawab: 'HR dapat menunjuk wakil sementara di Kelola → Delegasi (/kelola/delegasi) untuk rentang tanggal tertentu. Wakil akan otomatis melihat menu Persetujuan tim di HP-nya.',
             peran: ['kepala', 'hr'],
           },
           {
