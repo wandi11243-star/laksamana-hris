@@ -32,26 +32,26 @@ export interface TopikItem {
 export const DAFTAR_TOPIK: TopikItem[] = [
   {
     kunci: 'absensi',
-    label: 'Absensi dan jam',
+    label: 'Absensi',
     Ikon: Clock,
     deskripsi: 'Jendela masuk, batas pulang lewat, dan akurasi GPS',
   },
   {
     kunci: 'cuti',
-    label: 'Cuti dan izin',
+    label: 'Cuti',
     Ikon: CalendarCheck,
     deskripsi: 'Jatah bulanan, pencairan sisa cuti, dan alur izin',
   },
   {
     kunci: 'gaji',
-    label: 'Gaji dan komponen',
+    label: 'Gaji',
     Ikon: Wallet,
     deskripsi: 'Katalog komponen, prorata tanggal, bank, pajak & BPJS',
     perluPayroll: true,
   },
   {
     kunci: 'lembur-klaim',
-    label: 'Lembur dan klaim',
+    label: 'Lembur & klaim',
     Ikon: Receipt,
     deskripsi: 'Tarif lembur, jabatan eligible, dan plafon klaim',
     perluPayroll: true,
@@ -71,7 +71,7 @@ export const DAFTAR_TOPIK: TopikItem[] = [
   },
   {
     kunci: 'libur',
-    label: 'Kalender libur',
+    label: 'Libur',
     Ikon: CalendarBlank,
     deskripsi: 'Hari libur nasional dan hari libur operasional kedai',
   },

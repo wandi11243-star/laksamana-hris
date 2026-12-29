@@ -21,7 +21,7 @@ UU PDP sedang dalam rencana perubahan di DPR.
   database (aktif setelah SQL `enkripsi-data-pribadi-hris.sql` dijalankan).
 - Setiap kali data pribadi dibuka atau diunduh, sistem mencatat siapa, kapan,
   dan dari perangkat apa. Pemilik dan HR bisa membacanya di Kelola → Kontrol →
-  Catatan akses. Catatan ini tidak bisa diubah atau dihapus.
+  Log activity. Catatan ini tidak bisa diubah atau dihapus.
 - Salah PIN 5 kali: akun dikunci 15 menit.
 - Login HR, Finance, dan pemilik berakhir otomatis setelah 12 jam.
 - Kepala Divisi hanya melihat timnya sendiri, tanpa NIK, alamat, atau rekening.
@@ -52,18 +52,18 @@ sekali, dengan tanda terima (tanda tangan atau centang di aplikasi).
    bertugas di HR yang menjadi admin HRIS, dan daftar Finance di Pengaturan
    hanya berisi staf Finance yang aktif.
 2. Saat staf HR/Finance pindah tugas atau keluar, cabut aksesnya hari itu juga.
-3. Buka Catatan akses. Periksa apakah ada akses yang tidak wajar: jam di luar
+3. Buka Log activity. Periksa apakah ada akses yang tidak wajar: jam di luar
    kerja, unduhan file bank di luar jadwal gajian, atau orang yang tidak
    seharusnya.
 4. Jangan pakai satu akun bersama. Setiap orang login dengan akunnya sendiri,
-   supaya catatan akses bermakna.
+   supaya log activity bermakna.
 
 ## 5. SOP bila terjadi kebocoran data
 
 1. **Hentikan.** Ganti PIN akun yang dicurigai, cabut aksesnya, dan minta
    pengelola server mengganti kata sandi database bila database yang bocor.
 2. **Catat.** Tulis kapan diketahui, data apa, berapa orang, dan dugaan
-   penyebabnya. Simpan Catatan akses pada periode itu.
+   penyebabnya. Simpan Log activity pada periode itu.
 3. **Beri tahu.** UU PDP Pasal 46 mewajibkan pemberitahuan tertulis kepada
    karyawan yang datanya bocor dan kepada lembaga pengawas, paling lambat
    **3 × 24 jam** sejak diketahui. Isi: data apa yang bocor, kapan dan

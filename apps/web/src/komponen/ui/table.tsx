@@ -43,4 +43,9 @@ function TableCaption({ className, ...props }: ComponentProps<'caption'>) {
   return <caption data-slot="table-caption" className={cn('mt-3 text-sm text-steel', className)} {...props} />;
 }
 
-export { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow };
+// Wide tables: the name column and the head row stay put while scrolling. The
+// frozen cell inherits its row's background, so that background must be opaque.
+const kelasKolomBeku = 'sticky left-0 z-10 bg-inherit shadow-[1px_0_0_var(--color-hairline)]';
+const kelasKepalaBeku = 'sticky top-0 z-20 bg-surface shadow-[0_1px_0_var(--color-hairline)]';
+
+export { kelasKepalaBeku, kelasKolomBeku, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow };

@@ -57,7 +57,7 @@ export function CatatanAkses() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="judul-halaman text-ink">Catatan akses data pribadi</h1>
+        <h1 className="judul-halaman text-ink">Log activity</h1>
         <p className="max-w-prose text-base text-steel">
           Siapa yang membuka atau mengunduh data pribadi karyawan (NIK, alamat, rekening, NPWP), kapan, dan dari perangkat apa.
           Catatan ini tidak bisa diubah atau dihapus.
@@ -68,15 +68,15 @@ export function CatatanAkses() {
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
-          salah={q.error ? pesanError((q.error as { code?: string }).code ?? '', (q.error as Error).message || 'Gagal memuat catatan akses.') : ''}
+          salah={q.error ? pesanError((q.error as { code?: string }).code ?? '', (q.error as Error).message || 'Gagal memuat log activity.') : ''}
           cobaLagi={() => void q.refetch()}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : baris.length === 0 ? (
-        <p role="status" className={`${cardVariants()} text-sm text-steel`}>Belum ada catatan akses.</p>
+        <p role="status" className={`${cardVariants()} text-sm text-steel`}>Belum ada log activity.</p>
       ) : (
         <>
-          <ul aria-label="Catatan akses" className="flex flex-col gap-3 md:hidden">
+          <ul aria-label="Log activity" className="flex flex-col gap-3 md:hidden">
             {baris.map((b, i) => (
               <li key={`${b.waktu}-${i}`} className={`${cardVariants()} flex flex-col gap-1 text-sm`}>
                 <span className="font-semibold text-ink">{b.oleh}</span>

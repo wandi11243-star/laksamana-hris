@@ -441,7 +441,7 @@ export function BerandaKelola() {
             {urutPersenTerendah(roster.data.divisi).slice(0, 3).map((d) => (
               <li key={d.divisi_id} className="flex min-h-11 items-center justify-between gap-3 text-sm">
                 <span className="font-medium text-ink">{d.divisi}</span>
-                <span className={d.sel_wajib === 0 ? 'text-xs text-steel' : 'text-steel font-mono'}>
+                <span className={d.sel_wajib === 0 ? 'text-xs text-steel' : 'text-steel tabular-nums'}>
                   {d.sel_wajib === 0 ? 'Belum ada posisi' : `${d.persen}%`}
                 </span>
               </li>
