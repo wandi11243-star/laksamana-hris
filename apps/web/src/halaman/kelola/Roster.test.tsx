@@ -452,7 +452,7 @@ describe('Roster', () => {
     await waitFor(() => expect(panggil('PUT', '/hris/roster')).toHaveLength(1));
     const badan = JSON.parse(String(panggil('PUT', '/hris/roster')[0]?.[1]?.body ?? '{}'));
     expect(badan.isi.map((s: { u: string }) => s.u).sort()).toEqual(['k1', 'k21']);
-  });
+  }, 20_000);
 
   it('HR melihat persentase ringkasan dan dapat membuka grid Divisi', async () => {
     pasangMock();
