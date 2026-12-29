@@ -182,6 +182,20 @@ export async function bacaUpahHarian(senin: string): Promise<UpahHarianData> {
   return klien.get<UpahHarianData>(`/hris/upah-harian/${encodeURIComponent(senin)}`);
 }
 
+export interface MetaUpahHarian {
+  /** Destinations matching the current filter. */
+  total: number;
+  semua: number;
+  per_jenis: Record<string, number>;
+}
+
+/** The week with one page of destinations; the summary still covers all of them. */
+export async function bacaUpahHarianHalaman(senin: string, saring: { jenis: string; halaman: number; per: number }): Promise<{ data: UpahHarianData; meta: MetaUpahHarian }> {
+  const p = new URLSearchParams({ page: String(saring.halaman), per_page: String(saring.per) });
+  if (saring.jenis !== '') p.set('jenis', saring.jenis);
+  return klien.halaman<UpahHarianData, MetaUpahHarian>(`/hris/upah-harian/${encodeURIComponent(senin)}?${p.toString()}`);
+}
+
 export async function tandaiUpahHarian(senin: string, kunci: string, nyala: boolean): Promise<TandaiHasil> {
   return klien.post<TandaiHasil>(`/hris/upah-harian/${encodeURIComponent(senin)}/tandai`, { kunci, nyala });
 }

@@ -180,8 +180,20 @@ const dummyData: UpahHarianData = {
   ],
 };
 
+// The server filters, orders and cuts the destinations.
+function palsukan(sumber: () => UpahHarianData) {
+  return vi.spyOn(upahHarianApi, 'bacaUpahHarianHalaman').mockImplementation(async (_senin, { jenis, halaman, per }) => {
+    const data = sumber();
+    const perJenis: Record<string, number> = {};
+    for (const t of data.tujuan) perJenis[t.jenis.toUpperCase()] = (perJenis[t.jenis.toUpperCase()] ?? 0) + 1;
+    const cocok = data.tujuan.filter((t) => jenis === '' || t.jenis.toUpperCase() === jenis);
+    const urut = [...cocok.filter((t) => t.total > 0), ...cocok.filter((t) => t.total === 0)];
+    return { data: { ...data, tujuan: urut.slice((halaman - 1) * per, halaman * per) }, meta: { total: cocok.length, semua: data.tujuan.length, per_jenis: perJenis } };
+  });
+}
+
 function tampil(dataMock: UpahHarianData = dummyData, path = '/kelola/payroll/upah-harian?senin=2026-11-09') {
-  vi.spyOn(upahHarianApi, 'bacaUpahHarian').mockResolvedValue(dataMock);
+  palsukan(() => dataMock);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   render(
@@ -254,7 +266,7 @@ describe('UpahHarian page', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Rincian shift Budi/i })[0]!);
     fireEvent.click(screen.getAllByRole('button', { name: 'Setujui' })[0]!);
     await waitFor(() => expect(setujuiSpy).toHaveBeenCalledWith('2026-11-09', ['a1'], true));
-    await waitFor(() => expect(upahHarianApi.bacaUpahHarian).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(upahHarianApi.bacaUpahHarianHalaman).toHaveBeenCalledTimes(2));
   });
 
   it('approved shift shows Disetujui with Batalkan', async () => {
