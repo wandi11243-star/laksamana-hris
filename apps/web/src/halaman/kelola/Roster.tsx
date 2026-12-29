@@ -18,7 +18,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
-import { useHalaman } from '../../lib/halaman';
+import { PER_BAWAAN, useHalaman } from '../../lib/halaman';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { useTanyaBuang } from '../../komponen/KonfirmasiBuang';
@@ -153,10 +153,18 @@ export function Roster() {
   const pengaturan = useQueryAman(['pengaturan'], () => klien.get<Record<string, unknown>>('/hris/settings'));
   const bulanAwal = bulanSasaran(today.data?.tgl ?? hariIniWib(), Number(pengaturan.data?.rosterHariMulai ?? 20));
   const bulanAktif = bulan || bulanAwal;
-  const ringkasan = useQueryAman(['roster-ringkasan', bulanAktif], () =>
-    klien.get<RosterRingkasan>(`/hris/kelola/roster/ringkasan?bulan=${bulanAktif}`),
-  );
-  const bolehTulis = today.data != null && today.data.lingkup !== 'sendiri' && ringkasan.data?.terkunci !== true;
+  // One page of divisions for the summary table; page state stays local so it
+  // never collides with the recap's page in the URL.
+  const [halRingkasan, setHalRingkasan] = useState({ halaman: 1, per: PER_BAWAAN });
+  const ringkasan = useQueryAman(['roster-ringkasan', bulanAktif, String(halRingkasan.halaman), String(halRingkasan.per)], () =>
+    klien.halaman<RosterRingkasan, { total: number; belum: number }>(`/hris/kelola/roster/ringkasan?bulan=${bulanAktif}&page=${halRingkasan.halaman}&per_page=${halRingkasan.per}`),
+  { tahanData: true });
+  // The division on the grid is read on its own, whatever page the table is on.
+  const ringkasanDivisi = useQueryAman(['roster-ringkasan', bulanAktif, 'divisi', divisi], () =>
+    klien.halaman<RosterRingkasan, { total: number }>(`/hris/kelola/roster/ringkasan?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}&page=1&per_page=1`),
+  { enabled: divisi !== '' });
+  const terkunci = (ringkasanDivisi.data?.data ?? ringkasan.data?.data)?.terkunci === true;
+  const bolehTulis = today.data != null && today.data.lingkup !== 'sendiri' && !terkunci;
   const grid = useQueryAman(['roster', bulanAktif, divisi], () =>
     klien.get<RosterBulan>(`/hris/roster?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}`),
   { enabled: divisi !== '' });
@@ -194,7 +202,7 @@ export function Roster() {
     () => barisDwDivisi(dwSemua, [data?.divisi, divisiRoster?.kode, divisiRoster?.nama]),
     [dwSemua, data?.divisi, divisiRoster?.kode, divisiRoster?.nama],
   );
-  const ringkasanTerpilih = ringkasan.data?.divisi.find((d) => d.kode === divisi);
+  const ringkasanTerpilih = ringkasanDivisi.data?.data.divisi[0];
   const HR = today.data?.lingkup === 'semua';
   // HR plans every shift Divisi; a head only the ones the response allows.
   const opsiDivisi = useMemo(() => {
@@ -325,7 +333,7 @@ export function Roster() {
   };
 
   const ubahSelesai = async (selesai: boolean, target = ringkasanTerpilih) => {
-    if (!target || !ringkasan.data || ringkasan.data.terkunci) return;
+    if (!target || terkunci) return;
     try {
       await klien.post<RosterSelesaiResponse>('/hris/kelola/roster/selesai', {
         bulan: bulanAktif,
@@ -336,6 +344,7 @@ export function Roster() {
       setKonfirmasiSelesai(false);
       setDivisiKonfirmasi(null);
       void ringkasan.refetch();
+      void ringkasanDivisi.refetch();
     } catch (e) {
       setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Gagal mengubah tanda selesai.');
     }
@@ -507,6 +516,7 @@ export function Roster() {
       setCatatanHR('');
       void grid.refetch();
       void ringkasan.refetch();
+      void ringkasanDivisi.refetch();
       void aktivitasTerbaru.refetch();
       if (tab === 'rekap') void rekap.refetch();
     } catch (e) {
@@ -710,7 +720,7 @@ export function Roster() {
       </div>}
       {ok !== '' && <p role="status" className="text-sm font-medium text-moss-dark">{ok}</p>}
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      {ringkasan.data?.terkunci && <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-steel">Periode terkunci</p>}
+      {terkunci && <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-steel">Periode terkunci</p>}
       {data != null && data.bolehDivisi !== null && (
         <p className="rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-steel">
           Tanggal yang sudah lewat hanya bisa diubah HR.
@@ -731,10 +741,18 @@ export function Roster() {
         {tab === 'ringkasan' && <>
         <TabRingkasan
           bulan={bulanAktif}
-          gantiBulan={setBulan}
+          gantiBulan={(b) => { setBulan(b); setHalRingkasan((h) => ({ ...h, halaman: 1 })); }}
           menunggu={ringkasan.isPending}
           gagal={ringkasan.isError}
-          data={ringkasan.data}
+          data={ringkasan.data?.data}
+          hal={{
+            ...halRingkasan,
+            ubah: (halaman) => setHalRingkasan((h) => ({ ...h, halaman })),
+            ubahPer: (per) => setHalRingkasan({ halaman: 1, per }),
+          }}
+          total={ringkasan.data?.meta.total ?? 0}
+          belum={ringkasan.data?.meta.belum ?? 0}
+          sibuk={ringkasan.isFetching}
           muatUlang={() => ringkasan.refetch()}
           tglHariIni={today.data?.tgl}
           dw={dwData}
@@ -756,7 +774,7 @@ export function Roster() {
                   {ringkasanTerpilih.sel_terisi}/{ringkasanTerpilih.sel_wajib} shift · {ringkasanTerpilih.sel_kosong} sel kosong
                 </p>
               </div>
-              {ringkasan.data?.terkunci ? <span className="text-sm text-steel">Periode terkunci</span>
+              {terkunci ? <span className="text-sm text-steel">Periode terkunci</span>
                 : ringkasanTerpilih.selesai ? <Button variant="outline" onClick={() => void ubahSelesai(false)}>Batalkan tanda selesai</Button>
                   : <Button onClick={() => ringkasanTerpilih.sel_kosong > 0 ? setKonfirmasiSelesai(true) : void ubahSelesai(true)}>Tandai selesai</Button>}
             </div>
@@ -765,7 +783,7 @@ export function Roster() {
                 Selesai dicek {new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(ringkasanTerpilih.selesai.at))}
               </p>
             )}
-            {!ringkasan.data?.terkunci && <p className="text-xs text-steel">Perubahan roster berikutnya akan menghapus tanda selesai.</p>}
+            {!terkunci && <p className="text-xs text-steel">Perubahan roster berikutnya akan menghapus tanda selesai.</p>}
           </Card>
         )}
         {memuat || gagal || !data ? (

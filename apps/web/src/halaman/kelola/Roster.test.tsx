@@ -112,7 +112,7 @@ function pasangMock(put?: unknown, kepala = false) {
     if (u.endsWith('/hris/me/today')) return json({ lingkup: kepala ? 'divisi' : 'semua', tgl: '2026-10-05', perhatian: [] });
     if (u.endsWith('/hris/settings') && init?.method === 'PUT') return json({ rosterHariMulai: 21 });
     if (u.endsWith('/hris/settings')) return json({ rosterHariMulai: 20 });
-    if (u.includes('/hris/kelola/roster/ringkasan')) return json({ bulan: '2026-10', mulai: '2026-10-20', tenggat: '2026-10-31', terkunci: false, divisi: [{ divisi_id: '3', divisi: 'Dapur', kode: 'DAPUR', kepala: [{ user_id: 'k1', nama: 'Rina' }], kru: 2, sel_wajib: 20, sel_terisi: 8, persen: 40, sel_kosong: 12, simpan_terakhir: null, selesai: null, peringatan: 2 }] });
+    if (u.includes('/hris/kelola/roster/ringkasan')) return new Response(JSON.stringify({ data: { bulan: '2026-10', mulai: '2026-10-20', tenggat: '2026-10-31', terkunci: false, divisi: [{ divisi_id: '3', divisi: 'Dapur', kode: 'DAPUR', kepala: [{ user_id: 'k1', nama: 'Rina' }], kru: 2, sel_wajib: 20, sel_terisi: 8, persen: 40, sel_kosong: 12, simpan_terakhir: null, selesai: null, peringatan: 2 }] }, meta: { total: 1, page: 1, per_page: 20, belum: 1 } }));
     if (u.endsWith('/hris/kelola/roster/selesai') && init?.method === 'POST') return json({ bulan: '2026-10', divisi_id: '3', selesai: { at: 1791190800000, oleh_id: 'k1', oleh: 'Rina' }, sel_kosong: 12, berubah: 1 });
     if (u.includes('/hris/kelola/roster/aktivitas')) return new Response(JSON.stringify({ data: { simpan: [] }, meta: { total: 0, page: 1, per_page: 3 } }));
     if (u.includes('/hris/roster/rekap')) return halamanPalsu(u, rekapRespon.kru, {}, (kru) => ({ ...rekapRespon, kru }));

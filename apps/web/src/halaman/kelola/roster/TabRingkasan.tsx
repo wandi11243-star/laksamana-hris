@@ -7,6 +7,8 @@ import { Label } from '@/komponen/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
+import { Paginasi } from '../../../komponen/Paginasi';
+import type { AturHalaman } from '../../../lib/halaman';
 import { ringkasDwDivisi } from '../../../lib/dw';
 import { inisial, tintDivisi } from '../organisasi/warna';
 
@@ -14,12 +16,17 @@ type DivisiRingkasan = RosterRingkasan['divisi'][number];
 
 // Tab Ringkasan: kelengkapan per divisi + tenggat + tanda selesai.
 // Murni tampil; query dan aksi tulis milik Roster.
-export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUlang, tglHariIni, dw, bukaDivisi, ubahSelesai, mintaKonfirmasi }: {
+export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUlang, hal, total, belum, sibuk, tglHariIni, dw, bukaDivisi, ubahSelesai, mintaKonfirmasi }: {
   bulan: string;
   gantiBulan: (bulan: string) => void;
   menunggu: boolean;
   gagal: boolean;
+  /** One page of divisions; `total` and `belum` count all of them. */
   data: RosterRingkasan | undefined;
+  hal: AturHalaman;
+  total: number;
+  belum: number;
+  sibuk?: boolean;
   muatUlang: () => void;
   tglHariIni?: string;
   /** DW of the month; absent without DW access, which hides the DW column. */
@@ -55,7 +62,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
             </p>
           </div>
           <span className="rounded-field bg-gold-soft px-4 py-2 text-sm font-semibold text-ink">
-            {data.divisi.filter((d) => !d.selesai && d.sel_wajib > 0).length} divisi belum selesai
+            {belum} divisi belum selesai
           </span>
         </div>
       )}
@@ -69,7 +76,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
         >
           {() => null}
         </StatusAsync>
-      ) : data.divisi.length === 0 ? (
+      ) : total === 0 ? (
         <Card asChild><p role="status" className="text-sm text-steel">Belum ada Divisi roster.</p></Card>
       ) : (
         <div className="w-full max-w-full overflow-x-auto rounded-xl border border-hairline bg-canvas">
@@ -188,6 +195,7 @@ export function TabRingkasan({ bulan, gantiBulan, menunggu, gagal, data, muatUla
           </Table>
         </div>
       )}
+      {data && <Paginasi {...hal} total={total} satuan="divisi" sibuk={sibuk} />}
     </div>
   );
 }
