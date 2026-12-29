@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import { PengajuanKelola } from './PengajuanKelola';
 import { klien } from '../../lib/api';
 import { PenyediaAuth } from '../../lib/auth';
@@ -40,11 +41,13 @@ function tampil() {
   localStorage.setItem('hris_nama', 'HR Uji');
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <PengajuanKelola />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <PengajuanKelola />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -84,33 +87,27 @@ describe('PengajuanKelola', () => {
     expect(screen.getByRole('option', { name: 'Selesai · Disetujui' })).toBeTruthy();
   });
 
-  it('mencari lintas halaman dan mengatur ulang halaman saat kueri berubah', async () => {
+  it('pencarian dikirim ke server dan kembali ke halaman pertama', async () => {
     pasang();
-    const awal = Array.from({ length: 100 }, (_, i) => ({ ...item, id: `r${i}`, nama: `Kru ${i}`, alasan: 'pengajuan contoh' }));
     const target = { ...item, id: 'target', nama: 'Wandi Target', alasan: 'perjalanan dinas' };
     (klien.halaman as Mock).mockImplementation(async (url: string) => {
       const q = new URLSearchParams(url.slice(url.indexOf('?') + 1));
       const page = Number(q.get('page'));
-      const perPage = Number(q.get('per_page'));
-      if (perPage === 100) {
-        return page === 1
-          ? { data: awal, meta: { total: 101, page: 1, per_page: 100 } }
-          : { data: [target], meta: { total: 101, page: 2, per_page: 100 } };
-      }
-      const offset = (page - 1) * 20;
-      return { data: awal.slice(offset, offset + 20), meta: { total: 101, page, per_page: 20 } };
+      return q.get('q')
+        ? { data: [target], meta: { total: 1, page, per_page: 20 } }
+        : { data: [item], meta: { total: 101, page, per_page: 20 } };
     });
     tampil();
     await screen.findAllByRole('button', { name: 'Lihat detail' });
     fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
-    await waitFor(() => expect((klien.halaman as Mock).mock.calls.some(([url]) => String(url).includes('page=2&per_page=20'))).toBe(true));
+    await waitFor(() => expect(screen.getByText('21–40 dari 101 pengajuan')).toBeTruthy());
 
     fireEvent.change(screen.getByRole('searchbox', { name: /cari nama atau alasan/i }), { target: { value: 'Wandi Target' } });
     expect((await screen.findAllByText('Wandi Target')).length).toBeGreaterThan(0);
-    expect(screen.getByText('Total 1 pengajuan')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Sebelumnya' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((klien.halaman as Mock).mock.calls.some(([url]) => String(url).includes('page=2&per_page=100'))).toBe(true);
-    expect((klien.halaman as Mock).mock.calls.some(([url]) => String(url).includes('q=Wandi'))).toBe(false);
+    expect(screen.getByText('1–1 dari 1 pengajuan')).toBeTruthy();
+    const terakhir = String((klien.halaman as Mock).mock.calls.at(-1)?.[0]);
+    expect(terakhir).toContain('page=1');
+    expect(terakhir).toContain('q=Wandi+Target');
   });
 
   it('status final hanya membuka detail, tanpa form putusan; pengajuan disetujui tetap dapat dibatalkan HR', async () => {
@@ -260,7 +257,7 @@ describe('PengajuanKelola', () => {
     }));
     tampil();
     await screen.findAllByRole('button', { name: 'Lihat detail' });
-    expect(screen.getByText(/total 21 pengajuan/i)).toBeTruthy();
+    expect(screen.getByText('1–20 dari 21 pengajuan')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Sebelumnya' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
     await waitFor(() => {

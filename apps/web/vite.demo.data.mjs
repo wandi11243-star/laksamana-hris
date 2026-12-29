@@ -239,6 +239,19 @@ const jejakAkses = () => {
  * nothing for that path.
  */
 export function contohKelola(path, q) {
+  const jawab = contohPenuh(path, q);
+  // Lists answer one page when asked, like the API.
+  if (!jawab || !q.has('page')) return jawab;
+  const page = Number(q.get('page')) || 1;
+  const per = Number(q.get('per_page')) || 20;
+  const potong = (baris) => baris.slice((page - 1) * per, page * per);
+  const semua = Array.isArray(jawab.data) ? jawab.data : jawab.data?.baris;
+  if (!semua) return jawab;
+  const data = Array.isArray(jawab.data) ? potong(semua) : { ...jawab.data, baris: potong(semua) };
+  return { data, meta: { ...jawab.meta, total: semua.length, page, per_page: per } };
+}
+
+function contohPenuh(path, q) {
   const bulan = q.get('bulan') ?? bulanIni();
   const status = q.get('status');
   const saring = (daftar) => (status ? daftar.filter((x) => status.split(',').includes(x.status)) : daftar);

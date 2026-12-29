@@ -11705,6 +11705,14 @@ export interface operations {
                 user?: string;
                 /** @description HR only: return every person of GET /hris/pengguna (same set and order) in one call. Ignored for non-HR and when `user` is given. */
                 semua?: boolean;
+                q?: string;
+                divisi?: string;
+                hangus?: boolean;
+                urut?: "nama" | "cuti" | "ph" | "hangus";
+                arah?: "asc" | "desc";
+                /** @description Opt-in paging; `meta` then carries total, page and per_page. */
+                page?: number;
+                per_page?: number;
             };
             header?: never;
             path?: never;
@@ -11896,7 +11904,12 @@ export interface operations {
     };
     getApiV1HrisRequests: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Name or reason. */
+                q?: string;
+                page?: number;
+                per_page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12669,6 +12682,12 @@ export interface operations {
             query: {
                 bulan: string;
                 divisi_id?: string;
+                q?: string;
+                urut?: "nama" | "hadir" | "telat" | "tidak_lengkap" | "alfa" | "cuti" | "ph" | "izin" | "belum_dijadwalkan";
+                arah?: "asc" | "desc";
+                /** @description Opt-in paging; `meta` then carries total, page and per_page. */
+                page?: number;
+                per_page?: number;
             };
             header?: never;
             path?: never;
@@ -15067,6 +15086,9 @@ export interface operations {
             query: {
                 bulan: string;
                 divisi?: string;
+                /** @description Opt-in paging; `meta` then carries total, page and per_page. */
+                page?: number;
+                per_page?: number;
             };
             header?: never;
             path?: never;

@@ -27,6 +27,8 @@ import { warnaShift } from './warna-shift';
 import { HADIR_DW, kodeShiftDw, labelDivisiDw } from '../../../lib/dw';
 import type { SelRoster, StagedRoster } from '../roster-batch';
 import { buttonVariants } from '@/komponen/ui/button';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 interface GridRosterProps {
   data: RosterBulan;
@@ -70,6 +72,8 @@ export function GridRoster(props: GridRosterProps) {
     const dates = crewById.get(user)?.allowed_dates;
     return tanggalDalamCakupan(dates, day);
   };
+  // Coverage counts stay over every person; only the rows are paged.
+  const hal = useHalamanLokal(props.data.kru);
   const cakupan = hitungCakupan(props.data.hari, kruIds, props.data.shift, props.effective, isAllowed);
   const kelompokMinggu = props.data.hari.reduce<string[][]>((kelompok, hari, indeks) => {
     const minggu = Math.floor(indeks / 7);
@@ -143,7 +147,7 @@ export function GridRoster(props: GridRosterProps) {
           )}
         </TableHeader>
         <TableBody>
-          {props.data.kru.map((crew) => <TableRow key={crew.user_id}>
+          {hal.tampil.map((crew) => <TableRow key={crew.user_id}>
             <TableHead scope="row" className={cn('sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink', !diAwal && 'drop-shadow-sm')}>
               {(() => {
                 const assignments = props.data.hari.flatMap((day) => {
@@ -319,6 +323,7 @@ export function GridRoster(props: GridRosterProps) {
       </Table>
       )}
     </BingkaiGeser>
+    <Paginasi {...hal} satuan="kru" className="mt-3" />
     <GhostShift />
     </DndContext>
   );

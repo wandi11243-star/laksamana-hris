@@ -8,6 +8,8 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import type { BarisRun, ItemRun, KeluarBulanIni, UsulanPencairanCuti } from '../../../lib/payroll-api';
+import { useHalamanLokal } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 export interface ItemKru {
   tambahan: ItemRun[];
@@ -65,6 +67,11 @@ export function Tahap2BonusPotongan({
   const adaItemKru = baris.some(
     (b) => itemDari(b.kru).tambahan.length + itemDari(b.kru).potongan.length > 0,
   );
+
+  const semuaItem = baris.flatMap((b) =>
+    (['tambahan', 'potongan'] as const).flatMap((jenis) => itemDari(b.kru)[jenis].map((it, i) => ({ b, jenis, it, i }))),
+  );
+  const hal = useHalamanLokal(semuaItem);
 
   return (
     <div className="flex flex-col gap-4">
@@ -308,9 +315,7 @@ export function Tahap2BonusPotongan({
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline-soft">
-                {baris.flatMap((b) =>
-                  (['tambahan', 'potongan'] as const).flatMap((jenis) =>
-                    itemDari(b.kru)[jenis].map((it, i) => (
+                {hal.tampil.map(({ b, jenis, it, i }) => (
                       <tr key={`${b.kru}-${jenis}-${i}`} className="hover:bg-surface">
                         <td className="px-4 py-3 font-medium text-ink">
                           <span className="sr-only">{b.nama} · {it.nama}</span>
@@ -361,9 +366,7 @@ export function Tahap2BonusPotongan({
                           )}
                         </td>
                       </tr>
-                    )),
-                  ),
-                )}
+                ))}
               </tbody>
             </table>
           </div>
@@ -372,6 +375,7 @@ export function Tahap2BonusPotongan({
             Belum ada bonus atau potongan tambahan yang dicatat untuk bulan ini.
           </p>
         )}
+        {adaItemKru && <Paginasi {...hal} satuan="penyesuaian" />}
       </section>
     </div>
   );

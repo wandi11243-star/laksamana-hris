@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { pesanError, type Divisi, type RekapAbsensi, type BarisRekapAbsensi } from '@laksamana/api';
+import { useEffect, useState } from 'react';
+import { pesanError, type Divisi, type MetaHalaman, type RekapAbsensi, type BarisRekapAbsensi } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -11,10 +11,13 @@ import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { cn } from '../../lib/utils';
 import { eksporXlsx } from '../../lib/ekspor-xlsx';
-import { saringTeks } from '../../lib/saring';
+import { useHalaman } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { barisHarian, barisRingkasan, DAFTAR_STATUS, jumlahTotal, KODE_STATUS, LABEL_STATUS } from './rekap-absensi';
+
+type MetaRekap = MetaHalaman & { ringkasan?: ReturnType<typeof jumlahTotal> };
 
 function bulanAwal(): string {
   const kini = new Date();
@@ -42,34 +45,54 @@ export function Rekap() {
   const [sibuk, setSibuk] = useState(false);
   const [eksporSibuk, setEksporSibuk] = useState(false);
   const [urut, setUrut] = useState<{ kunci: keyof BarisRekapAbsensi['total'] | 'nama'; arah: 1 | -1 }>({ kunci: 'nama', arah: 1 });
+  const hal = useHalaman();
+  const [cariTunda, setCariTunda] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setCariTunda(cari.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [cari]);
   const today = useToday();
   const bolehKunci = today.data?.lingkup === 'semua';
   const divisiQ = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'), { enabled: bolehKunci });
-  const rekap = useQueryAman(['kelola-rekap-absensi', bulan, divisi], () => {
-    const q = new URLSearchParams({ bulan });
+  const parameter = (kata = cariTunda) => {
+    const q = new URLSearchParams({ bulan, urut: urut.kunci, arah: urut.arah === 1 ? 'asc' : 'desc' });
     if (divisi !== '') q.set('divisi_id', divisi);
-    return klien.get<RekapAbsensi>(`/hris/kelola/rekap?${q}`);
-  });
+    if (kata !== '') q.set('q', kata);
+    return q;
+  };
+  // Filtering, sorting and paging happen on the server, so the cards and the
+  // head count describe every matching person, not just the page on screen.
+  const rekapQ = useQueryAman(
+    ['kelola-rekap-absensi', bulan, divisi, cariTunda, urut.kunci, String(urut.arah), String(hal.halaman), String(hal.per)],
+    () => {
+      const q = parameter();
+      q.set('page', String(hal.halaman));
+      q.set('per_page', String(hal.per));
+      return klien.halaman<RekapAbsensi, MetaRekap>(`/hris/kelola/rekap?${q}`);
+    },
+    { tahanData: true },
+  );
+  const data = rekapQ.data?.data;
+  const meta = rekapQ.data?.meta;
 
-  const baris = useMemo(() => {
-    return saringTeks(rekap.data?.baris ?? [], cari, (b) => `${b.nama} ${b.divisi} ${b.jabatan ?? ''}`);
-  }, [rekap.data, cari]);
-  const total = useMemo(() => jumlahTotal(baris), [baris]);
-  const terurut = useMemo(() => [...baris].sort((a, b) => {
-    const aNilai = urut.kunci === 'nama' ? a.nama : a.total[urut.kunci];
-    const bNilai = urut.kunci === 'nama' ? b.nama : b.total[urut.kunci];
-    return (typeof aNilai === 'string' ? aNilai.localeCompare(String(bNilai), 'id') : aNilai - Number(bNilai)) * urut.arah;
-  }), [baris, urut]);
+  const baris = data?.baris ?? [];
+  const jumlahOrang = meta?.total ?? baris.length;
+  const total = meta?.ringkasan ?? jumlahTotal(baris);
 
-  const ubahUrut = (kunci: typeof urut.kunci) => setUrut((s) => ({ kunci, arah: s.kunci === kunci ? (s.arah === 1 ? -1 : 1) : 1 }));
+  const ubahUrut = (kunci: typeof urut.kunci) => {
+    setUrut((s) => ({ kunci, arah: s.kunci === kunci ? (s.arah === 1 ? -1 : 1) : 1 }));
+    hal.keAwal();
+  };
 
   const ekspor = async () => {
-    if (!rekap.data || eksporSibuk) return;
+    if (!data || eksporSibuk) return;
     setEksporSibuk(true);
     try {
+      // The file covers every matching person, not only this page.
+      const penuh = await klien.get<RekapAbsensi>(`/hris/kelola/rekap?${parameter(cari.trim())}`);
       await eksporXlsx(`rekap-absensi-${bulan}.xlsx`, [
-        ['Ringkasan', barisRingkasan(baris)],
-        ['Harian', barisHarian(baris, rekap.data.tanggal)],
+        ['Ringkasan', barisRingkasan(penuh.baris)],
+        ['Harian', barisHarian(penuh.baris, penuh.tanggal)],
         ['Keterangan', DAFTAR_STATUS.map((status) => ({ kode: KODE_STATUS[status], status: LABEL_STATUS[status] }))],
       ]);
     } finally {
@@ -83,7 +106,7 @@ export function Rekap() {
     try {
       await klien.post(`/hris/kelola/periode/${bulan}/kunci`, {});
       setDialogKunci(false);
-      void rekap.refetch();
+      void rekapQ.refetch();
     } catch (e) {
       setSalah(e instanceof Error ? pesanError((e as { code?: string }).code ?? '', e.message) : 'Gagal mengunci periode.');
     } finally {
@@ -98,25 +121,25 @@ export function Rekap() {
           <h1 className="judul-halaman text-ink">Rekap absensi</h1>
           <p className="mt-1 text-base text-steel">Kehadiran harian seluruh tim untuk satu periode.</p>
         </div>
-        {rekap.data && <span className={`rounded-field border px-3 py-1.5 text-sm font-medium ${rekap.data.terkunci ? 'border-hairline bg-surface text-ink' : 'border-hairline-strong bg-canvas text-steel'}`}>
-          {rekap.data.terkunci ? `Terkunci oleh ${rekap.data.dikunci_oleh ?? 'HR'} · ${tanggalLokal(rekap.data.dikunci_at)}` : 'Belum dikunci'}
+        {data && <span className={`rounded-field border px-3 py-1.5 text-sm font-medium ${data.terkunci ? 'border-hairline bg-surface text-ink' : 'border-hairline-strong bg-canvas text-steel'}`}>
+          {data.terkunci ? `Terkunci oleh ${data.dikunci_oleh ?? 'HR'} · ${tanggalLokal(data.dikunci_at)}` : 'Belum dikunci'}
         </span>}
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_16rem_minmax(14rem,1fr)]">
-        <Label>Bulan<Input ukuran="filter" type="month" value={bulan} onChange={(e) => setBulan(e.target.value)} /></Label>
-        {bolehKunci && <Pilih label="Divisi" nilai={divisi} ubah={setDivisi} opsi={[{ kunci: '', label: 'Semua Divisi' }, ...(divisiQ.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />}
-        <Label>Cari nama<Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Nama, divisi, atau jabatan" /></Label>
+        <Label>Bulan<Input ukuran="filter" type="month" value={bulan} onChange={(e) => { setBulan(e.target.value); hal.keAwal(); }} /></Label>
+        {bolehKunci && <Pilih label="Divisi" nilai={divisi} ubah={(v) => { setDivisi(v); hal.keAwal(); }} opsi={[{ kunci: '', label: 'Semua Divisi' }, ...(divisiQ.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />}
+        <Label>Cari nama<Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); hal.keAwal(); }} placeholder="Nama, divisi, atau jabatan" /></Label>
       </div>
 
       {salah !== '' && <p role="alert" className="text-sm font-medium text-coral-dark">{salah}</p>}
-      {rekap.isPending || rekap.isError ? (
-        <StatusAsync status={rekap.isPending ? 'memuat' : 'gagal'} kosong={false}
-          salah={rekap.error ? pesanError((rekap.error as { code?: string }).code ?? '', 'Rekap absensi belum dapat dimuat.') : ''}
-          cobaLagi={() => void rekap.refetch()} offline={!navigator.onLine}>{() => null}</StatusAsync>
-      ) : baris.length === 0 ? (
+      {rekapQ.isPending || rekapQ.isError || !data ? (
+        <StatusAsync status={rekapQ.isPending ? 'memuat' : 'gagal'} kosong={false}
+          salah={rekapQ.error ? pesanError((rekapQ.error as { code?: string }).code ?? '', 'Rekap absensi belum dapat dimuat.') : ''}
+          cobaLagi={() => void rekapQ.refetch()} offline={!navigator.onLine}>{() => null}</StatusAsync>
+      ) : jumlahOrang === 0 ? (
         <section role="status" className="rounded-2xl border border-hairline bg-surface p-6 text-sm text-steel">
-          {rekap.data.baris.length === 0 ? 'Belum ada data absensi untuk bulan ini.' : 'Tidak ada nama yang cocok. Hapus atau ubah kata pencarian.'}
+          {cariTunda === '' ? 'Belum ada data absensi untuk bulan ini.' : 'Tidak ada nama yang cocok. Hapus atau ubah kata pencarian.'}
         </section>
       ) : <>
         <section aria-label="Ringkasan absensi" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -128,11 +151,11 @@ export function Rekap() {
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p id="rekap-filter-aktif" className="text-sm text-steel">{baris.length} orang · ringkasan dan ekspor sesuai filter aktif</p>
+          <p id="rekap-filter-aktif" className="text-sm text-steel">{jumlahOrang} orang · ringkasan dan ekspor sesuai filter aktif</p>
           <div className="flex flex-wrap gap-2">
             <Button variant={kalender ? 'default' : 'outline'} onClick={() => setKalender((v) => !v)} aria-pressed={kalender}>Tampilan kalender</Button>
             <Button variant="outline" onClick={() => void ekspor()} disabled={eksporSibuk} aria-describedby="rekap-filter-aktif">{eksporSibuk ? 'Mengekspor…' : 'Ekspor XLSX'}</Button>
-            {bolehKunci && !rekap.data.terkunci && <Button onClick={() => setDialogKunci(true)}>Kunci periode</Button>}
+            {bolehKunci && !data.terkunci && <Button onClick={() => setDialogKunci(true)}>Kunci periode</Button>}
           </div>
         </div>
 
@@ -140,10 +163,10 @@ export function Rekap() {
           {(diAwal) => (
           <table className="min-w-max border-collapse text-sm">
             <thead><tr><th className={cn('sticky left-0 z-10 min-w-56 bg-surface p-2 text-left', !diAwal && 'drop-shadow-sm')}>Nama</th>
-              {rekap.data.tanggal.map((tgl) => <th key={tgl} className="min-w-10 bg-surface px-1 py-2 text-center">{tgl.slice(-2)}</th>)}</tr></thead>
-            <tbody>{terurut.map((b) => <tr key={b.user_id} className="border-t border-hairline-soft">
+              {data.tanggal.map((tgl) => <th key={tgl} className="min-w-10 bg-surface px-1 py-2 text-center">{tgl.slice(-2)}</th>)}</tr></thead>
+            <tbody>{baris.map((b) => <tr key={b.user_id} className="border-t border-hairline-soft">
               <th scope="row" className={cn('sticky left-0 z-[1] bg-canvas px-3 py-2 text-left', !diAwal && 'drop-shadow-sm')}><span className="font-medium">{b.nama}</span><span className="block text-xs font-normal text-steel">{b.divisi} · {b.jabatan ?? 'Tanpa jabatan'}</span></th>
-              {rekap.data.tanggal.map((tgl) => <td key={tgl} className="px-1 py-2 text-center"><SelHari baris={b} tanggal={tgl} /></td>)}
+              {data.tanggal.map((tgl) => <td key={tgl} className="px-1 py-2 text-center"><SelHari baris={b} tanggal={tgl} /></td>)}
             </tr>)}</tbody>
           </table>
           )}
@@ -152,8 +175,10 @@ export function Rekap() {
             <TableHead><button type="button" onClick={() => ubahUrut('nama')} className="font-semibold">Nama ↕</button></TableHead>
             {(['hadir', 'telat', 'tidak_lengkap', 'alfa', 'cuti', 'ph', 'izin', 'belum_dijadwalkan'] as const).map((key) => <TableHead key={key}><button type="button" onClick={() => ubahUrut(key)}>{statistik.find((s) => s[0] === key)?.[1]} ↕</button></TableHead>)}
           </TableRow></TableHeader>
-          <TableBody>{terurut.map((b) => <RowPerson key={b.user_id} baris={b} tanggal={rekap.data.tanggal} terbuka={terbuka === b.user_id} toggle={() => setTerbuka(terbuka === b.user_id ? null : b.user_id)} />)}</TableBody>
+          <TableBody>{baris.map((b) => <RowPerson key={b.user_id} baris={b} tanggal={data.tanggal} terbuka={terbuka === b.user_id} toggle={() => setTerbuka(terbuka === b.user_id ? null : b.user_id)} />)}</TableBody>
         </Table>}
+
+        <Paginasi {...hal} total={jumlahOrang} satuan="orang" sibuk={rekapQ.isFetching} />
 
         <div aria-label="Keterangan kode absensi" className="flex flex-wrap gap-x-4 gap-y-2 rounded-xl border border-hairline bg-surface p-3 text-xs">
           {DAFTAR_STATUS.map((s) => <span key={s}><strong className="mr-1 text-ink">{KODE_STATUS[s]}</strong>{LABEL_STATUS[s]}</span>)}
