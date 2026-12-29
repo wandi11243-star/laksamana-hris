@@ -18,6 +18,7 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { cn } from '@/lib/utils';
 import { ApiError, klien } from '../../lib/api';
+import { useHalaman } from '../../lib/halaman';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { useTanyaBuang } from '../../komponen/KonfirmasiBuang';
@@ -159,9 +160,17 @@ export function Roster() {
   const grid = useQueryAman(['roster', bulanAktif, divisi], () =>
     klien.get<RosterBulan>(`/hris/roster?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}`),
   { enabled: divisi !== '' });
-  const rekap = useQueryAman(['roster-rekap', bulanAktif, divisi], () =>
-    klien.get<RekapRoster>(`/hris/roster/rekap?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}`),
-  { enabled: tab === 'rekap' && divisi !== '' });
+  // The recap reads one page of crew at a time; another month or division starts at page 1.
+  const halRekap = useHalaman();
+  const saringRekap = divisi === '' ? '' : `${bulanAktif}|${divisi}`;
+  const saringLama = useRef('');
+  useEffect(() => {
+    if (saringLama.current !== '' && saringLama.current !== saringRekap) halRekap.keAwal();
+    saringLama.current = saringRekap;
+  }, [saringRekap]);
+  const rekap = useQueryAman(['roster-rekap', bulanAktif, divisi, String(halRekap.halaman), String(halRekap.per)], () =>
+    klien.halaman<RekapRoster, { total: number }>(`/hris/roster/rekap?bulan=${bulanAktif}&divisi=${encodeURIComponent(divisi)}&page=${halRekap.halaman}&per_page=${halRekap.per}`),
+  { enabled: tab === 'rekap' && divisi !== '', tahanData: true });
   const hr = grid.data?.bolehDivisi === null;
   const aktivitasTerbaru = useQueryAman(['roster-aktivitas-terbaru', bulanAktif, divisi], () => {
     const p = new URLSearchParams({ bulan: bulanAktif, divisi, page: '1', per_page: '3' });
@@ -1028,7 +1037,10 @@ export function Roster() {
           menunggu={rekap.isPending}
           gagal={rekap.isError}
           salah={rekap.error ? pesanError((rekap.error as { code?: string }).code ?? '', 'Gagal memuat rekap.') : ''}
-          data={rekap.data}
+          data={rekap.data?.data}
+          hal={halRekap}
+          total={rekap.data?.meta.total ?? 0}
+          sibuk={rekap.isFetching}
           muatUlang={() => rekap.refetch()}
           dw={dwData}
           divisiKunci={[data?.divisi, divisiRoster?.kode, divisiRoster?.nama]}

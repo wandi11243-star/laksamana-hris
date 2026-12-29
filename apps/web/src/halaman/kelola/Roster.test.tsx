@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bagiMinggu, kunciSel, petaBaseline, susunBatch } from './roster-batch';
+import { halamanPalsu } from '../../lib/halaman-palsu';
 import { Roster } from './Roster';
 import { adaPerubahanDiLuarCakupan } from './roster/cakupan-tanggal';
 import { AturanRoster } from './roster/AturanRoster';
@@ -114,7 +115,7 @@ function pasangMock(put?: unknown, kepala = false) {
     if (u.includes('/hris/kelola/roster/ringkasan')) return json({ bulan: '2026-10', mulai: '2026-10-20', tenggat: '2026-10-31', terkunci: false, divisi: [{ divisi_id: '3', divisi: 'Dapur', kode: 'DAPUR', kepala: [{ user_id: 'k1', nama: 'Rina' }], kru: 2, sel_wajib: 20, sel_terisi: 8, persen: 40, sel_kosong: 12, simpan_terakhir: null, selesai: null, peringatan: 2 }] });
     if (u.endsWith('/hris/kelola/roster/selesai') && init?.method === 'POST') return json({ bulan: '2026-10', divisi_id: '3', selesai: { at: 1791190800000, oleh_id: 'k1', oleh: 'Rina' }, sel_kosong: 12, berubah: 1 });
     if (u.includes('/hris/kelola/roster/aktivitas')) return new Response(JSON.stringify({ data: { simpan: [] }, meta: { total: 0, page: 1, per_page: 3 } }));
-    if (u.includes('/hris/roster/rekap')) return json(rekapRespon);
+    if (u.includes('/hris/roster/rekap')) return halamanPalsu(u, rekapRespon.kru, {}, (kru) => ({ ...rekapRespon, kru }));
     if (u.includes('/hris/roster/aturan')) {
       if (init?.method === 'PUT') return json({ maksBeruntun: 5, jedaMin: 10 });
       return json({ maksBeruntun: 6, jedaMin: 10 });
@@ -413,6 +414,7 @@ describe('Roster', () => {
     const sel = within(tabel).getAllByText('3');
     expect(sel).toHaveLength(2);
     expect(within(tabel).getByText('7')).toBeTruthy();
+    expect(panggil('GET', '/hris/roster/rekap').every(([u]) => String(u).includes('page=1&per_page=20'))).toBe(true);
   });
 
   it('HR melihat persentase ringkasan dan dapat membuka grid Divisi', async () => {
@@ -530,7 +532,7 @@ describe('Roster karakterisasi tab', () => {
     pasangMock();
     const dasar = global.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
     global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (String(url).includes('/hris/roster/rekap')) return json({ bulan: '2026-10', divisi: 'DAPUR', shift: [shiftOffice, shiftSplit, shiftOff], kru: [] });
+      if (String(url).includes('/hris/roster/rekap')) return halamanPalsu(String(url), [], {}, (kru) => ({ bulan: '2026-10', divisi: 'DAPUR', shift: [shiftOffice, shiftSplit, shiftOff], kru }));
       return dasar(url, init);
     }) as never;
     tampil(<Roster />);
