@@ -98,6 +98,15 @@ const rekapRespon = {
   kru: [{ user_id: 'u1', nama: 'Andi', jabatan: 'Koki', per_shift: { OFFICE: 3 }, hari_kerja: 3, hari_libur: 0, kosong: 7 }],
 };
 
+// The grid asks for one page of crew; the full grid is asked for without one.
+function grid(url: string, isi: typeof gridRespon | Record<string, unknown>): Response {
+  const g = isi as typeof gridRespon;
+  if (!url.includes('page=')) return json(g);
+  const cakupan: Record<string, Record<string, number>> = {};
+  for (const s of g.sel as { d: string; t: string }[]) (cakupan[s.d] ??= {})[s.t] = (cakupan[s.d]?.[s.t] ?? 0) + 1;
+  return halamanPalsu(url, g.kru, {}, (kru) => ({ ...g, kru, urutan: g.kru.map((k) => k.user_id), cakupan }));
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data }), { status });
 }
@@ -124,8 +133,8 @@ function pasangMock(put?: unknown, kepala = false) {
     if (u.includes('/hris/roster') && init?.method === 'PUT') {
       return json(put ?? { isi: 0, hapus: 0, peringatan: [] });
     }
-    if (u.includes('/hris/roster') && u.includes('bulan=2026-09')) return json({ ...gridRespon, bulan: '2026-09', hari: Array.from({ length: 10 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`), sel: [{ u: 'u1', d: '2026-09-04', t: 'SPLIT1', m: '', s: '', n: '' }] });
-    if (u.includes('/hris/roster')) return json(kepala ? { ...gridRespon, bolehDivisi: ['DAPUR'] } : gridRespon);
+    if (u.includes('/hris/roster') && u.includes('bulan=2026-09')) return grid(u, { ...gridRespon, bulan: '2026-09', hari: Array.from({ length: 10 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`), sel: [{ u: 'u1', d: '2026-09-04', t: 'SPLIT1', m: '', s: '', n: '' }] });
+    if (u.includes('/hris/roster')) return grid(u, kepala ? { ...gridRespon, bolehDivisi: ['DAPUR'] } : gridRespon);
     if (u.includes('/hris/kelola/divisi')) {
       return json([
         { id: 3, kode: 'DAPUR', nama: 'Dapur', jenis: 'shift', urutan: 10, aktif: true, anggota: 2, kepala: [], berubah: 1 },
@@ -415,6 +424,34 @@ describe('Roster', () => {
     expect(sel).toHaveLength(2);
     expect(within(tabel).getByText('7')).toBeTruthy();
     expect(panggil('GET', '/hris/roster/rekap').every(([u]) => String(u).includes('page=1&per_page=20'))).toBe(true);
+  });
+
+  it('isian di halaman lain tetap ikut tersimpan dan terhitung di cakupan', async () => {
+    const banyak = Array.from({ length: 21 }, (_, n) => ({ ...gridRespon.kru[0]!, user_id: `k${n + 1}`, nama: `Kru ${String(n + 1).padStart(2, '0')}` }));
+    pasangMock();
+    const dasar = global.fetch;
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes('/hris/roster?') && !init?.method?.includes('PUT') && !u.includes('bulan=2026-09')) return grid(u, { ...gridRespon, kru: banyak, sel: [] });
+      return dasar(url, init);
+    }) as never;
+    tampil(<Roster />);
+    await bukaJadwal();
+    const isi = async (nama: string) => {
+      const sel = (await screen.findAllByRole('button', { name: new RegExp(`^${nama} `) }))[0]!;
+      fireEvent.click(sel);
+      fireEvent.click(await screen.findByRole('radio', { name: /Office/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
+    };
+    await isi('Kru 01');
+    fireEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
+    expect(await screen.findAllByRole('button', { name: /^Kru 21 / })).not.toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /^Kru 01 / })).toHaveLength(0);
+    await isi('Kru 21');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Simpan 2 perubahan' })[0]!);
+    await waitFor(() => expect(panggil('PUT', '/hris/roster')).toHaveLength(1));
+    const badan = JSON.parse(String(panggil('PUT', '/hris/roster')[0]?.[1]?.body ?? '{}'));
+    expect(badan.isi.map((s: { u: string }) => s.u).sort()).toEqual(['k1', 'k21']);
   });
 
   it('HR melihat persentase ringkasan dan dapat membuka grid Divisi', async () => {

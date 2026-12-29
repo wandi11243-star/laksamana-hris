@@ -17,6 +17,9 @@ function tampil(dw?: DwJadwalRow[]) {
     <MemoryRouter>
       <GridRoster
         data={data}
+        baris={data.kru}
+        hal={{ halaman: 1, per: 20, ubah: diam, ubahPer: diam }}
+        total={data.kru.length}
         dw={dw}
         visibleDays={data.hari}
         editable
