@@ -4,7 +4,7 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
 import config from './vite.config.ts';
-import { contohKelola, hari, hitungContoh, idShiftUpahDemo, upahSetujuDemo } from './vite.demo.data.mjs';
+import { contohKelola, halamankan, hari, hitungContoh, idShiftUpahDemo, upahSetujuDemo } from './vite.demo.data.mjs';
 import { contohRekrutmen, pindahContoh } from './vite.demo.rekrutmen.mjs';
 
 const prefix = '/demo-api';
@@ -275,6 +275,9 @@ function demoApi() {
           if (hitung) return send(200, { data: hitung });
         }
         if (req.method !== 'GET') return fail(422, 'demo_baca_saja', 'Demo lokal hanya untuk melihat; perubahan ini tidak disimpan.');
+        // DW lists of the Kelola screens, one page at a time like the API.
+        const daftarDw = { '/dw/workers': dwDemo.pekerja, '/dw/requests': dwDemo.permintaan, '/dw/assignments': dwDemo.ajuan }[pathname];
+        if (isAdmin && daftarDw) return send(200, halamankan({ data: daftarDw }, searchParams));
         const contoh = isAdmin ? (contohRekrutmen(pathname, searchParams) ?? contohKelola(pathname, searchParams)) : undefined;
         return contoh ? send(200, contoh) : fail(404, 'not_found', 'Fitur ini belum tersedia di demo lokal.');
       });
