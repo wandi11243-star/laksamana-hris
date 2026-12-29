@@ -24,6 +24,8 @@ export interface Sesi {
   talentaId?: string;
   /** The PIN is the default 1111, a weak one, or was set by someone else: it must be changed before anything else. */
   harusGantiPin?: boolean;
+  /** Set only for a Pekerja Harian: the username they picked, '' while the account is still on the phone number. */
+  usernameDw?: string;
 }
 
 interface LoginUser {
@@ -36,7 +38,15 @@ interface LoginUser {
   talentaId?: unknown;
   talenta_id?: unknown;
   harusGantiPin?: unknown;
+  jenis?: unknown;
+  username?: unknown;
 }
+
+// A new DW account signs in with the phone number or dw.<id>; neither is a chosen username.
+const usernamePilihan = (v: unknown) => {
+  const u = String(v ?? '');
+  return /[a-z]/.test(u) && !u.startsWith('dw.') ? u : '';
+};
 
 interface LoginData {
   token: string;
@@ -67,12 +77,13 @@ export async function masuk(login: string, pin: string): Promise<Sesi> {
     no_hp: noHp,
     ...(talenta === undefined || talenta === null || talenta === '' ? {} : { talentaId: String(talenta) }),
     ...(u.harusGantiPin === true ? { harusGantiPin: true } : {}),
+    ...(u.jenis === 'DW' ? { usernameDw: usernamePilihan(u.username) } : {}),
   };
 }
 
 /** PUT /me/pin: the current PIN is checked by the server, and weak or default PINs are refused. */
-export async function gantiPin(pinLama: string, pinBaru: string): Promise<void> {
-  await klien.put('/me/pin', { currentPin: pinLama, newPin: pinBaru });
+export async function gantiPin(pinLama: string, pinBaru: string, username?: string): Promise<void> {
+  await klien.put('/me/pin', { currentPin: pinLama, newPin: pinBaru, ...(username ? { username } : {}) });
 }
 
 export async function keluar(): Promise<void> {
