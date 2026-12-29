@@ -4,12 +4,14 @@ import { cn } from '@/lib/utils';
 import { kelasKepalaBeku, kelasKolomBeku } from '@/komponen/ui/table';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
-import { useHalamanLokal } from '../../../lib/halaman';
+import type { AturHalaman } from '../../../lib/halaman';
 import { Paginasi } from '../../../komponen/Paginasi';
 
 export interface Tahap3SusunDrafProps {
   run: RunBaca | null;
   baris: BarisRun[];
+  /** Server paging of `baris`; `total` counts the whole run. */
+  paginasi: AturHalaman & { total: number; sibuk: boolean };
   susun: () => void;
   ekspor: () => void;
   sibuk: boolean;
@@ -43,6 +45,7 @@ const kelasAngka = (teks: string, lain?: string) =>
 export function Tahap3SusunDraf({
   run,
   baris,
+  paginasi,
   susun,
   ekspor,
   sibuk,
@@ -70,7 +73,6 @@ export function Tahap3SusunDraf({
   onLanjut,
 }: Tahap3SusunDrafProps) {
   const drafTersimpan = Boolean(run && run.status !== 'BELUM');
-  const hal = useHalamanLokal(baris);
   const perluSusunUlang = drafTersimpan && (run?.draf_berubah === true || berubah);
 
   return (
@@ -122,7 +124,7 @@ export function Tahap3SusunDraf({
               {rp(run?.total_thp ?? 0)}
             </p>
             <span className="text-xs text-steel">
-              Total {baris.length} kru terdaftar dalam draf gaji ini.
+              Total {paginasi.total} kru terdaftar dalam draf gaji ini.
             </span>
           </div>
 
@@ -200,7 +202,7 @@ export function Tahap3SusunDraf({
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-soft">
-              {hal.tampil.map((b) => {
+              {baris.map((b) => {
                 const { kru, nama, slip, tambahan, potonganLain, komponen, uangMakan } = b;
                 const punyaKomponen = Array.isArray(komponen) && komponen.length > 0;
                 return (
@@ -268,7 +270,7 @@ export function Tahap3SusunDraf({
               <tfoot>
                 <tr className="border-t-2 border-hairline bg-surface font-semibold text-ink text-[13px]">
                   <td className={cn(kelasKolomBeku, 'px-4 py-3 sm:whitespace-nowrap')}>
-                    Total Gaji Bersih ({baris.length} kru)
+                    Total Gaji Bersih ({paginasi.total} kru)
                   </td>
                   <td
                     colSpan={
@@ -298,7 +300,7 @@ export function Tahap3SusunDraf({
           </table>
         </div>
       )}
-      {drafTersimpan && baris.length > 0 && <Paginasi {...hal} satuan="kru" />}
+      {drafTersimpan && baris.length > 0 && <Paginasi {...paginasi} satuan="kru" />}
     </section>
   );
 }

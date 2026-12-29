@@ -11,7 +11,7 @@ import { Label } from '@/komponen/ui/label';
 import { LembarBawah } from '../../../komponen/LembarBawah';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
-import { useHalamanLokal } from '../../../lib/halaman';
+import type { AturHalaman } from '../../../lib/halaman';
 import { Paginasi } from '../../../komponen/Paginasi';
 
 export interface KehadiranBaris {
@@ -27,6 +27,8 @@ export interface KehadiranBaris {
 export interface Tahap1KehadiranProps {
   run: RunBaca | null;
   baris: BarisRun[];
+  /** Server paging of `baris`; `total` counts the whole run. */
+  paginasi: AturHalaman & { total: number; sibuk: boolean };
   nilai: (b: BarisRun) => KehadiranBaris;
   ubahan: Record<string, Partial<KehadiranBaris>>;
   kembali: ReadonlySet<string>;
@@ -41,6 +43,7 @@ export interface Tahap1KehadiranProps {
 export function Tahap1Kehadiran({
   run,
   baris,
+  paginasi,
   nilai,
   ubahan,
   kembali,
@@ -52,7 +55,6 @@ export function Tahap1Kehadiran({
   onLanjut,
 }: Tahap1KehadiranProps) {
   const [diedit, setDiedit] = useState<BarisRun | null>(null);
-  const hal = useHalamanLokal(baris);
 
   const tanpaStrukturSet = new Set((run?.peringatan.tanpaStruktur ?? []).map((o) => o.user_id));
 
@@ -98,7 +100,7 @@ export function Tahap1Kehadiran({
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline-soft">
-              {hal.tampil.map((b) => {
+              {baris.map((b) => {
                 const n = nilai(b);
                 const adaAlpa = n.alpa > 0;
                 const belumAdaStruktur = tanpaStrukturSet.has(b.kru);
@@ -193,7 +195,7 @@ export function Tahap1Kehadiran({
           </table>
         </div>
       )}
-      {baris.length > 0 && <Paginasi {...hal} satuan="kru" />}
+      {baris.length > 0 && <Paginasi {...paginasi} satuan="kru" />}
 
       {/* Lembar Sesuaikan Kehadiran per Orang */}
       <LembarBawah

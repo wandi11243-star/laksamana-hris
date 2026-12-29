@@ -26,6 +26,7 @@ import {
 } from '../../lib/payroll-api';
 import { jumlahSetuju, LABEL_PERAN, namaBulan, persetujuanTerakhir, URUTAN_PERAN } from '../../lib/payroll/persetujuan';
 import { useQueryAman } from '../../lib/query-aman';
+import { useHalaman } from '../../lib/halaman';
 import { useToday } from '../../lib/today';
 import { PenandaTahap, statusRun } from './gaji-bulanan/PenandaTahap';
 import { Tahap1Kehadiran } from './gaji-bulanan/Tahap1Kehadiran';
@@ -115,7 +116,8 @@ export function barisSusun(
   item: Record<string, ItemKru> = {},
 ): MasukanBaris[] {
   const keluar: MasukanBaris[] = [];
-  for (const b of run.baris) {
+  // Everyone in the run, not only the rows on screen: saving rebuilds every override.
+  for (const b of run.kru ?? run.baris) {
     const u = ubahan[b.kru] ?? {};
     const m = run.masukan.baris.find((x) => x.user_id === b.kru);
     const baris: MasukanBaris = { user_id: b.kru };
@@ -164,27 +166,6 @@ const TAUTAN_PRASYARAT: Record<string, string> = {
   tanpa_struktur: '/kelola/payroll/struktur',
 };
 
-function ambilKodeKomponen(baris: BarisRun[]): { kode: string; nama: string }[] {
-  const urutan: { kode: string; nama: string }[] = [];
-  const pernah = new Set<string>();
-  for (const b of baris) {
-    if (Array.isArray(b.komponen)) {
-      for (const k of b.komponen) {
-        if (!pernah.has(k.kode)) {
-          pernah.add(k.kode);
-          urutan.push({ kode: k.kode, nama: k.nama });
-        }
-      }
-    }
-  }
-  return urutan.filter((item) =>
-    baris.some((b) => {
-      const k = b.komponen?.find((x) => x.kode === item.kode);
-      return (k?.nilai ?? 0) > 0;
-    }),
-  );
-}
-
 export function hitungTahapAktif(run: RunBaca | null, berubah: boolean): number {
   if (!run) return 1;
   // Paid through Talenta: past the last step, so every step shows as done.
@@ -231,7 +212,12 @@ export function PayrollRun() {
   const bolehFinance = today.data?.bolehFinance === true;
 
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], muatPengaturan);
-  const runQ = useQueryAman(['payroll-run', bulan], () => bacaRun(bulan));
+  const hal = useHalaman();
+  const runQ = useQueryAman(
+    ['payroll-run', bulan, String(hal.halaman), String(hal.per)],
+    () => bacaRun(bulan, { page: hal.halaman, per: hal.per }),
+    { tahanData: true },
+  );
 
   const run = runQ.data ?? null;
   const nilai = (b: BarisRun): KehadiranBaris => ({
@@ -384,7 +370,7 @@ export function PayrollRun() {
     }, 'Gagal membuat rapel.');
 
   const ekspor = async () => {
-    if (eksporSibuk || !run || run.baris.length === 0) return;
+    if (eksporSibuk || !run || run.kru.length === 0) return;
     setEksporSibuk(true);
     setSalah('');
     try {
@@ -392,7 +378,8 @@ export function PayrollRun() {
         await unduhExportRun(bulan);
       } else {
         const jumlah = (d: ItemRun[]) => d.reduce((n, i) => n + i.nominal, 0);
-        const lembar = run.baris.map(({ kru, nama, bank, rekening, slip, tambahan, potonganLain }) => ({
+        // The draft file holds every row, so it reads the whole run.
+        const lembar = (await bacaRun(bulan)).baris.map(({ kru, nama, bank, rekening, slip, tambahan, potonganLain }) => ({
           kru,
           nama,
           bank,
@@ -449,29 +436,24 @@ export function PayrollRun() {
   const status = statusRun(run, terkunci, berubah);
 
   const baris = run?.baris ?? [];
-  const tanpaJadwal = baris.filter((b) => b.sumberHadir === 'bawaan').length;
-  const kodeKomponenUnik = ambilKodeKomponen(baris);
-
-  const adaBarisTanpaKomponen = baris.some((b) => !b.komponen || b.komponen.length === 0);
-  const adaTunjanganJabatan =
-    adaBarisTanpaKomponen &&
-    baris.some((b) => (!b.komponen || b.komponen.length === 0) && b.slip.tunjanganJabatan > 0);
-  const adaTransportMakan =
-    adaBarisTanpaKomponen &&
-    baris.some((b) => (!b.komponen || b.komponen.length === 0) && b.slip.transportMakan > 0);
-  const adaTunjanganKehadiran =
-    adaBarisTanpaKomponen &&
-    baris.some((b) => (!b.komponen || b.komponen.length === 0) && b.slip.tunjanganKehadiran > 0);
-  const adaUangMakan = baris.some((b) => b.uangMakan > 0);
-  const adaLembur = baris.some((b) => b.slip.lembur > 0);
-  const adaThr = baris.some((b) => b.slip.thr > 0);
-  const adaKlaim = baris.some((b) => b.slip.klaim > 0);
-  const adaRapel = baris.some((b) => b.slip.rapel > 0);
-  const adaPajak = baris.some((b) => b.slip.tunjanganPajak > 0 || b.slip.pphTer > 0);
-  const adaBpjs = baris.some((b) => b.slip.bpjsKaryawan.total > 0);
-  const adaBonus = baris.some((b) => b.tambahan.length > 0);
-  const adaPotonganLain = baris.some((b) => b.potonganLain.length > 0);
-  const adaDenda = baris.some((b) => b.slip.dendaTelat + b.slip.dendaAlpa > 0);
+  const jumlahKru = run?.kru.length ?? 0;
+  const paginasi = { ...hal, total: jumlahKru, sibuk: runQ.isFetching };
+  const kolom = run?.kolom;
+  const tanpaJadwal = kolom?.tanpaJadwal ?? 0;
+  const kodeKomponenUnik = kolom?.komponen ?? [];
+  const adaTunjanganJabatan = kolom?.tunjanganJabatan ?? false;
+  const adaTransportMakan = kolom?.transportMakan ?? false;
+  const adaTunjanganKehadiran = kolom?.tunjanganKehadiran ?? false;
+  const adaUangMakan = kolom?.uangMakan ?? false;
+  const adaLembur = kolom?.lembur ?? false;
+  const adaThr = kolom?.thr ?? false;
+  const adaKlaim = kolom?.klaim ?? false;
+  const adaRapel = kolom?.rapel ?? false;
+  const adaPajak = kolom?.pajak ?? false;
+  const adaBpjs = kolom?.bpjs ?? false;
+  const adaBonus = kolom?.bonus ?? false;
+  const adaPotonganLain = kolom?.potonganLain ?? false;
+  const adaDenda = kolom?.denda ?? false;
   const keluar = run?.keluarBulanIni ?? [];
   const pencairanCuti = run?.pencairanCuti ?? [];
   const perluSusun = !run || run.status === 'BELUM' || run.draf_berubah || berubah;
@@ -535,7 +517,7 @@ export function PayrollRun() {
             </div>
             <div>
               <dt className="text-xs text-slate">Kru dalam gaji</dt>
-              <dd className="text-[22px] font-semibold tracking-tight tabular-nums text-ink">{baris.length}</dd>
+              <dd className="text-[22px] font-semibold tracking-tight tabular-nums text-ink">{jumlahKru}</dd>
             </div>
           </dl>
           {!run?.dariTalenta && <ul aria-label="Persetujuan" className="flex flex-wrap gap-2">
@@ -652,6 +634,7 @@ export function PayrollRun() {
               <Tahap1Kehadiran
                 run={run}
                 baris={baris}
+                paginasi={paginasi}
                 nilai={nilai}
                 ubahan={ubahan}
                 kembali={kembali}
@@ -666,7 +649,7 @@ export function PayrollRun() {
 
             {tahapTerbuka === 2 && (
               <Tahap2BonusPotongan
-                baris={baris}
+                baris={run?.kru ?? []}
                 keluar={keluar}
                 pencairanCuti={pencairanCuti}
                 itemDari={itemDari}
@@ -694,6 +677,7 @@ export function PayrollRun() {
               <Tahap3SusunDraf
                 run={run}
                 baris={baris}
+                paginasi={paginasi}
                 susun={mintaSusun}
                 ekspor={ekspor}
                 sibuk={sibuk}
@@ -745,6 +729,7 @@ export function PayrollRun() {
                   rekeningTampil={nominalTampil}
                   run={run}
                   baris={baris}
+                  paginasi={paginasi}
                   terkunci={terkunci}
                   financeSaja={financeSaja}
                   unduhBank={unduhBank}

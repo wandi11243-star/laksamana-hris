@@ -17,7 +17,8 @@ export interface ItemKru {
 }
 
 export interface Tahap2BonusPotonganProps {
-  baris: BarisRun[];
+  /** Everyone in the run (names only). */
+  baris: Pick<BarisRun, 'kru' | 'nama'>[];
   keluar: KeluarBulanIni[];
   pencairanCuti: UsulanPencairanCuti[];
   itemDari: (kru: string) => ItemKru;

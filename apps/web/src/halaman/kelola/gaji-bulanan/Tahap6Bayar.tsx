@@ -6,12 +6,15 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import type { AturHalaman } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
 
 export interface Tahap6BayarProps {
   bulan: string;
   run: RunBaca | null;
   baris: BarisRun[];
+  paginasi: AturHalaman & { total: number; sibuk: boolean };
   terkunci: boolean;
   financeSaja: boolean;
   unduhBank: () => void;
@@ -32,6 +35,7 @@ export function Tahap6Bayar({
   bulan,
   run,
   baris,
+  paginasi,
   terkunci,
   financeSaja,
   unduhBank,
@@ -47,7 +51,7 @@ export function Tahap6Bayar({
   rekeningTampil = true,
 }: Tahap6BayarProps) {
   const dariTalenta = run?.dariTalenta === true;
-  const totalThp = baris.reduce((total, b) => total + b.slip.thp, 0);
+  const totalThp = run?.total_thp ?? 0;
 
   return (
     <section aria-label="5. Pembayaran dan slip gaji" className={`${cardVariants()} flex flex-col gap-5`}>
@@ -109,7 +113,7 @@ export function Tahap6Bayar({
       <div className="rounded-xl border border-hairline bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/60 pb-3">
           <div>
-            <h3 className="text-sm font-semibold text-ink">Slip Gaji Kru ({baris.length})</h3>
+            <h3 className="text-sm font-semibold text-ink">Slip Gaji Kru ({paginasi.total})</h3>
             <p className="text-xs text-steel">
               Total payroll bulan ini: <strong className="text-ink">{rp(totalThp)}</strong>
             </p>
@@ -147,6 +151,7 @@ export function Tahap6Bayar({
             </div>
           ))}
         </div>
+        {paginasi.total > 0 && <Paginasi {...paginasi} satuan="slip" className="mt-3" />}
       </div>
 
       {/* Rapel Koreksi */}
@@ -162,7 +167,7 @@ export function Tahap6Bayar({
               Kru penerima rapel
               <NativeSelect value={rapelKru} onChange={(e) => setRapelKru(e.target.value)} aria-label="Kru rapel">
                 <option value="">Pilih kru</option>
-                {baris.map((b) => (
+                {(run?.kru ?? []).map((b) => (
                   <option key={b.kru} value={b.kru}>
                     {b.nama}
                   </option>
