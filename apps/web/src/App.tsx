@@ -76,7 +76,7 @@ const SlipGaji = halaman(() => import('./halaman/SlipGaji').then((m) => m.SlipGa
 const PayrollLembur = halaman(() => import('./halaman/kelola/PayrollLembur').then((m) => m.PayrollLembur));
 const PayrollKlaim = halaman(() => import('./halaman/kelola/PayrollKlaim').then((m) => m.PayrollKlaim));
 const PayrollLaporan = halaman(() => import('./halaman/kelola/PayrollLaporan').then((m) => m.PayrollLaporan));
-const PayrollRun = halaman(() => import('./halaman/kelola/PayrollRun').then((m) => m.PayrollRun));
+const GajiBulanan = halaman(() => import('./halaman/kelola/gaji-bulanan/GajiBulanan').then((m) => m.GajiBulanan));
 const PayrollStruktur = halaman(() => import('./halaman/kelola/PayrollStruktur').then((m) => m.PayrollStruktur));
 const PayrollStrukturMassal = halaman(() => import('./halaman/kelola/PayrollStrukturMassal').then((m) => m.PayrollStrukturMassal));
 const UpahHarian = halaman(() => import('./halaman/kelola/UpahHarian').then((m) => m.UpahHarian));
@@ -176,7 +176,7 @@ export function App() {
                     <Route path="payroll/struktur/massal" element={<PenjagaPayroll><PayrollStrukturMassal /></PenjagaPayroll>} />
                     <Route path="payroll/lembur" element={<PenjagaPayroll kepalaBoleh><PayrollLembur /></PenjagaPayroll>} />
                     <Route path="payroll/klaim" element={<PenjagaPayroll kepalaBoleh><PayrollKlaim /></PenjagaPayroll>} />
-                    <Route path="payroll/run" element={<PenjagaPayroll financeBoleh><PayrollRun /></PenjagaPayroll>} />
+                    <Route path="payroll/run" element={<PenjagaPayroll financeBoleh><GajiBulanan /></PenjagaPayroll>} />
                     <Route path="payroll/upah-harian" element={<PenjagaPayroll><UpahHarian /></PenjagaPayroll>} />
                     <Route path="payroll/slip/:userId" element={<PenjagaPayroll financeBoleh><SlipGaji kelola /></PenjagaPayroll>} />
                     <Route path="payroll/laporan" element={<PenjagaPayroll financeBoleh><PayrollLaporan /></PenjagaPayroll>} />

@@ -359,6 +359,12 @@ export function contohKelola(path, q) {
   };
   if (Object.hasOwn(tetap, path)) return tetap[path]();
 
+  const th = /^\/hris\/payroll\/tahun\/(\d{4})$/.exec(path);
+  if (th) {
+    const bulan = Array.from({ length: 12 }, (_, n) => ({ bulan: `${th[1]}-${String(n + 1).padStart(2, '0')}`, status: n < 10 ? 'TERKUNCI' : n === 10 ? 'DRAF' : 'BELUM',
+      jumlah_orang: n < 10 ? 50 : null, total_thp: n < 10 ? 110000000 + n * 1250000 : null, dari_talenta: n < 10 }));
+    return isi({ tahun: Number(th[1]), bulan, total_thp: bulan.reduce((t, b) => t + (b.total_thp ?? 0), 0) });
+  }
   let c = /^\/hris\/payroll\/run\/(\d{4}-\d{2})$/.exec(path);
   if (c) return isi(run(c[1]));
   c = /^\/hris\/upah-harian\/(\d{4}-\d{2}-\d{2})$/.exec(path);
