@@ -84,6 +84,11 @@ describe('HalamanAnalisaCv', () => {
     ]);
   });
 
+  it('says a kept CV has no vacancy yet', () => {
+    tampil([baris('Siti', { tahap: 'PRASELEKSI', posisi: null, terdaftar: [{ lowongan_id: null, lamaran_id: 'l-Siti', tahap: 'PRASELEKSI' }] })]);
+    expect(screen.getByText('Belum ada lowongan · WhatsApp')).toBeInTheDocument();
+  });
+
   it('applies the vacancy selection from one dialog and asks for consent again when adding a CV', async () => {
     m.postAi.mockResolvedValue(baris('Siti', { analisa: analisa(cocok('w1', 'Barista', 91)) }));
     tampil([baris('Siti'), baris('Budi')]);

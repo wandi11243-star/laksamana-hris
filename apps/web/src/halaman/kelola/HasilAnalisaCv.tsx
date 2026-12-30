@@ -7,6 +7,7 @@ import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { IsiAnalisa, LencanaAnalisa } from './AnalisaCv';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
+import { TANPA_LOWONGAN } from './rekrutmen-status';
 
 const BATAS_COCOK = 40;
 
@@ -104,7 +105,7 @@ export function BarisHasil({ hasil, utama, ringkas = false, sesudahPindah }: {
               <p className="text-sm font-semibold break-words text-ink">
                 <Link to={`/kelola/rekrutmen/lamaran/${hasil.lamaran_id}?dari=calon`}>{hasil.nama}</Link>
               </p>
-              <p className="text-xs break-words text-steel">{calon ? 'Calon untuk' : 'Melamar'} {hasil.posisi}</p>
+              <p className="text-xs break-words text-steel">{hasil.posisi ? `${calon ? 'Calon untuk' : 'Melamar'} ${hasil.posisi}` : TANPA_LOWONGAN}</p>
             </>
           )}
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink">

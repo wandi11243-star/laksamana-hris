@@ -221,6 +221,27 @@ describe('DetailLamaran', () => {
       expect(mock.post).toHaveBeenCalledWith(`/hris/lamaran/${detail.id}/tahap`, { tahap: 'BARU', berubah: 3 }),
     );
   });
+  it('meminta lowongan sebelum calon tanpa lowongan masuk Pipeline', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/hris/settings'
+          ? {}
+          : path.startsWith('/hris/lowongan')
+            ? [{ id: 'low-2', posisi: 'Kasir', status: 'BUKA' }, { id: 'low-3', posisi: 'Cook Lama', status: 'TUTUP' }]
+            : { ...detail, tahap: 'PRASELEKSI', aksi: null, lowongan_id: null, posisi: null, divisi: null, jenis_kerja: null, lowongan_status: null },
+      ),
+    );
+    mock.post.mockResolvedValue({});
+    tampil();
+    const pilih = await screen.findByLabelText('Pilih lowongan');
+    expect(screen.queryByRole('option', { name: 'Cook Lama' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Masukkan ke Pipeline' })).toBeDisabled();
+    fireEvent.change(pilih, { target: { value: 'low-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Masukkan ke Pipeline' }));
+    await waitFor(() =>
+      expect(mock.post).toHaveBeenCalledWith(`/hris/lamaran/${detail.id}/tahap`, { tahap: 'BARU', berubah: 3, lowongan_id: 'low-2' }),
+    );
+  });
   it('menyimpan kandidat ke arsip setelah konfirmasi', async () => {
     mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : detail));
     mock.post.mockResolvedValue({});

@@ -17,6 +17,7 @@ import {
   labelStatusRekrutmen,
   TINT_STATUS_REKRUTMEN,
   IkonTahapLamaran,
+  TANPA_LOWONGAN,
 } from './rekrutmen-status';
 import { DaftarUndanganKarir, useUndanganKarir } from './karir/undangan';
 
@@ -33,7 +34,7 @@ interface Kandidat {
   berubah: number;
   jumlah_lamaran: number;
   lamaran_terakhir: {
-    posisi: string;
+    posisi: string | null;
     tahap: TahapLamaran;
     tanggal: string;
   } | null;
@@ -44,10 +45,10 @@ interface KandidatDetail extends Kandidat {
   email: string | null;
   lamaran: Array<{
     id: string;
-    lowongan_id: string;
-    posisi: string;
-    jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
-    lowongan_status: string;
+    lowongan_id: string | null;
+    posisi: string | null;
+    jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN' | null;
+    lowongan_status: string | null;
     tahap: TahapLamaran;
     sumber: string;
     alasan_tolak?: string | null;
@@ -381,7 +382,7 @@ export function ArsipKandidat({ hanyaArsip = false }: { hanyaArsip?: boolean }) 
                   <strong className="block text-ink">{item.nama}</strong>
                   <span className="mt-1 block text-sm text-steel">
                     {item.lamaran_terakhir
-                      ? `${item.lamaran_terakhir.posisi} · ${formatBulan(item.lamaran_terakhir.tanggal)}`
+                      ? `${item.lamaran_terakhir.posisi ?? TANPA_LOWONGAN} · ${formatBulan(item.lamaran_terakhir.tanggal)}`
                       : 'Belum ada riwayat lamaran'}
                   </span>
                 </button>
@@ -611,7 +612,7 @@ export function ArsipKandidat({ hanyaArsip = false }: { hanyaArsip?: boolean }) 
                         }
                       >
                         <span>
-                          {lamaran.posisi} · {formatBulan(lamaran.dibuat)}
+                          {lamaran.posisi ?? TANPA_LOWONGAN} · {formatBulan(lamaran.dibuat)}
                         </span>
                         <Badge
                           variant="netral"

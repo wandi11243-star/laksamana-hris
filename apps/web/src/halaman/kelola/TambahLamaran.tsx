@@ -8,13 +8,13 @@ import { HpKandidat } from '../../komponen/HpKandidat';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
-import { IkonTahapLamaran, labelStatusRekrutmen, TINT_STATUS_REKRUTMEN } from './rekrutmen-status';
+import { IkonTahapLamaran, labelStatusRekrutmen, TANPA_LOWONGAN, TINT_STATUS_REKRUTMEN } from './rekrutmen-status';
 
 interface HasilCari {
   id: string;
   nama: string;
   hp_samar: string;
-  lamaran_terakhir: { posisi: string; tahap: string; tanggal: string } | null;
+  lamaran_terakhir: { posisi: string | null; tahap: string; tanggal: string } | null;
 }
 
 export const SUMBER: { nilai: SumberLamaran; label: string }[] = [
@@ -77,6 +77,8 @@ export function TambahLamaran({
   const [sibuk, setSibuk] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const duplikatRef = useRef<HTMLElement>(null);
+  // The applicant list also takes a CV before any vacancy exists.
+  const bolehSimpan = keDaftarCalon || posisiId !== '';
   const lowonganAktif = lowonganPilihan.find((item) => item.id === posisiId);
 
   useEffect(() => {
@@ -125,7 +127,7 @@ export function TambahLamaran({
     mode: 'lama' | 'baru' | 'tetap' = 'baru',
     pakai?: HasilCari,
   ) => {
-    if (!posisiId) return;
+    if (!bolehSimpan) return;
     setSibuk(true);
     setSalah('');
     try {
@@ -150,7 +152,7 @@ export function TambahLamaran({
               ...(mode === 'tetap' ? { tetap_baru: true } : {}),
             };
       const data = await klien.post<{ id: string }>(
-        `/hris/lowongan/${posisiId}/lamaran`,
+        posisiId ? `/hris/lowongan/${posisiId}/lamaran` : '/hris/rekrutmen/calon',
         { ...body, ...(keDaftarCalon ? { ke_daftar_calon: true } : {}) },
       );
       await cache.invalidateQueries({ queryKey: ['kelola-lamaran'] });
@@ -168,7 +170,7 @@ export function TambahLamaran({
       ) {
         const detail = error.details as { lamaran_id?: string } | undefined;
         setLamaranAda(detail?.lamaran_id ?? '');
-        setSalah('Orang ini sudah tercatat di lowongan ini.');
+        setSalah(posisiId ? 'Orang ini sudah tercatat di lowongan ini.' : 'Orang ini sudah ada di daftar calon.');
       } else {
         setSalah(
           error instanceof ApiError
@@ -207,12 +209,12 @@ export function TambahLamaran({
       <div className="flex flex-col gap-4 p-4">
         {gantiLowongan || !lowonganAktif ? (
           <label className="grid gap-1 text-sm">
-            Lowongan
+            {keDaftarCalon ? 'Lowongan (boleh kosong)' : 'Lowongan'}
             <NativeSelect
               value={posisiId}
               onChange={(event) => setPosisiId(event.target.value)}
             >
-              <option value="">Pilih lowongan</option>
+              <option value="">{keDaftarCalon ? TANPA_LOWONGAN : 'Pilih lowongan'}</option>
               {lowonganPilihan.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.posisi}
@@ -262,7 +264,7 @@ export function TambahLamaran({
                       <strong>{item.nama}</strong> — <HpKandidat id={item.id} nama={item.nama} samar={item.hp_samar} />
                       {item.lamaran_terakhir && (
                         <p className="mt-1 text-xs text-steel">
-                          {item.lamaran_terakhir.posisi},{' '}
+                          {item.lamaran_terakhir.posisi ?? TANPA_LOWONGAN},{' '}
                           {bulanTahun(item.lamaran_terakhir.tanggal)}{' '}
                           <Badge
                             variant="netral"
@@ -336,7 +338,7 @@ export function TambahLamaran({
               </button>
             </p>
             <Button
-              disabled={sibuk || !posisiId}
+              disabled={sibuk || !bolehSimpan}
               onClick={() => void kirim('lama', kandidat)}
             >
               Simpan lamaran
@@ -367,7 +369,7 @@ export function TambahLamaran({
           <aside ref={duplikatRef} className="rounded-xl bg-yellow-light p-3 text-sm">
             Nomor ini juga dipakai {duplikat.nama}
             {duplikat.lamaran_terakhir
-              ? ` (${duplikat.lamaran_terakhir.posisi})`
+              ? ` (${duplikat.lamaran_terakhir.posisi ?? TANPA_LOWONGAN})`
               : ''}
             . Orang yang sama?
             <div className="mt-2 flex flex-wrap gap-2">
@@ -392,7 +394,7 @@ export function TambahLamaran({
         )}
         {modeBaru && (
           <Button
-            disabled={sibuk || !posisiId || !hp.trim()}
+            disabled={sibuk || !bolehSimpan || !hp.trim()}
             onClick={() => void kirim('baru')}
           >
             Simpan lamaran

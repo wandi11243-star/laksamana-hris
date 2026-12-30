@@ -10,6 +10,7 @@ import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { varianCocok } from './cocok-cv';
+import { TANPA_LOWONGAN } from './rekrutmen-status';
 import { base64, SUMBER } from './TambahLamaran';
 
 const MAKS_BAIT = 10 * 1024 * 1024;
@@ -73,6 +74,7 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
   const [info, setInfo] = useState('');
   const nomor = useRef(0);
 
+  const tanpaLowongan = keDaftarCalon ? TANPA_LOWONGAN : 'Belum ditentukan';
   const pilihan = (lowongan.data ?? []).filter((l) => l.status !== 'TUTUP');
   const ubah = (id: number, bagian: Partial<ItemCv>) =>
     setItem((lama) => lama.map((x) => (x.id === id ? { ...x, ...bagian } : x)));
@@ -125,7 +127,7 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
   const simpan = async (x: ItemCv) => {
     ubah(x.id, { salah: '', sudahAda: '' });
     try {
-      const data = await klien.post<{ id: string }>(`/hris/lowongan/${x.lowonganId}/lamaran`, {
+      const data = await klien.post<{ id: string }>(x.lowonganId ? `/hris/lowongan/${x.lowonganId}/lamaran` : '/hris/rekrutmen/calon', {
         nama: x.nama,
         hp: x.hp,
         email: x.email,
@@ -164,9 +166,9 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
     <div className="flex flex-col gap-4">
       <section className={`${cardVariants()} flex flex-col gap-4 p-4 lg:p-5`}>
         <label className="grid gap-1 text-sm font-medium">
-          CV ini untuk
+          {keDaftarCalon ? 'CV ini untuk (boleh kosong)' : 'CV ini untuk'}
           <NativeSelect value={lowonganId} onChange={(e) => setLowonganId(e.target.value)}>
-            <option value="">Belum ditentukan</option>
+            <option value="">{tanpaLowongan}</option>
             {pilihan.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.posisi}
@@ -238,9 +240,9 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
           )}
           {x.status === 'disimpan' && (
             <p className="text-sm text-steel">
-              Sudah masuk sebagai lamaran.{' '}
+              {keDaftarCalon ? 'Sudah masuk ke daftar calon.' : 'Sudah masuk sebagai lamaran.'}{' '}
               <Link className="font-medium text-gold-deep underline" to={`/kelola/rekrutmen/lamaran/${x.lamaranId}`}>
-                Buka lamaran
+                {keDaftarCalon ? 'Buka calon' : 'Buka lamaran'}
               </Link>
             </p>
           )}
@@ -279,7 +281,7 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
                       void baca(x.id, x.berkas, e.target.value);
                     }}
                   >
-                    <option value="">Belum ditentukan</option>
+                    <option value="">{tanpaLowongan}</option>
                     {pilihan.map((l) => (
                       <option key={l.id} value={l.id}>
                         {l.posisi}
@@ -305,7 +307,9 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
                   <p className="text-xs text-steel">
                     {x.lowonganId
                       ? 'Lowongan ini belum punya kriteria, jadi belum ada angka kecocokan.'
-                      : 'Pilih lowongan untuk melihat kecocokan dengan kriterianya.'}
+                      : keDaftarCalon
+                        ? 'Boleh disimpan tanpa lowongan. Nanti saat ada lowongan, CV ini bisa dicocokkan lewat Analisa CV.'
+                        : 'Pilih lowongan untuk melihat kecocokan dengan kriterianya.'}
                   </p>
                 )
               )}
@@ -349,7 +353,7 @@ function MenyimpanTombol({ x, simpan, keDaftarCalon }: { x: ItemCv; simpan: (x: 
           setSibuk(false);
         }
       }}
-      disabled={x.nama.trim().length < 2 || x.hp.trim() === '' || x.lowonganId === ''}
+      disabled={x.nama.trim().length < 2 || x.hp.trim() === '' || (!keDaftarCalon && x.lowonganId === '')}
       memproses={sibuk}
     >
       {keDaftarCalon ? 'Simpan ke daftar calon' : 'Simpan sebagai lamaran'}

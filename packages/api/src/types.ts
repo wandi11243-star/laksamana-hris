@@ -807,11 +807,12 @@ export interface LamaranDetail {
   /** The manpower request behind the vacancy. */
   permintaan_id?: string | null;
   kandidat_id: string;
-  lowongan_id: string;
-  posisi: string;
-  divisi: string;
-  jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN';
-  lowongan_status: string;
+  /** Null, like the vacancy fields below, while the CV is kept for a later vacancy. */
+  lowongan_id: string | null;
+  posisi: string | null;
+  divisi: string | null;
+  jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN' | null;
+  lowongan_status: string | null;
   tahap: TahapLamaran;
   sumber: SumberLamaran;
   catatan: string | null;
@@ -845,8 +846,8 @@ export interface LamaranDetail {
   kandidat: KandidatDetail;
   lamaran_lain: Array<{
     id: string;
-    lowongan_id: string;
-    posisi: string;
+    lowongan_id: string | null;
+    posisi: string | null;
     tahap: TahapLamaran;
   }>;
   riwayat: RiwayatLamaran[];
@@ -2528,7 +2529,8 @@ export interface BarisAnalisaCv {
   lamaran_id: string;
   kandidat_id: string;
   nama: string;
-  posisi: string;
+  /** Null while the CV is kept for a later vacancy. */
+  posisi: string | null;
   tahap: TahapLamaran;
   sumber: SumberLamaran;
   dibuat: number | null;
@@ -2537,7 +2539,7 @@ export interface BarisAnalisaCv {
   ada_cv?: boolean;
   berubah?: number;
   /** Every application of this person. */
-  terdaftar: Array<{ lowongan_id: string; lamaran_id: string; tahap: TahapLamaran }>;
+  terdaftar: Array<{ lowongan_id: string | null; lamaran_id: string; tahap: TahapLamaran }>;
   analisa: AnalisaCv | null;
 }
 

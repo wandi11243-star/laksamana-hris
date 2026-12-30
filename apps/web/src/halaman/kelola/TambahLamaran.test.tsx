@@ -58,7 +58,7 @@ const arsip = [
   },
 ];
 
-function tampil() {
+function tampil(calon = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -68,7 +68,8 @@ function tampil() {
         <PenyediaAuth>
           <TambahLamaran
             terbuka
-            lowonganId="low-1"
+            lowonganId={calon ? '' : 'low-1'}
+            keDaftarCalon={calon}
             lowonganPilihan={lowongan}
             tutup={vi.fn()}
             selesai={vi.fn()}
@@ -94,6 +95,18 @@ describe('TambahLamaran', () => {
     expect(await screen.findByText('Agus Setiawan')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pilih' }));
     expect(screen.getByRole('heading', { name: /Agus Setiawan · 0811/ })).toBeTruthy();
+  });
+
+  it('menyimpan orang lama ke daftar calon tanpa lowongan', async () => {
+    mock.get.mockResolvedValue(arsip);
+    mock.post.mockResolvedValue({ id: 'lam-7' });
+    tampil(true);
+    fireEvent.change(screen.getByPlaceholderText('Cari nama atau nomor HP'), { target: { value: 'Agus' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pilih' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan lamaran' }));
+    await waitFor(() =>
+      expect(mock.post).toHaveBeenCalledWith('/hris/rekrutmen/calon', expect.objectContaining({ sumber: 'ARSIP', ke_daftar_calon: true })),
+    );
   });
 
   it('+ Orang baru mengisi nama dari pencarian', async () => {
