@@ -24,6 +24,9 @@ const buttonVariants = cva(
         putih: 'bg-canvas text-gold-deep shadow-panel hover:bg-surface data-disabled:bg-hairline data-disabled:text-steel',
         outline:
           'border border-hairline-strong bg-canvas text-ink hover:border-gold hover:bg-surface data-disabled:border-transparent data-disabled:bg-hairline data-disabled:text-steel',
+        // For actions on a card, where a white `outline` button blends into the card.
+        lembut:
+          'border border-gold bg-gold-soft text-gold-deep hover:border-gold-deep hover:bg-gold-soft/60 data-disabled:border-transparent data-disabled:bg-hairline data-disabled:text-steel',
         bahaya:
           'border border-hairline-strong bg-canvas text-destructive hover:bg-coral-light/40 data-disabled:border-transparent data-disabled:bg-hairline data-disabled:text-steel',
         ghost: 'bg-transparent text-ink hover:bg-shell data-disabled:text-steel',

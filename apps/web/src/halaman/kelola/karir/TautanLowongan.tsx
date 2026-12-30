@@ -57,12 +57,12 @@ export function TautanLowongan({ lowongan }: { lowongan: Lowongan }) {
           ))}
         </NativeSelect>
       </Label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button variant="outline" className="sm:flex-1" onClick={() => void salin()}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button variant="lembut" className="sm:grow" onClick={() => void salin()}>
           <Copy aria-hidden size={17} />
           Salin link
         </Button>
-        <Button asChild variant="outline" className="sm:flex-1">
+        <Button asChild variant="lembut" className="sm:grow">
           <a href={url} target="_blank" rel="noopener">
             <ArrowSquareOut aria-hidden size={17} />
             Lihat di website

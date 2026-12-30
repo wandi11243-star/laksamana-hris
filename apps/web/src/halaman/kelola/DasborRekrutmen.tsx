@@ -147,7 +147,7 @@ export function DasborRekrutmenHalaman() {
         />
         <Kartu
           angka={String(kartu.buffer_siap)}
-          teks="Buffer siap dipanggil"
+          teks="Siap dipanggil lagi"
           catatan="Kandidat yang layak dihubungi lagi"
           Ikon={Tray}
           tint="bg-sand-light"

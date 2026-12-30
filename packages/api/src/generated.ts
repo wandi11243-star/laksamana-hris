@@ -2491,7 +2491,7 @@ export interface paths {
         head?: never;
         /**
          * Update a vacancy (draft: all fields; open: public fields only)
-         * @description BUKA vacancies accept only tentang_peran, tanggung_jawab, kualifikasi_publik, waktu_kerja, usia_min, tampil, tutup_tgl and deskripsi; a different posisi/jumlah/biaya_per_orang/kriteria is 422. Audit `lowongan_publik_diubah` lists the changed keys. Closed vacancies are 422.
+         * @description BUKA vacancies accept only tentang_peran, tanggung_jawab, kualifikasi_publik, waktu_kerja, usia_min, tampil, tutup_tgl, deskripsi and syarat_wajib; a different posisi/jumlah/biaya_per_orang/kriteria is 422. Audit `lowongan_publik_diubah` lists the changed keys. Closed vacancies are 422.
          */
         patch: operations["patchApiV1HrisLowonganId"];
         trace?: never;
@@ -5228,6 +5228,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/lamaran/{id}/analisa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare the CV of a Lamaran with open vacancies using AI
+         * @description HR or superadmin only, and only when HR asks. Same rules as `rekrutmen/analisa-cv`; the result is stored with the Lamaran and deleted with it. `data` is one row of `GET rekrutmen/analisa-cv`.
+         */
+        post: operations["postHrisLamaranAnalisa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/lamaran/{id}/cv": {
         parameters: {
             query?: never;
@@ -5356,6 +5378,50 @@ export interface paths {
          * @description HR or superadmin only. Reads one CV and stores nothing: the file is read on this server and sent nowhere else. Body: `cv` (base64), `cv_nama` (PDF, DOCX or TXT), optional `lowongan_id`. `data`: `teks_terbaca` (false for photos and scanned PDFs, with `catatan` saying why), `kontak` (nama, hp, email, domisili; each may be null and HR must confirm), `cocok` (null when no vacancy is given or it lists no criteria; otherwise `persen`, `ditemukan[]`, `belum[]`, from a keyword check of the vacancy criteria against the CV text). It is not a verdict on the person and never moves a stage.
          */
         post: operations["postHrisRekrutmenScanCv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/rekrutmen/analisa-cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CVs for the Analisa CV page
+         * @description HR or superadmin only. `CALON` lists every PRASELEKSI Lamaran, with or without a CV. Otherwise one row per person, from their newest Lamaran with a CV (`GUGUR`: every Lamaran at BARU or DISARING whose CV fails a must-have of its own vacancy): `lamaran_id`, `kandidat_id`, `nama`, `posisi`, `tahap`, `sumber`, `dibuat`, `cv_terbaca`, `terdaftar[]` (`lowongan_id`, `lamaran_id`, `tahap`) and `analisa` (null or `cocok[]`, best fit first (`lowongan_id`, `posisi`, `buka`, `kelompok` POTENSIAL|PERLU_DICEK|KURANG_COCOK|TIDAK_SYARAT (clearly fails a must-have), `skor` 0-100, `kriteria[]` with `teks`, `status` TERPENUHI|SEBAGIAN|TIDAK_TERLIHAT|BERTENTANGAN `kutipan` from the CV or null and `wajib`, `usang` true when the criteria changed since), `ringkasan`, `kekuatan[]`, `perlu_digali[]`, `pertanyaan[]`, `model`, `oleh`, `waktu`, `usang` (true when the CV changed since)). `meta`: `halaman`, `per_halaman`, `total`, `lowongan[]` (open vacancies: `id`, `posisi`, `divisi`, `kriteria` count, 0 cannot be compared), `maks_lowongan`, `gugur` (applicants under GUGUR), `ai` (`aktif`, `terpakai` this month, `batas`).
+         */
+        get: operations["getHrisRekrutmenAnalisaCv"];
+        put?: never;
+        /**
+         * Compare an unsaved CV with open vacancies using AI
+         * @description HR or superadmin only, and only when HR asks. One call for all the vacancies given. The CV text goes to the AI provider without name, contact, address, birth data, gender, religion or marital status. The file is not stored; the result is kept for a day so that filing the same CV keeps it. `data`: `cocok[]`, best fit first (`lowongan_id`, `posisi`, `buka`, `kelompok` POTENSIAL|PERLU_DICEK|KURANG_COCOK|TIDAK_SYARAT (clearly fails a must-have), `skor` 0-100, `kriteria[]` with `teks`, `status` TERPENUHI|SEBAGIAN|TIDAK_TERLIHAT|BERTENTANGAN `kutipan` from the CV or null and `wajib`, `usang` true when the criteria changed since), `ringkasan`, `kekuatan[]`, `perlu_digali[]`, `pertanyaan[]`, `model`, `oleh`, `waktu`, `usang` (true when the CV changed since). Advice only: it never files an application or moves a stage.
+         */
+        post: operations["postHrisRekrutmenAnalisaCv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/rekrutmen/analisa-cv/arsip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive applicants whose CV fails a must-have
+         * @description HR or superadmin only, on HR's press. Each Lamaran is checked again: at BARU or DISARING, and a current reading that says TIDAK_SYARAT for its own vacancy. It becomes DITOLAK with the reason `Tidak memenuhi syarat wajib` and a note with the requirement and the CV quote; undo with `lamaran/{id}/batalkan`. `data`: `diarsipkan[]` (Lamaran ids), `dilewati` (count left alone).
+         */
+        post: operations["postHrisRekrutmenAnalisaCvArsip"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16486,6 +16552,8 @@ export interface operations {
                     tutup_tgl?: string;
                     tentang_peran?: string | null;
                     tanggung_jawab?: string | null;
+                    /** @description Must-haves for Analisa CV, one per line; HR only */
+                    syarat_wajib?: string | null;
                     kualifikasi_publik?: string | null;
                     waktu_kerja?: ("PAGI" | "SORE" | "MALAM" | "BERGANTIAN")[];
                     usia_min?: number | null;
@@ -23847,6 +23915,8 @@ export interface operations {
                     cv_nama?: string;
                     pakai_cv_lama?: boolean;
                     tetap_baru?: boolean;
+                    /** @description Store as PRASELEKSI: on the applicant list, not yet in the pipeline */
+                    ke_daftar_calon?: boolean;
                 };
             };
         };
@@ -24128,6 +24198,8 @@ export interface operations {
                     alasan?: string;
                     catatan?: string;
                     lewat_kuota?: boolean;
+                    /** @description Only when a PRASELEKSI applicant enters the pipeline at BARU */
+                    lowongan_id?: string;
                 };
             };
         };
@@ -24266,6 +24338,100 @@ export interface operations {
             };
         };
     };
+    postHrisLamaranAnalisa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Open vacancies with criteria */
+                    lowongan_ids: string[];
+                    /** @enum {boolean} */
+                    kandidat_setuju: true;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A vacancy is no longer open (lowongan_tutup), or this CV is being analysed right now (sedang_dianalisa) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description validation_failed, cv_tanpa_teks or kriteria_kosong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Monthly limit reached (ai_batas_bulan) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ai_belum_dikonfigurasi or ai_gagal */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getHrisLamaranCv: {
         parameters: {
             query?: never;
@@ -24378,6 +24544,8 @@ export interface operations {
                 dari?: string;
                 sampai?: string;
                 halaman?: string;
+                /** @description Only people whose applications all ended without being accepted */
+                arsip?: boolean;
             };
             header?: never;
             path?: never;
@@ -24774,6 +24942,207 @@ export interface operations {
                 };
             };
             /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHrisRekrutmenAnalisaCv: {
+        parameters: {
+            query?: {
+                sumber?: "CALON" | "BELUM" | "BUFFER" | "SUDAH" | "GUGUR";
+                /** @description With SUDAH: order by the fit with this vacancy */
+                lowongan?: string;
+                halaman?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description validation_failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisRekrutmenAnalisaCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cv: string;
+                    cv_nama: string;
+                    /** @description Name to remove from the CV text */
+                    nama?: string;
+                    /** @description Open vacancies with criteria */
+                    lowongan_ids: string[];
+                    /** @enum {boolean} */
+                    kandidat_setuju: true;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A vacancy is no longer open (lowongan_tutup), or this CV is being analysed right now (sedang_dianalisa) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description validation_failed, cv_tanpa_teks or kriteria_kosong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Monthly limit reached (ai_batas_bulan) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ai_belum_dikonfigurasi or ai_gagal */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisRekrutmenAnalisaCvArsip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lamaran_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description validation_failed, cv_tanpa_teks or kriteria_kosong */
             422: {
                 headers: {
                     [name: string]: unknown;

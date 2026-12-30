@@ -64,7 +64,7 @@ function pesanGalat(error: unknown, cadangan: string): string {
 }
 
 /** Reads CVs on the server (nothing stored), shows what it found, and files each as an application once HR confirms. */
-export function ScanCv() {
+export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
   const cache = useQueryClient();
   const lowongan = useQueryAman(['kelola-lowongan-semua'], () => klien.get<Lowongan[]>('/hris/lowongan?tutup=1'));
   const [lowonganId, setLowonganId] = useState('');
@@ -133,10 +133,12 @@ export function ScanCv() {
         sumber: x.sumber,
         cv: await base64(x.berkas),
         cv_nama: x.berkas.name,
+        ...(keDaftarCalon ? { ke_daftar_calon: true } : {}),
       });
       await cache.invalidateQueries({ queryKey: ['kelola-lamaran'] });
       await cache.invalidateQueries({ queryKey: ['kelola-lowongan'] });
       await cache.invalidateQueries({ queryKey: ['kelola-lowongan-semua'] });
+      if (keDaftarCalon) await cache.invalidateQueries({ queryKey: ['analisa-cv'] });
       ubah(x.id, { status: 'disimpan', lamaranId: data.id });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'hp_sudah_ada') {
@@ -199,7 +201,7 @@ export function ScanCv() {
         </label>
         <p className="text-xs text-steel">
           CV dibaca di server HRIS ini saja, tidak dikirim ke layanan luar. Berkas baru disimpan setelah Anda menekan
-          Simpan sebagai lamaran.
+          {keDaftarCalon ? 'Simpan ke daftar calon.' : 'Simpan sebagai lamaran.'}
         </p>
         {info && (
           <p role="status" className="text-sm text-coral-dark">
@@ -321,7 +323,7 @@ export function ScanCv() {
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <MenyimpanTombol x={x} simpan={simpan} />
+                  <MenyimpanTombol x={x} simpan={simpan} keDaftarCalon={keDaftarCalon} />
                 <Button variant="outline" onClick={() => setItem((l) => l.filter((y) => y.id !== x.id))}>
                   Buang
                 </Button>
@@ -335,7 +337,7 @@ export function ScanCv() {
 }
 
 /** Save button with its own pending state, so several CVs can be filed one after another. */
-function MenyimpanTombol({ x, simpan }: { x: ItemCv; simpan: (x: ItemCv) => Promise<void> }) {
+function MenyimpanTombol({ x, simpan, keDaftarCalon }: { x: ItemCv; simpan: (x: ItemCv) => Promise<void>; keDaftarCalon: boolean }) {
   const [sibuk, setSibuk] = useState(false);
   return (
     <Button
@@ -350,7 +352,7 @@ function MenyimpanTombol({ x, simpan }: { x: ItemCv; simpan: (x: ItemCv) => Prom
       disabled={x.nama.trim().length < 2 || x.hp.trim() === '' || x.lowonganId === ''}
       memproses={sibuk}
     >
-      Simpan sebagai lamaran
+      {keDaftarCalon ? 'Simpan ke daftar calon' : 'Simpan sebagai lamaran'}
     </Button>
   );
 }

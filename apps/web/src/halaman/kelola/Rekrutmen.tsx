@@ -1,19 +1,17 @@
 import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/komponen/ui/button';
-import { ChartBar, ClipboardText, FileMagnifyingGlass, Plus, Tray, Users } from '@phosphor-icons/react';
+import { ChartBar, ClipboardText, Plus, Tray, Users } from '@phosphor-icons/react';
 import { TabHub } from '../../komponen/TabHub';
 import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
 import { LowonganRekrutmen } from './LowonganRekrutmen';
 import { LamaranRekrutmen } from './LamaranRekrutmen';
 import { DetailLamaran } from './DetailLamaran';
-import { ArsipKandidat } from './ArsipKandidat';
-import { BufferKaryawan } from './BufferKaryawan';
-import { ScanCv } from './ScanCv';
+import { HalamanAnalisaCv } from './HalamanAnalisaCv';
 import { DasborRekrutmenHalaman } from './DasborRekrutmen';
 
 // Paths keep their old names so saved links and the guide still land. Lowongan
-// sits under Pengajuan Tim as a second switch; Arsip is the Buffer Karyawan page.
+// sits under Pengajuan Tim; Arsip is now the applicant list with an archive filter.
 const TAB_REKRUTMEN = [
   { ke: '/kelola/rekrutmen/dasbor', label: 'Dashboard', pendek: 'Dashboard', Ikon: ChartBar },
   {
@@ -23,9 +21,8 @@ const TAB_REKRUTMEN = [
     juga: ['/kelola/rekrutmen/lowongan'],
     Ikon: ClipboardText,
   },
+  { ke: '/kelola/rekrutmen/arsip', label: 'Daftar Calon Karyawan', pendek: 'Calon Karyawan', Ikon: Tray },
   { ke: '/kelola/rekrutmen/lamaran', label: 'Pipeline Kandidat', pendek: 'Pipeline', Ikon: Users },
-  { ke: '/kelola/rekrutmen/arsip', label: 'Buffer Karyawan', pendek: 'Buffer', Ikon: Tray },
-  { ke: '/kelola/rekrutmen/scan-cv', label: 'Input & Scan CV', pendek: 'Scan CV', Ikon: FileMagnifyingGlass },
 ];
 
 const BAGIAN_PENGAJUAN = [
@@ -48,15 +45,11 @@ const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
   },
   lamaran: {
     judul: 'Pipeline Kandidat',
-    ringkas: 'Pantau kandidat di tiap tahap seleksi, dari lamaran masuk sampai diterima.',
+    ringkas: 'Pantau calon yang dipilih HR untuk proses seleksi.',
   },
   arsip: {
-    judul: 'Buffer Karyawan',
-    ringkas: 'Kandidat yang tersimpan dan layak dipanggil saat ada kebutuhan baru.',
-  },
-  'scan-cv': {
-    judul: 'Input & Scan CV',
-    ringkas: 'Pilih dulu CV ini untuk kebutuhan apa, lalu unggah. Nama, kontak, dan kriteria terisi otomatis.',
+    judul: 'Daftar Calon Karyawan',
+    ringkas: 'Pilih CV untuk dianalisa, lalu masukkan calon yang ingin dilanjutkan ke Pipeline.',
   },
 };
 
@@ -65,12 +58,14 @@ export function DetailLamaranHalaman() {
   const navigate = useNavigate();
   const id = pathname.split('/').at(-1) ?? '';
   const params = new URLSearchParams(search);
+  const dariCalon = params.get('dari') === 'calon';
+  params.delete('dari');
   params.delete('buka');
   return (
     <DetailLamaran
       id={id}
       kembali={() =>
-        navigate(`/kelola/rekrutmen/lamaran${params.size ? `?${params}` : ''}`)
+        navigate(dariCalon ? '/kelola/rekrutmen/arsip' : `/kelola/rekrutmen/lamaran${params.size ? `?${params}` : ''}`)
       }
     />
   );
@@ -78,17 +73,20 @@ export function DetailLamaranHalaman() {
 
 export function Rekrutmen() {
   const { pathname } = useLocation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   if (pathname === '/kelola/rekrutmen' || pathname === '/kelola/rekrutmen/')
     return <Navigate to="/kelola/rekrutmen/dasbor" replace />;
   if (pathname === '/kelola/rekrutmen/pelamar')
     return <Navigate to="/kelola/rekrutmen/lamaran" replace />;
+  if (pathname.endsWith('/scan-cv') || (pathname.endsWith('/analisa-cv') && params.get('tampil') === 'unggah'))
+    return <Navigate to="/kelola/rekrutmen/arsip?tambah=unggah" replace />;
+  if (pathname.endsWith('/analisa-cv'))
+    return <Navigate to={`/kelola/rekrutmen/arsip${params.size ? `?${params}` : ''}`} replace />;
   if (/^\/kelola\/rekrutmen\/lamaran\/[^/]+$/.test(pathname))
     return <DetailLamaranHalaman />;
 
   const tabLamaran = pathname.endsWith('/lamaran');
   const bagian = JUDUL_BAGIAN[pathname.split('/').at(-1) ?? ''];
-  const semuaKandidat = params.get('tampil') === 'semua';
   const bagianPengajuan = pathname.endsWith('/kebutuhan') || pathname.endsWith('/lowongan');
   return (
     <div className="flex flex-col gap-4">
@@ -99,24 +97,10 @@ export function Rekrutmen() {
             {bagian?.judul ?? 'Rekrutmen'}
           </h1>
           <p className="mt-1 text-sm text-steel">
-            {bagian?.ringkas ?? 'Kelola pengajuan, kandidat, dan buffer karyawan.'}
+            {bagian?.ringkas ?? 'Kelola pengajuan, calon karyawan, dan proses seleksi.'}
           </p>
         </div>
-        {pathname.endsWith('/dasbor') ? null : pathname.endsWith('/scan-cv') ? (
-          <Button asChild variant="outline">
-            <Link to="/kelola/rekrutmen/lamaran?tambah=1">
-              <Plus aria-hidden size={18} />
-              Isi manual
-            </Link>
-          </Button>
-        ) : tabLamaran ? (
-          <Button asChild>
-            <Link to="/kelola/rekrutmen/lamaran?tambah=1">
-              <Plus aria-hidden size={18} />
-              Tambah lamaran
-            </Link>
-          </Button>
-        ) : (
+        {bagianPengajuan && (
           <Button asChild>
             <Link to="/kelola/rekrutmen/lowongan?buka=1">
               <Plus aria-hidden size={18} />
@@ -142,30 +126,7 @@ export function Rekrutmen() {
       {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
       {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
       {tabLamaran && <LamaranRekrutmen />}
-      {pathname.endsWith('/scan-cv') && <ScanCv />}
-      {pathname.endsWith('/arsip') && (
-        <>
-          <div role="group" aria-label="Tampilan buffer" className={kelasRel}>
-            <button
-              type="button"
-              aria-pressed={!semuaKandidat}
-              onClick={() => setParams({})}
-              className={kelasSegmen(!semuaKandidat)}
-            >
-              Siap dipanggil
-            </button>
-            <button
-              type="button"
-              aria-pressed={semuaKandidat}
-              onClick={() => setParams({ tampil: 'semua' })}
-              className={kelasSegmen(semuaKandidat)}
-            >
-              Semua kandidat
-            </button>
-          </div>
-          {semuaKandidat ? <ArsipKandidat /> : <BufferKaryawan />}
-        </>
-      )}
+      {pathname.endsWith('/arsip') && <HalamanAnalisaCv />}
     </div>
   );
 }
