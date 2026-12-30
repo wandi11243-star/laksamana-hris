@@ -164,6 +164,15 @@ describe('tim Floor dengan beberapa captain', () => {
     expect(posisi[3]! - posisi[0]!).toBe(3);
   });
 
+  it('divisi tanpa kepala ikut tim captain tempat orangnya ditaruh', () => {
+    const cs = { divisi_id: 5, divisi: 'Cleaning Staff' };
+    const bagan = tataLetak([...orang, n('erni', 'sri', cs), n('epa', 'dir', cs)], new Set());
+    const atasan = (id: string) => bagan.simpul.find((s) => s.id === id)!.orang.atasan_user_id;
+    expect(atasan('erni')).toBe('__tim:1');
+    expect(atasan('epa')).toBe('dir');
+    expect(atasan('condro')).toBe('arif');
+  });
+
   it('staf Office tetap ditumpuk', () => {
     expect(new Set(simpul.filter((s) => s.id.startsWith('office')).map((s) => s.y)).size).toBeGreaterThan(1);
   });
