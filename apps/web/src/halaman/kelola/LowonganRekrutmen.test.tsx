@@ -164,6 +164,7 @@ describe('LowonganRekrutmen', () => {
     fireEvent.change(await screen.findByLabelText('Tentang peran'), {
       target: { value: 'Menjaga kasir malam' },
     });
+    fireEvent.change(screen.getByLabelText('Syarat wajib'), { target: { value: ' Lulusan IT ' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Malam' }));
     fireEvent.change(screen.getByLabelText('Usia minimal'), {
       target: { value: '18' },
@@ -181,6 +182,7 @@ describe('LowonganRekrutmen', () => {
       '/hris/lowongan/low-2',
       expect.objectContaining({
         tentang_peran: 'Menjaga kasir malam',
+        syarat_wajib: 'Lulusan IT',
         waktu_kerja: ['MALAM'],
         usia_min: 18,
         berubah: 5,
@@ -207,11 +209,12 @@ describe('LowonganRekrutmen', () => {
     fireEvent.change(screen.getByLabelText('Usia minimal'), {
       target: { value: '21' },
     });
+    fireEvent.change(screen.getByLabelText('Syarat wajib'), { target: { value: 'SMK' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan isian publik' }));
     await waitFor(() =>
       expect(mocks.patch).toHaveBeenCalledWith(
         '/hris/lowongan/low-1',
-        expect.objectContaining({ tampil: 'LINK', usia_min: 21, berubah: 4 }),
+        expect.objectContaining({ tampil: 'LINK', usia_min: 21, syarat_wajib: 'SMK', berubah: 4 }),
       ),
     );
   });

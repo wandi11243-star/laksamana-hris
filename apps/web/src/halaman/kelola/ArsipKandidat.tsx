@@ -87,7 +87,7 @@ function formatBulan(tanggal: string | number) {
   }).format(date);
 }
 
-export function ArsipKandidat() {
+export function ArsipKandidat({ hanyaArsip = false }: { hanyaArsip?: boolean }) {
   const navigate = useNavigate();
   const cache = useQueryClient();
   const [q, setQ] = useState('');
@@ -118,6 +118,7 @@ export function ArsipKandidat() {
   const query = useQueryAman(
     [
       'hris-kandidat-arsip',
+      hanyaArsip ? 'arsip' : 'semua',
       debounce,
       jenis,
       hasil,
@@ -128,6 +129,7 @@ export function ArsipKandidat() {
     ],
     () => {
       const params = new URLSearchParams({ halaman: String(halaman) });
+      if (hanyaArsip) params.set('arsip', '1');
       if (debounce) params.set('q', debounce);
       if (jenis) params.set('jenis_kerja', jenis);
       if (hasil) params.set('hasil', hasil);

@@ -18,6 +18,7 @@ import {
   tindakanBerikutnya,
   LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
+import { IsiAnalisa } from './AnalisaCv';
 import { LencanaSla } from './waktu-rekrutmen';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { formatHpIndonesia } from './format-hp';
@@ -222,10 +223,12 @@ export function DetailLamaran({
   const jadwalHasil = data.wawancara?.find((item) => item.id === hasilId);
   const penawaranMenunggu = data.penawaran?.find((item) => item.jawaban === 'MENUNGGU');
   const penawaranTerbaru = data.penawaran?.[0];
-  const selesai = ['DITERIMA', 'DITOLAK', 'MUNDUR'].includes(data.tahap);
-  const tahapLebihTinggi = TAHAP.filter(
-    (t) => TAHAP.indexOf(t) > TAHAP.indexOf(data.tahap),
-  );
+  const selesai = ['DITERIMA', 'DITOLAK', 'MUNDUR', 'ARSIP'].includes(data.tahap);
+  // A waiting applicant is not on the stage ladder yet; entering the pipeline is its own button.
+  const calon = data.tahap === 'PRASELEKSI';
+  const tahapLebihTinggi = calon
+    ? []
+    : TAHAP.filter((t) => TAHAP.indexOf(t) > TAHAP.indexOf(data.tahap));
   const wa = `https://wa.me/${kandidat.hp.replace(/\D/g, '')}`;
   return (
     <article className={diPanel ? 'flex flex-col gap-4' : 'mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 sm:p-5'}>
@@ -256,6 +259,7 @@ export function DetailLamaran({
         selesai={selesai}
         sibuk={sibuk}
         bisaPindah={tahapLebihTinggi.length > 0}
+        masukPipeline={calon ? () => void kirimTahap('BARU') : undefined}
         setDialog={(d) => {
           setSalah('');
           setCatatan('');
@@ -293,6 +297,11 @@ export function DetailLamaran({
       </Bagian>}
       {konversiTerbuka && <section className={`${cardVariants()} p-4`}>{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} /> : <MasukkanPool id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
       <KartuLowongan data={data} />
+      {data.analisa && (
+        <Bagian judul="Analisa CV oleh AI">
+          <IsiAnalisa analisa={data.analisa} />
+        </Bagian>
+      )}
       <KartuDataDiri data={data} wa={wa} id={id} simpanPatch={simpanPatch} />
       <KartuPenilaian
         data={data}
@@ -464,6 +473,7 @@ function TombolAksi({
   selesai,
   sibuk,
   bisaPindah,
+  masukPipeline,
   setDialog,
   jalankanAksi,
 }: {
@@ -473,6 +483,7 @@ function TombolAksi({
   selesai: boolean;
   sibuk: boolean;
   bisaPindah: boolean;
+  masukPipeline?: () => void;
   setDialog: (v: Dialog) => void;
   jalankanAksi: () => void;
 }) {
@@ -481,7 +492,7 @@ function TombolAksi({
       <section aria-label="Hasil lamaran" className={`${cardVariants()} flex flex-wrap items-center gap-3 p-4`}>
         <div className="mr-auto text-sm">
           Hasil: <strong>{labelStatusRekrutmen(data.tahap)}</strong>
-          {data.tahap === 'DITOLAK' && data.alasan_tolak && (
+          {(data.tahap === 'DITOLAK' || data.tahap === 'ARSIP') && data.alasan_tolak && (
             <p className="text-steel">
               {data.alasan_tolak}
               {data.alasan_catatan ? ` · ${data.alasan_catatan}` : ''}
@@ -500,6 +511,12 @@ function TombolAksi({
     );
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {masukPipeline && (
+        <Button memproses={sibuk} onClick={masukPipeline}>
+          <Check size={18} aria-hidden />
+          Masukkan ke Pipeline
+        </Button>
+      )}
       {aksi && (
         <Button memproses={sibuk} onClick={jalankanAksi}>
           <Check size={18} aria-hidden />
@@ -514,7 +531,7 @@ function TombolAksi({
       )}
       <Button variant="outline" onClick={() => setDialog('buffer')}>
         <UsersThree size={18} aria-hidden />
-        Simpan ke buffer
+        Simpan ke arsip
       </Button>
       <Button variant="bahaya" onClick={() => setDialog('tolak')}>
         Tidak lanjut
@@ -531,7 +548,8 @@ function KartuLowongan({ data }: { data: LamaranDetail }) {
   const tercapai = new Map<string, number>([['BARU', data.dibuat]]);
   for (const r of [...data.riwayat].sort((x, y) => x.waktu - y.waktu)) tercapai.set(r.ke, r.waktu);
   // A rejected or withdrawn application has no stage of its own: mark the ones it passed.
-  const jauh = sampai >= 0 ? sampai : Math.max(0, ...TAHAP.map((t, i) => (tercapai.has(t) ? i : 0)));
+  const diLuar = data.tahap === 'PRASELEKSI' || data.tahap === 'ARSIP';
+  const jauh = diLuar ? -1 : sampai >= 0 ? sampai : Math.max(0, ...TAHAP.map((t, i) => (tercapai.has(t) ? i : 0)));
   const hari = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
   const cocok = data.cocok;
   return (
@@ -807,7 +825,7 @@ function PeringatanNomorSama() {
       <Warning aria-hidden size={18} className="mt-0.5 shrink-0" />
       <span>
         Nomor HP sama dengan kandidat lain. Bisa nomor keluarga, bisa pelamar
-        yang sama. Cek Buffer Karyawan sebelum memproses, jangan digabung otomatis.
+        yang sama. Cek Daftar Calon Karyawan sebelum memproses, jangan digabung otomatis.
       </span>
     </p>
   );
@@ -970,7 +988,7 @@ function DialogLamaran({
       : dialog === 'mundur'
         ? `Catat ${data.kandidat.nama} mundur?`
         : dialog === 'buffer'
-          ? `Simpan ${data.kandidat.nama} ke buffer?`
+          ? `Simpan ${data.kandidat.nama} ke arsip?`
           : dialog === 'batalkan'
             ? 'Batalkan keputusan'
             : 'Pindah tahap';
@@ -1008,7 +1026,7 @@ function DialogLamaran({
           {dialog === 'buffer' && (
             <>
               <p className="text-sm">
-                Lamaran untuk {data.posisi} ditutup, dan kandidat muncul di Buffer Karyawan untuk dipanggil saat ada
+                Lamaran untuk {data.posisi} ditutup, dan kandidat tersimpan di Daftar Calon Karyawan bagian Arsip untuk dipanggil saat ada
                 kebutuhan baru. Bisa dibatalkan kalau salah.
               </p>
               <DialogMundur catatan={catatan} setCatatan={setCatatan} />
@@ -1067,7 +1085,7 @@ function DialogLamaran({
                 : dialog === 'batalkan'
                   ? 'Batalkan keputusan'
                   : dialog === 'buffer'
-                    ? 'Simpan ke buffer'
+                    ? 'Simpan ke arsip'
                     : 'Pindah tahap'}
           </Button>
           {salah && <p role="alert" className="text-sm text-coral-dark">{salah}</p>}

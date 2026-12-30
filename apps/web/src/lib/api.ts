@@ -5,15 +5,19 @@ import { PERISTIWA_PIN_WAJIB } from './peristiwa';
 export { ApiError, pesanError };
 export { humanAlasan } from '@laksamana/api';
 
-export const klien = createClient({
+const DASAR = {
   baseUrl: apiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
-  // Long enough for a photo on a slow phone, short enough that a stuck call shows "Coba lagi" instead of a blank page.
-  timeoutMs: 45_000,
-  onError: (e) => {
+  onError: (e: ApiError) => {
     if (e.status === 403 && e.code === 'pin_wajib_ganti') window.dispatchEvent(new Event(PERISTIWA_PIN_WAJIB));
   },
-});
+};
+
+// Long enough for a photo on a slow phone, short enough that a stuck call shows "Coba lagi" instead of a blank page.
+export const klien = createClient({ ...DASAR, timeoutMs: 45_000 });
+
+/** For calls that wait on the AI; the server itself gives up after 100 seconds. */
+export const klienAi = createClient({ ...DASAR, timeoutMs: 125_000 });
 
 export interface Sesi {
   id: string;

@@ -10,7 +10,7 @@ import {
   Copy,
 } from '@phosphor-icons/react';
 import { duplikatLowonganKarir, labelAsalKarir, type Lowongan } from '@laksamana/api';
-import { Button, buttonVariants } from '@/komponen/ui/button';
+import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
@@ -58,6 +58,29 @@ function Rupiah({ nilai }: { nilai: number | null | undefined }) {
   );
 }
 
+/** HR only. A CV that clearly fails one of these is set apart by Analisa CV. */
+function IsianSyaratWajib({ nilai, ubah }: { nilai: string; ubah: (v: string) => void }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label>
+        Syarat wajib
+        <Textarea
+          value={nilai}
+          onChange={(e) => ubah(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          aria-describedby="bantuan-syarat-wajib"
+          placeholder={'Lulusan IT\nPengalaman minimal 1 tahun'}
+        />
+      </Label>
+      <p id="bantuan-syarat-wajib" className="text-xs text-steel">
+        Satu syarat per baris. Pelamar yang CV-nya jelas tidak memenuhi akan dipisahkan di Daftar Calon Karyawan untuk diarsipkan. Tidak tampil di
+        website, jadi tulis juga di Kualifikasi supaya pelamar tahu.
+      </p>
+    </div>
+  );
+}
+
 export function LowonganRekrutmen() {
   const [searchParams, setSearchParams] = useSearchParams();
   const daftar = useQueryAman(['kelola-lowongan-semua'], () =>
@@ -80,6 +103,7 @@ export function LowonganRekrutmen() {
   const [alasan, setAlasan] = useState('');
   const [deskripsi, setDeskripsi] = useState('');
   const [kriteria, setKriteria] = useState('');
+  const [syaratWajib, setSyaratWajib] = useState('');
   const [tutupTgl, setTutupTgl] = useState('');
   const [salah, setSalah] = useState('');
   const [pesan, setPesan] = useState('');
@@ -131,6 +155,7 @@ export function LowonganRekrutmen() {
     setBiaya(l.biaya_per_orang == null ? '' : String(l.biaya_per_orang));
     setDeskripsi(l.deskripsi ?? '');
     setKriteria(l.kriteria ?? '');
+    setSyaratWajib(l.syarat_wajib ?? '');
     setTutupTgl(l.tutup_tgl ?? '');
     setPublik(isianPublikDari(l));
     setSalah('');
@@ -152,6 +177,7 @@ export function LowonganRekrutmen() {
   };
 
   const bukaUbahPublik = (l: Lowongan) => {
+    setSyaratWajib(l.syarat_wajib ?? '');
     setDeskripsi(l.deskripsi ?? '');
     setTutupTgl(l.tutup_tgl ?? '');
     setPublik(isianPublikDari(l));
@@ -167,11 +193,13 @@ export function LowonganRekrutmen() {
       biaya !== (fokus.biaya_per_orang == null ? '' : String(fokus.biaya_per_orang)) ||
       deskripsi !== (fokus.deskripsi ?? '') ||
       kriteria !== (fokus.kriteria ?? '') ||
+      syaratWajib !== (fokus.syarat_wajib ?? '') ||
       tutupTgl !== (fokus.tutup_tgl ?? '') ||
       isianPublikBerbeda(publik, isianPublikDari(fokus)));
   const kotorPublik =
     ubahPublik !== null &&
     (deskripsi !== (ubahPublik.deskripsi ?? '') ||
+      syaratWajib !== (ubahPublik.syarat_wajib ?? '') ||
       tutupTgl !== (ubahPublik.tutup_tgl ?? '') ||
       isianPublikBerbeda(publik, isianPublikDari(ubahPublik)));
   const cegahDraf = useTanyaBuang(
@@ -253,6 +281,7 @@ export function LowonganRekrutmen() {
         biaya_per_orang: biaya === '' ? null : Number(biaya),
         deskripsi: deskripsi.trim() || null,
         kriteria: kriteria.trim() || null,
+        syarat_wajib: syaratWajib.trim() || null,
         tutup_tgl: tutupTgl || null,
         ...isianPublikKePayload(publik),
         berubah: fokus.berubah,
@@ -286,6 +315,7 @@ export function LowonganRekrutmen() {
       await klien.patch<Lowongan>(`/hris/lowongan/${ubahPublik.id}`, {
         ...isianPublikKePayload(publik),
         tampil: publik.tampil,
+        syarat_wajib: syaratWajib.trim() || null,
         deskripsi: deskripsi.trim() || null,
         tutup_tgl: tutupTgl || null,
         berubah: ubahPublik.berubah,
@@ -351,6 +381,7 @@ export function LowonganRekrutmen() {
         biaya_per_orang: biaya === '' ? null : Number(biaya),
         deskripsi: deskripsi.trim() || null,
         kriteria: kriteria.trim() || null,
+        syarat_wajib: syaratWajib.trim() || null,
         tutup_tgl: tutupTgl || null,
         ...isianPublikKePayload(publik),
         berubah: fokus.berubah,
@@ -411,11 +442,11 @@ export function LowonganRekrutmen() {
           </p>
         </section>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {(daftar.data ?? []).map((l) => (
-            <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-gold' : ''}`}>
+            <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex min-w-0 flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-gold' : ''}`}>
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0 wrap-anywhere">
                   <h2 className="text-ink text-lg font-bold lg:text-xl">
                     <Link className="hover:underline" to={`/kelola/rekrutmen/kebutuhan?buka=${encodeURIComponent(l.permintaan_id)}`}>
                       {l.posisi}
@@ -453,33 +484,23 @@ export function LowonganRekrutmen() {
                   </p>
                 </div>
               </div>
-              <Link
-                className={`${buttonVariants({ variant: 'outline', size: 'sm' })} self-start`}
-                to={`/kelola/rekrutmen/lamaran?lowongan=${encodeURIComponent(l.id)}`}
+              <Button
+                asChild
+                variant={l.status === 'DRAF' ? 'lembut' : 'default'}
+                className="whitespace-normal text-center"
               >
-                {(l.hitung?.BARU ?? 0) +
-                  (l.hitung?.DISARING ?? 0) +
-                  (l.hitung?.INTERVIEW ?? 0) +
-                  (l.hitung?.DITAWARI ?? 0)}{' '}
-                lamaran aktif · Lihat di Pipeline Kandidat
-              </Link>
+                <Link to={`/kelola/rekrutmen/lamaran?lowongan=${encodeURIComponent(l.id)}`}>
+                  {(l.hitung?.BARU ?? 0) +
+                    (l.hitung?.DISARING ?? 0) +
+                    (l.hitung?.INTERVIEW ?? 0) +
+                    (l.hitung?.DITAWARI ?? 0)}{' '}
+                  lamaran aktif · Lihat di Pipeline Kandidat
+                </Link>
+              </Button>
               {l.asal_hitung && Object.values(l.asal_hitung).some((n) => n > 0) && (
                 <p className="text-xs text-steel">
                   Asal pelamar: {Object.entries(l.asal_hitung).filter(([, n]) => n > 0).map(([asal, n]) => `${labelAsalKarir(asal)} ${n}`).join(' · ')}
                 </p>
-              )}
-              <Button variant="outline" className="w-full" disabled={duplikasi} onClick={() => void duplikat(l)}>
-                <Copy aria-hidden size={17} /> Duplikat
-              </Button>
-              {l.status === 'DRAF' && (
-                <Button
-                  variant="outline"
-                  onClick={() => buka(l)}
-                  className="w-full"
-                >
-                  <PencilSimpleLine aria-hidden size={17} />
-                  Lengkapi draf
-                </Button>
               )}
               {l.status === 'BUKA' && (
                 <>
@@ -488,21 +509,6 @@ export function LowonganRekrutmen() {
                     Lamaran bisa dicatat di Pipeline Kandidat.
                   </p>
                   <TautanLowongan lowongan={l} />
-                  <Button
-                    variant="outline"
-                    onClick={() => bukaUbahPublik(l)}
-                    className="w-full"
-                  >
-                    <PencilSimpleLine aria-hidden size={17} />
-                    Ubah isian publik
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setKonfirmasiTutup(l)}
-                    className="w-full"
-                  >
-                    Tutup lowongan
-                  </Button>
                 </>
               )}
               {l.status === 'TUTUP' && (
@@ -510,6 +516,33 @@ export function LowonganRekrutmen() {
                   Lowongan ini tidak menerima pelamar baru.
                 </p>
               )}
+              <div className="mt-auto flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                {l.status === 'DRAF' && (
+                  <Button className="sm:grow" onClick={() => buka(l)}>
+                    <PencilSimpleLine aria-hidden size={17} />
+                    Lengkapi draf
+                  </Button>
+                )}
+                {l.status === 'BUKA' && (
+                  <Button variant="lembut" className="sm:grow" onClick={() => bukaUbahPublik(l)}>
+                    <PencilSimpleLine aria-hidden size={17} />
+                    Ubah isian publik
+                  </Button>
+                )}
+                <Button variant="lembut" className="sm:grow" disabled={duplikasi} onClick={() => void duplikat(l)}>
+                  <Copy aria-hidden size={17} />
+                  Duplikat
+                </Button>
+                {l.status === 'BUKA' && (
+                  <Button
+                    variant="bahaya"
+                    className="border-coral-dark/60 bg-coral-light hover:bg-coral-light/60 sm:basis-full"
+                    onClick={() => setKonfirmasiTutup(l)}
+                  >
+                    Tutup lowongan
+                  </Button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -692,6 +725,7 @@ export function LowonganRekrutmen() {
                 rows={3}
               />
             </Label>
+            <IsianSyaratWajib nilai={syaratWajib} ubah={setSyaratWajib} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Label>
                 Perkiraan biaya per orang{' '}
@@ -846,6 +880,7 @@ export function LowonganRekrutmen() {
               />
             </Label>
             <FormIsianPublik nilai={publik} ubah={setPublik} />
+            <IsianSyaratWajib nilai={syaratWajib} ubah={setSyaratWajib} />
             <Label>
               Tutup lowongan pada
               <Input

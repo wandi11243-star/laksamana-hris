@@ -147,6 +147,20 @@ describe('DetailLamaran', () => {
     expect(screen.getByLabelText('Minggu, malam: tersedia')).toBeTruthy();
   });
 
+  it('menampilkan hasil Analisa CV tanpa tombol AI', async () => {
+    const analisa = {
+      cocok: [{ lowongan_id: 'low-1', posisi: 'Barista', buka: true, kelompok: 'PERLU_DICEK', skor: 55, usang: true, kriteria: [{ teks: 'Ramah', status: 'SEBAGIAN', kutipan: 'melayani tamu' }] }],
+      ringkasan: 'Pernah bekerja di kafe.', kekuatan: [], perlu_digali: [], pertanyaan: [],
+      model: 'uji', oleh: 'Dina', waktu: Date.parse('2026-12-29T10:00:00+07:00'), usang: false,
+    };
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : { ...detail, ada_cv: true, analisa }));
+    tampil();
+    expect(await screen.findByText('Perlu dicek · 55')).toBeTruthy();
+    expect(screen.getByText('Di CV: “melayani tamu”')).toBeTruthy();
+    expect(screen.getByText(/Kriteria lowongan ini berubah/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull();
+  });
+
   it('membuka CV gambar sebagai gambar, bukan mengunduhnya sebagai PDF', async () => {
     const { bukaTerlindungi } = await import('../../lib/unduh');
     mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : {
@@ -195,14 +209,26 @@ describe('DetailLamaran', () => {
       ),
     );
   });
-  it('menyimpan kandidat ke buffer setelah konfirmasi', async () => {
+  it('memasukkan calon yang menunggu ke Pipeline tanpa analisa AI', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/hris/settings' ? {} : { ...detail, tahap: 'PRASELEKSI', aksi: null }),
+    );
+    mock.post.mockResolvedValue({});
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Masukkan ke Pipeline' }));
+    expect(screen.queryByRole('button', { name: 'Pindah tahap' })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(mock.post).toHaveBeenCalledWith(`/hris/lamaran/${detail.id}/tahap`, { tahap: 'BARU', berubah: 3 }),
+    );
+  });
+  it('menyimpan kandidat ke arsip setelah konfirmasi', async () => {
     mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : detail));
     mock.post.mockResolvedValue({});
     tampil();
-    fireEvent.click(await screen.findByRole('button', { name: 'Simpan ke buffer' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Simpan ke arsip' }));
     expect(mock.post).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole('dialog', { name: 'Simpan Nadia Putri ke buffer?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Simpan ke buffer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Simpan Nadia Putri ke arsip?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Simpan ke arsip' }));
     await waitFor(() =>
       expect(mock.post).toHaveBeenCalledWith('/hris/lamaran/lam-1/tahap', {
         tahap: 'DITOLAK',
