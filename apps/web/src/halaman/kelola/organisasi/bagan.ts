@@ -46,6 +46,8 @@ export const simpulSemu = (id: string) => id === ID_AKAR_VIRTUAL || id.startsWit
  * of the Divisi placed by hand under one of the heads is in the same team.
  * A peer of the heads (same Divisi, same superior, at least the lowest head's
  * level) is linked too, even when not registered as Kepala Divisi.
+ * A Divisi with no head of its own (Cleaning Staff) joins the team of the head
+ * its people are placed under.
  */
 function timBersama(semua: NodeStruktur[]): { orang: NodeStruktur[]; tambahan: GarisBagan[] } {
   const perDivisi = new Map<number, NodeStruktur[]>();
@@ -57,7 +59,11 @@ function timBersama(semua: NodeStruktur[]): { orang: NodeStruktur[]; tambahan: G
   for (const [divisiId, kepala] of perDivisi) {
     if (kepala.length < 2) continue;
     const ids = new Set(kepala.map((k) => k.user_id));
-    const anggota = new Set(orang.filter((n) => !n.kepala && n.divisi_id === divisiId && ids.has(n.atasan_user_id ?? '')));
+    const levelTerendah = Math.min(...kepala.map((k) => k.level_urutan));
+    const tanpaKepala = (n: NodeStruktur) => n.divisi_id != null && !perDivisi.has(n.divisi_id)
+      && !(levelTerendah > 0 && n.level_urutan >= levelTerendah);
+    const anggota = new Set(orang.filter((n) => !n.kepala && ids.has(n.atasan_user_id ?? '')
+      && (n.divisi_id === divisiId || tanpaKepala(n))));
     const utama = [...anggota][0]?.atasan_user_id;
     if (!utama) continue;
     const id = `${AWALAN_TIM}${divisiId}`;
@@ -66,7 +72,6 @@ function timBersama(semua: NodeStruktur[]): { orang: NodeStruktur[]; tambahan: G
       user_id: id, nama: `Tim ${contoh.divisi ?? ''}`.trim(), jabatan: `${kepala.length} kepala`, level_urutan: 0,
       divisi_id: divisiId, divisi: contoh.divisi, atasan_user_id: utama, atasan_otomatis: false,
     }];
-    const levelTerendah = Math.min(...kepala.map((k) => k.level_urutan));
     const atasanKepala = new Set(kepala.map((k) => k.atasan_user_id));
     const setara = semua.filter((n) => !n.kepala && n.divisi_id === divisiId && levelTerendah > 0
       && n.level_urutan >= levelTerendah && atasanKepala.has(n.atasan_user_id));
