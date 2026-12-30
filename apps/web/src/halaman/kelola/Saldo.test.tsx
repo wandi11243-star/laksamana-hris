@@ -60,6 +60,28 @@ function panggilan(): string[] {
   return (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
 }
 
+// Stands in for the server, which now filters, sorts and pages the balances.
+function jawabSaldo(url: string, semua: typeof daftar, roster: { id: string; divisi: string }[]) {
+  const q = new URL(url, 'http://x').searchParams;
+  const hariBatas = tanggalGeser(14);
+  const hangus = (r: (typeof daftar)[number]) => r.PH.hangus_dekat.some((h) => h.kedaluwarsa >= hariIniWib() && h.kedaluwarsa <= hariBatas);
+  const dengan = semua.map((r) => ({ ...r, divisi: roster.find((p) => p.id === r.user_id)?.divisi ?? '' }));
+  const cari = (q.get('q') ?? '').toLowerCase();
+  const baris = dengan.filter((r) => `${r.nama} ${r.user_id}`.toLowerCase().includes(cari)
+    && (!q.get('divisi') || r.divisi === q.get('divisi')) && (!q.get('hangus') || hangus(r)));
+  if (!q.get('page')) return { data: baris };
+  const page = Number(q.get('page'));
+  const per = Number(q.get('per_page'));
+  return {
+    data: baris.slice((page - 1) * per, page * per),
+    meta: {
+      total: baris.length, page, per_page: per,
+      ringkasan: { orang: dengan.length, cuti: dengan.reduce((n, r) => n + r.CUTI.saldo, 0), ph: dengan.reduce((n, r) => n + r.PH.saldo, 0), hangus: dengan.filter(hangus).length },
+      divisi: [...new Set(dengan.map((r) => r.divisi).filter(Boolean))].sort(),
+    },
+  };
+}
+
 function mount(atur: OpsiMount = {}) {
   const roster = atur.roster ?? [
     { id: 'u-ayu', nama: 'Ayu', divisi: 'Dapur' },
@@ -113,7 +135,7 @@ function mount(atur: OpsiMount = {}) {
       if (atur.daftarGagal) {
         return new Response(JSON.stringify({ error: { code: 'unknown', message: 'Rusak' } }), { status: 500 });
       }
-      return new Response(JSON.stringify({ data: atur.baris ?? daftar }));
+      return new Response(JSON.stringify(jawabSaldo(url, atur.baris ?? daftar, roster)));
     }
     return new Response(JSON.stringify({ error: { code: 'unknown', message: 'Unknown' } }), { status: 500 });
   }) as never;
@@ -159,18 +181,6 @@ describe('Saldo kelola', () => {
     expect(screen.queryByRole('button', { name: 'Sesuaikan saldo' })).toBeNull();
   });
 
-  it('tabel tidak menunggu /hris/pengguna', async () => {
-    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes('/hris/me/today')) return new Response(JSON.stringify({ data: { lingkup: 'semua', tgl: '2026-11-17', perhatian: [] } }));
-      if (url.includes('/hris/pengguna')) return new Promise<Response>(() => {});
-      return new Response(JSON.stringify({ data: daftar }));
-    }) as never;
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<MemoryRouter><QueryClientProvider client={qc}><PenyediaAuth><Saldo /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
-    expect(await screen.findByText('Ayu')).toBeTruthy();
-  });
-
   it('menampilkan kartu ringkasan dan jumlah orang dengan PH hangus ≤14 hari', async () => {
     mount();
     await screen.findByText('Ayu');
@@ -186,7 +196,7 @@ describe('Saldo kelola', () => {
     fireEvent.click(screen.getByRole('button', { name: /PH hangus ≤14 hari/ }));
     await waitFor(() => expect(screen.queryByText('Bima')).toBeNull());
     expect(screen.getByText('Ayu')).toBeTruthy();
-    expect(screen.getByText('Total 1 orang')).toBeTruthy();
+    expect(screen.getByText('1–1 dari 1 orang')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /PH hangus ≤14 hari/ }));
     expect(await screen.findByText('Bima')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'PH akan hangus' }));
@@ -198,7 +208,7 @@ describe('Saldo kelola', () => {
     await screen.findByText('Bima');
     fireEvent.change(screen.getByRole('searchbox', { name: 'Cari nama' }), { target: { value: 'bim' } });
     await waitFor(() => expect(screen.queryByText('Ayu')).toBeNull());
-    expect(screen.getByText('Total 1 orang')).toBeTruthy();
+    expect(screen.getByText('1–1 dari 1 orang')).toBeTruthy();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Cari nama' }), { target: { value: 'zzz' } });
     expect(await screen.findByText('Tidak ada orang yang cocok dengan filter.')).toBeTruthy();
   });
@@ -268,7 +278,8 @@ describe('Saldo kelola', () => {
     const panel = await bukaRiwayat();
     fireEvent.click(within(panel).getByRole('button', { name: 'Sesuaikan saldo' }));
     const dialog = await screen.findByRole('dialog', { name: 'Sesuaikan saldo' });
-    expect((within(dialog).getByRole('combobox', { name: /id user/i }) as HTMLInputElement).value).toMatch(/Ayu/);
+    // The picker fills in once the directory arrives.
+    await waitFor(() => expect((within(dialog).getByRole('combobox', { name: /id user/i }) as HTMLInputElement).value).toMatch(/Ayu/));
     fireEvent.change(within(dialog).getByLabelText(/delta/i), { target: { value: '2' } });
     fireEvent.change(within(dialog).getByLabelText(/catatan/i), { target: { value: 'koreksi uji' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Simpan penyesuaian' }));
@@ -384,12 +395,6 @@ describe('Saldo kelola', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<MemoryRouter><QueryClientProvider client={qc}><PenyediaAuth><Saldo /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
     expect(await screen.findByText('Tidak punya akses daftar orang.')).toBeTruthy();
-  });
-
-  it('tanpa akses roster, daftar tetap tampil tanpa filter divisi', async () => {
-    mount({ roster403: true });
-    expect(await screen.findByText('Ayu')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Divisi/ })).toBeNull();
   });
 
   it('daftar yang gagal dimuat menampilkan galat, bukan baris nol', async () => {

@@ -5,15 +5,19 @@ import { PERISTIWA_PIN_WAJIB } from './peristiwa';
 export { ApiError, pesanError };
 export { humanAlasan } from '@laksamana/api';
 
-export const klien = createClient({
+const DASAR = {
   baseUrl: apiBaseUrl(),
   getToken: () => localStorage.getItem(TOKEN_KEY),
-  // Long enough for a photo on a slow phone, short enough that a stuck call shows "Coba lagi" instead of a blank page.
-  timeoutMs: 45_000,
-  onError: (e) => {
+  onError: (e: ApiError) => {
     if (e.status === 403 && e.code === 'pin_wajib_ganti') window.dispatchEvent(new Event(PERISTIWA_PIN_WAJIB));
   },
-});
+};
+
+// Long enough for a photo on a slow phone, short enough that a stuck call shows "Coba lagi" instead of a blank page.
+export const klien = createClient({ ...DASAR, timeoutMs: 45_000 });
+
+/** For calls that wait on the AI; the server itself gives up after 100 seconds. */
+export const klienAi = createClient({ ...DASAR, timeoutMs: 125_000 });
 
 export interface Sesi {
   id: string;
@@ -24,6 +28,8 @@ export interface Sesi {
   talentaId?: string;
   /** The PIN is the default 1111, a weak one, or was set by someone else: it must be changed before anything else. */
   harusGantiPin?: boolean;
+  /** Set only for a Pekerja Harian: the username they picked, '' while the account is still on the phone number. */
+  usernameDw?: string;
 }
 
 interface LoginUser {
@@ -36,7 +42,15 @@ interface LoginUser {
   talentaId?: unknown;
   talenta_id?: unknown;
   harusGantiPin?: unknown;
+  jenis?: unknown;
+  username?: unknown;
 }
+
+// A new DW account signs in with the phone number or dw.<id>; neither is a chosen username.
+const usernamePilihan = (v: unknown) => {
+  const u = String(v ?? '');
+  return /[a-z]/.test(u) && !u.startsWith('dw.') ? u : '';
+};
 
 interface LoginData {
   token: string;
@@ -67,12 +81,13 @@ export async function masuk(login: string, pin: string): Promise<Sesi> {
     no_hp: noHp,
     ...(talenta === undefined || talenta === null || talenta === '' ? {} : { talentaId: String(talenta) }),
     ...(u.harusGantiPin === true ? { harusGantiPin: true } : {}),
+    ...(u.jenis === 'DW' ? { usernameDw: usernamePilihan(u.username) } : {}),
   };
 }
 
 /** PUT /me/pin: the current PIN is checked by the server, and weak or default PINs are refused. */
-export async function gantiPin(pinLama: string, pinBaru: string): Promise<void> {
-  await klien.put('/me/pin', { currentPin: pinLama, newPin: pinBaru });
+export async function gantiPin(pinLama: string, pinBaru: string, username?: string): Promise<void> {
+  await klien.put('/me/pin', { currentPin: pinLama, newPin: pinBaru, ...(username ? { username } : {}) });
 }
 
 export async function keluar(): Promise<void> {

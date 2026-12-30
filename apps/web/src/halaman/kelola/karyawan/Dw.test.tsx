@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PenyediaAuth } from '../../../lib/auth';
 import { DaftarKaryawan } from './DaftarKaryawan';
+import { direktoriPalsu } from './direktori-palsu';
 import { ProfilDw } from './ProfilDw';
 
 // DW in Kelola: list rows and filter, profile visibility per role, and the
@@ -50,6 +51,12 @@ function pasang(opsi: { dw?: 'hrd' | 'head' | 'tanpa' | 'rusak'; tulis?: Respons
         ? [{ ...rina, akun: { ada: true, status: 'AKTIF' } }, { ...rina, id: 'DW2', nama: 'Budi', status: 'NONAKTIF', divisi: 'floor', akun: { ada: false, status: 'BELUM_ADA' } }]
         : [rina, { ...rina, id: 'DW2', nama: 'Budi', status: 'NONAKTIF', divisi: 'floor' }];
       return json({ setting: {}, pekerja: baris, peran: dw === 'hrd' ? peranHrd : peranHead });
+    }
+    if (u.includes('/hris/kelola/direktori')) {
+      const hidup = dw !== 'tanpa' && dw !== 'rusak';
+      const ringkas = opsi.akunDiOverview ? [{ ada: true, status: 'AKTIF' }, { ada: false, status: 'BELUM_ADA' }] : [undefined, undefined];
+      const baris = [{ ...rina, akun: ringkas[0] }, { ...rina, id: 'DW2', nama: 'Budi', status: 'NONAKTIF', divisi: 'floor', akun: ringkas[1] }];
+      return direktoriPalsu(u, [karyawan] as never, hidup ? (baris as never) : [], [], dw === 'rusak');
     }
     if (u.includes('/hris/kelola/karyawan')) return json([karyawan]);
     if (u.endsWith('/hris/kelola/divisi')) return json([{ id: 3, kode: 'kitchen', nama: 'Kitchen', jenis: 'shift', aktif: true, urutan: 1, anggota: 1, kepala: [], berubah: 1 }]);

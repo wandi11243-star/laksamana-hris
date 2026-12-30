@@ -51,7 +51,7 @@ export function DaftarKaryawanStruktur({
           role="tab"
           aria-selected={tabAktif === 'semua'}
           onClick={() => onGantiTab('semua')}
-          className={cn(kelasSegmen(tabAktif === 'semua'), 'flex-1 px-2 text-xs whitespace-normal')}
+          className={cn(kelasSegmen(tabAktif === 'semua'), 'flex-auto px-1.5 text-xs')}
         >
           Semua ({jumlahSemua})
         </button>
@@ -60,7 +60,7 @@ export function DaftarKaryawanStruktur({
           role="tab"
           aria-selected={tabAktif === 'belum'}
           onClick={() => onGantiTab('belum')}
-          className={cn(kelasSegmen(tabAktif === 'belum'), 'flex-1 px-2 text-xs whitespace-normal')}
+          className={cn(kelasSegmen(tabAktif === 'belum'), 'flex-auto px-1.5 text-xs')}
         >
           Belum diisi ({jumlahBelum})
         </button>
@@ -69,7 +69,7 @@ export function DaftarKaryawanStruktur({
           role="tab"
           aria-selected={tabAktif === 'sudah'}
           onClick={() => onGantiTab('sudah')}
-          className={cn(kelasSegmen(tabAktif === 'sudah'), 'flex-1 px-2 text-xs whitespace-normal')}
+          className={cn(kelasSegmen(tabAktif === 'sudah'), 'flex-auto px-1.5 text-xs')}
         >
           Sudah ({jumlahSudah})
         </button>
@@ -98,7 +98,7 @@ export function DaftarKaryawanStruktur({
       <ul
         role="list"
         aria-label="Karyawan"
-        className="flex max-h-[640px] flex-col gap-1.5 overflow-y-auto pr-1"
+        className="flex max-h-[640px] flex-col gap-1.5 snap-y snap-proximity overflow-y-auto pr-1"
       >
         {daftar.length === 0 ? (
           <li className="py-8 text-center text-sm text-steel">
@@ -112,7 +112,7 @@ export function DaftarKaryawanStruktur({
             const isProbation = statusKerja === 'PROBATION';
 
             return (
-              <li key={k.user_id}>
+              <li key={k.user_id} className="snap-start">
                 <button
                   type="button"
                   onClick={() => onPilih(k)}

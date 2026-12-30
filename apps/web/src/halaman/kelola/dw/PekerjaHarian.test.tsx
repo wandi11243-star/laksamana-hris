@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PenyediaAuth } from '../../../lib/auth';
 import { hariIniWib } from '../../../lib/tanggal-wib';
 import { PekerjaHarian } from './PekerjaHarian';
+import { daftarDwPalsu } from './daftar-palsu';
 
 // Requests and assignments of DW: keterangan rule, overlap handling,
 // attendance/replace gate, what a head must not see.
@@ -45,6 +46,8 @@ function pasang(overview: unknown, tulis?: (url: string, body: Record<string, un
   global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url);
     if (u.includes('/dw/overview')) return json(overview);
+    const daftar = daftarDwPalsu(u, overview, init?.method);
+    if (daftar) return daftar;
     if (init?.method && init.method !== 'GET') return tulis ? tulis(u, JSON.parse(String(init.body ?? '{}'))) : json({ saved: true });
     return galat('x', 'x', 500);
   }) as never;
@@ -168,13 +171,13 @@ describe('Header: kalender, hari, ringkasan', () => {
     await screen.findByRole('link', { name: 'Rina' });
     fireEvent.click(screen.getByRole('button', { name: /^Alfa 1$/ }));
     expect(screen.getByRole('button', { name: /^Alfa 1$/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('link', { name: 'Rina' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Tono' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Rina' })).toBeNull());
+    expect(await screen.findByRole('link', { name: 'Tono' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Hadir 1$/ }));
-    expect(screen.getByRole('link', { name: 'Rina' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Tono' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Rina' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Tono' })).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: /^Hadir 1$/ }));
-    expect(screen.getByRole('link', { name: 'Sari' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Sari' })).toBeInTheDocument();
   });
 });
 
@@ -282,7 +285,7 @@ describe('Penugasan', () => {
     tampil('?tab=penugasan');
     await screen.findByRole('link', { name: 'Rina' });
     fireEvent.change(screen.getByPlaceholderText('Cari nama DW'), { target: { value: 'sar' } });
-    expect(screen.queryByRole('link', { name: 'Rina' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Rina' })).toBeNull());
     expect(screen.getByRole('link', { name: 'Sari' })).toBeInTheDocument();
   });
 

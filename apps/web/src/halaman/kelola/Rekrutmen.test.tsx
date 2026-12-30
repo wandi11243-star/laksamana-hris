@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Rekrutmen } from './Rekrutmen';
 
@@ -8,23 +8,27 @@ vi.mock('./DasborRekrutmen', () => ({ DasborRekrutmenHalaman: () => <p>isi dashb
 vi.mock('./KebutuhanRekrutmen', () => ({ KebutuhanRekrutmen: () => <p>isi permintaan</p> }));
 vi.mock('./LowonganRekrutmen', () => ({ LowonganRekrutmen: () => <p>isi lowongan</p> }));
 vi.mock('./LamaranRekrutmen', () => ({ LamaranRekrutmen: () => <p>isi pipeline</p> }));
-vi.mock('./ArsipKandidat', () => ({ ArsipKandidat: () => <p>isi semua kandidat</p> }));
-vi.mock('./BufferKaryawan', () => ({ BufferKaryawan: () => <p>isi buffer</p> }));
-vi.mock('./ScanCv', () => ({ ScanCv: () => <p>isi scan cv</p> }));
+vi.mock('./HalamanAnalisaCv', () => ({ HalamanAnalisaCv: () => <p>isi daftar calon</p> }));
 vi.mock('./DetailLamaran', () => ({ DetailLamaran: () => <p>isi detail</p> }));
 
 afterEach(cleanup);
+
+function Alamat() {
+  const { pathname, search } = useLocation();
+  return <output>{pathname + search}</output>;
+}
 
 function buka(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Rekrutmen />
+      <Alamat />
     </MemoryRouter>,
   );
 }
 
 describe('Rekrutmen', () => {
-  it('has the five menus, with the old paths unchanged', () => {
+  it('has the four menus, with the old paths unchanged', () => {
     buka('/kelola/rekrutmen/kebutuhan');
     const menu = screen.getByRole('navigation', { name: 'Bagian rekrutmen' });
     const tautan = Array.from(menu.querySelectorAll('a')).map((a) => [
@@ -34,18 +38,20 @@ describe('Rekrutmen', () => {
     expect(tautan).toEqual([
       ['Dashboard', '/kelola/rekrutmen/dasbor'],
       ['Pengajuan Tim', '/kelola/rekrutmen/kebutuhan'],
+      ['Daftar Calon Karyawan', '/kelola/rekrutmen/arsip'],
       ['Pipeline Kandidat', '/kelola/rekrutmen/lamaran'],
-      ['Buffer Karyawan', '/kelola/rekrutmen/arsip'],
-      ['Input & Scan CV', '/kelola/rekrutmen/scan-cv'],
     ]);
   });
 
-  it('opens Input & Scan CV with Isi manual as its only add button', () => {
-    buka('/kelola/rekrutmen/scan-cv');
-    expect(screen.getByRole('heading', { level: 1, name: 'Input & Scan CV' })).toBeInTheDocument();
-    expect(screen.getByText('isi scan cv')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Isi manual' })).toHaveAttribute('href', '/kelola/rekrutmen/lamaran?tambah=1');
-    expect(screen.queryByRole('link', { name: /Buka lowongan|Tambah lamaran/ })).not.toBeInTheDocument();
+  it.each([
+    ['/kelola/rekrutmen/scan-cv', '/kelola/rekrutmen/arsip?tambah=unggah'],
+    ['/kelola/rekrutmen/analisa-cv?tampil=unggah', '/kelola/rekrutmen/arsip?tambah=unggah'],
+    ['/kelola/rekrutmen/analisa-cv?tampil=sudah', '/kelola/rekrutmen/arsip?tampil=sudah'],
+  ])('sends the old path %s to the applicant list', (lama, baru) => {
+    buka(lama);
+    expect(screen.getByRole('status')).toHaveTextContent(baru);
+    expect(screen.getByRole('heading', { level: 1, name: 'Daftar Calon Karyawan' })).toBeInTheDocument();
+    expect(screen.getByText('isi daftar calon')).toBeInTheDocument();
   });
 
   it('lands on the Dashboard from the bare path', () => {
@@ -76,22 +82,4 @@ describe('Rekrutmen', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Pipeline Kandidat' })).toBeInTheDocument();
   });
 
-  it('opens the ready-to-call list first and switches to all candidates', () => {
-    buka('/kelola/rekrutmen/arsip');
-    expect(screen.getByRole('button', { name: 'Siap dipanggil' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Semua kandidat' }));
-    expect(screen.getByText('isi semua kandidat')).toBeInTheDocument();
-    expect(screen.queryByText('isi buffer')).not.toBeInTheDocument();
-  });
-
-  it('opens all candidates straight from a Buffer link', () => {
-    buka('/kelola/rekrutmen/arsip?tampil=semua&kandidat=k1');
-    expect(screen.getByText('isi semua kandidat')).toBeInTheDocument();
-  });
-
-  it('names the archive page Buffer Karyawan', () => {
-    buka('/kelola/rekrutmen/arsip');
-    expect(screen.getByText('isi buffer')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Buffer Karyawan' })).toBeInTheDocument();
-  });
 });

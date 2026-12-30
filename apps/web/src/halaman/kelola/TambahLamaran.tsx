@@ -47,12 +47,14 @@ export function TambahLamaran({
   lowonganPilihan,
   tutup,
   selesai,
+  keDaftarCalon = false,
 }: {
   terbuka: boolean;
   lowonganId: string;
   lowonganPilihan: Lowongan[];
   tutup: () => void;
   selesai: (id: string) => void;
+  keDaftarCalon?: boolean;
 }) {
   const cache = useQueryClient();
   const [q, setQ] = useState('');
@@ -149,11 +151,12 @@ export function TambahLamaran({
             };
       const data = await klien.post<{ id: string }>(
         `/hris/lowongan/${posisiId}/lamaran`,
-        body,
+        { ...body, ...(keDaftarCalon ? { ke_daftar_calon: true } : {}) },
       );
       await cache.invalidateQueries({ queryKey: ['kelola-lamaran'] });
       await cache.invalidateQueries({ queryKey: ['kelola-lowongan'] });
       await cache.invalidateQueries({ queryKey: ['kelola-lowongan-semua'] });
+      if (keDaftarCalon) await cache.invalidateQueries({ queryKey: ['analisa-cv'] });
       selesai(data.id);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'hp_sudah_ada') {
@@ -191,7 +194,7 @@ export function TambahLamaran({
     window.setTimeout(() => inputRef.current?.focus(), 0);
   };
 
-  const judul = `Tambah lamaran · ${lowonganAktif?.posisi ?? 'Pilih lowongan'}`;
+  const judul = keDaftarCalon ? 'Tambah calon manual' : `Tambah lamaran · ${lowonganAktif?.posisi ?? 'Pilih lowongan'}`;
   return (
     <LembarBawah
       terbuka={terbuka}

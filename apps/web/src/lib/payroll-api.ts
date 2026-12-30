@@ -545,6 +545,25 @@ export async function muatStrukturSemua(): Promise<(StrukturKaryawan & { userId:
   });
 }
 
+export interface BarisFormMassal {
+  karyawan: { user_id: string; nama: string; divisi: { nama: string } | null; jabatan: { nama: string } | null };
+  struktur: (StrukturKaryawan & { userId: string }) | undefined;
+}
+
+/** One page of the bulk salary form, with counts over every active employee. */
+export async function muatFormMassal(saring: { q: string; belum: boolean; page: number; per: number }): Promise<{ data: BarisFormMassal[]; meta: { total: number; semua: number; belum: number } }> {
+  const p = new URLSearchParams({ page: String(saring.page), per_page: String(saring.per) });
+  if (saring.q !== '') p.set('q', saring.q);
+  if (saring.belum) p.set('belum', '1');
+  return panggil(async () => {
+    const r = await klien.halaman<{ karyawan: BarisFormMassal['karyawan']; struktur: Skema['HrisGajiStruktur'] | null }[], { total: number; semua: number; belum: number }>(`${AWAL}/struktur/massal?${p.toString()}`);
+    return {
+      meta: r.meta,
+      data: r.data.map((b) => ({ karyawan: b.karyawan, struktur: b.struktur ? { ...petakanStruktur(b.struktur), userId: teks(b.struktur.user_id) } : undefined })),
+    };
+  });
+}
+
 export interface IsianMassal {
   userId: string;
   pokok: number;
@@ -899,8 +918,31 @@ export interface PergantianTertahan extends OrangRun {
   pesan: string;
 }
 
+/** What the screen must know about rows it does not hold. */
+export interface KolomRun {
+  komponen: { kode: string; nama: string }[];
+  tunjanganJabatan: boolean;
+  transportMakan: boolean;
+  tunjanganKehadiran: boolean;
+  uangMakan: boolean;
+  lembur: boolean;
+  thr: boolean;
+  klaim: boolean;
+  rapel: boolean;
+  pajak: boolean;
+  bpjs: boolean;
+  bonus: boolean;
+  potonganLain: boolean;
+  denda: boolean;
+  tanpaJadwal: number;
+}
+
 export interface RunBaca extends RunKepala {
+  /** One page of rows when a page was asked for, else every row. */
   baris: BarisRun[];
+  /** Everyone in the run. */
+  kru: { kru: string; nama: string }[];
+  kolom: KolomRun;
   /** Employed but left out of the run, and package changes that could not be split by date. */
   peringatan: { tanpaStruktur: OrangRun[]; pergantianGaji: PergantianTertahan[] };
   /** What still blocks the lock; empty when the owner may lock. */
@@ -910,6 +952,8 @@ export interface RunBaca extends RunKepala {
   masukan: { baris: MasukanBaris[]; hari_raya: string };
   keluarBulanIni: KeluarBulanIni[];
   pencairanCuti: UsulanPencairanCuti[];
+  /** A past month paid through Talenta: only a record, nothing left to do. */
+  dariTalenta: boolean;
 }
 
 function petakanTertahan(o: Record<string, unknown>): { tanggal: string; alasan: string; pesan: string } {
@@ -921,7 +965,59 @@ function daftarTertahan(v: unknown): PergantianTertahan[] {
     .map((o) => ({ user_id: teks(o.user_id), nama: teks(o.nama), ...petakanTertahan(o) }));
 }
 
-export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
+// The same columns the server reports for a paged run, for a run read whole.
+function kolomDari(baris: BarisRun[]): KolomRun {
+  const ada = (f: (b: BarisRun) => boolean) => baris.some(f);
+  const tanpa = baris.filter((b) => !b.komponen || b.komponen.length === 0);
+  const semua = baris.flatMap((b) => b.komponen ?? []);
+  const komponen = [...new Map(semua.map((k) => [k.kode, { kode: k.kode, nama: k.nama }])).values()]
+    .filter((k) => semua.some((x) => x.kode === k.kode && x.nilai > 0));
+  return {
+    komponen,
+    tunjanganJabatan: tanpa.some((b) => b.slip.tunjanganJabatan > 0),
+    transportMakan: tanpa.some((b) => b.slip.transportMakan > 0),
+    tunjanganKehadiran: tanpa.some((b) => b.slip.tunjanganKehadiran > 0),
+    uangMakan: ada((b) => b.uangMakan > 0),
+    lembur: ada((b) => b.slip.lembur > 0),
+    thr: ada((b) => b.slip.thr > 0),
+    klaim: ada((b) => b.slip.klaim > 0),
+    rapel: ada((b) => b.slip.rapel > 0),
+    pajak: ada((b) => b.slip.tunjanganPajak > 0 || b.slip.pphTer > 0),
+    bpjs: ada((b) => b.slip.bpjsKaryawan.total > 0),
+    bonus: ada((b) => b.tambahan.length > 0),
+    potonganLain: ada((b) => b.potonganLain.length > 0),
+    denda: ada((b) => b.slip.dendaTelat + b.slip.dendaAlpa > 0),
+    tanpaJadwal: baris.filter((b) => b.sumberHadir === 'bawaan').length,
+  };
+}
+
+interface MetaRun {
+  kru: { user_id: string; nama: string }[];
+  kolom: Record<string, unknown>;
+}
+
+function kolomMeta(k: Record<string, unknown>): KolomRun {
+  const ya = (n: string) => k[n] === true;
+  return {
+    komponen: Array.isArray(k.komponen) ? (k.komponen as KolomRun['komponen']) : [],
+    tunjanganJabatan: ya('tunjangan_jabatan'),
+    transportMakan: ya('transport_makan'),
+    tunjanganKehadiran: ya('tunjangan_kehadiran'),
+    uangMakan: ya('uang_makan'),
+    lembur: ya('lembur'),
+    thr: ya('thr'),
+    klaim: ya('klaim'),
+    rapel: ya('rapel'),
+    pajak: ya('pajak'),
+    bpjs: ya('bpjs'),
+    bonus: ya('bonus'),
+    potonganLain: ya('potongan_lain'),
+    denda: ya('denda'),
+    tanpaJadwal: angka(k.tanpa_jadwal),
+  };
+}
+
+export function petakanRunBaca(s: Skema['HrisPayrollDraf'], meta?: MetaRun): RunBaca {
   const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Record<string, unknown>[]) : [];
   const masukan = (s.masukan ?? {}) as { baris?: MasukanBaris[]; hari_raya?: string };
   const baris = mentah.map((b) => ({
@@ -944,6 +1040,9 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
   return {
     ...petakanRun(s),
     baris,
+    kru: meta?.kru ? meta.kru.map((k) => ({ kru: k.user_id, nama: k.nama })) : baris.map((b) => ({ kru: b.kru, nama: b.nama })),
+    kolom: meta?.kolom ? kolomMeta(meta.kolom) : kolomDari(baris),
+    dariTalenta: meta?.kolom ? meta.kolom.talenta === true : mentah.some((b) => b.sumber === 'talenta'),
     total_thp: angka(s.total_thp),
     peringatan: {
       tanpaStruktur: ((s.peringatan as { tanpa_struktur?: OrangRun[] } | undefined)?.tanpa_struktur) ?? [],
@@ -974,8 +1073,44 @@ export function petakanRunBaca(s: Skema['HrisPayrollDraf']): RunBaca {
 }
 
 /** Read-only: opening a screen never drafts anything. */
-export async function bacaRun(b: string): Promise<RunBaca> {
-  return panggil(async () => petakanRunBaca(await klien.get<Skema['HrisPayrollDraf']>(`${AWAL}/run/${bulan(b)}`)));
+export async function bacaRun(b: string, halaman?: { page: number; per: number }): Promise<RunBaca> {
+  return panggil(async () => {
+    if (!halaman) return petakanRunBaca(await klien.get<Skema['HrisPayrollDraf']>(`${AWAL}/run/${bulan(b)}`));
+    const r = await klien.halaman<Skema['HrisPayrollDraf'], MetaRun>(`${AWAL}/run/${bulan(b)}?page=${halaman.page}&per_page=${halaman.per}`);
+    return petakanRunBaca(r.data, r.meta);
+  });
+}
+
+export interface BulanRingkas {
+  bulan: string;
+  status: string;
+  /** Null until the month is locked. */
+  jumlahOrang: number | null;
+  total: number | null;
+  dariTalenta: boolean;
+}
+
+export interface TahunRingkas {
+  tahun: number;
+  bulan: BulanRingkas[];
+  total: number;
+}
+
+export async function bacaTahun(tahun: number): Promise<TahunRingkas> {
+  return panggil(async () => {
+    const r = await klien.get<{ tahun: number; bulan: Record<string, unknown>[]; total_thp: number }>(`${AWAL}/tahun/${tahun}`);
+    return {
+      tahun: angka(r.tahun),
+      total: angka(r.total_thp),
+      bulan: r.bulan.map((b) => ({
+        bulan: teks(b.bulan),
+        status: teks(b.status, 'BELUM'),
+        jumlahOrang: b.jumlah_orang == null ? null : angka(b.jumlah_orang),
+        total: b.total_thp == null ? null : angka(b.total_thp),
+        dariTalenta: b.dari_talenta === true,
+      })),
+    };
+  });
 }
 
 export interface OpsiSusun {
@@ -1045,10 +1180,13 @@ export interface Laporan {
 }
 
 /** Month report over the frozen snapshot; null while the month is not locked. */
-export async function muatLaporan(b: string, divisi?: string): Promise<Laporan | null> {
+// With `halaman` the server answers one page (totals still cover the month);
+// without it every row comes back, which the export uses.
+export async function muatLaporan(b: string, divisi?: string, halaman?: { page: number; per: number }): Promise<Laporan | null> {
   return panggil(async () => {
     try {
-      const q = `${AWAL}/laporan?bulan=${bulan(b)}${divisi ? `&divisi=${encodeURIComponent(divisi)}` : ''}`;
+      const potong = halaman ? `&page=${halaman.page}&per_page=${halaman.per}` : '';
+      const q = `${AWAL}/laporan?bulan=${bulan(b)}${divisi ? `&divisi=${encodeURIComponent(divisi)}` : ''}${potong}`;
       const s = await klien.get<Skema['HrisPayrollLaporan']>(q);
       const mentah = Array.isArray(s.baris) ? (s.baris as unknown as Record<string, unknown>[]) : [];
       const baris = mentah.map((r) => ({

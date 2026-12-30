@@ -172,6 +172,17 @@ describe('PayrollRun', () => {
     expect(slip.getAttribute('href')).toBe('/kelola/payroll/slip/u1?bulan=2026-11');
   });
 
+  it('bulan yang dibayar lewat Talenta tampil selesai, tanpa file bank, persetujuan, atau rapel', async () => {
+    tampil(run({ status: 'TERKUNCI', kunci_oleh: 'Impor Talenta: X', baris: [{ ...BARIS, sumber: 'talenta' }] }));
+    expect(await screen.findByText(/sudah dibayar lewat Talenta. Tidak ada yang perlu dikerjakan/)).toBeTruthy();
+    expect(screen.queryByText(/Langkah berikutnya/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tahap 5: Bayar & slip' }).textContent).not.toContain('5');
+    expect(screen.getByRole('link', { name: 'Lihat slip Kru Satu' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /unduh file bank/i })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Persetujuan' })).toBeNull();
+    expect(screen.queryByLabelText('Kru rapel')).toBeNull();
+  });
+
   it('draf belum terkunci tidak menautkan slip', async () => {
     tampil(run());
     await screen.findAllByText('Kru Satu');
@@ -533,21 +544,26 @@ describe('barisSusun', () => {
   });
 
   const slip = {} as RunBaca['baris'][number]['slip'];
-  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', persetujuan: { hr: null, finance: null, owner: null }, peran_saya: [], disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], pergantianGaji: [] }, prasyarat: [], keluarBulanIni: [], pencairanCuti: [] };
+  const dasar = { bulan: 'b', status: 'DRAF', sidik_draf: '', persetujuan: { hr: null, finance: null, owner: null }, peran_saya: [], disetujui_finance: false, disetujui_finance_oleh: '', catatan_finance: '', kunci_oleh: '', total_thp: 0, draf_berubah: false, peringatan: { tanpaStruktur: [], pergantianGaji: [] }, prasyarat: [], keluarBulanIni: [], pencairanCuti: [], dariTalenta: false };
   const b = { tambahan: [], potonganLain: [], kru: 'u1', nama: 'K', bank: '', rekening: '', slip, hariMakanSlip: 0, hadir: 26, hariKerja: 26, hariDibayar: 26, telat: 0, alpa: 0, masaKerja: 6, sumberHadir: 'absensi' as const, rincianHadir: {}, uangMakan: 0, hariMakan: 0 };
 
   it('baris tanpa ubahan tidak dikirim, jadi tetap mengikuti absensi', () => {
-    const r = { ...dasar, baris: [b], masukan: { baris: [], hari_raya: '' } } as RunBaca;
+    const r = { ...dasar, baris: [b], masukan: { baris: [], hari_raya: '' } } as unknown as RunBaca;
     expect(barisSusun(r, {})).toEqual([]);
   });
 
   it('ubahan lama tetap ikut saat disusun ulang', () => {
-    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as RunBaca;
+    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as unknown as RunBaca;
     expect(barisSusun(r, {})[0]).toMatchObject({ masa_kerja_bulan: 6, alpa_hari: 1 });
   });
 
+  it('menyimpan isian orang di halaman lain, bukan hanya baris yang tampil', () => {
+    const r = { ...dasar, baris: [b], kru: [{ kru: 'u1', nama: 'K' }, { kru: 'u2', nama: 'L' }], masukan: { baris: [{ user_id: 'u2', alpa_hari: 2 }], hari_raya: '' } } as unknown as RunBaca;
+    expect(barisSusun(r, {})).toMatchObject([{ user_id: 'u2', alpa_hari: 2 }]);
+  });
+
   it('kembali ke absensi membuang kehadiran tapi menjaga masa kerja', () => {
-    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as RunBaca;
+    const r = { ...dasar, baris: [b], masukan: { baris: [{ user_id: 'u1', masa_kerja_bulan: 6, alpa_hari: 1 }], hari_raya: '' } } as unknown as RunBaca;
     expect(barisSusun(r, {}, new Set(['u1']))[0]).toMatchObject({ masa_kerja_bulan: 6, alpa_hari: null });
   });
 });

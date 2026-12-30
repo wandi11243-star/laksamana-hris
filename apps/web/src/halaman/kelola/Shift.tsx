@@ -9,7 +9,9 @@ import { Card, cardVariants } from '@/komponen/ui/card';
 import { Checkbox } from '@/komponen/ui/checkbox';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
+import { Switch } from '@/komponen/ui/switch';
 import { ApiError, klien } from '../../lib/api';
+import { formatDurasi } from '../../lib/durasi';
 import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
@@ -27,11 +29,19 @@ import { ShiftParttimeBagian } from './ShiftParttime';
 type Lembar = 'tambah' | 'ubah' | null;
 type Bentuk = 'rentang' | 'blok';
 
+// Default flexible work time: 9 hours, as the owner set for Office.
+const JAM_FLEKSIBEL = '9';
+
 const KUNCI = ['OFF', 'IZIN', 'CUTI', 'LAIN'];
 
 function jamTampil(blok: Array<{ mulai: string; selesai: string }>): string {
   const ganti = (j: string): string => j.replace(':', '.');
   return blok.map((b) => `${ganti(b.mulai)}–${ganti(b.selesai)}`).join(' · ');
+}
+
+function aturanTampil(s: Shift): string {
+  const t = s.toleransi != null ? ` · Toleransi telat ${s.toleransi} menit` : '';
+  return s.fleksibel_menit ? `${t} · Fleksibel ${formatDurasi(s.fleksibel_menit)}` : t;
 }
 
 export function Shift() {
@@ -49,6 +59,9 @@ export function Shift() {
   const [libur, setLibur] = useState(false);
   const [urutan, setUrutan] = useState('');
   const [aktif, setAktif] = useState(true);
+  const [toleransi, setToleransi] = useState('');
+  const [fleksibel, setFleksibel] = useState(false);
+  const [jamFleksibel, setJamFleksibel] = useState(JAM_FLEKSIBEL);
   const [yakinHapus, setYakinHapus] = useState('');
   const [tawarNonaktif, setTawarNonaktif] = useState('');
   const [salah, setSalah] = useState('');
@@ -71,6 +84,9 @@ export function Shift() {
     setLibur(s?.libur ?? false);
     setUrutan(s ? String(s.urutan) : '');
     setAktif(s ? s.aktif : true);
+    setToleransi(s?.toleransi != null ? String(s.toleransi) : '');
+    setFleksibel(Boolean(s?.fleksibel_menit));
+    setJamFleksibel(s?.fleksibel_menit ? String(s.fleksibel_menit / 60) : JAM_FLEKSIBEL);
     setYakinHapus('');
     setTawarNonaktif('');
     setSalah('');
@@ -92,7 +108,7 @@ export function Shift() {
         warna !== '#7A756B' ||
         blok.some((b) => b.mulai !== '' || b.selesai !== '') ||
         divisiPilih.length > 0 ||
-        libur || urutan.trim() !== '' || !aktif
+        libur || urutan.trim() !== '' || !aktif || toleransi.trim() !== '' || fleksibel
       : lembar === 'ubah' && fokus
         ? nama !== (fokus.nama ?? '') ||
           warna !== (fokus.warna ?? '#7A756B') ||
@@ -101,7 +117,10 @@ export function Shift() {
           JSON.stringify([...divisiPilih].sort()) !== JSON.stringify([...(fokus.divisi ?? [])].sort()) ||
           libur !== fokus.libur ||
           urutan !== String(fokus.urutan) ||
-          aktif !== fokus.aktif
+          aktif !== fokus.aktif ||
+          toleransi !== (fokus.toleransi != null ? String(fokus.toleransi) : '') ||
+          fleksibel !== Boolean(fokus.fleksibel_menit) ||
+          (fleksibel && Number(jamFleksibel) * 60 !== fokus.fleksibel_menit)
         : false;
   const cegah = useTanyaBuang(lembar !== null, kotor, sibuk, tutup);
 
@@ -136,6 +155,18 @@ export function Shift() {
       setSalah(galatBlok);
       return;
     }
+    const tol = toleransi.trim() === '' ? null : Number(toleransi);
+    if (tol !== null && (!Number.isInteger(tol) || tol < 0 || tol > 120)) {
+      setSalah('Toleransi telat harus angka 0 sampai 120 menit.');
+      return;
+    }
+    const pakaiFleksibel = fleksibel && bentuk === 'rentang' && !libur;
+    const menitFleksibel = Math.round(Number(jamFleksibel) * 60);
+    if (pakaiFleksibel && !(menitFleksibel >= 60 && menitFleksibel <= 900)) {
+      setSalah('Lama kerja fleksibel harus 1 sampai 15 jam.');
+      return;
+    }
+    const aturan = { toleransi: libur ? null : tol, fleksibel_menit: pakaiFleksibel ? menitFleksibel : null };
     setSibuk(true);
     setSalah('');
     setOk('');
@@ -148,6 +179,7 @@ export function Shift() {
           libur,
           ...(!libur ? { blok: isi } : {}),
           ...(divisiPilih.length > 0 ? { divisi: divisiPilih } : {}),
+          ...aturan,
         });
         setOk('Shift tersimpan.');
       } else if (fokus) {
@@ -163,6 +195,7 @@ export function Shift() {
             libur,
             blok: libur ? [] : isi,
             divisi: divisiPilih,
+            ...aturan,
             ...(urutan.trim() !== '' ? { urutan: Number(urutan) } : {}),
             aktif,
           });
@@ -277,6 +310,7 @@ export function Shift() {
                 {!s.libur && s.blok.length >= 2 && ' · Beberapa blok'}
                 {!s.libur && s.kode === 'SPLIT' && s.blok.length < 2 && ' · Belum diatur sebagai beberapa blok'}
                 {` · ${s.divisi.length === 0 ? 'Semua divisi' : s.divisi.join(', ')}`}
+                {!s.libur && aturanTampil(s)}
                 {s.terkunci ? ' · Terkunci' : ''}
               </p>
               {s.aktif && `${s.kode} ${s.nama}`.toUpperCase().includes('SPLIT') && s.blok.length < 2 && (
@@ -401,6 +435,31 @@ export function Shift() {
                 )}
                 {bentuk === 'blok' && <p className="text-xs text-steel">Blok 1 → jeda → Blok 2. Jeda tidak dihitung sebagai durasi kerja. Blok harus berurutan dan tidak bertumpuk; hanya blok terakhir boleh melewati tengah malam.</p>}
               </fieldset>
+              {!libur && (
+                <Label>
+                  Toleransi telat (menit)
+                  <Input type="number" min={0} max={120} value={toleransi} onChange={(e) => setToleransi(e.target.value)} aria-describedby="ket-toleransi" />
+                  <span id="ket-toleransi" className="text-xs font-normal text-steel">Kosongkan untuk memakai toleransi umum di Pengaturan. Isi 0 kalau tidak ada toleransi.</span>
+                </Label>
+              )}
+              {!libur && bentuk === 'rentang' && (
+                <div className="flex flex-col gap-2">
+                  <Switch isSelected={fleksibel} onChange={setFleksibel} aria-describedby="ket-fleksibel">
+                    Aktifkan jam fleksibel
+                  </Switch>
+                  {fleksibel && (
+                    <Label>
+                      Lama kerja dari absen masuk (jam)
+                      <Input type="number" min={1} max={15} step={0.5} value={jamFleksibel} onChange={(e) => setJamFleksibel(e.target.value)} />
+                    </Label>
+                  )}
+                  <p id="ket-fleksibel" className="text-xs text-steel">
+                    {fleksibel
+                      ? 'Aktif: datang lebih awal boleh pulang lebih cepat. Datang lewat jam masuk wajib catatan, tanpa persetujuan. Jam pulang dihitung dari absen masuk, dan tidak telat kalau lama kerjanya terpenuhi.'
+                      : 'Tidak aktif: telat dan jam pulang mengikuti jam shift.'}
+                  </p>
+                </div>
+              )}
               <fieldset className="flex flex-col gap-1">
                 <legend className="text-sm font-medium text-ink">Berlaku untuk divisi (kosong = semua divisi)</legend>
                 {divisiShift.length === 0 ? (

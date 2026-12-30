@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PenyediaAuth } from '../../../lib/auth';
 import { ProfilKaryawan } from './ProfilKaryawan';
 import { DaftarKaryawan } from './DaftarKaryawan';
+import { direktoriPalsu } from './direktori-palsu';
 import { hariIniWib } from './kontrak';
 import { hariSesudah } from './kontrak-berkas';
 
@@ -363,6 +364,7 @@ describe('DaftarKaryawan saring kontrak', () => {
     global.fetch = vi.fn(async (url: string) => {
       const u = String(url);
       if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', perhatian: [] });
+      if (u.includes('/hris/kelola/direktori')) return direktoriPalsu(u, baris as never);
       if (u.includes('/hris/kelola/karyawan')) return json(baris);
       return json([]);
     }) as never;
@@ -379,13 +381,13 @@ describe('DaftarKaryawan saring kontrak', () => {
   it('meneruskan saring ke API, menampilkan chip, dan bisa dihapus', async () => {
     tampilDaftar('/kelola/karyawan?saring=kontrak');
     expect(await screen.findByText(/Saring: Kontrak/)).toBeTruthy();
-    const awal = panggilan('GET', '/hris/kelola/karyawan?').map((c) => String(c[0]));
+    const awal = panggilan('GET', '/hris/kelola/direktori?').map((c) => String(c[0]));
     expect(awal.some((u) => u.includes('saring=kontrak'))).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Hapus saringan' }));
     await waitFor(() => expect(screen.getByTestId('lokasi').textContent).not.toContain('saring'));
     expect(screen.queryByText(/Saring: Kontrak/)).toBeNull();
     await waitFor(() => {
-      const semua = panggilan('GET', '/hris/kelola/karyawan?').map((c) => String(c[0]));
+      const semua = panggilan('GET', '/hris/kelola/direktori?').map((c) => String(c[0]));
       expect(semua.some((u) => !u.includes('saring='))).toBe(true);
     });
   });

@@ -6,12 +6,15 @@ import { CardContent, CardTitle, cardVariants } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
+import type { AturHalaman } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 import type { BarisRun, RunBaca } from '../../../lib/payroll-api';
 
 export interface Tahap6BayarProps {
   bulan: string;
   run: RunBaca | null;
   baris: BarisRun[];
+  paginasi: AturHalaman & { total: number; sibuk: boolean };
   terkunci: boolean;
   financeSaja: boolean;
   unduhBank: () => void;
@@ -32,6 +35,7 @@ export function Tahap6Bayar({
   bulan,
   run,
   baris,
+  paginasi,
   terkunci,
   financeSaja,
   unduhBank,
@@ -46,7 +50,8 @@ export function Tahap6Bayar({
   rp,
   rekeningTampil = true,
 }: Tahap6BayarProps) {
-  const totalThp = baris.reduce((total, b) => total + b.slip.thp, 0);
+  const dariTalenta = run?.dariTalenta === true;
+  const totalThp = run?.total_thp ?? 0;
 
   return (
     <section aria-label="5. Pembayaran dan slip gaji" className={`${cardVariants()} flex flex-col gap-5`}>
@@ -56,7 +61,9 @@ export function Tahap6Bayar({
           <CardTitle className="text-xl">Pembayaran &amp; Buka Slip</CardTitle>
         </div>
         <p className="text-sm text-steel">
-          Unduh file transfer bank, simpan berkas rekap resmi, buka slip per orang, atau catat rapel koreksi.
+          {dariTalenta
+            ? 'Gaji bulan ini sudah dibayar lewat Talenta. Rinciannya disimpan sebagai catatan.'
+            : 'Unduh file transfer bank, simpan berkas rekap resmi, buka slip per orang, atau catat rapel koreksi.'}
         </p>
       </div>
 
@@ -80,7 +87,7 @@ export function Tahap6Bayar({
         </p>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {terkunci && (
+          {terkunci && !dariTalenta && (
             <Button onClick={unduhBank} disabled={eksporSibuk} className="gap-2">
               <Bank size={18} aria-hidden />
               {eksporSibuk ? 'Menyiapkan…' : 'Unduh file bank BCA'}
@@ -106,12 +113,12 @@ export function Tahap6Bayar({
       <div className="rounded-xl border border-hairline bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/60 pb-3">
           <div>
-            <h3 className="text-sm font-semibold text-ink">Slip Gaji Kru ({baris.length})</h3>
+            <h3 className="text-sm font-semibold text-ink">Slip Gaji Kru ({paginasi.total})</h3>
             <p className="text-xs text-steel">
               Total payroll bulan ini: <strong className="text-ink">{rp(totalThp)}</strong>
             </p>
           </div>
-          {terkunci && (
+          {terkunci && !dariTalenta && (
             <Badge variant="sukses" className="gap-1">
               <CheckCircle size={14} weight="fill" aria-hidden />
               Slip siap dilihat kru
@@ -124,9 +131,9 @@ export function Tahap6Bayar({
             <div key={b.kru} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
               <div className="min-w-0">
                 <p className="font-medium text-ink truncate">{b.nama}</p>
-                <p className="text-xs text-steel">
+                {!dariTalenta && <p className="text-xs text-steel">
                   {b.bank ? `${b.bank} · ${b.rekening ? (rekeningTampil ? b.rekening : '••••••') : 'Tanpa no rek'}` : 'Tanpa rekening'}
-                </p>
+                </p>}
               </div>
 
               <div className="flex items-center gap-4">
@@ -144,10 +151,11 @@ export function Tahap6Bayar({
             </div>
           ))}
         </div>
+        {paginasi.total > 0 && <Paginasi {...paginasi} satuan="slip" className="mt-3" />}
       </div>
 
       {/* Rapel Koreksi */}
-      {terkunci && !financeSaja && baris.length > 0 && (
+      {terkunci && !dariTalenta && !financeSaja && baris.length > 0 && (
         <div className="rounded-xl border border-hairline bg-surface p-4">
           <h3 className="text-sm font-semibold text-ink">Rapel Koreksi untuk Bulan Berikutnya</h3>
           <p className="mt-1 text-xs text-steel">
@@ -159,7 +167,7 @@ export function Tahap6Bayar({
               Kru penerima rapel
               <NativeSelect value={rapelKru} onChange={(e) => setRapelKru(e.target.value)} aria-label="Kru rapel">
                 <option value="">Pilih kru</option>
-                {baris.map((b) => (
+                {(run?.kru ?? []).map((b) => (
                   <option key={b.kru} value={b.kru}>
                     {b.nama}
                   </option>

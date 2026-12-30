@@ -8,11 +8,12 @@ const muatUlang = vi.fn();
 let hasil: { isPending: boolean; isError?: boolean; error?: unknown; refetch?: () => void; data?: Record<string, unknown> } = { isPending: false, data: { jenis: 'DW' } };
 vi.mock('../../lib/today', () => ({ useToday: () => hasil }));
 
-function tampil() {
+function tampil(awal: string | { pathname: string; key?: string; state?: unknown } = '/') {
   render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[awal]}>
       <Routes>
         <Route index element={<PilihBeranda kru={<p>Beranda kru</p>} />} />
+        <Route path="kelola" element={<p>Layar Kelola</p>} />
         <Route path="jadwal-saya" element={<p>Jadwal DW</p>} />
         <Route path="absen" element={<PilihLayar kru={<p>Absen kru</p>} dw={<AbsenDw />} />} />
       </Routes>
@@ -20,7 +21,12 @@ function tampil() {
   );
 }
 
-afterEach(cleanup);
+const layar = (komputer: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: komputer }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('PilihLayar', () => {
   it('DW: beranda membawa ke jadwal shift saya', () => {
@@ -33,6 +39,37 @@ describe('PilihLayar', () => {
     hasil = { isPending: false, data: { jenis: 'KARYAWAN' } };
     tampil();
     expect(screen.getByText('Beranda kru')).toBeTruthy();
+  });
+
+  it.each([{ bolehKelola: true }, { bolehFinance: true }, { lingkup: 'semua' }])('komputer: pengelola %o langsung ke Kelola', (hak) => {
+    layar(true);
+    hasil = { isPending: false, data: { jenis: 'KARYAWAN', ...hak } };
+    tampil();
+    expect(screen.getByText('Layar Kelola')).toBeTruthy();
+  });
+
+  it('HP: pengelola tetap di beranda', () => {
+    layar(false);
+    hasil = { isPending: false, data: { jenis: 'KARYAWAN', bolehKelola: true } };
+    tampil();
+    expect(screen.getByText('Beranda kru')).toBeTruthy();
+  });
+
+  it('komputer: karyawan biasa dan kepala divisi tetap di beranda', () => {
+    layar(true);
+    hasil = { isPending: false, data: { jenis: 'KARYAWAN', bolehKelola: false, lingkup: 'divisi' } };
+    tampil();
+    expect(screen.getByText('Beranda kru')).toBeTruthy();
+  });
+
+  it('komputer: baru login ke Kelola, klik Beranda sesudahnya tetap beranda', () => {
+    layar(true);
+    hasil = { isPending: false, data: { jenis: 'KARYAWAN', bolehKelola: true } };
+    tampil({ pathname: '/', key: 'klik1' });
+    expect(screen.getByText('Beranda kru')).toBeTruthy();
+    cleanup();
+    tampil({ pathname: '/', key: 'klik2', state: { baruMasuk: true } });
+    expect(screen.getByText('Layar Kelola')).toBeTruthy();
   });
 
   it('belum tahu jenisnya: tidak menampilkan layar kru dulu', () => {

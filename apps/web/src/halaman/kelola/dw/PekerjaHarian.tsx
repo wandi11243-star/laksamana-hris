@@ -10,7 +10,7 @@ import { Pilih } from '@/komponen/Pilih';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { ApiError, klien } from '../../../lib/api';
 import {
-  KUNCI_DW, barisDivisiku, cocokChip, divisiKuasaDw, kelompokkanAjuan, namaDw, rupiahDw,
+  KUNCI_DW, barisDivisiku, divisiKuasaDw, rupiahDw,
   ringkasAjuan, seninWib, useDw, useDwRentang, type ChipDw,
 } from '../../../lib/dw';
 import { geserBulanWib, rentangBulanWib, tanggalKalenderBulan } from '../../../lib/dw-kalender';
@@ -24,7 +24,8 @@ import { SheetPutus } from './SheetPutus';
 import { SheetSahkan } from './SheetSahkan';
 import { SheetShift } from './SheetShift';
 import { SheetTunjuk } from './SheetTunjuk';
-import { TabelPenugasan } from './TabelPenugasan';
+import { PenugasanHalaman } from './PenugasanHalaman';
+import { useHalaman } from '../../../lib/halaman';
 import { TabDadakan } from './TabDadakan';
 import { TabKoreksi } from './TabKoreksi';
 import { TabelPermintaan } from './TabelPermintaan';
@@ -72,6 +73,12 @@ export function PekerjaHarian() {
   const [statusTugas, setStatusTugas] = useState('semua');
   const [cari, setCari] = useState('');
   const [pesan, setPesan] = useState('');
+  const { keAwal } = useHalaman();
+  const [kata, setKata] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setKata(cari.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [cari]);
   const [salah, setSalah] = useState('');
   const [sibuk, setSibuk] = useState('');
   const [minta, setMinta] = useState<{ awal?: DwPermintaan } | null>(null);
@@ -101,6 +108,7 @@ export function PekerjaHarian() {
     setTgl(tanggal);
     const berikut = new URLSearchParams(params);
     berikut.set('tgl', tanggal);
+    berikut.delete('halaman');
     setParams(berikut, { replace: true });
   };
   const segarkan = () => qc.invalidateQueries({ queryKey: KUNCI_DW }).then(() => qc.invalidateQueries({ queryKey: ['keputusan'] }));
@@ -151,28 +159,6 @@ export function PekerjaHarian() {
   const lingkup = tab === 'hari' ? rowsHari : semuaAjuan;
   const ringkas = ringkasAjuan(lingkup, data?.setting ?? null);
 
-  const tabelHari = useMemo(() => {
-    if (!data) return [];
-    const rows = rowsHari.filter((a) => (chip ? cocokChip(a, chip) : a.status === 'MENUNGGU' || a.status === 'DISETUJUI'));
-    return kelompokkanAjuan(rows, data.permintaan, data.ajuan);
-  }, [data, rowsHari, chip]);
-
-  const tabelTugas = useMemo(() => {
-    if (!data) return [];
-    const q = cari.trim().toLowerCase();
-    const rows = semuaAjuan
-      .filter((a) => (chip ? cocokChip(a, chip) : statusTugas === 'semua' || a.status === statusTugas))
-      .filter((a) => q === '' || namaDw(data.pekerja, a.dwId).toLowerCase().includes(q));
-    return kelompokkanAjuan(rows, data.permintaan, data.ajuan);
-  }, [data, semuaAjuan, chip, statusTugas, cari]);
-
-  const daftarMinta = useMemo(() => {
-    if (!data) return [];
-    return data.permintaan
-      .filter((x) => barisDivisiku(x.divisi, data.peran) && (statusMinta === 'semua' || x.status === statusMinta))
-      .sort((a, b) => a.tgl.localeCompare(b.tgl) || a.m.localeCompare(b.m));
-  }, [data, statusMinta]);
-
   if (dw.isPending || dw.isError) {
     return (
       <StatusAsync
@@ -204,6 +190,7 @@ export function PekerjaHarian() {
     const p = new URLSearchParams(params);
     if (t === 'hari') p.delete('tab');
     else p.set('tab', t);
+    p.delete('halaman');
     setParams(p, { replace: true });
   };
   const tanggalBulan = tanggalKalenderBulan(bulan);
@@ -310,7 +297,7 @@ export function PekerjaHarian() {
             key={c.kunci}
             type="button"
             aria-pressed={chip === c.kunci}
-            onClick={() => setChip(chip === c.kunci ? null : c.kunci)}
+            onClick={() => { setChip(chip === c.kunci ? null : c.kunci); keAwal(); }}
             className={cn('min-h-9 rounded-field px-3 text-sm font-semibold', c.kelas, chip === c.kunci && 'ring-2 ring-gold')}
           >
             {c.label} {ringkas[c.kunci === 'MENUNGGU' ? 'menunggu' : c.kunci === 'DISETUJUI' ? 'disetujui' : c.kunci === 'HADIR' ? 'hadir' : 'alfa']}
@@ -323,9 +310,7 @@ export function PekerjaHarian() {
       {salah !== '' && <p role="alert" className="rounded-xl bg-coral-light p-3 text-sm font-medium text-coral-dark">{salah}</p>}
 
       {tab === 'hari' && (
-        tabelHari.length === 0
-          ? <Card asChild><p role="status" className="text-sm text-steel">Tidak ada shift DW pada tanggal ini.</p></Card>
-          : <TabelPenugasan hari={tabelHari} data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} {...(bisaAbsen ? { isiAbsen: setIsi } : {})} />
+        <PenugasanHalaman saring={{ from: tgl, to: tgl, tgl, status: chip ? '' : 'MENUNGGU,DISETUJUI', chip: chip ?? '' }} kosong="Tidak ada shift DW pada tanggal ini." data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} {...(bisaAbsen ? { isiAbsen: setIsi } : {})} />
       )}
 
       {tab === 'penugasan' && (
@@ -333,18 +318,16 @@ export function PekerjaHarian() {
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr]">
             <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
               Cari
-              <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama DW" />
+              <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); keAwal(); }} placeholder="Cari nama DW" />
             </label>
             <Pilih
               label="Status"
               nilai={statusTugas}
-              ubah={setStatusTugas}
+              ubah={(v) => { setStatusTugas(v); keAwal(); }}
               opsi={[{ kunci: 'semua', label: 'Semua' }, { kunci: 'MENUNGGU', label: 'Menunggu HR' }, { kunci: 'DISETUJUI', label: 'Disetujui' }, { kunci: 'DITOLAK', label: 'Ditolak' }, { kunci: 'BATAL', label: 'Dibatalkan' }]}
             />
           </div>
-          {tabelTugas.length === 0
-            ? <Card asChild><p role="status" className="text-sm text-steel">Belum ada penugasan DW di sini.</p></Card>
-            : <TabelPenugasan hari={tabelTugas} data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} {...(bisaAbsen ? { isiAbsen: setIsi } : {})} />}
+          <PenugasanHalaman saring={{ from: cakupanBulan.dari, to: cakupanBulan.sampai, q: kata, status: chip || statusTugas === 'semua' ? '' : statusTugas, chip: chip ?? '' }} kosong="Belum ada penugasan DW di sini." data={data} sibuk={sibuk} putus={(a, s) => void putuskan(a.id, `/dw/assignments/${encodeURIComponent(a.id)}/decision`, s)} tolak={(a) => setPutus({ jenis: 'ajuan', id: a.id, status: 'DITOLAK' })} setHadir={(a, v) => void setHadir(a, v)} bukaShift={(mode, a) => setShift({ mode, a })} {...(bisaAbsen ? { isiAbsen: setIsi } : {})} />
         </>
       )}
 
@@ -354,21 +337,19 @@ export function PekerjaHarian() {
             <Pilih
               label="Status"
               nilai={statusMinta}
-              ubah={setStatusMinta}
+              ubah={(v) => { setStatusMinta(v); keAwal(); }}
               opsi={[{ kunci: 'semua', label: 'Semua' }, { kunci: 'MENUNGGU', label: 'Menunggu HR' }, { kunci: 'DISETUJUI', label: 'Disetujui' }, { kunci: 'DITOLAK', label: 'Ditolak' }, { kunci: 'BATAL', label: 'Dibatalkan' }, { kunci: 'KEDALUWARSA', label: 'Lewat tanggal' }]}
             />
           </div>
-          {daftarMinta.length === 0
-            ? <Card asChild><p role="status" className="text-sm text-steel">Belum ada permintaan DW di sini.</p></Card>
-            : <TabelPermintaan
-              baris={daftarMinta}
+          <TabelPermintaan
+              saring={{ status: statusMinta === 'semua' ? '' : statusMinta, from: cakupanBulan.dari, to: cakupanBulan.sampai }}
               data={data}
               tunjuk={setTunjuk}
               tolak={(x) => setPutus({ jenis: 'permintaan', id: x.id, status: 'DITOLAK' })}
               batalkan={(x) => setPutus({ jenis: 'permintaan', id: x.id, status: 'BATAL' })}
               ubah={(x) => setMinta({ awal: x })}
               antre={(x) => void putuskan(x.id, `/dw/requests/${encodeURIComponent(x.id)}/decision`, 'MENUNGGU')}
-            />}
+            />
         </>
       )}
 

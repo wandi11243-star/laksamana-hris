@@ -46,7 +46,7 @@ describe('DasborRekrutmenHalaman', () => {
     expect(within(ringkas).getByText('5')).toBeInTheDocument();
     expect(within(ringkas).getByText('9')).toBeInTheDocument();
     expect(within(ringkas).getByText('7')).toBeInTheDocument();
-    expect(within(ringkas).getByText('Buffer siap dipanggil')).toBeInTheDocument();
+    expect(within(ringkas).getByText('Siap dipanggil lagi')).toBeInTheDocument();
     expect(within(ringkas).getByText('12,5 hari')).toBeInTheDocument();
     expect(within(ringkas).getByText('4 permintaan selesai dalam 6 bulan')).toBeInTheDocument();
     expect(within(ringkas).getByText('3')).toBeInTheDocument();

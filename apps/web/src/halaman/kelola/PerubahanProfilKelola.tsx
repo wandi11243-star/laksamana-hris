@@ -14,6 +14,8 @@ import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { Pilih } from '../../komponen/Pilih';
 import { StatusAsync } from '../../komponen/StatusAsync';
+import { useHalaman } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 
 // Kelola -> Organisasi -> Perubahan profil (issue #344): antrean
 // pengajuan perubahan kontak, tertua dulu, dengan perbandingan
@@ -57,20 +59,19 @@ export function PerubahanProfilKelola() {
   const [pengguna, setPengguna] = useState(params.get('user') ?? '');
   const [cari, setCari] = useState('');
   const [cariTunda, setCariTunda] = useState('');
-  const [halaman, setHalaman] = useState(1);
+  const hal = useHalaman();
   const [detailId, setDetailId] = useState<string | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
       setCariTunda(cari);
-      setHalaman(1);
     }, 300);
     return () => window.clearTimeout(t);
   }, [cari]);
 
-  const kunci = ['kelola-perubahan-profil', status, divisi, cariTunda, pengguna, String(halaman)];
+  const kunci = ['kelola-perubahan-profil', status, divisi, cariTunda, pengguna, String(hal.halaman), String(hal.per)];
   const daftar = useQueryAman(kunci, () => {
-    const q = new URLSearchParams({ status, page: String(halaman), per_page: '20' });
+    const q = new URLSearchParams({ status, page: String(hal.halaman), per_page: String(hal.per) });
     if (divisi !== '') q.set('divisi', divisi);
     if (cariTunda.trim() !== '') q.set('q', cariTunda.trim());
     if (pengguna !== '') q.set('user', pengguna);
@@ -87,7 +88,6 @@ export function PerubahanProfilKelola() {
 
   function aturStatus(v: string) {
     setStatus(v);
-    setHalaman(1);
     setParams({ ...(v === 'MENUNGGU' ? {} : { status: v }), ...(pengguna === '' ? {} : { user: pengguna }) });
   }
 
@@ -103,7 +103,7 @@ export function PerubahanProfilKelola() {
           <p className="text-sm text-ink">
             Hanya pengajuan <span className="font-semibold">{pengguna}</span>.
           </p>
-          <Button variant="outline" size="sm" onClick={() => { setPengguna(''); setHalaman(1); setParams({}); }} className="mt-2">
+          <Button variant="outline" size="sm" onClick={() => { setPengguna(''); setParams({}); }} className="mt-2">
             Tampilkan semua
           </Button>
         </Card>
@@ -114,12 +114,12 @@ export function PerubahanProfilKelola() {
         <Pilih
           label="Divisi"
           nilai={divisi}
-          ubah={(v) => { setDivisi(v); setHalaman(1); }}
+          ubah={(v) => { setDivisi(v); hal.keAwal(); }}
           opsi={[{ kunci: '', label: 'Semua divisi' }, ...opsiDivisi]}
         />
         <Label>
           Cari nama
-          <Input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Nama kru" type="search" />
+          <Input value={cari} onChange={(e) => { setCari(e.target.value); hal.keAwal(); }} placeholder="Nama kru" type="search" />
         </Label>
       </div>
 
@@ -182,22 +182,7 @@ export function PerubahanProfilKelola() {
               </tbody>
             </table>
           </Card>
-          <nav aria-label="Halaman" className="flex items-center justify-between gap-2 text-sm text-steel">
-            <p role="status">Total {meta?.total ?? 0} pengajuan</p>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setHalaman((h) => Math.max(1, h - 1))} disabled={halaman <= 1}>
-                Sebelumnya
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setHalaman((h) => h + 1)}
-                disabled={meta != null && halaman * meta.per_page >= meta.total}
-              >
-                Berikutnya
-              </Button>
-            </div>
-          </nav>
+          <Paginasi {...hal} total={meta?.total ?? 0} satuan="pengajuan" sibuk={daftar.isFetching} />
         </>
       )}
 

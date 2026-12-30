@@ -1,11 +1,11 @@
-import { useState } from 'react';
 import { pesanError, type MetaHalaman } from '@laksamana/api';
-import { Button } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
+import { useHalaman } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 
 // Who opened or downloaded employee personal data (GET /hris/kelola/jejak-akses).
 // The server writes the rows; this screen only reads them. Owner and HR only:
@@ -24,7 +24,6 @@ export interface BarisJejakAkses {
   perangkat: string;
 }
 
-const PER_HALAMAN = 25;
 
 function waktu(ms: number): string {
   return new Date(ms).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
@@ -46,18 +45,17 @@ function rincian(b: BarisJejakAkses): string {
 }
 
 export function CatatanAkses() {
-  const [page, setPage] = useState(1);
-  const q = useQueryAman(['jejak-akses', String(page)], () =>
-    klien.halaman<BarisJejakAkses[], MetaHalaman>(`/hris/kelola/jejak-akses?page=${page}&per_page=${PER_HALAMAN}`),
+  const hal = useHalaman();
+  const q = useQueryAman(['jejak-akses', String(hal.halaman), String(hal.per)], () =>
+    klien.halaman<BarisJejakAkses[], MetaHalaman>(`/hris/kelola/jejak-akses?page=${hal.halaman}&per_page=${hal.per}`),
   );
   const baris = q.data?.data ?? [];
   const total = q.data?.meta?.total ?? 0;
-  const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN));
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="judul-halaman text-ink">Catatan akses data pribadi</h1>
+        <h1 className="judul-halaman text-ink">Log activity</h1>
         <p className="max-w-prose text-base text-steel">
           Siapa yang membuka atau mengunduh data pribadi karyawan (NIK, alamat, rekening, NPWP), kapan, dan dari perangkat apa.
           Catatan ini tidak bisa diubah atau dihapus.
@@ -68,15 +66,15 @@ export function CatatanAkses() {
         <StatusAsync
           status={q.isPending ? 'memuat' : 'gagal'}
           kosong={false}
-          salah={q.error ? pesanError((q.error as { code?: string }).code ?? '', (q.error as Error).message || 'Gagal memuat catatan akses.') : ''}
+          salah={q.error ? pesanError((q.error as { code?: string }).code ?? '', (q.error as Error).message || 'Gagal memuat log activity.') : ''}
           cobaLagi={() => void q.refetch()}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : baris.length === 0 ? (
-        <p role="status" className={`${cardVariants()} text-sm text-steel`}>Belum ada catatan akses.</p>
+        <p role="status" className={`${cardVariants()} text-sm text-steel`}>Belum ada log activity.</p>
       ) : (
         <>
-          <ul aria-label="Catatan akses" className="flex flex-col gap-3 md:hidden">
+          <ul aria-label="Log activity" className="flex flex-col gap-3 md:hidden">
             {baris.map((b, i) => (
               <li key={`${b.waktu}-${i}`} className={`${cardVariants()} flex flex-col gap-1 text-sm`}>
                 <span className="font-semibold text-ink">{b.oleh}</span>
@@ -110,13 +108,7 @@ export function CatatanAkses() {
               </TableBody>
             </Table>
           </div>
-          {jumlahHalaman > 1 && (
-            <nav aria-label="Halaman catatan" className="flex flex-wrap items-center gap-3">
-              <Button variant="outline" size="sm" disabled={page <= 1 || q.isFetching} onClick={() => setPage((p) => p - 1)}>Sebelumnya</Button>
-              <span className="text-sm text-steel">Halaman {page} dari {jumlahHalaman}</span>
-              <Button variant="outline" size="sm" disabled={page >= jumlahHalaman || q.isFetching} onClick={() => setPage((p) => p + 1)}>Berikutnya</Button>
-            </nav>
-          )}
+          <Paginasi {...hal} total={total} satuan="catatan" sibuk={q.isFetching} />
         </>
       )}
     </div>

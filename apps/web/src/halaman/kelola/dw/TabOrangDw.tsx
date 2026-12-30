@@ -1,17 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Plus } from '@phosphor-icons/react';
-import type { DwAjuan, DwOverview } from '@laksamana/api';
+import type { DwAjuan, DwOverview, DwPekerja } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Card } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
 import { Pilih } from '@/komponen/Pilih';
-import { daftarCsv, hariMingguDw, hrdDw, labelDivisiDw, NAMA_HARI_DW, pilihanDivisiDw } from '../../../lib/dw';
+import { daftarCsv, hariMingguDw, hrdDw, KUNCI_DW, labelDivisiDw, NAMA_HARI_DW, pilihanDivisiDw } from '../../../lib/dw';
 import { FormDw } from '../karyawan/FormDw';
 import { ChipDivisiDw } from './TabelPenugasan';
 import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { cn } from '@/lib/utils';
+import { useDaftarHalaman } from '../../../lib/daftar-halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
+import { StatusAsync } from '../../../komponen/StatusAsync';
 
 // "Orang DW": the pool as a table, and a week matrix (name x day) that shows
 // who is already placed and who is free. Read-only except Tambah DW (HRD).
@@ -48,23 +51,24 @@ export function TabOrangDw({
   const lihat = data.peran.lihat === 1;
   const hari = hariMingguDw(senin);
 
-  const baris = useMemo(() => {
-    const q = cari.trim().toLowerCase();
-    return data.pekerja.filter((p) =>
-      (status === '' || p.status === status)
-      && (divisi === '' || daftarCsv(p.divisi).includes(divisi))
-      && (q === '' || p.nama.toLowerCase().includes(q) || (p.hp ?? '').includes(q)));
-  }, [data.pekerja, cari, status, divisi]);
+  // Search hits the server; one request per pause, not per letter.
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setQ(cari.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [cari]);
+  const daftar = useDaftarHalaman<DwPekerja>([...KUNCI_DW, 'pekerja'], '/dw/workers', { q, status, divisi });
+  const { hal, baris, total } = daftar;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm font-semibold text-ink">
           Cari
-          <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama atau HP" />
+          <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); hal.keAwal(); }} placeholder="Cari nama atau HP" />
         </label>
-        <div className="w-36"><Pilih label="Status" nilai={status} ubah={setStatus} opsi={[{ kunci: 'AKTIF', label: 'Aktif' }, { kunci: 'NONAKTIF', label: 'Nonaktif' }, { kunci: '', label: 'Semua' }]} /></div>
-        <div className="w-36"><Pilih label="Divisi" nilai={divisi} ubah={setDivisi} opsi={[{ kunci: '', label: 'Semua divisi' }, ...pilihanDivisiDw(data.setting).map((d) => ({ kunci: d, label: labelDivisiDw(d) }))]} /></div>
+        <div className="w-36"><Pilih label="Status" nilai={status} ubah={(v) => { setStatus(v); hal.keAwal(); }} opsi={[{ kunci: 'AKTIF', label: 'Aktif' }, { kunci: 'NONAKTIF', label: 'Nonaktif' }, { kunci: '', label: 'Semua' }]} /></div>
+        <div className="w-36"><Pilih label="Divisi" nilai={divisi} ubah={(v) => { setDivisi(v); hal.keAwal(); }} opsi={[{ kunci: '', label: 'Semua divisi' }, ...pilihanDivisiDw(data.setting).map((d) => ({ kunci: d, label: labelDivisiDw(d) }))]} /></div>
         <div role="group" aria-label="Tampilan" className={cn(kelasRel, 'self-auto')}>
           {(['daftar', 'lembar'] as const).map((t) => (
             <button
@@ -81,7 +85,11 @@ export function TabOrangDw({
         {hrd && <Button variant="outline" onClick={() => setTambah(true)}><Plus size={18} weight="bold" aria-hidden />Tambah DW</Button>}
       </div>
 
-      {baris.length === 0 ? (
+      {daftar.q.isPending || daftar.q.isError ? (
+        <StatusAsync status={daftar.q.isPending ? 'memuat' : 'gagal'} kosong={false} salah="Daftar DW belum dapat dimuat." cobaLagi={() => void daftar.q.refetch()} offline={!navigator.onLine}>
+          {() => null}
+        </StatusAsync>
+      ) : total === 0 ? (
         <Card asChild><p role="status" className="text-sm text-steel">Tidak ada DW yang cocok.</p></Card>
       ) : tampil === 'daftar' ? (
         <div className="rounded-panel border border-hairline-soft bg-canvas shadow-panel">
@@ -169,6 +177,7 @@ export function TabOrangDw({
           </table>
         </div>
       )}
+      {total > 0 && <Paginasi {...hal} total={total} satuan="DW" sibuk={daftar.q.isFetching} />}
       {tampil === 'lembar' && (
         <p className="text-xs text-steel">Kuning menunggu HRD, biru disetujui, merah tidak hadir. Sel kosong berarti orangnya masih bebas{tambahShift ? '; tekan + untuk menambah shift.' : '.'}</p>
       )}
@@ -180,6 +189,7 @@ export function TabOrangDw({
         selesai={(id) => {
           setTambah(false);
           segarkan();
+          void daftar.q.refetch();
           navigasi(`/kelola/karyawan/dw/${id}`);
         }}
       />

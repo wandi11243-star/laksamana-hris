@@ -19,6 +19,8 @@ import { useQueryAman } from '../../lib/query-aman';
 import { useToday } from '../../lib/today';
 import { StatusAsync } from '../../komponen/StatusAsync';
 import { TabNavRoster } from '../../komponen/TabNavRoster';
+import { useHalaman } from '../../lib/halaman';
+import { Paginasi } from '../../komponen/Paginasi';
 
 // Aktivitas roster (mockup 04): Kepala Divisi publish their roster
 // directly, so HR follows every save here instead of approving it. One card
@@ -112,18 +114,18 @@ export function AktivitasRoster() {
   const [bulan, setBulan] = useState(bulanIni);
   const [divisi, setDivisi] = useState('');
   const [peran, setPeran] = useState('');
-  const [page, setPage] = useState(1);
+  const hal = useHalaman();
   const today = useToday();
   const divisiQ = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
-  const daftar = useQueryAman(['roster-aktivitas', bulan, divisi, peran, String(page)], () => {
-    const q = new URLSearchParams({ bulan, page: String(page), per_page: '10' });
+  const daftar = useQueryAman(['roster-aktivitas', bulan, divisi, peran, String(hal.halaman), String(hal.per)], () => {
+    const q = new URLSearchParams({ bulan, page: String(hal.halaman), per_page: String(hal.per) });
     if (divisi) q.set('divisi', divisi);
     if (peran) q.set('peran', peran);
     return klien.halaman<AktivitasRosterResponse['data'], MetaHalaman>(`/hris/kelola/roster/aktivitas?${q}`);
   });
   const ubahFilter = (f: () => void) => {
     f();
-    setPage(1);
+    hal.keAwal();
   };
   const simpan = daftar.data?.data.simpan ?? [];
   const meta = daftar.data?.meta;
@@ -170,17 +172,7 @@ export function AktivitasRoster() {
           ))}
         </div>
       )}
-      {meta && (
-        <nav aria-label="Halaman aktivitas roster" className="flex items-center justify-between gap-3">
-          <Button variant="outline" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
-            Sebelumnya
-          </Button>
-          <p className="text-sm text-steel">Halaman {meta.page} · {meta.total} simpanan</p>
-          <Button variant="outline" onClick={() => setPage((p) => p + 1)} disabled={meta.page * meta.per_page >= meta.total}>
-            Berikutnya
-          </Button>
-        </nav>
-      )}
+      {meta && <Paginasi {...hal} total={meta.total} satuan="simpanan" sibuk={daftar.isFetching} />}
     </div>
   );
 }

@@ -3,19 +3,24 @@ import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import type { DwOverview, DwPermintaan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import {
-  ajuanHidup, biayaSatuOrangDw, durasiJamDw, labelDivisiDw, namaDw, rupiahDw, terpenuhiDw,
+  ajuanHidup, biayaSatuOrangDw, durasiJamDw, KUNCI_DW, labelDivisiDw, namaDw, rupiahDw, terpenuhiDw,
 } from '../../../lib/dw';
 import { labelTanggalPanjang } from '../../../lib/tanggal-wib';
 import { ChipDivisiDw } from './TabelPenugasan';
 import { StatusDw } from './lencana';
 import { MenuAksi, type AksiMenu } from './MenuAksi';
+import { useDaftarHalaman } from '../../../lib/daftar-halaman';
+import { Card } from '@/komponen/ui/card';
+import { StatusAsync } from '../../../komponen/StatusAsync';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 // Requests as a table: date, division/position, hours, a fill bar (2/4),
 // who asked, status. Detail and the less common actions sit behind the row.
 export function TabelPermintaan({
-  baris, data, tunjuk, tolak, batalkan, ubah, antre,
+  saring, data, tunjuk, tolak, batalkan, ubah, antre,
 }: {
-  baris: DwPermintaan[];
+  /** Status and date range; the server returns one page of matching requests. */
+  saring: Record<string, string>;
   data: DwOverview;
   tunjuk: (x: DwPermintaan) => void;
   tolak: (x: DwPermintaan) => void;
@@ -24,6 +29,7 @@ export function TabelPermintaan({
   antre: (x: DwPermintaan) => void;
 }) {
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set());
+  const { hal, q, baris, total } = useDaftarHalaman<DwPermintaan>([...KUNCI_DW, 'permintaan'], '/dw/requests', saring);
   const { peran, ajuan, pekerja, setting } = data;
   const hrd = peran.hrd === 1;
   const sentuh = (id: string) => setTerbuka((s) => {
@@ -33,6 +39,15 @@ export function TabelPermintaan({
     return g;
   });
   const kolom = 7;
+
+  if (q.isPending || q.isError) {
+    return (
+      <StatusAsync status={q.isPending ? 'memuat' : 'gagal'} kosong={false} salah="Permintaan DW belum dapat dimuat." cobaLagi={() => void q.refetch()} offline={!navigator.onLine}>
+        {() => null}
+      </StatusAsync>
+    );
+  }
+  if (total === 0) return <Card asChild><p role="status" className="text-sm text-steel">Belum ada permintaan DW di sini.</p></Card>;
 
   return (
     <div className="rounded-panel border border-hairline-soft bg-canvas shadow-panel">
@@ -119,6 +134,7 @@ export function TabelPermintaan({
           })}
         </tbody>
       </table>
+      <Paginasi {...hal} total={total} satuan="permintaan" sibuk={q.isFetching} className="px-3 py-2" />
     </div>
   );
 }

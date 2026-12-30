@@ -144,3 +144,25 @@ describe('BerandaKelola status keputusan', () => {
     expect(screen.queryByText(/semua sudah diputus/i)).toBeNull();
   });
 });
+
+describe('BerandaKelola kartu gaji', () => {
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+  const minta = () => (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+
+  it.each(['2026-12-28', '2027-01-15'])('%s: periode sebelum Januari 2027 tidak ditagih', async (hari) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${hari}T05:00:00Z`) });
+    pasangMock(hari, 'semua');
+    tampil();
+    expect(await screen.findByRole('heading', { name: 'Gaji bulanan mulai periode Januari 2027' })).toBeTruthy();
+    expect(screen.queryByText('Belum disusun')).toBeNull();
+    expect(minta().some((u) => u.includes('/payroll/'))).toBe(false);
+  });
+
+  it('Februari 2027: kartu periode Januari tampil', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-02T05:00:00Z') });
+    pasangMock('2027-02-02', 'semua');
+    tampil();
+    expect(await screen.findByRole('heading', { name: 'Periode Januari 2027' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Gaji bulanan mulai periode Januari 2027' })).toBeNull();
+  });
+});

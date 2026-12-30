@@ -23,6 +23,9 @@ export interface ShiftHari {
   libur: number;
   // Block shift hours (J4). Absent on old servers and on plain shifts.
   blok?: BlokShift[];
+  // The shift's own punch rules; null = general setting / fixed hours. Absent on old servers.
+  toleransi?: number | null;
+  fleksibel_menit?: number | null;
   // Only on a DW's shift (sumber 'DW'): the assignment it comes from.
   ajuan_id?: string;
   divisi?: string;
@@ -63,6 +66,8 @@ export interface PunchItem {
   blok?: number;
   // Number of configured blocks captured when this punch was recorded.
   jumlah_blok?: number;
+  // Work minutes counted from this MASUK (flexible hours).
+  fleksibel_menit?: number | null;
   skor_wajah: number | null;
   wajah_ok: boolean;
   status: StatusKetukan;
@@ -143,7 +148,7 @@ export interface TodayResponse {
   aturan?: AturanAbsen;
   targetMenit?: number | null;
   /** Clock-out target source, derived from the saved MASUK snapshot. */
-  targetAsal?: 'ROSTER' | 'PER_ORANG' | 'SHIFT_BAWAAN' | 'CADANGAN' | null;
+  targetAsal?: 'ROSTER' | 'PER_ORANG' | 'SHIFT_BAWAAN' | 'FLEKSIBEL' | 'CADANGAN' | null;
   bolehPulang?: string | null;
   // Oldest unclosed MASUK from a past work date (forgot clock-out) within
   // koreksiMaksHari. Clock in is blocked until it is closed. Absent (or null)
@@ -627,7 +632,7 @@ export interface KpiDivisi {
 }
 
 // Recruitment + tickets + onboarding (B5/B6 surface)
-export type TahapLamaran =
+export type TahapPipeline =
   | 'BARU'
   | 'DISARING'
   | 'INTERVIEW'
@@ -635,6 +640,8 @@ export type TahapLamaran =
   | 'DITERIMA'
   | 'DITOLAK'
   | 'MUNDUR';
+
+export type TahapLamaran = TahapPipeline | 'PRASELEKSI' | 'ARSIP';
 
 export type SumberLamaran =
   | 'WA'
@@ -662,6 +669,8 @@ export interface LamaranBaris {
   ada_cv: boolean;
   /** Share of the vacancy criteria found in the CV text; null when there is nothing to compare. */
   cocok?: number | null;
+  /** AI reading for this vacancy; null when never compared with it. */
+  analisa?: { kelompok: KelompokCv; skor: number } | null;
   dibuat: number;
   berubah: number;
   asal?: string | null;
@@ -791,6 +800,8 @@ export interface LamaranDetail {
     /** Match per part; a part the vacancy says nothing about is missing. */
     rincian?: Array<{ bagian: 'POSISI' | 'KEAHLIAN' | 'PENGALAMAN'; persen: number }>;
   } | null;
+  /** AI reading of this CV; null when HR never asked for one. */
+  analisa?: AnalisaCv | null;
   /** What the CV text mentions; null without readable CV text. */
   profil_cv?: { pendidikan: string | null; pengalaman_tahun: number | null } | null;
   /** The manpower request behind the vacancy. */
@@ -874,7 +885,7 @@ export interface RincianPenawaran {
 }
 
 export interface RingkasanLamaran {
-  per_tahap: Record<TahapLamaran, number>;
+  per_tahap: Record<TahapPipeline, number>;
   aktif: number;
   selesai: number;
   diterima?: number;
@@ -1093,7 +1104,7 @@ export interface Lowongan {
   kriteria: string;
   status: string;
   berubah: number;
-  hitung?: Record<TahapLamaran, number>;
+  hitung?: Record<TahapPipeline, number>;
   diterima?: number;
   asal_hitung?: Record<string, number>;
   // Rekrutmen Fase 4 (website karir). Hand-written until `pnpm gen:api` covers it.
@@ -1103,6 +1114,8 @@ export interface Lowongan {
   tentang_peran?: string | null;
   tanggung_jawab?: string | null;
   kualifikasi_publik?: string | null;
+  /** Must-haves for Analisa CV, one per line; HR only, never on the website. */
+  syarat_wajib?: string | null;
   waktu_kerja?: WaktuKerjaKarir[] | null;
   usia_min?: number | null;
   url_publik?: string | null;
@@ -1443,6 +1456,10 @@ export interface Shift {
   aktif: boolean;
   urutan: number;
   terkunci: boolean;
+  /** Late tolerance in minutes; null = the general setting. Absent on old servers. */
+  toleransi?: number | null;
+  /** Work minutes counted from a clock-in outside the hours; null = fixed hours. */
+  fleksibel_menit?: number | null;
 }
 
 export interface RosterKru {
@@ -2473,6 +2490,74 @@ export interface PersetujuanKarirSetting {
 }
 
 export interface RingkasKarir { lamaran_baru: number }
+
+/** `TIDAK_SYARAT`: the CV clearly fails a must-have of the vacancy. */
+export type KelompokCv = 'POTENSIAL' | 'PERLU_DICEK' | 'KURANG_COCOK' | 'TIDAK_SYARAT';
+export type StatusKriteriaCv = 'TERPENUHI' | 'SEBAGIAN' | 'TIDAK_TERLIHAT' | 'BERTENTANGAN';
+
+/** How one CV fits one vacancy, from the AI reading. */
+export interface CocokLowongan {
+  lowongan_id: string;
+  posisi: string;
+  /** The vacancy is still open. */
+  buka: boolean;
+  kelompok: KelompokCv;
+  skor: number;
+  /** `kutipan` is copied from the CV, null when the CV does not mention it. */
+  kriteria: Array<{ teks: string; status: StatusKriteriaCv; kutipan: string | null; wajib?: boolean }>;
+  /** The position or the criteria changed after this reading. */
+  usang: boolean;
+}
+
+/** AI reading of one CV against the vacancies HR ticked, best fit first. */
+export interface AnalisaCv {
+  cocok: CocokLowongan[];
+  ringkasan: string;
+  kekuatan: string[];
+  perlu_digali: string[];
+  pertanyaan: string[];
+  model: string;
+  oleh: string;
+  waktu: number;
+  /** The CV changed after this reading. */
+  usang: boolean;
+}
+
+/** One person on the Analisa CV page: their newest application that has a CV. */
+export interface BarisAnalisaCv {
+  lamaran_id: string;
+  kandidat_id: string;
+  nama: string;
+  posisi: string;
+  tahap: TahapLamaran;
+  sumber: SumberLamaran;
+  dibuat: number | null;
+  /** False for a photo or a scan. */
+  cv_terbaca: boolean;
+  ada_cv?: boolean;
+  berubah?: number;
+  /** Every application of this person. */
+  terdaftar: Array<{ lowongan_id: string; lamaran_id: string; tahap: TahapLamaran }>;
+  analisa: AnalisaCv | null;
+}
+
+export interface MetaAnalisaCv {
+  halaman: number;
+  per_halaman: number;
+  total: number;
+  /** Open vacancies; one with `kriteria` 0 cannot be compared. */
+  lowongan: Array<{ id: string; posisi: string; divisi: string | null; kriteria: number }>;
+  maks_lowongan: number;
+  /** Applicants still being screened whose CV fails a must-have. */
+  gugur: number;
+  ai: { aktif: boolean; terpakai: number; batas: number };
+}
+
+/** Result of `POST /hris/rekrutmen/analisa-cv/arsip`: Lamaran ids archived, and how many were left alone. */
+export interface ArsipCv {
+  diarsipkan: string[];
+  dilewati: number;
+}
 
 /** Result of `POST /hris/rekrutmen/scan-cv`; nothing is stored by that call. */
 export interface PindaiCv {

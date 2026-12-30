@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import type { Icon } from '@phosphor-icons/react';
 import { kelasJalurHalaman, kelasTabHalaman } from './ui/tabs';
@@ -9,8 +10,14 @@ import { kelasJalurHalaman, kelasTabHalaman } from './ui/tabs';
 // `juga` lists other paths that keep this tab lit, for pages that sit under it without their own tab.
 export function TabHub({ label, tab }: { label: string; tab: { ke: string; label: string; akhir?: boolean; juga?: string[]; pendek?: string; Ikon?: Icon }[] }) {
   const { pathname } = useLocation();
+  const rel = useRef<HTMLElement>(null);
+  // When the tabs are wider than the screen, the open one must not sit half outside it.
+  useEffect(() => {
+    const aktif = rel.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (rel.current && aktif) rel.current.scrollLeft = aktif.offsetLeft + aktif.offsetWidth - rel.current.offsetLeft - rel.current.clientWidth + 8;
+  }, [pathname]);
   return (
-    <nav aria-label={label} className="max-w-full overflow-x-auto pb-1">
+    <nav ref={rel} aria-label={label} className="max-w-full overflow-x-auto pb-1">
       <div className={`${kelasJalurHalaman} max-[380px]:gap-0.5!`}>
         {tab.map((t) => (
           <NavLink key={t.ke} to={t.ke} end={t.akhir} aria-label={t.pendek ? t.label : undefined} className={({ isActive }) => `${kelasTabHalaman(isActive || (t.juga ?? []).some((p) => pathname.startsWith(p)))}${t.pendek ? ' max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px] max-[380px]:px-1! max-[380px]:text-[12px]!' : ''}`}>

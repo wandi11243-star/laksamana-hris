@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Navigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import { pesanError } from '@laksamana/api';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
 import { adalahDw } from '../../lib/akun-dw';
+import { diKomputer } from '../../lib/peramban';
 import { useToday } from '../../lib/today';
 
 // While /hris/me/today is unanswered the page says so (and offers a retry when it
@@ -29,9 +30,17 @@ export function PilihLayar({ kru, dw }: { kru: ReactNode; dw: ReactNode }) {
   return <>{adalahDw(today.data) ? dw : kru}</>;
 }
 
-// "/" for a DW is its schedule; staff keep Beranda.
+// "/" for a DW is its schedule; staff keep Beranda. On a computer, people who run
+// Kelola start there instead, but only when the site is opened or right after
+// login: the first router entry has the key 'default', so a later click on
+// Beranda still shows Beranda.
 export function PilihBeranda({ kru }: { kru: ReactNode }) {
   const today = useToday();
+  const { key, state } = useLocation();
   if (today.isPending || today.isError) return <MenungguToday today={today} />;
-  return adalahDw(today.data) ? <Navigate to="/jadwal-saya" replace /> : <>{kru}</>;
+  if (adalahDw(today.data)) return <Navigate to="/jadwal-saya" replace />;
+  const baruBuka = key === 'default' || (state as { baruMasuk?: boolean } | null)?.baruMasuk === true;
+  const pengelola = today.data?.bolehKelola === true || today.data?.bolehFinance === true || today.data?.lingkup === 'semua';
+  if (baruBuka && pengelola && diKomputer()) return <Navigate to="/kelola" replace />;
+  return <>{kru}</>;
 }

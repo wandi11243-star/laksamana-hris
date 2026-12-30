@@ -107,3 +107,46 @@ describe('Ganti PIN wajib', () => {
     expect(localStorage.getItem('hris_ganti_pin')).toBe('1');
   });
 });
+
+describe('Akun pekerja harian baru', () => {
+  beforeEach(() => {
+    localStorage.setItem(TOKEN_KEY, 'tok');
+    localStorage.setItem('hris_nama', 'Rani');
+    localStorage.setItem('hris_ganti_pin', '1');
+    localStorage.setItem('hris_dw_username', '');
+  });
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('meminta username bersama PIN baru, lalu membuka halaman', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ changed: true }));
+    pasang();
+    expect(screen.getByRole('heading', { name: 'Buat akunmu' })).toBeInTheDocument();
+    isi('PIN sekarang', '111222');
+    isi('PIN baru', '482913');
+    isi('Ulangi PIN baru', '482913');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan username dan PIN' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Username 3 sampai 30/);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    isi('Username', ' RaniPutri ');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan username dan PIN' }));
+    expect(await screen.findByText('Isi rahasia')).toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ currentPin: '111222', newPin: '482913', username: 'raniputri' });
+  });
+
+  it('menampilkan pesan bila username sudah dipakai', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ code: 'username_taken', message: 'x' }, 422));
+    pasang();
+    isi('Username', 'raniputri');
+    isi('PIN sekarang', '111222');
+    isi('PIN baru', '482913');
+    isi('Ulangi PIN baru', '482913');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan username dan PIN' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Username itu sudah dipakai');
+  });
+});

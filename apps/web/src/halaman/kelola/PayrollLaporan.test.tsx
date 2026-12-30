@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import { PayrollLaporan } from './PayrollLaporan';
 import { PenyediaAuth } from '../../lib/auth';
 
@@ -10,11 +11,13 @@ function tampil(laporan: Response) {
   ) as never;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={qc}>
-      <PenyediaAuth>
-        <PayrollLaporan />
-      </PenyediaAuth>
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <PenyediaAuth>
+          <PayrollLaporan />
+        </PenyediaAuth>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -32,6 +35,18 @@ describe('PayrollLaporan', () => {
     tampil(new Response(JSON.stringify({ data: { bulan: '2026-11', baris: [{ user_id: 'u1', nama: 'Kru Satu', divisi: 'Bar', total: 3000000 }], jumlah_orang: 1, total: 3000000 } }), { status: 200 }));
     expect(await screen.findByText('Kru Satu')).toBeTruthy();
     expect(screen.getByText('Terkunci')).toBeTruthy();
+  });
+
+  it('gaji tiap orang dan total tertutup sampai tombol mata ditekan', async () => {
+    tampil(new Response(JSON.stringify({ data: { bulan: '2026-11', baris: [{ user_id: 'u1', nama: 'Kru Satu', divisi: 'Bar', total: 3000000 }, { user_id: 'u2', nama: 'Kru Dua', divisi: 'Bar', total: 4000000 }], jumlah_orang: 2, total: 7000000 } }), { status: 200 }));
+    await screen.findByText('Kru Satu');
+    expect(document.body.textContent).not.toMatch(/3\.000\.000|4\.000\.000|7\.000\.000/);
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat nominal laporan gaji' }));
+    expect(screen.getByText('Rp3.000.000')).toBeTruthy();
+    expect(screen.getByText('Rp4.000.000')).toBeTruthy();
+    expect(screen.getByText('Rp7.000.000')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan nominal laporan gaji' }));
+    expect(screen.queryByText('Rp3.000.000')).toBeNull();
   });
 
   it('bulan belum terkunci menjelaskan langkahnya, bukan galat', async () => {

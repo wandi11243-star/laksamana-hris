@@ -1,6 +1,8 @@
 import { JENIS_BAYAR } from '../../lib/dw';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { Paginasi } from '../../komponen/Paginasi';
+import { useHalaman } from '../../lib/halaman';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CaretDown,
@@ -34,7 +36,7 @@ import { DialogFoto } from '../../komponen/DialogFoto';
 import { pratinjauTerlindungi } from '../../lib/unduh';
 import { useQueryAman } from '../../lib/query-aman';
 import {
-  bacaUpahHarian,
+  bacaUpahHarianHalaman,
   BULAN,
   geserMinggu,
   labelMinggu,
@@ -46,8 +48,8 @@ import {
   type KetukanShift,
   type ShiftRincian,
   type TujuanTransfer,
-  type UpahHarianData,
 } from '../../lib/upah-harian-api';
+
 
 /** Per-shift wage approval: the DW sees an amount only after HR approves it. */
 interface AksiSetuju {
@@ -138,8 +140,15 @@ export function UpahHarian() {
   const [sibukSetuju, setSibukSetuju] = useState<string | null>(null);
   const [memproses, setMemproses] = useState<ReadonlySet<string>>(new Set());
 
-  const q = useQueryAman(['upah-harian', seninAktif], () => bacaUpahHarian(seninAktif));
-  const data = q.data ?? null;
+  const hal = useHalaman();
+  const jenisDiminta = filterJenis === 'semua' ? '' : filterJenis;
+  const q = useQueryAman(
+    ['upah-harian', seninAktif, jenisDiminta, String(hal.halaman), String(hal.per)],
+    () => bacaUpahHarianHalaman(seninAktif, { jenis: jenisDiminta, halaman: hal.halaman, per: hal.per }),
+    { tahanData: true },
+  );
+  const data = q.data?.data ?? null;
+  const meta = q.data?.meta ?? null;
 
   const setSenin = (senin: string) => {
     setSearchParams({ senin });
@@ -152,26 +161,13 @@ export function UpahHarian() {
   // Money marks are not optimistic: the row changes only after the server saved.
   const ubahTandai = async (kunci: string, nyala: boolean) => {
     if (memproses.has(kunci)) return;
-    const target = data?.tujuan.find((t) => t.kunci === kunci);
-    if (!target) return;
 
     setGalat('');
     setMemproses((m) => new Set(m).add(kunci));
     try {
-      const hasil = await tandaiUpahHarian(seninAktif, kunci, nyala);
-      const delta = target.total;
-      queryClient.setQueryData<UpahHarianData>(['upah-harian', seninAktif], (curr) => {
-        if (!curr) return curr;
-        return {
-          ...curr,
-          ringkasan: {
-            ...curr.ringkasan,
-            sudah_transfer: nyala ? curr.ringkasan.sudah_transfer + 1 : Math.max(0, curr.ringkasan.sudah_transfer - 1),
-            sisa: nyala ? Math.max(0, curr.ringkasan.sisa - delta) : curr.ringkasan.sisa + delta,
-          },
-          tujuan: curr.tujuan.map((t) => (t.kunci === kunci ? { ...t, lunas: hasil.lunas } : t)),
-        };
-      });
+      await tandaiUpahHarian(seninAktif, kunci, nyala);
+      // The button stays busy until the saved state is back on screen.
+      await queryClient.invalidateQueries({ queryKey: ['upah-harian', seninAktif] });
     } catch (e) {
       setGalat(e instanceof Error ? e.message : 'Gagal memperbarui status transfer.');
     } finally {
@@ -210,15 +206,11 @@ export function UpahHarian() {
     }
   };
 
-  const semuaTujuan = data?.tujuan ?? [];
-  const jumlahJenis = (jenis: string) => semuaTujuan.filter((t) => t.jenis.toUpperCase() === jenis).length;
+  const daftarTujuan = data?.tujuan ?? [];
+  const jumlahJenis = (jenis: string) => meta?.per_jenis[jenis] ?? 0;
   // Bank, GoPay and DANA always show; other wallets only when someone uses them.
   const saringan = Object.keys(JENIS_BAYAR).filter((j) => ['BANK', 'GOPAY', 'DANA'].includes(j) || jumlahJenis(j) > 0);
-  const tujuanDifilter = semuaTujuan.filter((t) => filterJenis === 'semua' || t.jenis.toUpperCase() === filterJenis);
-
-  const tujuanBayar = tujuanDifilter.filter((t) => t.total > 0);
-  const tujuanNol = tujuanDifilter.filter((t) => t.total === 0);
-  const daftarTujuan = [...tujuanBayar, ...tujuanNol];
+  const awalNomor = (hal.halaman - 1) * hal.per;
 
   return (
     <div className="flex flex-col gap-5">
@@ -263,7 +255,7 @@ export function UpahHarian() {
           variant="outline"
           size="sm"
           onClick={() => void jalankanUnduh()}
-          disabled={eksporSibuk || !data || data.tujuan.length === 0}
+          disabled={eksporSibuk || !data || meta?.semua === 0}
         >
           <Download size={18} aria-hidden />
           {eksporSibuk ? 'Mengunduh…' : 'Unduh CSV'}
@@ -367,9 +359,9 @@ export function UpahHarian() {
               variant={filterJenis === 'semua' ? 'default' : 'outline'}
               size="sm"
               aria-pressed={filterJenis === 'semua'}
-              onClick={() => setFilterJenis('semua')}
+              onClick={() => { setFilterJenis('semua'); hal.keAwal(); }}
             >
-              Semua ({semuaTujuan.length})
+              Semua ({meta?.semua ?? 0})
             </Button>
             {saringan.map((j) => (
               <Button
@@ -377,7 +369,7 @@ export function UpahHarian() {
                 variant={filterJenis === j ? 'default' : 'outline'}
                 size="sm"
                 aria-pressed={filterJenis === j}
-                onClick={() => setFilterJenis(j)}
+                onClick={() => { setFilterJenis(j); hal.keAwal(); }}
               >
                 {JENIS_BAYAR[j]} ({jumlahJenis(j)})
               </Button>
@@ -414,7 +406,7 @@ export function UpahHarian() {
                       return (
                         <BarisDesktop
                           key={t.kunci}
-                          no={idx + 1}
+                          no={awalNomor + idx + 1}
                           tujuan={t}
                           isExpanded={isExpanded}
                           isNol={isNol}
@@ -445,7 +437,7 @@ export function UpahHarian() {
                   return (
                     <KartuMobile
                       key={t.kunci}
-                      no={idx + 1}
+                      no={awalNomor + idx + 1}
                       tujuan={t}
                       isExpanded={isExpanded}
                       isNol={isNol}
@@ -464,6 +456,7 @@ export function UpahHarian() {
                   );
                 })}
               </div>
+              <Paginasi {...hal} total={meta?.total ?? 0} satuan="tujuan" sibuk={q.isFetching} className="mt-3" />
             </>
           )}
         </>

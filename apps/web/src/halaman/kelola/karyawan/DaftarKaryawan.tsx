@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CaretRight, ClockCountdown, FileText, Plus, ScanSmiley, UserCheck } from '@phosphor-icons/react';
-import { pesanError, type Divisi, type DwPekerja, type FaceRow, type Karyawan } from '@laksamana/api';
+import { pesanError, type Divisi, type DwPekerja, type Karyawan } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { Card, cardVariants } from '@/komponen/ui/card';
@@ -13,13 +13,15 @@ import { cn } from '@/lib/utils';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { klien } from '../../../lib/api';
 import { labelAkunDw } from '../../../lib/akun-dw';
-import { daftarCsv, hrdDw, labelDivisiDw, saringDw, useDw } from '../../../lib/dw';
+import { daftarCsv, hrdDw, labelDivisiDw, useDw } from '../../../lib/dw';
 import { useQueryAman } from '../../../lib/query-aman';
 import { useToday } from '../../../lib/today';
 import { inisial, tintDivisi } from '../organisasi/warna';
 import { formatHpIndonesia } from '../format-hp';
 import { FormDw } from './FormDw';
 import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } from './kontrak';
+import { useHalaman } from '../../../lib/halaman';
+import { Paginasi } from '../../../komponen/Paginasi';
 
 // Daftar karyawan (mockups 01 and 06): the list reads as HR's to-do list.
 // Four quick filters count what needs action today; the table carries the
@@ -29,6 +31,15 @@ import { KUNCI_KARYAWAN, LABEL_STATUS_KERJA, kelengkapan, sisaHari, teksSisa } f
 type Cepat = 'lengkapi' | 'kontrak' | 'percobaan' | 'wajah';
 type Lingkup = 'aktif' | 'keluar' | 'semua';
 type Jenis = 'semua' | 'karyawan' | 'dw';
+
+type ItemDirektori = { karyawan: Karyawan | null; dw: DwPekerja | null };
+interface MetaDirektori {
+  total: number;
+  total_karyawan: number;
+  total_dw: number;
+  dw_gagal?: boolean;
+  ringkasan: { karyawan_aktif: number; dw_aktif: number | null; lengkapi: number; kontrak: number; percobaan: number; wajah: number | null };
+}
 
 const STATUS_KERJA = ['PROBATION', 'KONTRAK', 'TETAP', 'MAGANG'];
 const LABEL_STATUS = LABEL_STATUS_KERJA;
@@ -157,6 +168,7 @@ export function DaftarKaryawan() {
   const [q, setQ] = useState('');
   const [jenis, setJenis] = useState<Jenis>('semua');
   const [tambahDw, setTambahDw] = useState(false);
+  const hal = useHalaman();
 
   // Search hits the server; one request per pause, not per letter.
   useEffect(() => {
@@ -166,56 +178,35 @@ export function DaftarKaryawan() {
 
   const today = useToday();
   const bolehTulis = today.data?.lingkup === 'semua';
-  const param = new URLSearchParams({ status: lingkup });
+  // One page per request; filters, order and the counts are the server's job.
+  const param = new URLSearchParams({ status: lingkup, page: String(hal.halaman), per_page: String(hal.per) });
   if (divisiFilter !== '') param.set('divisi', divisiFilter);
   if (q !== '') param.set('q', q);
   if (saring !== '') param.set('saring', saring);
-  const daftar = useQueryAman([...KUNCI_KARYAWAN.daftar, lingkup, divisiFilter, q, saring], () =>
-    klien.get<Karyawan[]>(`/hris/kelola/karyawan?${param.toString()}`),
+  if (statusKerja !== '') param.set('status_kerja', statusKerja);
+  if (jenis !== 'semua') param.set('jenis', jenis);
+  if (cepat !== '') param.set('cepat', cepat);
+  const daftar = useQueryAman(
+    [...KUNCI_KARYAWAN.daftar, 'direktori', param.toString()],
+    () => klien.halaman<ItemDirektori[], MetaDirektori>(`/hris/kelola/direktori?${param.toString()}`),
+    { tahanData: true },
   );
-  // Same key as the unfiltered list, so the total never moves with the search box.
-  const semuaAktif = useQueryAman([...KUNCI_KARYAWAN.daftar, 'aktif', '', '', ''], () => klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'));
   const divisi = useQueryAman(['kelola-divisi'], () => klien.get<Divisi[]>('/hris/kelola/divisi'));
-  const wajah = useQueryAman(['kelola-wajah'], () => klien.get<FaceRow[]>('/hris/faces'), { enabled: bolehTulis });
 
+  // Only the DW role and form settings come from here; the rows come from the directory.
   const dw = useDw();
   const dwData = dw.data ?? null;
   const bolehTulisDw = hrdDw(dwData?.peran);
 
-  const punyaWajah = useMemo(() => new Set((wajah.data ?? []).map((w) => w.user_id)), [wajah.data]);
-  const semua = useMemo(
-    () => (daftar.data ?? []).filter((k) => statusKerja === '' || k.status_kerja === statusKerja),
-    [daftar.data, statusKerja],
-  );
-  const aktif = semua.filter((k) => k.tanggal_keluar === null || (sisaHari(k.tanggal_keluar) ?? 0) >= 0);
-  const per: Record<Cepat, Karyawan[]> = {
-    lengkapi: aktif.filter((k) => kelengkapan(k).kurang.length > 0),
-    kontrak: aktif.filter((k) => {
-      const s = sisaHari(k.akhir_kontrak);
-      return s !== null && s <= 30;
-    }),
-    percobaan: aktif.filter((k) => {
-      const s = sisaHari(k.akhir_percobaan);
-      return k.status_kerja === 'PROBATION' && s !== null && s <= 14;
-    }),
-    wajah: wajah.data ? aktif.filter((k) => !punyaWajah.has(k.user_id)) : [],
-  };
-  const barisKaryawan = cepat === '' ? semua : per[cepat];
-  // The quick cards, the Saring param and the status kerja filter are about
-  // employees only, so DW rows step aside while one of them is on.
-  const dwTampil = dwData !== null && jenis !== 'karyawan' && cepat === '' && saring === '' && statusKerja === '';
-  const divisiDipilih = (divisi.data ?? []).find((d) => String(d.id) === divisiFilter) ?? null;
-  const barisDw = useMemo(
-    () => (dwTampil && dwData ? saringDw(dwData.pekerja, { lingkup, divisi: divisiDipilih, q }) : []),
-    [dwTampil, dwData, lingkup, divisiDipilih, q],
-  );
-  const totalDwAktif = dwData ? dwData.pekerja.filter((p) => p.status === 'AKTIF').length : null;
-  const baris = jenis === 'dw' ? [] : barisKaryawan;
-  const nBaris = baris.length + barisDw.length;
+  const meta = daftar.data?.meta ?? null;
+  const ringkasan = meta?.ringkasan ?? null;
+  const barisTampil = (daftar.data?.data ?? []).flatMap((b) => (b.karyawan ? [b.karyawan] : []));
+  const dwHalIni = (daftar.data?.data ?? []).flatMap((b) => (b.dw ? [b.dw] : []));
+  const nBaris = meta?.total ?? 0;
   const hanyaDw = jenis === 'dw';
-  const memuat = hanyaDw ? dw.isPending : daftar.isPending;
-  const gagal = hanyaDw ? dw.isError : daftar.isError;
-  const galatMuat = (hanyaDw ? dw.error : daftar.error) as { code?: string } | null;
+  const memuat = daftar.isPending;
+  const gagal = daftar.isError;
+  const galatMuat = daftar.error as { code?: string } | null;
 
   const KARTU: { kunci: Cepat; label: string; Ikon: typeof FileText; bantu: string }[] = [
     { kunci: 'lengkapi', label: 'Perlu dilengkapi', Ikon: FileText, bantu: 'Data pribadi atau pemetaan kosong' },
@@ -226,6 +217,7 @@ export function DaftarKaryawan() {
 
   const gantiCepat = (k: Cepat | '') => {
     const p = new URLSearchParams(params);
+    p.delete('halaman');
     if (k === '' || k === cepat) p.delete('cepat');
     else p.set('cepat', k);
     setParams(p, { replace: true });
@@ -233,6 +225,7 @@ export function DaftarKaryawan() {
 
   const hapusSaring = () => {
     const p = new URLSearchParams(params);
+    p.delete('halaman');
     p.delete('saring');
     setParams(p, { replace: true });
   };
@@ -269,6 +262,7 @@ export function DaftarKaryawan() {
           type="button"
           aria-pressed={jenis === 'karyawan'}
           onClick={() => {
+            hal.keAwal();
             setJenis(jenis === 'karyawan' ? 'semua' : 'karyawan');
             setLingkup('aktif');
           }}
@@ -278,7 +272,7 @@ export function DaftarKaryawan() {
           )}
         >
           <span className="text-sm font-medium text-slate">Total karyawan</span>
-          <span className="mt-1 font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{semuaAktif.data ? semuaAktif.data.length : '…'}</span>
+          <span className="mt-1 font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{ringkasan ? ringkasan.karyawan_aktif : '…'}</span>
           <span className="text-sm text-slate">{jenis === 'karyawan' ? 'Menampilkan karyawan' : 'Karyawan aktif · ketuk untuk melihat'}</span>
         </button>
         {dwData && (
@@ -286,6 +280,7 @@ export function DaftarKaryawan() {
             type="button"
             aria-pressed={jenis === 'dw'}
             onClick={() => {
+              hal.keAwal();
               setJenis(jenis === 'dw' ? 'semua' : 'dw');
               setLingkup('aktif');
             }}
@@ -295,18 +290,18 @@ export function DaftarKaryawan() {
             )}
           >
             <span className="text-sm font-medium text-slate">Total anggota DW</span>
-            <span className="mt-1 font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{totalDwAktif}</span>
+            <span className="mt-1 font-display text-[2rem] leading-tight font-extrabold tracking-tight text-ink tabular-nums">{ringkasan ? ringkasan.dw_aktif : '…'}</span>
             <span className="text-sm text-slate">{jenis === 'dw' ? 'Menampilkan anggota DW' : 'Pekerja harian aktif · ketuk untuk melihat'}</span>
           </button>
         )}
       </div>
 
       {/* Follow-ups show only while something needs doing; a clean count removes its notice. */}
-      {KARTU.some((c) => cepat === c.kunci || (c.kunci === 'wajah' && !wajah.data ? false : per[c.kunci].length > 0)) && (
+      {KARTU.some((c) => cepat === c.kunci || (ringkasan?.[c.kunci] ?? 0) > 0) && (
         <div role="group" aria-label="Perlu tindak lanjut" className="flex flex-col gap-2">
           {KARTU.map((c) => {
             const nyala = cepat === c.kunci;
-            const n = c.kunci === 'wajah' && !wajah.data ? null : per[c.kunci].length;
+            const n = ringkasan?.[c.kunci] ?? null;
             if (!nyala && (n === null || n === 0)) return null;
             return (
               <button
@@ -336,14 +331,14 @@ export function DaftarKaryawan() {
       <div className={`grid grid-cols-2 gap-2 md:items-end ${dwData ? 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_1fr]' : 'md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]'}`}>
         <Label className="col-span-2 md:col-span-1">
           Cari
-          <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama, HP, atau email" />
+          <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); hal.keAwal(); }} placeholder="Cari nama, HP, atau email" />
         </Label>
-        <Pilih label="Divisi" nilai={divisiFilter} ubah={setDivisiFilter} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisi.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />
-        <Pilih label="Status kerja" nilai={statusKerja} ubah={setStatusKerja} opsi={[{ kunci: '', label: 'Semua status kerja' }, ...STATUS_KERJA.map((s) => ({ kunci: s, label: LABEL_STATUS[s] ?? s }))]} />
+        <Pilih label="Divisi" nilai={divisiFilter} ubah={(v) => { setDivisiFilter(v); hal.keAwal(); }} opsi={[{ kunci: '', label: 'Semua divisi' }, ...(divisi.data ?? []).map((d) => ({ kunci: String(d.id), label: d.nama }))]} />
+        <Pilih label="Status kerja" nilai={statusKerja} ubah={(v) => { setStatusKerja(v); hal.keAwal(); }} opsi={[{ kunci: '', label: 'Semua status kerja' }, ...STATUS_KERJA.map((s) => ({ kunci: s, label: LABEL_STATUS[s] ?? s }))]} />
         {dwData && (
-          <Pilih label="Jenis" nilai={jenis} ubah={(v) => setJenis(v as Jenis)} opsi={[{ kunci: 'semua', label: 'Semua' }, { kunci: 'karyawan', label: 'Karyawan' }, { kunci: 'dw', label: 'DW' }]} />
+          <Pilih label="Jenis" nilai={jenis} ubah={(v) => { setJenis(v as Jenis); hal.keAwal(); }} opsi={[{ kunci: 'semua', label: 'Semua' }, { kunci: 'karyawan', label: 'Karyawan' }, { kunci: 'dw', label: 'DW' }]} />
         )}
-        <Pilih label="Tampilkan" nilai={lingkup} ubah={(v) => setLingkup(v as Lingkup)} opsi={[{ kunci: 'aktif', label: 'Aktif' }, { kunci: 'keluar', label: 'Sudah keluar' }, { kunci: 'semua', label: 'Semua' }]} />
+        <Pilih label="Tampilkan" nilai={lingkup} ubah={(v) => { setLingkup(v as Lingkup); hal.keAwal(); }} opsi={[{ kunci: 'aktif', label: 'Aktif' }, { kunci: 'keluar', label: 'Sudah keluar' }, { kunci: 'semua', label: 'Semua' }]} />
       </div>
 
       {saring !== '' && (
@@ -355,15 +350,15 @@ export function DaftarKaryawan() {
 
       {cepat !== '' && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate">
-          {barisKaryawan.length} karyawan · {KARTU.find((c) => c.kunci === cepat)?.label}
+          {meta?.total_karyawan ?? 0} karyawan · {KARTU.find((c) => c.kunci === cepat)?.label}
           <Button variant="link" onClick={() => gantiCepat('')} className="min-h-11">Hapus filter cepat</Button>
         </p>
       )}
 
-      {!hanyaDw && dw.isError && (
+      {!hanyaDw && meta?.dw_gagal && (
         <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-steel">
           Data DW belum dapat dimuat.
-          <Button variant="link" onClick={() => void dw.refetch()} className="min-h-11">Coba lagi</Button>
+          <Button variant="link" onClick={() => void daftar.refetch()} className="min-h-11">Coba lagi</Button>
         </p>
       )}
 
@@ -371,8 +366,8 @@ export function DaftarKaryawan() {
         <StatusAsync
           status={memuat ? 'memuat' : 'gagal'}
           kosong={false}
-          salah={galatMuat ? pesanError(galatMuat.code ?? '', hanyaDw ? 'Data DW belum dapat dimuat.' : 'Daftar karyawan belum dapat dimuat.') : ''}
-          cobaLagi={() => void (hanyaDw ? dw.refetch() : daftar.refetch())}
+          salah={galatMuat ? pesanError(galatMuat.code ?? '', 'Daftar karyawan belum dapat dimuat.') : ''}
+          cobaLagi={() => void daftar.refetch()}
           offline={!navigator.onLine}
         >{() => null}</StatusAsync>
       ) : nBaris === 0 ? (
@@ -384,7 +379,7 @@ export function DaftarKaryawan() {
       ) : (
         <>
           <ul aria-label="Daftar karyawan" className="flex flex-col gap-2 md:hidden">
-            {baris.map((k) => (
+            {barisTampil.map((k) => (
               <li key={k.user_id}>
                 <Link to={`/kelola/karyawan/${k.user_id}`} className={cn(cardVariants(), 'baris-tekan flex flex-col gap-3')}>
                   <span className="flex items-center gap-3">
@@ -421,7 +416,7 @@ export function DaftarKaryawan() {
                 </Link>
               </li>
             ))}
-            {barisDw.map((p) => (
+            {dwHalIni.map((p) => (
               <li key={`dw-${p.id}`}>
                 <Link to={`/kelola/karyawan/dw/${p.id}`} className={cn(cardVariants(), 'baris-tekan flex flex-col gap-3')}>
                   <span className="flex items-center gap-3">
@@ -475,7 +470,7 @@ export function DaftarKaryawan() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {baris.map((k) => (
+              {barisTampil.map((k) => (
                 <TableRow key={k.user_id} onClick={() => buka(k)} className="cursor-pointer hover:bg-surface">
                   <TableCell>
                     <Link to={`/kelola/karyawan/${k.user_id}`} className="flex min-h-11 items-center gap-3 font-semibold text-ink">
@@ -504,7 +499,7 @@ export function DaftarKaryawan() {
                   <TableCell><Kelengkapan k={k} /></TableCell>
                 </TableRow>
               ))}
-              {barisDw.map((p) => (
+              {dwHalIni.map((p) => (
                 <TableRow key={`dw-${p.id}`} onClick={() => navigasi(`/kelola/karyawan/dw/${p.id}`)} className="cursor-pointer hover:bg-surface">
                   <TableCell>
                     <Link to={`/kelola/karyawan/dw/${p.id}`} className="flex min-h-11 items-center gap-3 font-semibold text-ink">
@@ -532,9 +527,8 @@ export function DaftarKaryawan() {
               ))}
             </TableBody>
           </Table>
-          <p className="text-sm text-steel">
-            Menampilkan {baris.length} karyawan{barisDw.length > 0 ? ` dan ${barisDw.length} DW` : ''}. Pilih nama untuk membuka profil.
-          </p>
+          <Paginasi {...hal} total={nBaris} satuan={meta?.total_dw ? (meta.total_karyawan ? 'karyawan dan DW' : 'DW') : 'karyawan'} sibuk={daftar.isFetching} />
+          <p className="text-sm text-steel">Pilih nama untuk membuka profil.</p>
         </>
       )}
 
@@ -546,6 +540,7 @@ export function DaftarKaryawan() {
           selesai={(id) => {
             setTambahDw(false);
             void dw.refetch();
+            void daftar.refetch();
             navigasi(`/kelola/karyawan/dw/${id}`);
           }}
         />

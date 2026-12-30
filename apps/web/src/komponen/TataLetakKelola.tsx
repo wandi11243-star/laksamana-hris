@@ -268,6 +268,7 @@ function KakiMenu({ nama, peran, onNavigasi }: { nama?: string; peran: string; o
   return (
     <>
       <div className={`flex flex-col pt-2 pb-3 ${ciut ? 'gap-1 px-2.5' : 'px-4'}`}>
+        <TautanKaki ke="/" label="Beranda saya" ikon={<House size={ciut ? 20 : 16} aria-hidden />} onNavigasi={onNavigasi} />
         <TautanKaki ke="/panduan" label="Panduan penggunaan" ikon={<BookOpenText size={ciut ? 20 : 16} aria-hidden />} onNavigasi={onNavigasi} />
       </div>
       {nama && <Akun nama={nama} peran={peran} onNavigasi={onNavigasi} />}

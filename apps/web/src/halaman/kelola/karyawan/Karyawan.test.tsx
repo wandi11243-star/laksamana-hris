@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DaftarKaryawan } from './DaftarKaryawan';
+import { direktoriPalsu } from './direktori-palsu';
 import { ProsesKeluar } from './ProsesKeluar';
 import { TambahKaryawan } from './TambahKaryawan';
 import { hariIniWib } from './kontrak';
@@ -48,6 +49,7 @@ function pasang({ lingkup = 'semua', struktur = [] as unknown[], peringatan = []
     if (m === 'POST' && u.endsWith('/hris/kelola/karyawan')) return json({ ...andi, user_id: 'u10', peringatan });
     if (m === 'POST' && u.endsWith('/keluar')) return json(andi);
     if (u.includes('/hris/kelola/karyawan/u1')) return json(andi);
+    if (u.includes('/hris/kelola/direktori')) return direktoriPalsu(u, [andi, budi] as never, [], ['u1']);
     if (u.includes('/hris/kelola/karyawan')) return json([andi, budi]);
     if (u.endsWith('/hris/kelola/divisi')) return json([{ id: 3, kode: 'kitchen', nama: 'Kitchen', jenis: 'shift', aktif: true, urutan: 1, anggota: 2, kepala: [], berubah: 1 }]);
     if (u.endsWith('/hris/kelola/jabatan')) return json({ level: [], jabatan: [] });
@@ -97,7 +99,7 @@ describe('Daftar karyawan', () => {
     await waitFor(() => expect(within(screen.getByRole('button', { name: /Wajah belum terdaftar/ })).getByText('1')).toBeTruthy());
     fireEvent.click(kontrak);
     expect((await screen.findAllByText('12 hari lagi')).length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Budi')).toHaveLength(0);
+    await waitFor(() => expect(screen.queryAllByText('Budi')).toHaveLength(0));
   });
 
   it('badge kontrak lewat membungkus teks agar sel status tidak melebar', async () => {
@@ -106,7 +108,7 @@ describe('Daftar karyawan', () => {
     global.fetch = vi.fn(async (url: string) => {
       const u = String(url);
       if (u.endsWith('/hris/me/today')) return json({ lingkup: 'semua', bolehKelola: true, perhatian: [] });
-      if (u.includes('/hris/kelola/karyawan')) return json([lewat]);
+      if (u.includes('/hris/kelola/direktori')) return direktoriPalsu(u, [lewat] as never);
       if (u.endsWith('/hris/kelola/divisi')) return json([]);
       if (u.endsWith('/hris/faces')) return json([{ user_id: 'u1' }]);
       return new Response(JSON.stringify({ data: [] }));

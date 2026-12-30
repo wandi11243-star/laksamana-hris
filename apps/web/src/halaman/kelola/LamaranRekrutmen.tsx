@@ -6,6 +6,7 @@ import type {
   Lowongan,
   RingkasanLamaran,
   TahapLamaran,
+  TahapPipeline,
   JadwalBaris,
 } from '@laksamana/api';
 import {
@@ -32,6 +33,7 @@ import {
   TINT_STATUS_REKRUTMEN,
   LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
+import { LencanaAnalisa } from './AnalisaCv';
 import { LencanaCocok } from './cocok-cv';
 import { LencanaSla } from './waktu-rekrutmen';
 import { PanelLamaran } from './DetailLamaran';
@@ -401,7 +403,7 @@ export function LamaranRekrutmen() {
               ? ((ringkasan?.aktif ?? 0) + (ringkasan?.selesai ?? 0))
               : p.nilai === 'SELESAI'
                 ? (ringkasan?.selesai ?? 0)
-                : (tahapCounts?.[p.nilai as TahapLamaran] ?? 0);
+                : (tahapCounts?.[p.nilai as TahapPipeline] ?? 0);
           return (
             <button
               key={p.nilai || 'semua'}
@@ -501,7 +503,7 @@ export function LamaranRekrutmen() {
                           {labelStatusRekrutmen(l.tahap)}
                         </Badge>
                         <LencanaSla sla={l} />
-                        <LencanaCocok persen={l.cocok} />
+                        {l.analisa ? <LencanaAnalisa analisa={l.analisa} /> : <LencanaCocok persen={l.cocok} />}
                       </div>
                     </td>
                     <td className="px-4 py-3">{tanggal(l.dibuat)}</td>
