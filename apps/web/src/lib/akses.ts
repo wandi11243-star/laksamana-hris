@@ -38,6 +38,15 @@ export function useSuperadmin(aktif: boolean): { superadmin: boolean; memuat: bo
   };
 }
 
+/** Admin Modul HRIS (superadmins included). */
+export function useAdminHris(aktif: boolean): boolean {
+  const saya = useQueryAman(['akses-saya'], () => klien.get<{ adminModules?: string[] }>('/me'), {
+    enabled: aktif,
+    staleTime: 5 * 60_000,
+  });
+  return saya.data?.adminModules?.some((m) => m === 'hris' || m === '*') === true;
+}
+
 export function useAkunOffice(aktif: boolean) {
   return useQueryAman(KUNCI_AKUN, () => klien.get<AkunOffice[]>('/account/users'), { enabled: aktif });
 }
