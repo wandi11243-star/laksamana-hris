@@ -717,8 +717,8 @@ describe('Absen', () => {
   it('menahan MASUK saat ada sisa kemarin dan menawarkan koreksi', async () => {
     pasangMock({ today: { sisaKemarin: sisaBuka } });
     tampil(['/absen?arah=masuk']);
-    const peringatan = await screen.findByRole('region', { name: 'Belum clock out' });
-    expect(within(peringatan).getByText(/belum clock out untuk Sab, 14 Nov \(masuk 22:04\)/i)).toBeTruthy();
+    const peringatan = await screen.findByRole('region', { name: 'Belum absen pulang' });
+    expect(within(peringatan).getByText(/belum absen pulang untuk Sab, 14 Nov \(masuk 22:04\)/i)).toBeTruthy();
     expect(within(peringatan).getByRole('link', { name: /isi jam pulang/i }).getAttribute('href')).toBe('/pengajuan/koreksi?tanggal=2026-11-14&arah=PULANG&blok=1');
     expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeDisabled();
     expect(panggilPunches()).toHaveLength(0);
@@ -727,14 +727,14 @@ describe('Absen', () => {
   it('menawarkan pindah ke Absen Pulang saat shift masih berjalan', async () => {
     pasangMock({ today: { sisaKemarin: { ...sisaBuka, perlu_koreksi: false } } });
     tampil(['/absen?arah=masuk']);
-    const peringatan = await screen.findByRole('region', { name: 'Belum clock out' });
+    const peringatan = await screen.findByRole('region', { name: 'Belum absen pulang' });
     fireEvent.click(within(peringatan).getByRole('button', { name: /pindah ke absen pulang/i }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Belum clock out' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Belum absen pulang' })).toBeNull());
     expect(screen.getByRole('button', { name: /lanjutkan/i })).toBeEnabled();
   });
 
   it('menampilkan pesan server untuk 409 belum_pulang', async () => {
-    const pesan = 'Kamu belum clock out untuk Sab, 14 Nov 2026 (masuk 22:04). Clock out dulu sebelum clock in.';
+    const pesan = 'Kamu belum absen pulang untuk Sab, 14 Nov 2026 (masuk 22:04). Absen pulang dulu sebelum absen masuk.';
     pasangMock({
       punches: [{
         status: 409, code: 'belum_pulang', message: pesan,
@@ -744,7 +744,7 @@ describe('Absen', () => {
     tampil();
     await keLangkahWajah();
     fireEvent.click(screen.getByRole('button', { name: /foto & kirim absen/i }));
-    const peringatan = await screen.findByRole('region', { name: 'Belum clock out' });
+    const peringatan = await screen.findByRole('region', { name: 'Belum absen pulang' });
     expect(within(peringatan).getByText(pesan)).toBeTruthy();
     expect(within(peringatan).getByRole('link', { name: /isi jam pulang/i }).getAttribute('href')).toBe('/pengajuan/koreksi?tanggal=2026-11-14&arah=PULANG&blok=1');
     expect(screen.getByRole('button', { name: /foto & kirim absen/i })).toBeDisabled();

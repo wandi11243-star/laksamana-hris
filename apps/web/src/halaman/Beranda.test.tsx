@@ -49,7 +49,7 @@ describe('Beranda announcements', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Catatan untuk kru' })).getByText(/Ayu ·/)).toBeTruthy();
   });
 
-  it('puts the HRD memo right under the schedule panel and links attendance history from it', async () => {
+  it('puts the HRD memo right under the schedule panel and keeps attendance history in the menu', async () => {
     localStorage.setItem('hris_token', 'test-token');
     localStorage.setItem('hris_nama', 'Ayu');
     global.fetch = vi.fn(async (url: string) => {
@@ -69,7 +69,33 @@ describe('Beranda announcements', () => {
     const menu = screen.getByRole('navigation', { name: 'Menu kru' });
     // Memo comes before the tile menu in document order.
     expect(memo.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Daftar kehadiran/ }).getAttribute('href')).toBe('/riwayat');
+    expect(within(menu).getByRole('link', { name: /Daftar kehadiran/ }).getAttribute('href')).toBe('/riwayat');
+  });
+
+  it('shows only what crew need: hours, punch, allowed time, newest memo', async () => {
+    localStorage.setItem('hris_token', 'test-token');
+    localStorage.setItem('hris_nama', 'Ayu');
+    const punch = { id: 'm', arah: 'MASUK', jam: '11:40', status: 'VALID', alasan_antrean: [], shift_sumber: 'NONE', shift_kode: '' };
+    global.fetch = vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.endsWith('/hris/me/today')) return json({
+        tgl: '2026-12-29', shift: { kode: 'OFFICE', mulai: '10:00', selesai: '19:00', lintas_hari: false, sumber: 'JADWAL', libur: 0 },
+        ketukanHariIni: [punch], masuk: punch, pulang: null, bolehPulang: '20:40', targetMenit: 540, targetAsal: 'CADANGAN',
+        perhatian: [], wajahTerdaftar: true, wajahJumlah: 3,
+      });
+      if (u.endsWith('/hris/pengumuman')) return json([ringkas, { ...ringkas, id: 'p2', judul: 'Memo lama' }]);
+      return json({ error: { code: 'unknown', message: 'unknown' } });
+    }) as never;
+    render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
+    expect(await screen.findByText('OFFICE')).toBeTruthy();
+    expect(screen.getByText('10:00–19:00')).toBeTruthy();
+    expect(screen.getByText('11:40')).toBeTruthy();
+    expect(screen.getByText('20:40')).toBeTruthy();
+    expect(screen.queryByText(/Sumber|sejak absen masuk|terbaca sekarang|Tercatat/)).toBeNull();
+    expect(await screen.findByRole('button', { name: /Catatan untuk kru/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Memo lama/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat semua (2)' }));
+    expect(screen.getByRole('button', { name: /Memo lama/ })).toBeTruthy();
   });
 
   it('HR contract and document reminders link to the filtered employee list', async () => {
@@ -96,6 +122,28 @@ describe('Beranda announcements', () => {
     expect(within(bagian).getByRole('link', { name: /Dokumen segera habis/ }).getAttribute('href')).toBe('/kelola/karyawan?saring=dokumen');
   });
 
+  it('places the missing arrival by the punch buttons and offers yesterday correction without locking today', async () => {
+    localStorage.setItem('hris_token', 'test-token');
+    localStorage.setItem('hris_nama', 'Ayu');
+    global.fetch = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/hris/me/today')) return json({
+        tgl: '2026-11-15', shift: null, ketukanHariIni: [], masuk: null, pulang: null, wajahTerdaftar: true,
+        perhatian: [
+          { kode: 'belum_masuk', judul: 'Belum absen masuk' },
+          { kode: 'kemarin_tanpa_absen', judul: 'Kemarin tidak ada absen', pesan: 'Kalau kamu bekerja kemarin, ajukan koreksi jam masuk.', layar: '/pengajuan/koreksi?tanggal=2026-11-14&arah=MASUK&blok=1' },
+        ],
+      });
+      return json([]);
+    }) as never;
+    render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
+    const jadwal = await screen.findByRole('region', { name: 'Jadwal shift hari ini' });
+    expect(within(jadwal).getByText('Belum absen masuk')).toBeTruthy();
+    expect(within(jadwal).getByRole('link', { name: /Absen Masuk/ }).getAttribute('href')).toBe('/absen?arah=masuk');
+    const peringatan = screen.getByRole('region', { name: 'Kemarin tidak ada absen' });
+    expect(within(peringatan).getByRole('link', { name: /Ajukan koreksi/i }).getAttribute('href')).toBe('/pengajuan/koreksi?tanggal=2026-11-14&arah=MASUK&blok=1');
+    expect(screen.queryByRole('region', { name: 'Perlu perhatian' })).toBeNull();
+  });
+
   async function tampilSisa(sisa: Record<string, unknown>) {
     localStorage.setItem('hris_token', 'test-token');
     localStorage.setItem('hris_nama', 'Ayu');
@@ -112,12 +160,12 @@ describe('Beranda announcements', () => {
       return json({ error: { code: 'unknown', message: 'unknown' } });
     }) as never;
     render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
-    return screen.findByRole('region', { name: 'Belum clock out' });
+    return screen.findByRole('region', { name: 'Belum absen pulang' });
   }
 
   it('locks Absen Masuk and sends Pulang to Koreksi when the open date needs a correction', async () => {
     const peringatan = await tampilSisa({});
-    expect(within(peringatan).getByText('Kamu belum clock out untuk Sab, 14 Nov (masuk 22:04). Clock out dulu sebelum clock in.')).toBeTruthy();
+    expect(within(peringatan).getByText('Kamu belum absen pulang untuk Sab, 14 Nov (masuk 22:04). Absen pulang dulu sebelum absen masuk.')).toBeTruthy();
     expect(within(peringatan).getByText(/Isi jam pulang yang sebenarnya/)).toBeTruthy();
     expect((screen.getByRole('button', { name: /Absen Masuk/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole('link', { name: /Absen Masuk/ })).toBeNull();
@@ -131,7 +179,7 @@ describe('Beranda announcements', () => {
     expect(screen.getByRole('link', { name: /Absen Pulang/ }).getAttribute('href')).toBe('/absen?arah=pulang');
   });
 
-  it('compares a split punch with its matching block hours', async () => {
+  it('shows split blocks and never the technical schedule note', async () => {
     localStorage.setItem('hris_token', 'test-token');
     localStorage.setItem('hris_nama', 'Ayu');
     const masuk = {
@@ -158,25 +206,20 @@ describe('Beranda announcements', () => {
         return json({ error: { code: 'unknown', message: 'unknown' } });
       }) as never;
       render(<MemoryRouter><QueryClientProvider client={queryClient}><PenyediaAuth><Beranda /></PenyediaAuth></QueryClientProvider></MemoryRouter>);
-      await screen.findByText(/Target blok pulang|Boleh pulang/);
+      await screen.findByText(/Boleh pulang/);
     };
 
     await tampilkan(blok);
     expect(screen.queryByText(/Jadwal yang terbaca sekarang/)).toBeNull();
-    expect(screen.getByText('Shift SPLIT')).toBeTruthy();
+    expect(screen.getByText('SPLIT')).toBeTruthy();
     expect(screen.getByText('Blok 1')).toBeTruthy();
     expect(screen.getByText('Blok 2')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Absen Pulang' })).toHaveAttribute('href', '/absen?arah=pulang');
     expect(screen.getByText('Absen untuk Blok 1')).toBeTruthy();
     cleanup();
     queryClient.clear();
-    await tampilkan([{ mulai: '11:30', selesai: '15:00' }, blok[1]!]);
-    expect(await screen.findByText(/Jadwal yang terbaca sekarang/)).toBeTruthy();
-    cleanup();
-    queryClient.clear();
     await tampilkan(blok, { shift_sumber: 'NONE', shift_kode: '', shift_mulai: '', shift_selesai: '' }, 'CADANGAN', 540);
-    expect(await screen.findByText(/Jadwal yang terbaca sekarang/)).toBeTruthy();
-    expect(screen.getByText(/9 jam sejak absen masuk/)).toBeTruthy();
+    expect(screen.queryByText(/Jadwal yang terbaca sekarang/)).toBeNull();
     cleanup();
     queryClient.clear();
     await tampilkan([]);

@@ -901,7 +901,7 @@ export function Absen() {
         {!fotoPenuh && (pesanBlok || pesanDw) !== '' && <p className="mt-2 text-xs text-steel">{pesanBlok || pesanDw}</p>}
         {!fotoPenuh && t.sisaKemarin != null && t.sisaKemarin.perlu_koreksi && arah === 'PULANG' && konteks.masuk == null && (
           <p role="status" className="mt-2 rounded-lg bg-surface-yellow px-3 py-2 text-xs text-ink">
-            Clock out untuk {teksHariSisa(t.sisaKemarin)} (masuk {t.sisaKemarin.masuk_jam}) harus lewat koreksi absen dengan jam pulang yang sebenarnya.{' '}
+            Absen pulang untuk {teksHariSisa(t.sisaKemarin)} (masuk {t.sisaKemarin.masuk_jam}) harus lewat koreksi absen dengan jam pulang yang sebenarnya.{' '}
             <TautanLayar ke={tautanTutup(t.sisaKemarin)} className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-2 flex w-fit`}>Isi jam pulang</TautanLayar>
           </p>
         )}
