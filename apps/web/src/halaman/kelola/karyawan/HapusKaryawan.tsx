@@ -71,8 +71,8 @@ export function TombolHapusKaryawan({ karyawan }: { karyawan: Pick<KaryawanDetai
       >
         <div className="flex flex-col gap-3 text-sm text-ink">
           <p>Hapus <strong>{karyawan.nama}</strong>? Tindakan ini tidak bisa dibatalkan.</p>
-          <p>Yang dihapus: akun login (juga akun di aplikasi Teams), data pribadi, struktur gaji, wajah terdaftar, dan dokumen.</p>
-          <p>Yang tetap tersimpan: slip gaji, absensi, dan pengajuan, dengan nama {karyawan.nama}.</p>
+          <p>Yang dihapus: akun login (juga akun di aplikasi Teams), data pribadi, struktur gaji, wajah terdaftar, dan dokumen beserta filenya (KTP, KK, dan lainnya).</p>
+          <p>Yang tetap tersimpan: slip gaji, riwayat perubahan gaji, absensi, pengajuan, dan laporan, dengan nama {karyawan.nama}.</p>
           <Label>
             Ketik nama karyawan untuk melanjutkan: {karyawan.nama}
             <Input value={ketikan} onChange={(e) => setKetikan(e.target.value)} autoComplete="off" disabled={sibuk} />
