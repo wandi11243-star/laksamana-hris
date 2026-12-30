@@ -4,15 +4,19 @@ import { Card } from '@/komponen/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/komponen/ui/table';
 import { StatusAsync } from '../../../komponen/StatusAsync';
 import { namaDw, ringkasDwDivisi } from '../../../lib/dw';
-import { useHalamanLokal } from '../../../lib/halaman';
+import { type AturHalaman, useHalamanLokal } from '../../../lib/halaman';
 import { Paginasi } from '../../../komponen/Paginasi';
 
 // Tab Rekap: hitungan per shift per kru. Murni tampil; query milik Roster.
-export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKunci, bulan }: {
+export function TabRekap({ menunggu, gagal, salah, data, hal, total, sibuk, muatUlang, dw, divisiKunci, bulan }: {
   menunggu: boolean;
   gagal: boolean;
   salah: string;
+  /** One page of crew; `total` counts the whole division. */
   data: RekapRoster | undefined;
+  hal: AturHalaman;
+  total: number;
+  sibuk?: boolean;
   muatUlang: () => void;
   /** DW of the month and the names this division goes by; DW hours stay apart from crew. */
   dw?: DwOverview | null;
@@ -21,7 +25,6 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
 }) {
   const r = dw ? ringkasDwDivisi(dw.ajuan, divisiKunci ?? [], bulan) : null;
   const halDw = useHalamanLokal(r?.perOrang ?? [], bulan);
-  const halKru = useHalamanLokal(data?.kru ?? [], bulan);
   if (menunggu || gagal || !data) {
     return (
       <StatusAsync
@@ -56,7 +59,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
       <p className="text-xs text-steel">Jam shift DW yang disetujui, tanpa yang tidak hadir. Tidak dihitung ke jam kru di atas.</p>
     </section>
   ) : null;
-  if (data.kru.length === 0) {
+  if (total === 0) {
     return (
       <div className="flex flex-col gap-4">
         <Card asChild>
@@ -82,7 +85,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
           </TableRow>
         </TableHeader>
         <TableBody>
-          {halKru.tampil.map((k) => (
+          {data.kru.map((k) => (
             <TableRow key={k.user_id}>
               <TableCell className="font-medium">{k.nama}</TableCell>
               {(data?.shift ?? []).map((s) => (
@@ -96,7 +99,7 @@ export function TabRekap({ menunggu, gagal, salah, data, muatUlang, dw, divisiKu
         </TableBody>
       </Table>
     </div>
-    <Paginasi {...halKru} satuan="kru" />
+    <Paginasi {...hal} total={total} satuan="kru" sibuk={sibuk} />
     {bagianDw}
     </div>
   );

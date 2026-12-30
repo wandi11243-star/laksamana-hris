@@ -1,8 +1,7 @@
 import { InputUang } from '@/komponen/ui/isian-uang';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { FloppyDisk } from '@phosphor-icons/react';
-import type { Karyawan } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
 import { CardTitle, cardVariants } from '@/komponen/ui/card';
@@ -12,10 +11,9 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { useSaklarNominal } from '../../komponen/SaklarNominal';
 import { StatusAsync, useDaring } from '../../komponen/StatusAsync';
-import { klien } from '../../lib/api';
 import {
   muatPengaturan,
-  muatStrukturSemua,
+  muatFormMassal,
   simpanStrukturMassal,
   type BarisTunjangan,
   type IsianMassal,
@@ -24,7 +22,7 @@ import {
 import type { KomponenGajiAtur } from '../../lib/payroll/pengaturan';
 import { useQueryAman } from '../../lib/query-aman';
 import { gajiTerisi } from './struktur/helpers';
-import { useHalamanLokal } from '../../lib/halaman';
+import { useHalaman } from '../../lib/halaman';
 import { Paginasi } from '../../komponen/Paginasi';
 
 // Fill many salary structures on one table. Only rows HR touched are sent, and
@@ -83,30 +81,41 @@ export function PayrollStrukturMassal() {
   const daring = useDaring();
   const { tampil: nominalTampil, penutup } = useSaklarNominal();
 
-  const karyawanQ = useQueryAman(['payroll-massal-karyawan'], () => klien.get<Karyawan[]>('/hris/kelola/karyawan?status=aktif'));
-  const strukturQ = useQueryAman(['payroll-massal-struktur'], muatStrukturSemua);
+  const hal = useHalaman();
+  // Search hits the server; one request per pause, not per letter.
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setQ(cari.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [cari]);
+  const formQ = useQueryAman(
+    ['payroll-massal', q, belumSaja ? '1' : '', String(hal.halaman), String(hal.per)],
+    () => muatFormMassal({ q, belum: belumSaja, page: hal.halaman, per: hal.per }),
+    { tahanData: true },
+  );
+  // What is stored for each person HR typed into, kept so saving works across pages.
+  const [asal, setAsal] = useState<Record<string, StrukturKaryawan | undefined>>({});
   const pengaturanQ = useQueryAman(['payroll-pengaturan'], muatPengaturan);
 
-  const peta = useMemo(() => new Map((strukturQ.data ?? []).map((s) => [s.userId, s])), [strukturQ.data]);
-  const karyawan = useMemo(() => (Array.isArray(karyawanQ.data) ? karyawanQ.data : []), [karyawanQ.data]);
+  const baris = useMemo(() => formQ.data?.data ?? [], [formQ.data]);
+  const peta = useMemo(() => new Map(baris.map((b) => [b.karyawan.user_id, b.struktur])), [baris]);
   const bankUtama = pengaturanQ.data?.bankUtama ?? '';
   const komponenAktif = useMemo(
     () => (pengaturanQ.data?.komponenGaji ?? []).filter((k) => k.aktif),
     [pengaturanQ.data?.komponenGaji],
   );
-  const belum = karyawan.filter((k) => !gajiTerisi(peta.get(k.user_id))).length;
-  const tampil = karyawan.filter((k) =>
-    (!belumSaja || !gajiTerisi(peta.get(k.user_id))) && k.nama.toLowerCase().includes(cari.trim().toLowerCase()));
+  const meta = formQ.data?.meta;
   const jumlahUbah = Object.keys(ubahan).length;
-  // Typed values are kept by user id, so they survive a page change.
-  const hal = useHalamanLokal(tampil, `${cari}|${belumSaja}`);
+  const catatAsal = (uid: string) => setAsal((a) => (uid in a ? a : { ...a, [uid]: peta.get(uid) }));
 
   const ubah = (uid: string, patch: Partial<UbahanBaris>) => {
+    catatAsal(uid);
     setUbahan((s) => ({ ...s, [uid]: { ...s[uid], ...patch } }));
     setOk('');
   };
 
   const ubahKomponen = (uid: string, kode: string, nilai: string) => {
+    catatAsal(uid);
     setUbahan((s) => ({
       ...s,
       [uid]: {
@@ -127,7 +136,7 @@ export function PayrollStrukturMassal() {
     try {
       const kodeAktifSet = new Set(komponenAktif.map((k) => k.kode));
       const baris: IsianMassal[] = Object.entries(ubahan).map(([uid, u]) => {
-        const lama = peta.get(uid);
+        const lama = asal[uid];
         const isiAwal = isianDari(lama, bankUtama, komponenAktif);
         const pokok = Number(u.pokok !== undefined ? u.pokok : isiAwal.pokok);
         const bank = u.bank !== undefined ? u.bank : isiAwal.bank;
@@ -184,8 +193,10 @@ export function PayrollStrukturMassal() {
 
       const totalTersimpan = await simpanStrukturMassal(baris);
       setUbahan({});
+      setAsal({});
+      // The button stays busy until the saved figures are back on screen.
+      await formQ.refetch();
       setOk(`Struktur gaji ${totalTersimpan} karyawan tersimpan.`);
-      void strukturQ.refetch();
     } catch (e) {
       setSalah(e instanceof Error ? e.message : 'Gagal menyimpan struktur gaji. Tidak ada yang tersimpan.');
     } finally {
@@ -193,15 +204,15 @@ export function PayrollStrukturMassal() {
     }
   };
 
-  const gagal = karyawanQ.isError || strukturQ.isError;
-  const memuat = karyawanQ.isPending || strukturQ.isPending;
+  const gagal = formQ.isError;
+  const memuat = formQ.isPending;
 
   return (
     <div className="flex flex-col gap-4">
       <section aria-label="Isi struktur sekaligus" className={cardVariants({ variant: 'teal' })}>
         <h1 className="judul-halaman text-ink">Isi struktur gaji sekaligus</h1>
         <p className="mt-1 max-w-prose text-base text-steel">
-          {memuat ? 'Memuat karyawan.' : `${belum} dari ${karyawan.length} karyawan aktif belum diisi gajinya.`}{' '}
+          {memuat ? 'Memuat karyawan.' : `${meta?.belum ?? 0} dari ${meta?.semua ?? 0} karyawan aktif belum diisi gajinya.`}{' '}
           NPWP, PTKP, dan rincian lain diisi di <Link className="underline" to="/kelola/payroll/struktur">Struktur gaji</Link>.
         </p>
       </section>
@@ -213,15 +224,15 @@ export function PayrollStrukturMassal() {
         <div className="mt-2 flex flex-col gap-3 md:flex-row md:items-end">
           <Label className="md:max-w-xs">
             Cari nama
-            <Input type="search" value={cari} onChange={(e) => setCari(e.target.value)} />
+            <Input type="search" value={cari} onChange={(e) => { setCari(e.target.value); hal.keAwal(); }} />
           </Label>
-          <Checkbox isSelected={belumSaja} onChange={setBelumSaja}>Yang belum diisi saja</Checkbox>
+          <Checkbox isSelected={belumSaja} onChange={(on) => { setBelumSaja(on); hal.keAwal(); }}>Yang belum diisi saja</Checkbox>
         </div>
         {!nominalTampil ? <div className="mt-3">{penutup}</div> : <StatusAsync
           status={memuat ? 'memuat' : gagal ? 'gagal' : 'siap'}
-          kosong={tampil.length === 0}
+          kosong={(meta?.total ?? 0) === 0}
           salah="Gagal memuat data karyawan."
-          cobaLagi={() => { void karyawanQ.refetch(); void strukturQ.refetch(); }}
+          cobaLagi={() => void formQ.refetch()}
           offline={!daring}
         >
           {() => (
@@ -240,8 +251,7 @@ export function PayrollStrukturMassal() {
                   </tr>
                 </thead>
                 <tbody>
-                  {hal.tampil.map((k) => {
-                    const lama = peta.get(k.user_id);
+                  {baris.map(({ karyawan: k, struktur: lama }) => {
                     const u = ubahan[k.user_id] ?? {};
                     const isiAwal = isianDari(lama, bankUtama, komponenAktif);
                     const pokokVal = u.pokok !== undefined ? u.pokok : isiAwal.pokok;
@@ -305,7 +315,7 @@ export function PayrollStrukturMassal() {
             </div>
           )}
         </StatusAsync>}
-        {tampil.length > 0 && <Paginasi {...hal} satuan="karyawan" className="mt-3" />}
+        {(meta?.total ?? 0) > 0 && <Paginasi {...hal} total={meta?.total ?? 0} satuan="karyawan" sibuk={formQ.isFetching} className="mt-3" />}
         <div className="mt-3">
           <Button onClick={() => void simpan()} disabled={sibuk || jumlahUbah === 0}>
             <FloppyDisk size={18} aria-hidden /> {jumlahUbah > 0 ? `Simpan ${jumlahUbah} karyawan` : 'Simpan'}

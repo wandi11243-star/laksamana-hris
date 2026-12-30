@@ -2814,6 +2814,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hris/kelola/direktori": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Karyawan screen: employees and daily workers, one page per request */
+        get: operations["hrisKelolaDirektori"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/kelola/karyawan-calon": {
         parameters: {
             query?: never;
@@ -17601,6 +17618,53 @@ export interface operations {
             };
             /** @description Validation failed */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    hrisKelolaDirektori: {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                status_kerja?: string;
+                jenis?: "semua" | "karyawan" | "dw";
+                cepat?: "lengkapi" | "kontrak" | "percobaan" | "wajah";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page. meta: total, page, per_page, total_karyawan, total_dw, ringkasan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: Record<string, never>[];
+                        meta?: Record<string, never>;
+                    };
+                };
+            };
+            /** @description Unauthorized (missing/invalid Bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden (module not granted, outside Lingkup, or feature gated) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -53,7 +53,7 @@ export function PenandaTahap({ tahapAktif, tahapTerbuka, onPilihTahap, run, terk
 
   const setuju = run ? jumlahSetuju(run.persetujuan) : 0;
   const daftarTahap = [
-    { no: 1, judul: 'Periksa hadir', sub: `${run?.baris.length ?? 0} kru` },
+    { no: 1, judul: 'Periksa hadir', sub: `${run?.kru.length ?? 0} kru` },
     { no: 2, judul: 'Bonus & potongan', sub: 'Termasuk THR' },
     { no: 3, judul: 'Susun draf', sub: run?.status === 'BELUM' || !run ? 'Belum disusun' : 'Pratinjau THP' },
     { no: 4, judul: 'Persetujuan', sub: run?.dariTalenta ? 'Selesai' : terkunci ? 'Terkunci' : `${setuju} dari 3 disetujui` },

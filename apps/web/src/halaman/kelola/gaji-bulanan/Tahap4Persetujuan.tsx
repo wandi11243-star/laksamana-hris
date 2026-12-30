@@ -170,7 +170,7 @@ export function Tahap4Persetujuan({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline-soft pt-3 text-xs text-steel">
         <span>
           Total THP yang disetujui: <strong className="text-sm font-bold text-ink">{rp(run?.total_thp ?? 0)}</strong>{' '}
-          ({run?.baris.length ?? 0} kru)
+          ({run?.kru.length ?? 0} kru)
         </span>
         {run?.sidik_draf && <span className="text-[12.5px] tabular-nums text-stone">Sidik: {run.sidik_draf.slice(0, 12)}…</span>}
       </div>

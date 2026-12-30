@@ -27,11 +27,18 @@ import { warnaShift } from './warna-shift';
 import { HADIR_DW, kodeShiftDw, labelDivisiDw } from '../../../lib/dw';
 import type { SelRoster, StagedRoster } from '../roster-batch';
 import { buttonVariants } from '@/komponen/ui/button';
-import { useHalamanLokal } from '../../../lib/halaman';
+import type { AturHalaman } from '../../../lib/halaman';
 import { Paginasi } from '../../../komponen/Paginasi';
 
 interface GridRosterProps {
+  /** Every crew member loaded so far; `baris` is the page on screen. */
   data: RosterBulan;
+  baris: RosterBulan['kru'];
+  hal: AturHalaman;
+  total: number;
+  sibuk?: boolean;
+  /** Saved cells per day and shift over the whole division. */
+  cakupanSemua?: Record<string, Record<string, number>>;
   /** Approved DW shifts of this division: shown below the crew, read-only. */
   dw?: DwJadwalRow[];
   today?: string;
@@ -72,9 +79,18 @@ export function GridRoster(props: GridRosterProps) {
     const dates = crewById.get(user)?.allowed_dates;
     return tanggalDalamCakupan(dates, day);
   };
-  // Coverage counts stay over every person; only the rows are paged.
-  const hal = useHalamanLokal(props.data.kru);
-  const cakupan = hitungCakupan(props.data.hari, kruIds, props.data.shift, props.effective, isAllowed);
+  // Coverage counts stay over every person: the server's saved totals, with the
+  // loaded crew's saved cells swapped for what is on screen.
+  const tersimpan = new Map(props.data.sel.map((s) => [`${s.u}|${s.d}`, s]));
+  const dimuat = hitungCakupan(props.data.hari, kruIds, props.data.shift, props.effective, isAllowed);
+  const awal = hitungCakupan(props.data.hari, kruIds, props.data.shift, (u, d) => tersimpan.get(`${u}|${d}`), isAllowed);
+  const cakupan = dimuat.map((c, i) => ({
+    hari: c.hari,
+    jumlah: c.jumlah.map((j, n) => ({
+      kode: j.kode,
+      jumlah: props.cakupanSemua ? (props.cakupanSemua[c.hari]?.[j.kode] ?? 0) - (awal[i]?.jumlah[n]?.jumlah ?? 0) + j.jumlah : j.jumlah,
+    })),
+  }));
   const kelompokMinggu = props.data.hari.reduce<string[][]>((kelompok, hari, indeks) => {
     const minggu = Math.floor(indeks / 7);
     if (!kelompok[minggu]) kelompok[minggu] = [];
@@ -147,7 +163,7 @@ export function GridRoster(props: GridRosterProps) {
           )}
         </TableHeader>
         <TableBody>
-          {hal.tampil.map((crew) => <TableRow key={crew.user_id}>
+          {props.baris.map((crew) => <TableRow key={crew.user_id}>
             <TableHead scope="row" className={cn('sticky left-0 z-10 min-w-48 bg-canvas align-middle whitespace-normal text-ink', !diAwal && 'drop-shadow-sm')}>
               {(() => {
                 const assignments = props.data.hari.flatMap((day) => {
@@ -323,7 +339,7 @@ export function GridRoster(props: GridRosterProps) {
       </Table>
       )}
     </BingkaiGeser>
-    <Paginasi {...hal} satuan="kru" className="mt-3" />
+    <Paginasi {...props.hal} total={props.total} satuan="kru" sibuk={props.sibuk} className="mt-3" />
     <GhostShift />
     </DndContext>
   );

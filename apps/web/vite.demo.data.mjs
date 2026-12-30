@@ -239,16 +239,44 @@ const jejakAkses = () => {
  * nothing for that path.
  */
 export function contohKelola(path, q) {
-  const jawab = contohPenuh(path, q);
-  // Lists answer one page when asked, like the API.
+  return halamankan(contohPenuh(path, q), q);
+}
+
+/** Cuts one page out of a list answer, with the totals each screen reads from meta. */
+export function halamankan(jawab, q) {
   if (!jawab || !q.has('page')) return jawab;
   const page = Number(q.get('page')) || 1;
   const per = Number(q.get('per_page')) || 20;
   const potong = (baris) => baris.slice((page - 1) * per, page * per);
-  const semua = Array.isArray(jawab.data) ? jawab.data : jawab.data?.baris;
-  if (!semua) return jawab;
-  const data = Array.isArray(jawab.data) ? potong(semua) : { ...jawab.data, baris: potong(semua) };
-  return { data, meta: { ...jawab.meta, total: semua.length, page, per_page: per } };
+  const d = jawab.data;
+  const kunci = Array.isArray(d) ? null : ['baris', 'kru', 'divisi', 'tujuan'].find((k) => Array.isArray(d?.[k]));
+  if (!Array.isArray(d) && !kunci) return jawab;
+  let semua = kunci ? d[kunci] : d;
+  const meta = {};
+  if (kunci === 'divisi') {
+    if (q.get('divisi')) semua = semua.filter((x) => x.kode === q.get('divisi'));
+    meta.belum = semua.filter((x) => !x.selesai && x.sel_wajib > 0).length;
+  }
+  if (kunci === 'tujuan') {
+    meta.semua = semua.length;
+    meta.per_jenis = {};
+    for (const t of semua) meta.per_jenis[t.jenis] = (meta.per_jenis[t.jenis] ?? 0) + 1;
+    if (q.get('jenis')) semua = semua.filter((t) => t.jenis === q.get('jenis').toUpperCase());
+  }
+  // A payroll run also says who is in it and which columns it uses.
+  if (kunci === 'baris' && d.sidik_draf) {
+    meta.kru = semua.map((b) => ({ user_id: b.user_id, nama: b.nama }));
+    meta.kolom = { komponen: [], tunjangan_jabatan: true, transport_makan: true, tunjangan_kehadiran: false, uang_makan: false, lembur: false, thr: false, klaim: false, rapel: false, pajak: false, bpjs: true, bonus: false, potongan_lain: false, denda: false, tanpa_jadwal: 0, talenta: false };
+  }
+  let data = kunci ? { ...d, [kunci]: potong(semua) } : potong(semua);
+  // The roster grid sends the cells of its page, plus coverage over everyone.
+  if (kunci === 'kru' && d.sel) {
+    const ids = new Set(data.kru.map((x) => x.user_id));
+    const cakupan = {};
+    for (const x of d.sel) (cakupan[x.d] ??= {})[x.t] = (cakupan[x.d]?.[x.t] ?? 0) + 1;
+    data = { ...data, sel: d.sel.filter((x) => ids.has(x.u)), urutan: d.kru.map((x) => x.user_id), cakupan };
+  }
+  return { data, meta: { ...meta, ...jawab.meta, total: semua.length, page, per_page: per } };
 }
 
 function contohPenuh(path, q) {
@@ -272,6 +300,14 @@ function contohPenuh(path, q) {
     '/hris/klaim/saya': () => isi([]),
     '/hris/kelola/dasbor/tim': () => isi({ per_tanggal: hari(), divisi: null, jenis: 'SEMUA', pilihan_divisi: divisi.map((d) => ({ kode: d.kode, nama: d.nama })), aktif: { total: 6, karyawan: 5, pekerja_harian: 1 }, gender: [{ kunci: 'L', label: 'Laki-laki', jumlah: 3 }, { kunci: 'P', label: 'Perempuan', jumlah: 3 }], lama_kerja: { kelompok: [{ kunci: '1-2', label: '1 sampai 2 tahun', jumlah: 5 }], rata_rata_bulan: 18 }, job_level: [{ kunci: 'staff', label: 'Staff', jumlah: 4 }, { kunci: 'manager', label: 'Manager', jumlah: 1 }], status_kerja: [{ kunci: 'TETAP', label: 'Tetap', jumlah: 2 }, { kunci: 'KONTRAK', label: 'Kontrak', jumlah: 2 }, { kunci: 'PROBATION', label: 'Percobaan', jumlah: 1 }], peringatan: [] }),
     '/hris/kelola/karyawan': () => isi(orang.map(karyawan)),
+    '/hris/kelola/direktori': () => {
+      const cari = (q.get('q') ?? '').toLowerCase();
+      const semua = orang.map(karyawan).filter((k) => k.nama.toLowerCase().includes(cari));
+      return {
+        data: semua.map((k) => ({ karyawan: k, dw: null })),
+        meta: { total_karyawan: semua.length, total_dw: 0, ringkasan: { karyawan_aktif: semua.length, dw_aktif: 0, lengkapi: 0, kontrak: 0, percobaan: 0, wajah: 0 } },
+      };
+    },
     '/hris/kelola/jejak-akses': () => halaman(jejakAkses(), { page: 1, per_page: 25, total: jejakAkses().length }),
     '/hris/kelola/karyawan-calon': () => isi([]),
     '/hris/kelola/divisi': () => isi(daftarDivisi),
@@ -303,6 +339,12 @@ function contohPenuh(path, q) {
       }) });
     },
     '/hris/roster/selisih-cuti': () => isi([]),
+    '/hris/payroll/struktur/massal': () => {
+      const semua = aktif.map((o) => ({ karyawan: { user_id: o.id, nama: o.nama, divisi: div(o.d).nama, jabatan: o.jabatan }, struktur: strukturGaji(o) }));
+      const cari = (q.get('q') ?? '').toLowerCase();
+      const rows = q.get('belum') === '1' ? [] : semua.filter((b) => b.karyawan.nama.toLowerCase().includes(cari));
+      return { data: rows, meta: { semua: semua.length, belum: 0 } };
+    },
     '/hris/me/kontrak': () => isi([]),
     '/hris/locations': () => isi(lokasi),
     '/hris/calendar': () => isi(kalender),

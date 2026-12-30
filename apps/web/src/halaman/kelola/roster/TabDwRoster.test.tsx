@@ -32,7 +32,7 @@ function renderRingkasan(dwProp: DwOverview | null | undefined) {
   render(
     <MemoryRouter>
       <TabRingkasan
-        bulan="2099-01" gantiBulan={() => {}} menunggu={false} gagal={false} data={ringkasan} muatUlang={() => {}}
+        bulan="2099-01" gantiBulan={() => {}} menunggu={false} gagal={false} data={ringkasan} hal={{ halaman: 1, per: 20, ubah: () => {}, ubahPer: () => {} }} total={1} belum={0} muatUlang={() => {}}
         dw={dwProp} bukaDivisi={() => {}} ubahSelesai={() => {}} mintaKonfirmasi={() => {}}
       />
     </MemoryRouter>,
@@ -65,7 +65,7 @@ describe('Roster Ringkasan dan Rekap dengan DW', () => {
     const rekap = { bulan: '2099-01', divisi: 'bar', shift: [], kru: [{ user_id: 'u1', nama: 'Kru Bar', jabatan: null, per_shift: {}, hari_kerja: 3, hari_libur: 1, kosong: 0 }] } as unknown as RekapRoster;
     render(
       <MemoryRouter>
-        <TabRekap menunggu={false} gagal={false} salah="" data={rekap} muatUlang={() => {}} dw={dw} divisiKunci={['bar', 'Bar']} bulan="2099-01" />
+        <TabRekap menunggu={false} gagal={false} salah="" data={rekap} hal={{ halaman: 1, per: 20, ubah: () => {}, ubahPer: () => {} }} total={1} muatUlang={() => {}} dw={dw} divisiKunci={['bar', 'Bar']} bulan="2099-01" />
       </MemoryRouter>,
     );
     const bagian = screen.getByRole('region', { name: 'Jam DW' });
@@ -79,7 +79,7 @@ describe('Roster Ringkasan dan Rekap dengan DW', () => {
 
   it('Rekap tanpa akses DW tidak menampilkan bagian DW', () => {
     const rekap = { bulan: '2099-01', divisi: 'bar', shift: [], kru: [{ user_id: 'u1', nama: 'Kru Bar', jabatan: null, per_shift: {}, hari_kerja: 3, hari_libur: 1, kosong: 0 }] } as unknown as RekapRoster;
-    render(<MemoryRouter><TabRekap menunggu={false} gagal={false} salah="" data={rekap} muatUlang={() => {}} dw={null} divisiKunci={['bar']} bulan="2099-01" /></MemoryRouter>);
+    render(<MemoryRouter><TabRekap menunggu={false} gagal={false} salah="" data={rekap} hal={{ halaman: 1, per: 20, ubah: () => {}, ubahPer: () => {} }} total={1} muatUlang={() => {}} dw={null} divisiKunci={['bar']} bulan="2099-01" /></MemoryRouter>);
     expect(screen.queryByRole('region', { name: 'Jam DW' })).toBeNull();
   });
 });
