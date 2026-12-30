@@ -15,7 +15,7 @@ import { ArsipkanGugur } from './ArsipkanGugur';
 import { ArsipKandidat } from './ArsipKandidat';
 import { BarisHasil } from './HasilAnalisaCv';
 import { TambahCalon } from './TambahCalon';
-import { labelStatusRekrutmen, labelSumberLamaran } from './rekrutmen-status';
+import { labelStatusRekrutmen, labelSumberLamaran, TANPA_LOWONGAN } from './rekrutmen-status';
 
 /** These concern one CV, so the rest of the batch goes on. */
 const SALAH_SATU_CV = ['cv_tanpa_teks', 'sedang_dianalisa', 'not_found'];
@@ -244,7 +244,7 @@ export function HalamanAnalisaCv() {
                           <span className="min-w-0">
                             <span className="font-semibold break-words">{b.nama}</span>
                             <span className="block text-xs text-steel">
-                              Melamar {b.posisi} · {labelSumberLamaran(b.sumber)}
+                              {b.posisi ? `Melamar ${b.posisi}` : TANPA_LOWONGAN} · {labelSumberLamaran(b.sumber)}
                             </span>
                           </span>
                         </Checkbox>

@@ -20,7 +20,7 @@ const hasil: PindaiCv = {
   cocok: { persen: 75, ditemukan: ['ramah', 'teliti', 'bisa excel'], belum: ['sim c'] },
 };
 
-function tampil() {
+function tampil(keDaftarCalon = false) {
   mocks.useQueryAman.mockReturnValue({
     data: [
       { id: 'w1', posisi: 'Kasir', status: 'BUKA' },
@@ -30,7 +30,7 @@ function tampil() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <ScanCv />
+        <ScanCv keDaftarCalon={keDaftarCalon} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -62,6 +62,17 @@ describe('ScanCv', () => {
     expect(mocks.post.mock.calls[0]?.[1]).not.toHaveProperty('lowongan_id');
     expect(screen.getByText('Pilih lowongan untuk melihat kecocokan dengan kriterianya.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Simpan sebagai lamaran' })).toBeDisabled();
+  });
+
+  it('keeps a CV on the applicant list without a vacancy', async () => {
+    mocks.post.mockResolvedValueOnce({ ...hasil, cocok: null }).mockResolvedValueOnce({ id: 'lam-7' });
+    tampil(true);
+    const berkas = new File(['isi'], 'budi.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Berkas CV'), { target: { files: [berkas] } });
+    await screen.findByLabelText('Nama');
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan ke daftar calon' }));
+    expect(await screen.findByRole('link', { name: 'Buka calon' })).toHaveAttribute('href', '/kelola/rekrutmen/lamaran/lam-7');
+    expect(mocks.post).toHaveBeenLastCalledWith('/hris/rekrutmen/calon', expect.objectContaining({ nama: 'Budi Santoso', cv_nama: 'budi.pdf' }));
   });
 
   it('reads several CVs, one section each', async () => {

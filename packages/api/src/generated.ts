@@ -1802,7 +1802,35 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Bulk salary form: one page of active employees with their structure */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    per_page?: number;
+                    q?: string;
+                    belum?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description data: {karyawan, struktur|null}[]; meta: total, page, per_page, semua, belum */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: Record<string, never>[];
+                            meta?: Record<string, never>;
+                        };
+                    };
+                };
+            };
+        };
         put?: never;
         /** Save many salary structures, all or nothing (HR) */
         post: operations["postApiV1HrisPayrollStrukturMassal"];
@@ -5325,6 +5353,23 @@ export interface paths {
         patch: operations["patchHrisKandidatId"];
         trace?: never;
     };
+    "/api/v1/hris/rekrutmen/calon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep a CV on the applicant list without a vacancy */
+        post: operations["postHrisRekrutmenCalon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hris/rekrutmen/dasbor": {
         parameters: {
             query?: never;
@@ -7047,7 +7092,8 @@ export interface components {
         Lamaran: {
             id?: string;
             kandidat_id?: string;
-            lowongan_id?: string;
+            /** @description Null while the CV is kept for a later vacancy. */
+            lowongan_id?: string | null;
             tahap?: string;
             sumber?: string;
             catatan?: string;
@@ -14386,7 +14432,10 @@ export interface operations {
     };
     getApiV1HrisPayrollRun: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
             header?: never;
             path: {
                 bulan: string;
@@ -14821,7 +14870,11 @@ export interface operations {
     };
     getApiV1HrisUpahHarianSenin: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+                jenis?: string;
+            };
             header?: never;
             path: {
                 /** @description Senin awal minggu (YYYY-MM-DD) */
@@ -19671,7 +19724,11 @@ export interface operations {
     };
     getApiV1HrisKelolaTimOtomatis: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+                beda?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -20237,7 +20294,10 @@ export interface operations {
     };
     getApiV1HrisRoster: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -20335,7 +20395,10 @@ export interface operations {
     };
     getApiV1HrisRosterRekap: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21801,6 +21864,9 @@ export interface operations {
         parameters: {
             query: {
                 bulan: string;
+                divisi?: string;
+                page?: number;
+                per_page?: number;
             };
             header?: never;
             path?: never;
@@ -24830,6 +24896,91 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Success"] & {
                         data?: components["schemas"]["KandidatDetail"];
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisRekrutmenCalon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kandidat_id?: string;
+                    nama?: string;
+                    hp?: string;
+                    email?: string;
+                    domisili?: string;
+                    sumber: string;
+                    catatan?: string;
+                    cv?: string;
+                    cv_nama?: string;
+                    pakai_cv_lama?: boolean;
+                    tetap_baru?: boolean;
+                    /** @description Store as PRASELEKSI: on the applicant list, not yet in the pipeline */
+                    ke_daftar_calon?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"] & {
+                        data?: components["schemas"]["Lamaran"];
                     };
                 };
             };

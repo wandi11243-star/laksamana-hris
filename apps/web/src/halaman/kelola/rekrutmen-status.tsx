@@ -53,6 +53,9 @@ export const TINT_STATUS_REKRUTMEN: Record<string, string> = {
   MUNDUR: 'bg-steel-light text-ink',
 };
 
+/** Shown where the position would be, for a CV kept for a later vacancy. */
+export const TANPA_LOWONGAN = 'Belum ada lowongan';
+
 const LABEL_SUMBER: Record<string, string> = {
   WA: 'WhatsApp', DATANG: 'Datang langsung', RUJUKAN: 'Rujukan', MEDSOS: 'Media sosial',
   ARSIP: 'Arsip', LAINNYA: 'Lainnya', WEBSITE: 'Website',

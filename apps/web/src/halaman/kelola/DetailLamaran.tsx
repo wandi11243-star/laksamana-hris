@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowsLeftRight, Check, Clock, DownloadSimple, Star, UsersThree, Warning, WhatsappLogo } from '@phosphor-icons/react';
-import { labelAsalKarir, labelKesiapanKarir, labelPengalamanKarir, type AksiLamaran, type LamaranDetail, type TahapLamaran } from '@laksamana/api';
+import { labelAsalKarir, labelKesiapanKarir, labelPengalamanKarir, type AksiLamaran, type LamaranDetail, type Lowongan, type TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button, buttonVariants } from '@/komponen/ui/button';
 import { cardVariants } from '@/komponen/ui/card';
@@ -17,6 +17,7 @@ import {
   TINT_STATUS_REKRUTMEN,
   tindakanBerikutnya,
   LABEL_AKSI_REKRUTMEN,
+  TANPA_LOWONGAN,
 } from './rekrutmen-status';
 import { IsiAnalisa } from './AnalisaCv';
 import { LencanaSla } from './waktu-rekrutmen';
@@ -259,7 +260,7 @@ export function DetailLamaran({
         selesai={selesai}
         sibuk={sibuk}
         bisaPindah={tahapLebihTinggi.length > 0}
-        masukPipeline={calon ? () => void kirimTahap('BARU') : undefined}
+        masukPipeline={calon && data.lowongan_id ? () => void kirimTahap('BARU') : undefined}
         setDialog={(d) => {
           setSalah('');
           setCatatan('');
@@ -296,7 +297,14 @@ export function DetailLamaran({
         {data.konversi.dw_pekerja_id && <p className="text-sm">Terdaftar di pool DW</p>}
       </Bagian>}
       {konversiTerbuka && <section className={`${cardVariants()} p-4`}>{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} /> : <MasukkanPool id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
-      <KartuLowongan data={data} />
+      {data.lowongan_id ? (
+        <KartuLowongan data={data} />
+      ) : (
+        <KartuTanpaLowongan
+          sibuk={sibuk}
+          masukkan={calon ? (lowonganId) => void kirimTahap('BARU', { lowongan_id: lowonganId }) : undefined}
+        />
+      )}
       {data.analisa && (
         <Bagian judul="Analisa CV oleh AI">
           <IsiAnalisa analisa={data.analisa} />
@@ -306,7 +314,7 @@ export function DetailLamaran({
       <KartuPenilaian
         data={data}
         nilai={setHasilId}
-        jadwalkan={selesai ? undefined : () => setPanggilTerbuka(true)}
+        jadwalkan={selesai || !data.lowongan_id ? undefined : () => setPanggilTerbuka(true)}
       />
       {(data.sumber === 'WEBSITE' ||
         data.formulir ||
@@ -393,15 +401,15 @@ export function DetailLamaran({
       <PanggilLamaran
         id={id}
         nama={data.kandidat.nama}
-        posisi={data.posisi}
-        jenisKerja={data.jenis_kerja}
+        posisi={data.posisi ?? ''}
+        jenisKerja={data.jenis_kerja ?? 'KARYAWAN'}
         berubah={data.berubah}
         terbuka={panggilTerbuka}
         tutup={() => setPanggilTerbuka(false)}
         tersimpan={() => void selesaiAksi()}
       />
-      <TawarkanLamaran id={id} nama={data.kandidat.nama} posisi={data.posisi} jenisKerja={data.jenis_kerja} berubah={data.berubah} penawaran={data.penawaran ?? []} terbuka={tawarkanTerbuka} tutup={() => setTawarkanTerbuka(false)} tersimpan={() => void selesaiAksi()} />
-      {(penawaranMenunggu || (jawabanTerbuka && penawaranTerbaru)) && <CatatJawaban nama={data.kandidat.nama} jenisKerja={data.jenis_kerja} penawaran={penawaranMenunggu ?? penawaranTerbaru!} terbuka={jawabanTerbuka} tutup={() => setJawabanTerbuka(false)} tersimpan={() => void selesaiAksi()} onJadikan={() => { setJawabanTerbuka(false); setKonversiTerbuka(true); }} onMintaUbah={() => setTawarkanTerbuka(true)} />}
+      <TawarkanLamaran id={id} nama={data.kandidat.nama} posisi={data.posisi ?? ''} jenisKerja={data.jenis_kerja ?? 'KARYAWAN'} berubah={data.berubah} penawaran={data.penawaran ?? []} terbuka={tawarkanTerbuka} tutup={() => setTawarkanTerbuka(false)} tersimpan={() => void selesaiAksi()} />
+      {(penawaranMenunggu || (jawabanTerbuka && penawaranTerbaru)) && <CatatJawaban nama={data.kandidat.nama} jenisKerja={data.jenis_kerja ?? 'KARYAWAN'} penawaran={penawaranMenunggu ?? penawaranTerbaru!} terbuka={jawabanTerbuka} tutup={() => setJawabanTerbuka(false)} tersimpan={() => void selesaiAksi()} onJadikan={() => { setJawabanTerbuka(false); setKonversiTerbuka(true); }} onMintaUbah={() => setTawarkanTerbuka(true)} />}
       {undang.jendela}
       {jadwalHasil && (
         <CatatHasil
@@ -541,6 +549,48 @@ function TombolAksi({
 }
 
 const LABEL_BAGIAN_COCOK = { POSISI: 'Posisi', KEAHLIAN: 'Keahlian', PENGALAMAN: 'Pengalaman' } as const;
+
+/** A CV kept before any vacancy existed: HR picks the vacancy when it enters the pipeline. */
+function KartuTanpaLowongan({ sibuk, masukkan }: { sibuk: boolean; masukkan?: (lowonganId: string) => void }) {
+  const [lowonganId, setLowonganId] = useState('');
+  const lowongan = useQueryAman(['kelola-lowongan-semua'], () => klien.get<Lowongan[]>('/hris/lowongan?tutup=1'), {
+    enabled: Boolean(masukkan),
+  });
+  const buka = (lowongan.data ?? []).filter((l) => l.status === 'BUKA');
+  return (
+    <section aria-label="Lowongan" className={`${cardVariants()} flex flex-col gap-3 p-4`}>
+      <div>
+        <h3 className="text-base font-bold text-ink">{TANPA_LOWONGAN}</h3>
+        <p className="text-sm text-steel">CV ini disimpan untuk dicocokkan saat ada lowongan yang dibuka.</p>
+      </div>
+      {masukkan && lowongan.isError && (
+        <p role="alert" className="text-sm text-coral-dark">Daftar lowongan belum bisa dimuat.</p>
+      )}
+      {masukkan && lowongan.data && buka.length === 0 && (
+        <p className="text-sm text-steel">Saat ini tidak ada lowongan yang dibuka.</p>
+      )}
+      {masukkan && buka.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="grid min-w-0 flex-1 gap-1 text-sm">
+            Pilih lowongan
+            <NativeSelect value={lowonganId} onChange={(e) => setLowonganId(e.target.value)}>
+              <option value="">Pilih lowongan</option>
+              {buka.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.posisi}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          <Button disabled={!lowonganId} memproses={sibuk} onClick={() => masukkan(lowonganId)}>
+            <Check size={18} aria-hidden />
+            Masukkan ke Pipeline
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
 
 /** The vacancy this application is for, with how far it got and the CV keyword match. */
 function KartuLowongan({ data }: { data: LamaranDetail }) {
@@ -904,7 +954,7 @@ function BagianLamaranLain({ data }: { data: LamaranDetail }) {
           to={`/kelola/rekrutmen/lamaran/${lamaran.id}`}
           className="flex justify-between py-2 text-sm"
         >
-          <span>{lamaran.posisi}</span>
+          <span>{lamaran.posisi ?? TANPA_LOWONGAN}</span>
           <Badge
             variant="netral"
             className={TINT_STATUS_REKRUTMEN[lamaran.tahap]}
@@ -1026,7 +1076,7 @@ function DialogLamaran({
           {dialog === 'buffer' && (
             <>
               <p className="text-sm">
-                Lamaran untuk {data.posisi} ditutup, dan kandidat tersimpan di Daftar Calon Karyawan bagian Arsip untuk dipanggil saat ada
+                {data.posisi ? `Lamaran untuk ${data.posisi} ditutup, dan kandidat` : 'Kandidat'} tersimpan di Daftar Calon Karyawan bagian Arsip untuk dipanggil saat ada
                 kebutuhan baru. Bisa dibatalkan kalau salah.
               </p>
               <DialogMundur catatan={catatan} setCatatan={setCatatan} />
