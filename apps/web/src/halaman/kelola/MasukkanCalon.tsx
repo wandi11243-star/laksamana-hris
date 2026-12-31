@@ -6,10 +6,12 @@ import { Checkbox } from '@/komponen/ui/checkbox';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien, pesanError } from '../../lib/api';
 
-/** Files the ticked applicants into the Pipeline in one press. */
-export function MasukkanCalon({ ada, dipilih, lowongan, awal, semua, pilihSemua, selesai }: {
+/** Moves the ticked applicants in one press: into the Pipeline, or to the archive. */
+export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, semua, pilihSemua, selesai }: {
   /** There are rows to tick. The outcome stays readable after the last row has gone. */
   ada: boolean;
+  /** On the tab of those who do not fit yet. */
+  keArsip?: boolean;
   dipilih: BarisAnalisaCv[];
   lowongan: MetaAnalisaCv['lowongan'];
   /** The vacancy the list is filtered by. */
@@ -23,6 +25,7 @@ export function MasukkanCalon({ ada, dipilih, lowongan, awal, semua, pilihSemua,
   const [sibuk, setSibuk] = useState(false);
   const [hasil, setHasil] = useState<CalonDipindah | null>(null);
   const [salah, setSalah] = useState('');
+  const n = dipilih.length;
   const tanpaLowongan = dipilih.filter((b) => !b.posisi).length;
 
   const kirim = async () => {
@@ -30,10 +33,10 @@ export function MasukkanCalon({ ada, dipilih, lowongan, awal, semua, pilihSemua,
     setSalah('');
     setHasil(null);
     try {
-      const h = await klien.post<CalonDipindah>('/hris/rekrutmen/calon/pipeline', {
-        calon: dipilih.map((b) => ({ lamaran_id: b.lamaran_id, berubah: b.berubah })),
-        lowongan_id: tujuan || null,
-      });
+      const calon = dipilih.map((b) => ({ lamaran_id: b.lamaran_id, berubah: b.berubah }));
+      const h = keArsip
+        ? await klien.post<CalonDipindah>('/hris/rekrutmen/calon/arsip', { calon })
+        : await klien.post<CalonDipindah>('/hris/rekrutmen/calon/pipeline', { calon, lowongan_id: tujuan || null });
       await Promise.all(
         ['analisa-cv', 'kelola-lamaran', 'kelola-lamaran-papan', 'kelola-lowongan', 'kelola-lowongan-semua', 'lamaran', 'hris-kandidat-arsip', 'karir-ringkas'].map((k) =>
           cache.invalidateQueries({ queryKey: [k] }),
@@ -42,44 +45,51 @@ export function MasukkanCalon({ ada, dipilih, lowongan, awal, semua, pilihSemua,
       setHasil(h);
       selesai();
     } catch (e) {
-      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Calon belum bisa dimasukkan. Coba lagi.');
+      setSalah(e instanceof ApiError ? pesanError(e.code, e.message) : 'Calon belum bisa dipindahkan. Coba lagi.');
     } finally {
       setSibuk(false);
     }
   };
 
+  const petunjuk =
+    n === 0
+      ? `Centang calon yang mau ${keArsip ? 'diarsipkan' : 'dimasukkan ke Pipeline'}.`
+      : tanpaLowongan > 0 && !tujuan && !keArsip
+        ? `${tanpaLowongan} calon belum punya lowongan. Pilih lowongan tujuannya supaya ikut masuk.`
+        : `${n} calon dipilih.${keArsip ? ' Bisa dikembalikan dari Arsip.' : ''}`;
+
   return (
     <div className="flex flex-col gap-2">
+      {/* Always there, so ticking someone does not push the list down. */}
       {ada && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <Checkbox isSelected={semua} onChange={pilihSemua}>
-            Pilih semua di halaman ini
-          </Checkbox>
-          {dipilih.length > 0 && (
-            <>
-              <label className="grid min-w-0 gap-1 text-sm font-medium sm:w-64">
-                Masukkan ke
-                <NativeSelect value={tujuan} onChange={(e) => setTujuan(e.target.value)}>
-                  <option value="">Lowongan yang dilamar</option>
-                  {lowongan.map((l) => <option key={l.id} value={l.id}>{l.posisi}</option>)}
-                </NativeSelect>
-              </label>
-              <Button memproses={sibuk} onClick={() => void kirim()}>
-                Masukkan {dipilih.length} calon ke Pipeline
-              </Button>
-            </>
-          )}
+        <div className="flex flex-col gap-3 rounded-lg bg-surface-soft p-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <Checkbox isSelected={semua} onChange={pilihSemua}>
+              Pilih semua di halaman ini
+            </Checkbox>
+            <p className="text-sm text-steel">{petunjuk}</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {!keArsip && (
+              <NativeSelect aria-label="Masukkan ke" className="sm:w-60" value={tujuan} onChange={(e) => setTujuan(e.target.value)}>
+                <option value="">Ke lowongan yang dilamar</option>
+                {lowongan.map((l) => <option key={l.id} value={l.id}>Ke {l.posisi}</option>)}
+              </NativeSelect>
+            )}
+            <Button className="sm:min-w-52" memproses={sibuk} disabled={n === 0} onClick={() => void kirim()}>
+              {keArsip ? 'Pindahkan ke arsip' : 'Masukkan ke Pipeline'}
+            </Button>
+          </div>
         </div>
-      )}
-      {tanpaLowongan > 0 && !tujuan && (
-        <p className="text-sm text-steel">{tanpaLowongan} calon belum punya lowongan. Pilih lowongan tujuannya supaya ikut masuk.</p>
       )}
       {hasil && (
         <div role="status" className="text-sm text-ink">
-          <p className={hasil.dipindah.length > 0 ? 'text-moss-dark' : undefined}>{hasil.dipindah.length} calon masuk ke Pipeline, tahap Baru.</p>
+          <p className={hasil.dipindah.length > 0 ? 'text-moss-dark' : undefined}>
+            {hasil.dipindah.length} calon {keArsip ? 'dipindahkan ke arsip.' : 'masuk ke Pipeline, tahap Baru.'}
+          </p>
           {hasil.gagal.length > 0 && (
             <>
-              <p className="mt-1 text-coral-dark">{hasil.gagal.length} belum masuk:</p>
+              <p className="mt-1 text-coral-dark">{hasil.gagal.length} belum {keArsip ? 'dipindahkan' : 'masuk'}:</p>
               <ul className="list-disc pl-5">
                 {hasil.gagal.map((g) => <li key={g.lamaran_id}>{g.nama || 'Tanpa nama'}: {g.alasan}</li>)}
               </ul>

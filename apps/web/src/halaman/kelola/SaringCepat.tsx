@@ -1,5 +1,5 @@
 import { Warning, XCircle } from '@phosphor-icons/react';
-import type { SaringCepat, TandaPelamar } from '@laksamana/api';
+import type { KelompokCalon, SaringCepat, TandaPelamar } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -22,20 +22,19 @@ const WARNA = {
 const persenSaring = (s: SaringCepat) => Math.max(0, Math.round((s.skor / s.maks) * 100));
 
 /** Colour only helps the eye along the list: no decision hangs on these bands. */
-function tingkat(s: SaringCepat): { warna: keyof typeof WARNA; label: string } {
-  if (!s.cukup) return { warna: 'netral', label: 'Data belum cukup' };
+function warnaNilai(s: SaringCepat): keyof typeof WARNA {
+  if (!s.cukup) return 'netral';
   const persen = persenSaring(s);
-  if (persen >= 70) return { warna: 'sukses', label: 'Nilai tinggi' };
-  return persen >= 40 ? { warna: 'tunggu', label: 'Nilai sedang' } : { warna: 'tolak', label: 'Nilai rendah' };
+  if (persen >= 70) return 'sukses';
+  return persen >= 40 ? 'tunggu' : 'tolak';
 }
 
 /** The total as a coloured tile, the first thing to read in a row. */
 export function KotakNilai({ saring }: { saring: SaringCepat }) {
-  const t = tingkat(saring);
   return (
     <span
       title="Saring cepat dari formulir atau teks CV, tanpa AI"
-      className={cn('flex h-13 w-15 shrink-0 flex-col items-center justify-center rounded-lg tabular-nums', WARNA[t.warna].kotak)}
+      className={cn('flex h-13 w-15 flex-col items-center justify-center rounded-lg tabular-nums', WARNA[warnaNilai(saring)].kotak)}
     >
       <span className="text-xl leading-6 font-bold">{saring.cukup ? `${persenSaring(saring)}%` : '?'}</span>
       <span className="text-xs leading-4">nilai</span>
@@ -46,11 +45,16 @@ export function KotakNilai({ saring }: { saring: SaringCepat }) {
 /** For a heading: the share, or why there is none. */
 export const teksNilaiSaring = (s: SaringCepat) => (s.cukup ? `${persenSaring(s)}%` : 'data belum cukup');
 
-export function LencanaSaring({ saring }: { saring?: SaringCepat | null }) {
-  if (!saring) return null;
-  const t = tingkat(saring);
-  // On a phone the coloured tile already says it.
-  return <Badge variant={t.warna} className={saring.cukup ? 'max-sm:hidden' : undefined}>{t.label}</Badge>;
+const KELOMPOK: Record<KelompokCalon, { label: string; varian: 'sukses' | 'info' | 'tunggu' | 'tolak' }> = {
+  COCOK: { label: 'Cocok', varian: 'sukses' },
+  POTENSIAL: { label: 'Potensial', varian: 'info' },
+  BELUM_PASTI: { label: 'Belum pasti', varian: 'tunggu' },
+  BELUM_COCOK: { label: 'Belum cocok', varian: 'tolak' },
+};
+
+export function LencanaKelompok({ kelompok }: { kelompok?: KelompokCalon }) {
+  if (!kelompok) return null;
+  return <Badge variant={KELOMPOK[kelompok].varian}>{KELOMPOK[kelompok].label}</Badge>;
 }
 
 /** Stands where a score would mislead: nobody has read this CV yet. */

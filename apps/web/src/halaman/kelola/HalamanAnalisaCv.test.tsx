@@ -77,8 +77,6 @@ describe('HalamanAnalisaCv', () => {
       baris('Budi', { saring: saring(6, { cukup: false }) }),
     ]);
     expect(screen.getByRole('checkbox', { name: 'Pilih Siti' }).closest('li')).toHaveTextContent('52%nilai');
-    expect(screen.getByText('Nilai sedang')).toBeInTheDocument();
-    expect(screen.getByText('Data belum cukup')).toBeInTheDocument();
     expect(screen.getAllByText(/Tidak memenuhi syarat/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Nomor HP juga dipakai: Contoh\./)).toBeInTheDocument();
     expect(screen.getAllByText('"barista" ada di jawaban formulir.')).toHaveLength(2);
@@ -90,7 +88,7 @@ describe('HalamanAnalisaCv', () => {
   it('filters and orders the applicant list from the address', () => {
     const kunci = (...k: string[]) => {
       const terakhir = m.useQueryAman.mock.calls.map(([q]) => q as string[]).filter((q) => q[0] === 'analisa-cv').at(-1);
-      expect(terakhir).toEqual(['analisa-cv', 'CALON', ...k, '1']);
+      expect(terakhir).toEqual(['analisa-cv', 'CALON', ...k, '', '1']);
     };
     tampil([baris('Siti')], '/kelola/rekrutmen/arsip?lowongan=w2');
     kunci('w2', 'NILAI');
@@ -107,13 +105,37 @@ describe('HalamanAnalisaCv', () => {
     centang('Pilih Budi');
     expect(screen.getByText(/1 calon belum punya lowongan/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Masukkan ke'), { target: { value: 'w2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Masukkan 2 calon ke Pipeline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Masukkan ke Pipeline' }));
     expect(await screen.findByText('1 calon masuk ke Pipeline, tahap Baru.')).toBeInTheDocument();
     expect(screen.getByText('Budi: Data ini baru saja diubah.')).toBeInTheDocument();
     expect(m.post).toHaveBeenCalledExactlyOnceWith('/hris/rekrutmen/calon/pipeline', {
       calon: [{ lamaran_id: 'l-Siti', berubah: 2 }, { lamaran_id: 'l-Budi', berubah: 3 }], lowongan_id: 'w2',
     });
-    expect(screen.queryByRole('button', { name: /calon ke Pipeline/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Masukkan ke Pipeline' })).toBeDisabled();
+  });
+
+  const JUMLAH = { COCOK: 4, POTENSIAL: 1, BELUM_PASTI: 2, BELUM_COCOK: 3 };
+
+  it('has a tab per group with its count, and asks the server for one group', () => {
+    tampil([baris('Siti', { kelompok: 'COCOK' }), baris('Budi', { kelompok: 'POTENSIAL', posisi: null })], undefined, { kelompok: JUMLAH });
+    const tab = within(screen.getByRole('group', { name: 'Kelompok calon' }));
+    expect(tab.getAllByRole('button').map((t) => t.textContent)).toEqual(['Semua10', 'Cocok4', 'Potensial1', 'Belum pasti2', 'Belum cocok3']);
+    fireEvent.click(tab.getByRole('button', { name: /^Potensial/ }));
+    expect(tab.getByRole('button', { name: /^Potensial/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Pengalamannya relevan, tapi belum ada lowongannya.')).toBeInTheDocument();
+    expect(m.useQueryAman).toHaveBeenCalledWith(['analisa-cv', 'CALON', '', 'NILAI', 'POTENSIAL', '1'], expect.anything(), expect.anything());
+  });
+
+  it('archives from the tab of those who do not fit, only the ticked ones and only when pressed', async () => {
+    m.post.mockResolvedValueOnce({ dipindah: ['l-Siti'], gagal: [] });
+    tampil([baris('Siti', { kelompok: 'BELUM_COCOK', berubah: 2 }), baris('Budi', { kelompok: 'BELUM_COCOK', berubah: 3 })], '/kelola/rekrutmen/arsip?kelompok=belum_cocok', { kelompok: JUMLAH });
+    expect(screen.queryByRole('button', { name: 'Masukkan ke Pipeline' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pindahkan ke arsip' })).toBeDisabled();
+    expect(m.post).not.toHaveBeenCalled();
+    centang('Pilih Siti');
+    fireEvent.click(screen.getByRole('button', { name: 'Pindahkan ke arsip' }));
+    expect(await screen.findByText('1 calon dipindahkan ke arsip.')).toBeInTheDocument();
+    expect(m.post).toHaveBeenCalledExactlyOnceWith('/hris/rekrutmen/calon/arsip', { calon: [{ lamaran_id: 'l-Siti', berubah: 2 }] });
   });
 
   it('says a kept CV has no vacancy yet', () => {

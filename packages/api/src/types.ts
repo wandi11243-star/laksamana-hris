@@ -2575,7 +2575,7 @@ export interface PengaturanSaring {
   bawaan?: boolean;
 }
 
-/** Result of `POST /hris/rekrutmen/calon/pipeline`. */
+/** Result of `POST /hris/rekrutmen/calon/pipeline` and `/calon/arsip`. */
 export interface CalonDipindah {
   dipindah: string[];
   gagal: Array<{ lamaran_id: string; nama: string; alasan: string }>;
@@ -2601,7 +2601,13 @@ export interface BarisAnalisaCv {
   /** For the vacancy filtered by, else the one applied for, else the best of the open ones. */
   saring?: SaringCepat | null;
   tanda?: TandaPelamar[];
+  /** The tab this person is under, and why. A label only. */
+  kelompok?: KelompokCalon;
+  alasan_kelompok?: string;
 }
+
+/** POTENSIAL: relevant experience, no vacancy yet. BELUM_PASTI: too little to say, or in between. */
+export type KelompokCalon = 'COCOK' | 'POTENSIAL' | 'BELUM_PASTI' | 'BELUM_COCOK';
 
 export interface MetaAnalisaCv {
   halaman: number;
@@ -2612,6 +2618,8 @@ export interface MetaAnalisaCv {
   maks_lowongan: number;
   /** Applicants still being screened whose CV fails a must-have. */
   gugur: number;
+  /** With `sumber=CALON`: how many are under each tab. */
+  kelompok?: Record<KelompokCalon, number> | null;
   ai: { aktif: boolean; terpakai: number; batas: number };
 }
 

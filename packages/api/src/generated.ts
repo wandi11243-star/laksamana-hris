@@ -5483,7 +5483,7 @@ export interface paths {
         };
         /**
          * CVs for the Analisa CV page
-         * @description HR or superadmin only. `CALON` lists every PRASELEKSI Lamaran, with or without a CV. Otherwise one row per person, from their newest Lamaran with a CV (`GUGUR`: every Lamaran at BARU or DISARING whose CV fails a must-have of its own vacancy): `lamaran_id`, `kandidat_id`, `nama`, `posisi`, `tahap`, `sumber`, `dibuat`, `cv_terbaca`, `terdaftar[]` (`lowongan_id`, `lamaran_id`, `tahap`) and `analisa` (null or `cocok[]`, best fit first (`lowongan_id`, `posisi`, `buka`, `kelompok` POTENSIAL|PERLU_DICEK|KURANG_COCOK|TIDAK_SYARAT (clearly fails a must-have), `skor` 0-100, `kriteria[]` with `teks`, `status` TERPENUHI|SEBAGIAN|TIDAK_TERLIHAT|BERTENTANGAN `kutipan` from the CV or null and `wajib`, `usang` true when the criteria changed since), `ringkasan`, `kekuatan[]`, `perlu_digali[]`, `pertanyaan[]`, `model`, `oleh`, `waktu`, `usang` (true when the CV changed since)). `meta`: `halaman`, `per_halaman`, `total`, `lowongan[]` (open vacancies: `id`, `posisi`, `divisi`, `kriteria` count, 0 cannot be compared), `maks_lowongan`, `gugur` (applicants under GUGUR), `ai` (`aktif`, `terpakai` this month, `batas`). Every row also has `saring` (quick screening by rules, no AI: `lowongan_id`, `posisi`, `skor` up to `maks` 23, `cukup` false when nothing tells about past work, `rincian[]` with `bagian`, `nilai`, `maks`, `alasan`, `syarat[]` with `syarat`, `status` TERPENUHI|TIDAK|BELUM_JELAS, `alasan`; null without a vacancy) and `tanda[]` (`kode` DOMISILI|LAMARAN_LAMA|TIDAK_HADIR|PERNAH_DIUNDANG|HP_DOBEL|KARYAWAN, `alasan`).
+         * @description HR or superadmin only. `CALON` lists every PRASELEKSI Lamaran, with or without a CV. Otherwise one row per person, from their newest Lamaran with a CV (`GUGUR`: every Lamaran at BARU or DISARING whose CV fails a must-have of its own vacancy): `lamaran_id`, `kandidat_id`, `nama`, `posisi`, `tahap`, `sumber`, `dibuat`, `cv_terbaca`, `terdaftar[]` (`lowongan_id`, `lamaran_id`, `tahap`) and `analisa` (null or `cocok[]`, best fit first (`lowongan_id`, `posisi`, `buka`, `kelompok` POTENSIAL|PERLU_DICEK|KURANG_COCOK|TIDAK_SYARAT (clearly fails a must-have), `skor` 0-100, `kriteria[]` with `teks`, `status` TERPENUHI|SEBAGIAN|TIDAK_TERLIHAT|BERTENTANGAN `kutipan` from the CV or null and `wajib`, `usang` true when the criteria changed since), `ringkasan`, `kekuatan[]`, `perlu_digali[]`, `pertanyaan[]`, `model`, `oleh`, `waktu`, `usang` (true when the CV changed since)). `meta`: `halaman`, `per_halaman`, `total`, `lowongan[]` (open vacancies: `id`, `posisi`, `divisi`, `kriteria` count, 0 cannot be compared), `maks_lowongan`, `gugur` (applicants under GUGUR), `ai` (`aktif`, `terpakai` this month, `batas`). Every row also has `saring` (quick screening by rules, no AI: `lowongan_id`, `posisi`, `skor` up to `maks` 23, `cukup` false when nothing tells about past work, `rincian[]` with `bagian`, `nilai`, `maks`, `alasan`, `syarat[]` with `syarat`, `status` TERPENUHI|TIDAK|BELUM_JELAS, `alasan`; null without a vacancy) and `tanda[]` (`kode` DOMISILI|LAMARAN_LAMA|TIDAK_HADIR|PERNAH_DIUNDANG|HP_DOBEL|KARYAWAN, `alasan`). With CALON every row has `kelompok` (COCOK|POTENSIAL (relevant, no vacancy)|BELUM_PASTI|BELUM_COCOK) and `alasan_kelompok`, and `meta.kelompok` counts each group. A label only: nobody is moved by it.
          */
         get: operations["getHrisRekrutmenAnalisaCv"];
         put?: never;
@@ -5512,6 +5512,26 @@ export interface paths {
          * @description HR or superadmin only, on HR's press. Each Lamaran is checked again: at BARU or DISARING, and a current reading that says TIDAK_SYARAT for its own vacancy. It becomes DITOLAK with the reason `Tidak memenuhi syarat wajib` and a note with the requirement and the CV quote; undo with `lamaran/{id}/batalkan`. `data`: `diarsipkan[]` (Lamaran ids), `dilewati` (count left alone).
          */
         post: operations["postHrisRekrutmenAnalisaCvArsip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hris/rekrutmen/calon/arsip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive waiting applicants
+         * @description HR or superadmin only. Archives each PRASELEKSI Lamaran with the reason "Belum cocok"; undo one with `lamaran/{id}/batalkan`. One that can not move does not stop the rest. `data`: `dipindah[]` (Lamaran ids), `gagal[]` (`lamaran_id`, `nama`, `alasan`).
+         */
+        post: operations["postHrisRekrutmenCalonArsip"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25440,6 +25460,8 @@ export interface operations {
                 halaman?: number;
                 /** @description NILAI: best quick screening first. SKOR_BOT: best AI reading first */
                 urut?: "TERBARU" | "NILAI" | "SKOR_BOT";
+                /** @description With CALON: only this group */
+                kelompok?: "COCOK" | "POTENSIAL" | "BELUM_PASTI" | "BELUM_COCOK";
             };
             header?: never;
             path?: never;
@@ -25624,6 +25646,62 @@ export interface operations {
                 };
             };
             /** @description validation_failed, cv_tanpa_teks or kriteria_kosong */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postHrisRekrutmenCalonArsip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    calon: {
+                        lamaran_id: string;
+                        berubah: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Success"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description validation_failed */
             422: {
                 headers: {
                     [name: string]: unknown;
