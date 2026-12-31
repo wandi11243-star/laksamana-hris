@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnalisaCv, BarisAnalisaCv, CocokLowongan, MetaAnalisaCv } from '@laksamana/api';
+import type { AnalisaCv, BarisAnalisaCv, CocokLowongan, MetaAnalisaCv, SaringCepat } from '@laksamana/api';
 import { HalamanAnalisaCv } from './HalamanAnalisaCv';
 
 const m = vi.hoisted(() => ({ useQueryAman: vi.fn(), post: vi.fn() }));
@@ -56,12 +56,61 @@ describe('HalamanAnalisaCv', () => {
   it('lists applicants with the reading the agent sent, and has no analyse button', () => {
     tampil([baris('Siti', { analisa: analisa(cocok('w2', 'Kasir', 82)) }), baris('Budi'), baris('Foto', { cv_terbaca: false })]);
     expect(screen.getByText('Paling cocok: Kasir')).toBeInTheDocument();
-    expect(screen.getAllByText('Belum dianalisa.')).toHaveLength(1);
+    expect(screen.getAllByText('Belum dianalisa')).toHaveLength(2);
     expect(screen.getByText('Teks CV belum bisa dibaca.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Analisa/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     // Cook has no criteria, so no CV can be compared with it.
     expect(screen.getByText(/dilewati saat analisa: Cook\./)).toBeInTheDocument();
+  });
+
+  const saring = (skor: number, lebih: Partial<SaringCepat> = {}): SaringCepat => ({
+    lowongan_id: 'w1', posisi: 'Barista', skor, maks: 23, cukup: true, syarat: [],
+    rincian: [{ bagian: 'Pengalaman sesuai posisi', nilai: 9, maks: 9, alasan: '"barista" ada di jawaban formulir.' }], ...lebih,
+  });
+
+  it('shows the quick score with its reasons, and labels without hiding anyone', () => {
+    tampil([
+      baris('Siti', {
+        saring: saring(12, { syarat: [{ syarat: 'Berdomisili di Pekanbaru', status: 'TIDAK', alasan: 'Domisili tertulis: Medan.' }] }),
+        tanda: [{ kode: 'HP_DOBEL', alasan: 'Nomor HP juga dipakai: Contoh.' }],
+      }),
+      baris('Budi', { saring: saring(6, { cukup: false }) }),
+    ]);
+    expect(screen.getByText(/12\/23/)).toBeInTheDocument();
+    expect(screen.getByText('Data belum cukup')).toBeInTheDocument();
+    expect(screen.getAllByText(/Tidak memenuhi syarat/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Nomor HP juga dipakai: Contoh\./)).toBeInTheDocument();
+    expect(screen.getAllByText('"barista" ada di jawaban formulir.')).toHaveLength(2);
+    expect(screen.queryByText(/0%/)).not.toBeInTheDocument();
+  });
+
+  it('filters and orders the applicant list from the address', () => {
+    const kunci = (...k: string[]) => {
+      const terakhir = m.useQueryAman.mock.calls.map(([q]) => q as string[]).filter((q) => q[0] === 'analisa-cv').at(-1);
+      expect(terakhir).toEqual(['analisa-cv', 'CALON', ...k, '1']);
+    };
+    tampil([baris('Siti')], '/kelola/rekrutmen/arsip?lowongan=w2');
+    kunci('w2', 'NILAI');
+    fireEvent.change(screen.getByLabelText('Urutkan'), { target: { value: 'TERBARU' } });
+    kunci('w2', 'TERBARU');
+    fireEvent.change(screen.getByLabelText('Lowongan'), { target: { value: '' } });
+    kunci('', 'TERBARU');
+  });
+
+  it('files the ticked applicants in one press and names the ones that stayed', async () => {
+    m.post.mockResolvedValueOnce({ dipindah: ['l-Siti'], gagal: [{ lamaran_id: 'l-Budi', nama: 'Budi', alasan: 'Data ini baru saja diubah.' }] });
+    tampil([baris('Siti', { berubah: 2 }), baris('Budi', { berubah: 3, posisi: null }), baris('Cici', { berubah: 4 })]);
+    centang('Pilih Siti');
+    centang('Pilih Budi');
+    expect(screen.getByText(/1 calon belum punya lowongan/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Masukkan ke'), { target: { value: 'w2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Masukkan 2 calon ke Pipeline' }));
+    expect(await screen.findByText('1 calon masuk ke Pipeline, tahap Baru.')).toBeInTheDocument();
+    expect(screen.getByText('Budi: Data ini baru saja diubah.')).toBeInTheDocument();
+    expect(m.post).toHaveBeenCalledExactlyOnceWith('/hris/rekrutmen/calon/pipeline', {
+      calon: [{ lamaran_id: 'l-Siti', berubah: 2 }, { lamaran_id: 'l-Budi', berubah: 3 }], lowongan_id: 'w2',
+    });
+    expect(screen.queryByRole('button', { name: /calon ke Pipeline/ })).not.toBeInTheDocument();
   });
 
   it('says a kept CV has no vacancy yet', () => {

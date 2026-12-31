@@ -802,6 +802,8 @@ export interface LamaranDetail {
   } | null;
   /** AI reading of this CV; null when it was never analysed. */
   analisa?: AnalisaCv | null;
+  saring?: SaringCepat | null;
+  tanda?: TandaPelamar[];
   /** What the CV text mentions; null without readable CV text. */
   profil_cv?: { pendidikan: string | null; pengalaman_tahun: number | null } | null;
   /** The manpower request behind the vacancy. */
@@ -1117,6 +1119,9 @@ export interface Lowongan {
   kualifikasi_publik?: string | null;
   /** Must-haves for Analisa CV, one per line; HR only, never on the website. */
   syarat_wajib?: string | null;
+  saring?: PengaturanSaring;
+  /** Criteria left out of every score because they name a personal trait. */
+  kriteria_dilewati?: Array<{ teks: string; jenis: string }>;
   waktu_kerja?: WaktuKerjaKarir[] | null;
   usia_min?: number | null;
   url_publik?: string | null;
@@ -2539,6 +2544,43 @@ export interface BahanAnalisa {
   }>;
 }
 
+/** Quick screening of one applicant for one vacancy: rules only, no AI. */
+export interface SaringCepat {
+  lowongan_id: string;
+  posisi: string;
+  skor: number;
+  maks: number;
+  /** False when neither the form nor the CV says anything about past work. */
+  cukup: boolean;
+  rincian: Array<{ bagian: string; nilai: number; maks: number; alasan: string }>;
+  syarat: Array<{ syarat: string; status: 'TERPENUHI' | 'TIDAK' | 'BELUM_JELAS'; alasan: string }>;
+}
+
+/** Something HR should check before calling this person. */
+export interface TandaPelamar {
+  kode: 'DOMISILI' | 'LAMARAN_LAMA' | 'TIDAK_HADIR' | 'PERNAH_DIUNDANG' | 'HP_DOBEL' | 'KARYAWAN';
+  alasan: string;
+}
+
+export type PendidikanMin = 'SMP' | 'SMA/SMK' | 'D3' | 'S1' | 'S2';
+
+/** What the quick screening of a vacancy looks for. */
+export interface PengaturanSaring {
+  kata_cocok: string[];
+  kata_berkaitan: string[];
+  pendidikan_min: PendidikanMin | null;
+  kota: string;
+  wajib_domisili: boolean;
+  /** `kata_cocok` still comes from the position title; HR has set none. */
+  bawaan?: boolean;
+}
+
+/** Result of `POST /hris/rekrutmen/calon/pipeline`. */
+export interface CalonDipindah {
+  dipindah: string[];
+  gagal: Array<{ lamaran_id: string; nama: string; alasan: string }>;
+}
+
 /** One person on the Analisa CV page: their newest application that has a CV. */
 export interface BarisAnalisaCv {
   lamaran_id: string;
@@ -2556,6 +2598,9 @@ export interface BarisAnalisaCv {
   /** Every application of this person. */
   terdaftar: Array<{ lowongan_id: string | null; lamaran_id: string; tahap: TahapLamaran }>;
   analisa: AnalisaCv | null;
+  /** For the vacancy filtered by, else the one applied for, else the best of the open ones. */
+  saring?: SaringCepat | null;
+  tanda?: TandaPelamar[];
 }
 
 export interface MetaAnalisaCv {

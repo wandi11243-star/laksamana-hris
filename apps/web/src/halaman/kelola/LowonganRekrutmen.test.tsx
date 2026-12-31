@@ -210,11 +210,17 @@ describe('LowonganRekrutmen', () => {
       target: { value: '21' },
     });
     fireEvent.change(screen.getByLabelText('Syarat wajib'), { target: { value: 'SMK' } });
+    fireEvent.change(screen.getByLabelText('Kata kunci cocok (nilai 9)'), { target: { value: 'barista\n peracik kopi \n' } });
+    fireEvent.change(screen.getByLabelText('Pendidikan minimal'), { target: { value: 'SMA/SMK' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wajib berdomisili di kota ini' }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan isian publik' }));
     await waitFor(() =>
       expect(mocks.patch).toHaveBeenCalledWith(
         '/hris/lowongan/low-1',
-        expect.objectContaining({ tampil: 'LINK', usia_min: 21, syarat_wajib: 'SMK', berubah: 4 }),
+        expect.objectContaining({
+          tampil: 'LINK', usia_min: 21, syarat_wajib: 'SMK', berubah: 4,
+          saring: { kata_cocok: ['barista', 'peracik kopi'], kata_berkaitan: [], pendidikan_min: 'SMA/SMK', kota: 'Pekanbaru', wajib_domisili: true },
+        }),
       ),
     );
   });

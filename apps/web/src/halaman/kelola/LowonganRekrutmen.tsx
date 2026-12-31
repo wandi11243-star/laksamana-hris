@@ -32,6 +32,7 @@ import {
   PilihTampil,
   type IsianPublik,
 } from './karir/isian-publik';
+import { FormIsianSaring, isianSaringBerbeda, isianSaringDari, isianSaringKePayload } from './isian-saring';
 import { TautanLowongan } from './karir/TautanLowongan';
 import {
   IkonStatusRekrutmen,
@@ -104,6 +105,7 @@ export function LowonganRekrutmen() {
   const [deskripsi, setDeskripsi] = useState('');
   const [kriteria, setKriteria] = useState('');
   const [syaratWajib, setSyaratWajib] = useState('');
+  const [saring, setSaring] = useState(() => isianSaringDari({}));
   const [tutupTgl, setTutupTgl] = useState('');
   const [salah, setSalah] = useState('');
   const [pesan, setPesan] = useState('');
@@ -156,6 +158,7 @@ export function LowonganRekrutmen() {
     setDeskripsi(l.deskripsi ?? '');
     setKriteria(l.kriteria ?? '');
     setSyaratWajib(l.syarat_wajib ?? '');
+    setSaring(isianSaringDari(l));
     setTutupTgl(l.tutup_tgl ?? '');
     setPublik(isianPublikDari(l));
     setSalah('');
@@ -178,6 +181,7 @@ export function LowonganRekrutmen() {
 
   const bukaUbahPublik = (l: Lowongan) => {
     setSyaratWajib(l.syarat_wajib ?? '');
+    setSaring(isianSaringDari(l));
     setDeskripsi(l.deskripsi ?? '');
     setTutupTgl(l.tutup_tgl ?? '');
     setPublik(isianPublikDari(l));
@@ -194,12 +198,14 @@ export function LowonganRekrutmen() {
       deskripsi !== (fokus.deskripsi ?? '') ||
       kriteria !== (fokus.kriteria ?? '') ||
       syaratWajib !== (fokus.syarat_wajib ?? '') ||
+      isianSaringBerbeda(saring, isianSaringDari(fokus)) ||
       tutupTgl !== (fokus.tutup_tgl ?? '') ||
       isianPublikBerbeda(publik, isianPublikDari(fokus)));
   const kotorPublik =
     ubahPublik !== null &&
     (deskripsi !== (ubahPublik.deskripsi ?? '') ||
       syaratWajib !== (ubahPublik.syarat_wajib ?? '') ||
+      isianSaringBerbeda(saring, isianSaringDari(ubahPublik)) ||
       tutupTgl !== (ubahPublik.tutup_tgl ?? '') ||
       isianPublikBerbeda(publik, isianPublikDari(ubahPublik)));
   const cegahDraf = useTanyaBuang(
@@ -282,6 +288,7 @@ export function LowonganRekrutmen() {
         deskripsi: deskripsi.trim() || null,
         kriteria: kriteria.trim() || null,
         syarat_wajib: syaratWajib.trim() || null,
+        saring: isianSaringKePayload(saring),
         tutup_tgl: tutupTgl || null,
         ...isianPublikKePayload(publik),
         berubah: fokus.berubah,
@@ -316,6 +323,7 @@ export function LowonganRekrutmen() {
         ...isianPublikKePayload(publik),
         tampil: publik.tampil,
         syarat_wajib: syaratWajib.trim() || null,
+        saring: isianSaringKePayload(saring),
         deskripsi: deskripsi.trim() || null,
         tutup_tgl: tutupTgl || null,
         berubah: ubahPublik.berubah,
@@ -382,6 +390,7 @@ export function LowonganRekrutmen() {
         deskripsi: deskripsi.trim() || null,
         kriteria: kriteria.trim() || null,
         syarat_wajib: syaratWajib.trim() || null,
+        saring: isianSaringKePayload(saring),
         tutup_tgl: tutupTgl || null,
         ...isianPublikKePayload(publik),
         berubah: fokus.berubah,
@@ -726,6 +735,7 @@ export function LowonganRekrutmen() {
               />
             </Label>
             <IsianSyaratWajib nilai={syaratWajib} ubah={setSyaratWajib} />
+            <FormIsianSaring nilai={saring} ubah={setSaring} lowongan={fokus} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Label>
                 Perkiraan biaya per orang{' '}
@@ -881,6 +891,7 @@ export function LowonganRekrutmen() {
             </Label>
             <FormIsianPublik nilai={publik} ubah={setPublik} />
             <IsianSyaratWajib nilai={syaratWajib} ubah={setSyaratWajib} />
+            <FormIsianSaring nilai={saring} ubah={setSaring} lowongan={ubahPublik} />
             <Label>
               Tutup lowongan pada
               <Input

@@ -161,7 +161,7 @@ describe('DetailLamaran', () => {
     expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull();
   });
 
-  it('merinci kecocokan lowongan yang dilamar, dan menjelaskan hitungan kata kunci sebelum dianalisa', async () => {
+  it('merinci kecocokan lowongan yang dilamar, dan menulis Belum dianalisa sebelum bot membacanya', async () => {
     const lowongan = (id: string, posisi: string, skor: number) => ({
       lowongan_id: id, posisi, buka: true, kelompok: 'POTENSIAL', skor, usang: false,
       kriteria: [
@@ -173,8 +173,8 @@ describe('DetailLamaran', () => {
     let kini: object = dasar;
     mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : kini));
     tampil();
-    expect(await screen.findByText('Kecocokan 11%')).toBeTruthy();
-    expect(screen.getByText('Ditemukan di CV: ramah.')).toBeTruthy();
+    expect((await screen.findAllByText('Belum dianalisa')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/11%/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull();
 
     cleanup();
@@ -188,7 +188,7 @@ describe('DetailLamaran', () => {
     expect(kartu.getByText('Dari 2 kriteria: 1 terpenuhi, 1 sebagian.')).toBeTruthy();
     expect(kartu.getByText(/semua syarat wajib ada di CV/)).toBeTruthy();
     expect(kartu.getByText('Baru sebagian untuk Barista.')).toBeTruthy();
-    expect(screen.queryByText('Kecocokan 11%')).toBeNull();
+    expect(screen.queryByText('Belum dianalisa')).toBeNull();
     expect(screen.getAllByText(/Syarat Barista/)).toHaveLength(1);
     expect(screen.getByText('Potensial · 90')).toBeTruthy();
   });
@@ -294,16 +294,23 @@ describe('DetailLamaran', () => {
       }),
     );
   });
-  it('menampilkan kecocokan per bagian serta pendidikan dan pengalaman dari CV', async () => {
+  it('menampilkan saring cepat dengan alasannya serta pendidikan dan pengalaman dari CV', async () => {
     mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : {
       ...detail,
-      cocok: { persen: 65, ditemukan: [], belum: ['upselling'], rincian: [{ bagian: 'POSISI', persen: 100 }, { bagian: 'KEAHLIAN', persen: 30 }] },
+      saring: {
+        lowongan_id: 'low-1', posisi: 'Barista', skor: 13, maks: 23, cukup: true,
+        rincian: [{ bagian: 'Lama pengalaman', nilai: 4, maks: 6, alasan: 'Terbaca di CV: 2 tahun.' }],
+        syarat: [{ syarat: 'Pendidikan minimal S1', status: 'BELUM_JELAS', alasan: 'Pendidikan belum terbaca di CV.' }],
+      },
+      tanda: [{ kode: 'TIDAK_HADIR', alasan: 'Tidak datang saat diundang tanggal 01-12-2026.' }],
       profil_cv: { pendidikan: 'SMA/SMK', pengalaman_tahun: 0 },
     }));
     tampil();
-    expect(await screen.findByText('Kecocokan 65%')).toBeTruthy();
-    expect(screen.getByText('Posisi')).toBeTruthy();
-    expect(screen.getByText('30%')).toBeTruthy();
+    expect(await screen.findByText('Terbaca di CV: 2 tahun.')).toBeTruthy();
+    expect(screen.getByText('Belum jelas')).toBeTruthy();
+    // Unclear is not the same as unmet.
+    expect(screen.queryByText('Tidak memenuhi syarat')).toBeNull();
+    expect(screen.getByText('Pernah tidak hadir:')).toBeTruthy();
     expect(screen.getByText('SMA/SMK')).toBeTruthy();
     expect(screen.getByText('0 tahun')).toBeTruthy();
   });

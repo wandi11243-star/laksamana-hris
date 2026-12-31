@@ -9,7 +9,6 @@ import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien, pesanError } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
-import { varianCocok } from './cocok-cv';
 import { TANPA_LOWONGAN } from './rekrutmen-status';
 import { base64, SUMBER } from './TambahLamaran';
 
@@ -21,8 +20,8 @@ function Cocok({ hasil }: { hasil: NonNullable<PindaiCv['cocok']> }) {
   return (
     <section aria-label="Kecocokan dengan kriteria" className="flex flex-col gap-2">
       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-        Cocok dengan kriteria lowongan
-        <Badge variant={varianCocok(hasil.persen)}>{hasil.persen}%</Badge>
+        Kriteria lowongan yang disebut di CV
+        <Badge variant="netral">{hasil.ditemukan.length} dari {hasil.ditemukan.length + hasil.belum.length}</Badge>
       </p>
       <ul className="flex flex-wrap gap-1.5">
         {hasil.ditemukan.map((k) => (
@@ -306,7 +305,7 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
                 x.hasil.teks_terbaca && (
                   <p className="text-xs text-steel">
                     {x.lowonganId
-                      ? 'Lowongan ini belum punya kriteria, jadi belum ada angka kecocokan.'
+                      ? 'Lowongan ini belum punya kriteria, jadi belum ada yang dibandingkan.'
                       : keDaftarCalon
                         ? 'Boleh disimpan tanpa lowongan. Nanti saat ada lowongan, CV ini bisa ikut dianalisa.'
                         : 'Pilih lowongan untuk melihat kecocokan dengan kriterianya.'}

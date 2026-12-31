@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { LencanaAnalisa } from './AnalisaCv';
-import { LencanaCocok } from './cocok-cv';
+import { LencanaBelumDianalisa } from './SaringCepat';
 import { labelStatusRekrutmen, LABEL_AKSI_REKRUTMEN } from './rekrutmen-status';
 import { LencanaSla } from './waktu-rekrutmen';
 
@@ -376,7 +376,7 @@ function IsiKartu({ l, nama }: { l: LamaranBaris; nama: ReactNode }) {
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <LencanaSla sla={l} />
-        {l.analisa ? <LencanaAnalisa analisa={l.analisa} /> : <LencanaCocok persen={l.cocok} />}
+        {l.analisa ? <LencanaAnalisa analisa={l.analisa} /> : <LencanaBelumDianalisa />}
       </div>
     </>
   );

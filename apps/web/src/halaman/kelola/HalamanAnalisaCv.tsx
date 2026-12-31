@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { BarisAnalisaCv, MetaAnalisaCv } from '@laksamana/api';
-import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
+import { Checkbox } from '@/komponen/ui/checkbox';
 import { cardVariants } from '@/komponen/ui/card';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { klien } from '../../lib/api';
@@ -10,8 +10,16 @@ import { useQueryAman } from '../../lib/query-aman';
 import { ArsipkanGugur } from './ArsipkanGugur';
 import { ArsipKandidat } from './ArsipKandidat';
 import { BarisHasil } from './HasilAnalisaCv';
+import { MasukkanCalon } from './MasukkanCalon';
+import { CatatanPelamar, LencanaBelumDianalisa, LencanaSaring, RincianSaring } from './SaringCepat';
 import { TambahCalon } from './TambahCalon';
-import { labelStatusRekrutmen, labelSumberLamaran, TANPA_LOWONGAN } from './rekrutmen-status';
+import { labelSumberLamaran, TANPA_LOWONGAN } from './rekrutmen-status';
+
+const URUT = [
+  { nilai: 'NILAI', label: 'Nilai tertinggi' },
+  { nilai: 'TERBARU', label: 'Terbaru' },
+  { nilai: 'SKOR_BOT', label: 'Skor bot tertinggi' },
+] as const;
 
 type Tampil = 'CALON' | 'SUDAH' | 'GUGUR' | 'ARSIP';
 
@@ -23,26 +31,33 @@ export function HalamanAnalisaCv() {
     ? pilihanTampil
     : (pilihanTampil === 'SEMUA' || params.has('kandidat') ? 'ARSIP' : 'CALON');
   const daftarCalon = tampil === 'CALON';
-  const saring = tampil === 'SUDAH' ? (params.get('lowongan') ?? '') : '';
+  const saring = tampil === 'SUDAH' || daftarCalon ? (params.get('lowongan') ?? '') : '';
+  const urut = daftarCalon ? (URUT.find((u) => u.nilai === params.get('urut')?.toUpperCase())?.nilai ?? 'NILAI') : '';
   const halaman = Math.max(1, Number(params.get('halaman')) || 1);
 
   const sumber = tampil === 'ARSIP' ? 'CALON' : tampil;
-  const daftar = useQueryAman(['analisa-cv', sumber, saring, String(halaman)], () =>
+  const daftar = useQueryAman(['analisa-cv', sumber, saring, urut, String(halaman)], () =>
     klien.halaman<BarisAnalisaCv[], MetaAnalisaCv>(
-      `/hris/rekrutmen/analisa-cv?sumber=${sumber}&halaman=${halaman}${saring ? `&lowongan=${encodeURIComponent(saring)}` : ''}`,
+      `/hris/rekrutmen/analisa-cv?sumber=${sumber}&halaman=${halaman}${saring ? `&lowongan=${encodeURIComponent(saring)}` : ''}${urut ? `&urut=${urut}` : ''}`,
     ), { enabled: tampil !== 'ARSIP' },
   );
   const baris = daftar.data?.data ?? [];
   const meta = daftar.data?.meta;
 
   const [pindah, setPindah] = useState('');
+  // Ticks belong to the rows on screen: another page, filter or order starts empty.
+  const [centang, setCentang] = useState<string[]>([]);
+  const dicentang = baris.filter((b) => centang.includes(b.lamaran_id));
   const bisa = (meta?.lowongan ?? []).filter((l) => l.kriteria > 0);
   const tanpaKriteria = (meta?.lowongan ?? []).filter((l) => l.kriteria === 0).map((l) => l.posisi);
 
   const ganti = (ubah: Record<string, string>, tujuan: Tampil = tampil) => {
     setPindah('');
-    setParams({ ...(tujuan === 'CALON' ? {} : { tampil: tujuan.toLowerCase() }), ...ubah });
+    setCentang([]);
+    const isi = Object.fromEntries(Object.entries(ubah).filter(([, nilai]) => nilai));
+    setParams({ ...(tujuan === 'CALON' ? {} : { tampil: tujuan.toLowerCase() }), ...isi });
   };
+  const tetap = { ...(saring ? { lowongan: saring } : {}), ...(urut && urut !== 'NILAI' ? { urut: urut.toLowerCase() } : {}) };
   const ulang = daftar.isError && !daftar.data;
   const jumlahHalaman = meta ? Math.max(1, Math.ceil(meta.total / meta.per_halaman)) : 1;
 
@@ -71,6 +86,24 @@ export function HalamanAnalisaCv() {
               Isi kriteria lowongan
             </Link>
           </p>
+        )}
+        {daftarCalon && (
+          <div className="mb-4 grid gap-3 border-b border-hairline pb-4 sm:grid-cols-2 lg:max-w-2xl">
+            <label className="grid min-w-0 gap-1 text-sm font-medium">
+              Lowongan
+              <NativeSelect value={saring} onChange={(e) => ganti({ ...tetap, lowongan: e.target.value })}>
+                <option value="">Semua lowongan</option>
+                {(meta?.lowongan ?? []).map((l) => <option key={l.id} value={l.id}>{l.posisi}</option>)}
+              </NativeSelect>
+            </label>
+            <label className="grid min-w-0 gap-1 text-sm font-medium">
+              Urutkan
+              <NativeSelect value={urut} onChange={(e) => ganti({ ...tetap, urut: e.target.value.toLowerCase() })}>
+                {URUT.map((u) => <option key={u.nilai} value={u.nilai}>{u.label}</option>)}
+              </NativeSelect>
+            </label>
+            {saring && <p className="text-xs text-steel sm:col-span-2">CV yang belum punya lowongan ikut tampil dan dinilai untuk lowongan ini.</p>}
+          </div>
         )}
         {tampil === 'SUDAH' && (
           <div className="mb-4 border-b border-hairline pb-4">
@@ -106,19 +139,39 @@ export function HalamanAnalisaCv() {
             </p>
           )}
 
+          {daftarCalon && daftar.data && (
+            <MasukkanCalon
+              key={`${saring}-${urut}-${halaman}`}
+              ada={baris.length > 0}
+              dipilih={dicentang}
+              lowongan={meta?.lowongan ?? []}
+              awal={saring}
+              semua={dicentang.length === baris.length}
+              pilihSemua={(ya) => setCentang(ya ? baris.map((b) => b.lamaran_id) : [])}
+              selesai={() => setCentang([])}
+            />
+          )}
           {daftarCalon && baris.length > 0 && (
             <ul className="divide-y divide-hairline-soft">
               {baris.map((b) => (
-                <li key={b.lamaran_id} className="flex flex-col gap-1 py-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0 text-sm text-ink">
-                      <p className="font-semibold break-words">{b.nama}</p>
-                      <p className="text-xs text-steel">
-                        {b.posisi ? `Melamar ${b.posisi}` : TANPA_LOWONGAN} · {labelSumberLamaran(b.sumber)}
-                      </p>
-                    </div>
+                <li key={b.lamaran_id} className="flex flex-col gap-2 py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <Checkbox
+                      className="min-w-0 flex-1"
+                      aria-label={`Pilih ${b.nama}`}
+                      isSelected={centang.includes(b.lamaran_id)}
+                      onChange={(ya) => setCentang((lama) => (ya ? [...lama, b.lamaran_id] : lama.filter((x) => x !== b.lamaran_id)))}
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-semibold break-words">{b.nama}</span>
+                        <span className="block text-xs text-steel">
+                          {b.posisi ? `Melamar ${b.posisi}` : TANPA_LOWONGAN} · {labelSumberLamaran(b.sumber)}
+                        </span>
+                      </span>
+                    </Checkbox>
                     <span className="flex flex-wrap items-center gap-2">
-                      <Badge variant="netral">{labelStatusRekrutmen(b.tahap)}</Badge>
+                      <LencanaSaring saring={b.saring} />
+                      {!b.analisa && <LencanaBelumDianalisa />}
                       <Button asChild variant="outline" size="sm">
                         <Link aria-label={`Buka lamaran ${b.nama}`} to={`/kelola/rekrutmen/lamaran/${b.lamaran_id}?dari=calon`}>
                           Buka
@@ -126,12 +179,19 @@ export function HalamanAnalisaCv() {
                       </Button>
                     </span>
                   </div>
+                  <CatatanPelamar saring={b.saring} tanda={b.tanda} />
+                  {b.saring && (
+                    <details className="text-sm">
+                      <summary className="flex min-h-11 cursor-pointer items-center text-gold-deep underline" aria-label={`Alasan nilai ${b.nama}`}>
+                        Alasan nilai{b.saring.lowongan_id !== saring && ` untuk ${b.saring.posisi}`}
+                      </summary>
+                      <RincianSaring saring={b.saring} />
+                    </details>
+                  )}
                   {b.analisa ? (
                     <BarisHasil hasil={b} ringkas sesudahPindah={setPindah} />
                   ) : (
-                    <p className="text-xs text-steel">
-                      {b.cv_terbaca ? 'Belum dianalisa.' : b.ada_cv === false ? 'Belum ada CV.' : 'Teks CV belum bisa dibaca.'}
-                    </p>
+                    !b.cv_terbaca && <p className="text-xs text-steel">{b.ada_cv === false ? 'Belum ada CV.' : 'Teks CV belum bisa dibaca.'}</p>
                   )}
                 </li>
               ))}
@@ -146,11 +206,11 @@ export function HalamanAnalisaCv() {
 
           {jumlahHalaman > 1 && (
             <div className="flex items-center justify-between gap-2 text-sm text-steel">
-              <Button variant="outline" size="sm" disabled={halaman <= 1} onClick={() => ganti({ ...(saring ? { lowongan: saring } : {}), halaman: String(halaman - 1) })}>
+              <Button variant="outline" size="sm" disabled={halaman <= 1} onClick={() => ganti({ ...tetap, halaman: String(halaman - 1) })}>
                 Sebelumnya
               </Button>
               Halaman {halaman} dari {jumlahHalaman}
-              <Button variant="outline" size="sm" disabled={halaman >= jumlahHalaman} onClick={() => ganti({ ...(saring ? { lowongan: saring } : {}), halaman: String(halaman + 1) })}>
+              <Button variant="outline" size="sm" disabled={halaman >= jumlahHalaman} onClick={() => ganti({ ...tetap, halaman: String(halaman + 1) })}>
                 Berikutnya
               </Button>
             </div>
