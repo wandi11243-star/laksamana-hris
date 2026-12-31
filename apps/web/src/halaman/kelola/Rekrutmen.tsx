@@ -8,6 +8,7 @@ import { LowonganRekrutmen } from './LowonganRekrutmen';
 import { LamaranRekrutmen } from './LamaranRekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { HalamanAnalisaCv } from './HalamanAnalisaCv';
+import { AnalisaBot } from './AnalisaBot';
 import { DasborRekrutmenHalaman } from './DasborRekrutmen';
 
 // Paths keep their old names so saved links and the guide still land. Lowongan
@@ -84,6 +85,9 @@ export function Rekrutmen() {
     return <Navigate to={`/kelola/rekrutmen/arsip${params.size ? `?${params}` : ''}`} replace />;
   if (/^\/kelola\/rekrutmen\/lamaran\/[^/]+$/.test(pathname))
     return <DetailLamaranHalaman />;
+
+  // For the bot account, which opens it by address; the server refuses everyone else.
+  if (pathname.endsWith('/bot')) return <AnalisaBot />;
 
   const tabLamaran = pathname.endsWith('/lamaran');
   const bagian = JUDUL_BAGIAN[pathname.split('/').at(-1) ?? ''];

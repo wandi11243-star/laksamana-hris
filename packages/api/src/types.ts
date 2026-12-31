@@ -2524,6 +2524,21 @@ export interface AnalisaCv {
   usang: boolean;
 }
 
+/** What the recruitment agent reads: `GET /hris/lamaran/{id}/analisa/bahan`. */
+export interface BahanAnalisa {
+  lamaran_id: string;
+  sidik: string;
+  /** Without name, contact, address or birth data. */
+  teks_cv: string;
+  lowongan: Array<{
+    lowongan_id: string;
+    posisi: string;
+    tugas: string;
+    sidik: string;
+    kriteria: Array<{ no: number; teks: string; wajib: boolean }>;
+  }>;
+}
+
 /** One person on the Analisa CV page: their newest application that has a CV. */
 export interface BarisAnalisaCv {
   lamaran_id: string;
