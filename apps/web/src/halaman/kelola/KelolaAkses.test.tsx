@@ -8,6 +8,7 @@ import { KelolaAkses } from './KelolaAkses';
 const akun = [
   { id: 'u-sa', name: 'Sinta Admin', username: 'sinta', keterangan: 'HRD', active: true, modules: ['hris'], adminModules: ['*'] },
   { id: 'u-budi', name: 'Budi Kru', username: 'budi', keterangan: 'Barista', active: true, modules: ['hris'], adminModules: [] },
+  { id: 'u-agen', name: 'Agent Uji', username: 'agent.uji', keterangan: '', active: true, modules: ['hris'], adminModules: [] },
 ];
 const dw = { setting: {}, permintaan: [], ajuan: [], peran: { hrd: 1 }, pekerja: [{ id: 'DW1', nama: 'Rani DW', status: 'AKTIF', divisi: 'Operasional', akun: { status: 'AKTIF' } }] };
 
@@ -30,6 +31,7 @@ function pasangMock({ superadmin = true, halaman = true } = {}) {
     if (url.endsWith('/account/users')) return json(akun);
     if (url.endsWith('/account/modules')) return json([{ key: 'hris', label: 'HRIS', active: true }, { key: 'stock', label: 'Stock', active: true }]);
     if (url.endsWith('/hris/akses-halaman')) return halaman ? json(ditutup) : tolak(404, 'not_found');
+    if (url.endsWith('/hris/settings')) return json({ agenRekrutmen: ['u-agen'] });
     if (url.includes('/dw/overview')) return json(dw);
     return tolak(500, 'unknown');
   }) as never;
@@ -88,6 +90,20 @@ describe('Kelola Akses', () => {
     fireEvent.click(within(lembar).getByRole('switch', { name: 'Akses Teams' }));
     await waitFor(() => expect(kiriman).toHaveLength(2));
     expect(kiriman[1]).toEqual({ url: expect.stringContaining('/account/users/u-budi/access'), body: { module: 'stock', access: true } });
+  });
+
+  it('akun bot ditandai rekrutmen saja dan hanya bisa dimatikan', async () => {
+    const kiriman = pasangMock();
+    tampil();
+    const daftar = await screen.findByRole('list', { name: 'Daftar orang' });
+    await waitFor(() => expect(within(daftar).getByText('Rekrutmen saja')).toBeTruthy());
+    expect(within(daftar).getByText('agent.uji')).toBeTruthy();
+    const lembar = await buka('Agent Uji');
+    expect(within(lembar).getAllByRole('switch')).toHaveLength(2);
+    expect(within(lembar).queryByRole('switch', { name: 'Riwayat' })).toBeNull();
+    expect(within(lembar).queryByRole('switch', { name: /Admin HRIS/ })).toBeNull();
+    fireEvent.click(within(lembar).getByRole('switch', { name: /Akun aktif/ }));
+    await waitFor(() => expect(kiriman[0]).toEqual({ url: expect.stringContaining('/account/users/u-agen/active'), body: { active: false } }));
   });
 
   it('pekerja harian hanya punya halaman Pekerja Harian', async () => {
