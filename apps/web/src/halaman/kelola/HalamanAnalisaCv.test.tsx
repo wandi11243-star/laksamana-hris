@@ -76,13 +76,15 @@ describe('HalamanAnalisaCv', () => {
       }),
       baris('Budi', { saring: saring(6, { cukup: false }) }),
     ]);
-    expect(screen.getByRole('checkbox', { name: 'Pilih Siti' }).closest('li')).toHaveTextContent('Nilai 12dari 23');
+    expect(screen.getByRole('checkbox', { name: 'Pilih Siti' }).closest('li')).toHaveTextContent('52%nilai');
     expect(screen.getByText('Nilai sedang')).toBeInTheDocument();
     expect(screen.getByText('Data belum cukup')).toBeInTheDocument();
     expect(screen.getAllByText(/Tidak memenuhi syarat/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Nomor HP juga dipakai: Contoh\./)).toBeInTheDocument();
     expect(screen.getAllByText('"barista" ada di jawaban formulir.')).toHaveLength(2);
-    expect(screen.queryByText(/0%/)).not.toBeInTheDocument();
+    expect(screen.getByText('12 dari 23 = 52%')).toBeInTheDocument();
+    // Too little data: no percentage at all, not a low one.
+    expect(screen.getByText('6 dari 23')).toBeInTheDocument();
   });
 
   it('filters and orders the applicant list from the address', () => {

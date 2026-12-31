@@ -307,6 +307,7 @@ describe('DetailLamaran', () => {
     }));
     tampil();
     expect(await screen.findByText('Terbaca di CV: 2 tahun.')).toBeTruthy();
+    expect(screen.getByText('Saring cepat: 57%')).toBeTruthy();
     expect(screen.getByText('Belum jelas')).toBeTruthy();
     // Unclear is not the same as unmet.
     expect(screen.queryByText('Tidak memenuhi syarat')).toBeNull();

@@ -18,12 +18,15 @@ const WARNA = {
   netral: { kotak: 'bg-surface text-slate', batang: 'bg-hairline-strong' },
 } as const;
 
+/** The points as a share of the maximum. Deductions can push points below zero; the share stops at 0. */
+const persenSaring = (s: SaringCepat) => Math.max(0, Math.round((s.skor / s.maks) * 100));
+
 /** Colour only helps the eye along the list: no decision hangs on these bands. */
 function tingkat(s: SaringCepat): { warna: keyof typeof WARNA; label: string } {
   if (!s.cukup) return { warna: 'netral', label: 'Data belum cukup' };
-  const bagian = s.skor / s.maks;
-  if (bagian >= 0.7) return { warna: 'sukses', label: 'Nilai tinggi' };
-  return bagian >= 0.4 ? { warna: 'tunggu', label: 'Nilai sedang' } : { warna: 'tolak', label: 'Nilai rendah' };
+  const persen = persenSaring(s);
+  if (persen >= 70) return { warna: 'sukses', label: 'Nilai tinggi' };
+  return persen >= 40 ? { warna: 'tunggu', label: 'Nilai sedang' } : { warna: 'tolak', label: 'Nilai rendah' };
 }
 
 /** The total as a coloured tile, the first thing to read in a row. */
@@ -34,12 +37,14 @@ export function KotakNilai({ saring }: { saring: SaringCepat }) {
       title="Saring cepat dari formulir atau teks CV, tanpa AI"
       className={cn('flex h-13 w-15 shrink-0 flex-col items-center justify-center rounded-lg tabular-nums', WARNA[t.warna].kotak)}
     >
-      <span className="sr-only">Nilai </span>
-      <span className="text-xl leading-6 font-bold">{saring.cukup ? String(saring.skor).replace('-', '−') : '?'}</span>
-      <span className="text-xs leading-4">dari {saring.maks}</span>
+      <span className="text-xl leading-6 font-bold">{saring.cukup ? `${persenSaring(saring)}%` : '?'}</span>
+      <span className="text-xs leading-4">nilai</span>
     </span>
   );
 }
+
+/** For a heading: the share, or why there is none. */
+export const teksNilaiSaring = (s: SaringCepat) => (s.cukup ? `${persenSaring(s)}%` : 'data belum cukup');
 
 export function LencanaSaring({ saring }: { saring?: SaringCepat | null }) {
   if (!saring) return null;
@@ -111,6 +116,12 @@ export function RincianSaring({ saring }: { saring: SaringCepat }) {
           );
         })}
       </ul>
+      <p className="flex justify-between gap-4 border-t border-hairline pt-4 font-semibold text-ink">
+        Total poin
+        <span className="tabular-nums">
+          {String(saring.skor).replace('-', '−')} dari {saring.maks}{saring.cukup && ` = ${persenSaring(saring)}%`}
+        </span>
+      </p>
       {saring.syarat.length > 0 && (
         <ul aria-label="Syarat lowongan" className="flex flex-col gap-3 border-t border-hairline pt-4">
           {saring.syarat.map((s) => (

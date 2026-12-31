@@ -24,7 +24,7 @@ import { KecocokanAi } from './KecocokanAi';
 import { LencanaSla } from './waktu-rekrutmen';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { formatHpIndonesia } from './format-hp';
-import { CatatanPelamar, LencanaBelumDianalisa, RincianSaring } from './SaringCepat';
+import { CatatanPelamar, LencanaBelumDianalisa, RincianSaring, teksNilaiSaring } from './SaringCepat';
 import { PanggilLamaran } from './PanggilLamaran';
 import { CatatHasil } from './CatatHasil';
 import { TawarkanLamaran, labelSatuan } from './TawarkanLamaran';
@@ -309,7 +309,7 @@ export function DetailLamaran({
       )}
       <CatatanPelamar saring={data.saring} tanda={data.tanda} />
       {data.saring && (
-        <Bagian judul={`Saring cepat: ${data.saring.cukup ? `${data.saring.skor} dari ${data.saring.maks}` : 'data belum cukup'}`}>
+        <Bagian judul={`Saring cepat: ${teksNilaiSaring(data.saring)}`}>
           <p className="text-sm text-steel">
             Untuk {data.saring.posisi}. Dihitung dari formulir atau teks CV, tanpa AI.
           </p>
