@@ -57,7 +57,7 @@ describe('HalamanAnalisaCv', () => {
     tampil([baris('Siti', { analisa: analisa(cocok('w2', 'Kasir', 82)) }), baris('Budi'), baris('Foto', { cv_terbaca: false })]);
     expect(screen.getByText('Paling cocok: Kasir')).toBeInTheDocument();
     expect(screen.getAllByText('Belum dianalisa')).toHaveLength(2);
-    expect(screen.getByText('Teks CV belum bisa dibaca.')).toBeInTheDocument();
+    expect(screen.getByText(/Teks CV belum bisa dibaca/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Analisa/ })).not.toBeInTheDocument();
     // Cook has no criteria, so no CV can be compared with it.
     expect(screen.getByText(/dilewati saat analisa: Cook\./)).toBeInTheDocument();
@@ -76,7 +76,8 @@ describe('HalamanAnalisaCv', () => {
       }),
       baris('Budi', { saring: saring(6, { cukup: false }) }),
     ]);
-    expect(screen.getByText(/12\/23/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Pilih Siti' }).closest('li')).toHaveTextContent('Nilai 12dari 23');
+    expect(screen.getByText('Nilai sedang')).toBeInTheDocument();
     expect(screen.getByText('Data belum cukup')).toBeInTheDocument();
     expect(screen.getAllByText(/Tidak memenuhi syarat/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Nomor HP juga dipakai: Contoh\./)).toBeInTheDocument();

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CaretDown } from '@phosphor-icons/react';
 import { Link, useSearchParams } from 'react-router';
 import type { BarisAnalisaCv, MetaAnalisaCv } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -11,7 +12,7 @@ import { ArsipkanGugur } from './ArsipkanGugur';
 import { ArsipKandidat } from './ArsipKandidat';
 import { BarisHasil } from './HasilAnalisaCv';
 import { MasukkanCalon } from './MasukkanCalon';
-import { CatatanPelamar, LencanaBelumDianalisa, LencanaSaring, RincianSaring } from './SaringCepat';
+import { CatatanPelamar, KotakNilai, LencanaBelumDianalisa, LencanaSaring, RincianSaring } from './SaringCepat';
 import { TambahCalon } from './TambahCalon';
 import { labelSumberLamaran, TANPA_LOWONGAN } from './rekrutmen-status';
 
@@ -154,24 +155,28 @@ export function HalamanAnalisaCv() {
           {daftarCalon && baris.length > 0 && (
             <ul className="divide-y divide-hairline-soft">
               {baris.map((b) => (
-                <li key={b.lamaran_id} className="flex flex-col gap-2 py-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                <li key={b.lamaran_id} className="flex flex-col gap-2 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <Checkbox
                       className="min-w-0 flex-1"
                       aria-label={`Pilih ${b.nama}`}
                       isSelected={centang.includes(b.lamaran_id)}
                       onChange={(ya) => setCentang((lama) => (ya ? [...lama, b.lamaran_id] : lama.filter((x) => x !== b.lamaran_id)))}
                     >
+                      {b.saring && <KotakNilai saring={b.saring} />}
                       <span className="min-w-0">
-                        <span className="block font-semibold break-words">{b.nama}</span>
+                        <span className="block text-base font-semibold break-words">{b.nama}</span>
                         <span className="block text-xs text-steel">
                           {b.posisi ? `Melamar ${b.posisi}` : TANPA_LOWONGAN} · {labelSumberLamaran(b.sumber)}
+                          {!b.analisa && !b.cv_terbaca && ` · ${b.ada_cv === false ? 'Belum ada CV' : 'Teks CV belum bisa dibaca'}`}
                         </span>
                       </span>
                     </Checkbox>
-                    <span className="flex flex-wrap items-center gap-2">
-                      <LencanaSaring saring={b.saring} />
-                      {!b.analisa && <LencanaBelumDianalisa />}
+                    <span className="flex items-center justify-between gap-2 max-sm:w-full">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2">
+                        <LencanaSaring saring={b.saring} />
+                        {!b.analisa && <LencanaBelumDianalisa />}
+                      </span>
                       <Button asChild variant="outline" size="sm">
                         <Link aria-label={`Buka lamaran ${b.nama}`} to={`/kelola/rekrutmen/lamaran/${b.lamaran_id}?dari=calon`}>
                           Buka
@@ -179,20 +184,19 @@ export function HalamanAnalisaCv() {
                       </Button>
                     </span>
                   </div>
-                  <CatatanPelamar saring={b.saring} tanda={b.tanda} />
-                  {b.saring && (
-                    <details className="text-sm">
-                      <summary className="flex min-h-11 cursor-pointer items-center text-gold-deep underline" aria-label={`Alasan nilai ${b.nama}`}>
-                        Alasan nilai{b.saring.lowongan_id !== saring && ` untuk ${b.saring.posisi}`}
-                      </summary>
-                      <RincianSaring saring={b.saring} />
-                    </details>
-                  )}
-                  {b.analisa ? (
-                    <BarisHasil hasil={b} ringkas sesudahPindah={setPindah} />
-                  ) : (
-                    !b.cv_terbaca && <p className="text-xs text-steel">{b.ada_cv === false ? 'Belum ada CV.' : 'Teks CV belum bisa dibaca.'}</p>
-                  )}
+                  <div className="flex max-w-3xl flex-col gap-2 empty:hidden sm:pl-8">
+                    <CatatanPelamar saring={b.saring} tanda={b.tanda} />
+                    {b.saring && (
+                      <details className="group/nilai text-sm">
+                        <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 font-semibold text-gold-deep [&::-webkit-details-marker]:hidden" aria-label={`Alasan nilai ${b.nama}`}>
+                          Alasan nilai{b.saring.lowongan_id !== saring && ` untuk ${b.saring.posisi}`}
+                          <CaretDown aria-hidden size={16} className="group-open/nilai:rotate-180" />
+                        </summary>
+                        <RincianSaring saring={b.saring} />
+                      </details>
+                    )}
+                    {b.analisa && <BarisHasil hasil={b} ringkas sesudahPindah={setPindah} />}
+                  </div>
                 </li>
               ))}
             </ul>

@@ -310,7 +310,7 @@ describe('DetailLamaran', () => {
     expect(screen.getByText('Belum jelas')).toBeTruthy();
     // Unclear is not the same as unmet.
     expect(screen.queryByText('Tidak memenuhi syarat')).toBeNull();
-    expect(screen.getByText('Pernah tidak hadir:')).toBeTruthy();
+    expect(screen.getByText('Tidak datang saat diundang tanggal 01-12-2026.')).toBeTruthy();
     expect(screen.getByText('SMA/SMK')).toBeTruthy();
     expect(screen.getByText('0 tahun')).toBeTruthy();
   });
