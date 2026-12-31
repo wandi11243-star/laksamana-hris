@@ -2504,8 +2504,8 @@ export interface CocokLowongan {
   buka: boolean;
   kelompok: KelompokCv;
   skor: number;
-  /** `kutipan` is copied from the CV, null when the CV does not mention it. */
-  kriteria: Array<{ teks: string; status: StatusKriteriaCv; kutipan: string | null; wajib?: boolean }>;
+  /** `kutipan` is copied from the CV, null when the CV does not mention it. `alasan`: why the agent chose this status. */
+  kriteria: Array<{ teks: string; status: StatusKriteriaCv; kutipan: string | null; wajib?: boolean; alasan?: string }>;
   /** The position or the criteria changed after this reading. */
   usang: boolean;
 }

@@ -166,7 +166,7 @@ describe('DetailLamaran', () => {
       lowongan_id: id, posisi, buka: true, kelompok: 'POTENSIAL', skor, usang: false,
       kriteria: [
         { teks: `Syarat ${posisi}`, status: 'TERPENUHI', kutipan: 'melayani tamu', wajib: true },
-        { teks: `Tambahan ${posisi}`, status: 'SEBAGIAN', kutipan: 'kasir' },
+        { teks: `Tambahan ${posisi}`, status: 'SEBAGIAN', kutipan: 'kasir', alasan: `Baru sebagian untuk ${posisi}.` },
       ],
     });
     const dasar = { ...detail, tahap: 'BARU', ada_cv: true, cocok: { persen: 11, ditemukan: ['ramah'], belum: ['booking'], rincian: [] } };
@@ -186,6 +186,8 @@ describe('DetailLamaran', () => {
     const kartu = within(await screen.findByRole('region', { name: 'Lowongan yang dilamar' }));
     expect(kartu.getByText('Potensial · 75')).toBeTruthy();
     expect(kartu.getByText('Dari 2 kriteria: 1 terpenuhi, 1 sebagian.')).toBeTruthy();
+    expect(kartu.getByText(/semua syarat wajib ada di CV/)).toBeTruthy();
+    expect(kartu.getByText('Baru sebagian untuk Barista.')).toBeTruthy();
     expect(screen.queryByText('Kecocokan 11%')).toBeNull();
     expect(screen.getAllByText(/Syarat Barista/)).toHaveLength(1);
     expect(screen.getByText('Potensial · 90')).toBeTruthy();

@@ -5,7 +5,7 @@ import type { BarisAnalisaCv, CocokLowongan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
-import { IsiAnalisa, LencanaAnalisa } from './AnalisaCv';
+import { alasanKelompok, IsiAnalisa, LencanaAnalisa } from './AnalisaCv';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { TANPA_LOWONGAN } from './rekrutmen-status';
 
@@ -120,6 +120,7 @@ export function BarisHasil({ hasil, utama, ringkas = false, sesudahPindah }: {
               'Lowongan yang dibandingkan sudah tidak dibuka'
             )}
           </p>
+          {cocok && <p className="text-xs break-words text-steel">{alasanKelompok(cocok)}</p>}
         </div>
         <Button variant="outline" size="sm" aria-label={`Lihat analisa ${hasil.nama}`} onClick={() => setLihat(true)}>
           Detail
