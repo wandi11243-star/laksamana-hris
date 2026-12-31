@@ -37,7 +37,7 @@ export function HalamanAnalisaCv() {
 
   const [pindah, setPindah] = useState('');
   const bisa = (meta?.lowongan ?? []).filter((l) => l.kriteria > 0);
-  const tanpaKriteria = (meta?.lowongan.length ?? 0) - bisa.length;
+  const tanpaKriteria = (meta?.lowongan ?? []).filter((l) => l.kriteria === 0).map((l) => l.posisi);
 
   const ganti = (ubah: Record<string, string>, tujuan: Tampil = tampil) => {
     setPindah('');
@@ -64,9 +64,9 @@ export function HalamanAnalisaCv() {
       {tampil === 'ARSIP' ? <ArsipKandidat hanyaArsip /> : (
       <>
       <section aria-label={daftarCalon ? 'Daftar CV' : 'Hasil analisa'} className={`${cardVariants()} min-w-0 p-4 lg:p-5`}>
-        {daftarCalon && tanpaKriteria > 0 && (
+        {daftarCalon && tanpaKriteria.length > 0 && (
           <p className="mb-4 rounded-lg bg-surface-yellow p-3 text-sm text-ink">
-            {tanpaKriteria} lowongan belum punya kriteria, jadi CV belum bisa dibandingkan dengannya.{' '}
+            Belum punya kriteria, jadi dilewati saat analisa: {tanpaKriteria.join(', ')}.{' '}
             <Link className="font-medium text-gold-deep underline" to="/kelola/rekrutmen/lowongan">
               Isi kriteria lowongan
             </Link>
