@@ -59,6 +59,12 @@ export function useHalamanDitutup(aktif: boolean) {
   return useQueryAman(KUNCI_HALAMAN, () => klien.get<PetaHalamanDitutup>('/hris/akses-halaman'), { enabled: aktif });
 }
 
+/** Bot accounts the server limits to recruitment (HRIS setting `agenRekrutmen`); empty on an older server. */
+export function useAgenRekrutmen(aktif: boolean): string[] {
+  const setelan = useQueryAman(['akses-agen'], () => klien.get<{ agenRekrutmen?: string[] }>('/hris/settings'), { enabled: aktif });
+  return setelan.data?.agenRekrutmen ?? [];
+}
+
 export const ubahAktifAkun = (id: string, active: boolean) => klien.put(`/account/users/${encodeURIComponent(id)}/active`, { active });
 export const ubahModulAkun = (id: string, module: string, access: boolean) => klien.put(`/account/users/${encodeURIComponent(id)}/access`, { module, access });
 export const ubahAdminAkun = (id: string, module: string, admin: boolean) => klien.put(`/account/users/${encodeURIComponent(id)}/admin`, { module, admin });

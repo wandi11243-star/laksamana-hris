@@ -22,6 +22,7 @@ import {
   ubahModulAkun,
   useModulOffice,
   type ModulOffice,
+  useAgenRekrutmen,
   useAkunOffice,
   useHalamanDitutup,
   useSuperadmin,
@@ -70,6 +71,7 @@ function DaftarAkses() {
   const halaman = useHalamanDitutup(true);
   const izinAbsen = useIzinAbsen(true);
   const dw = useDw(true);
+  const agen = useAgenRekrutmen(true);
   const [jenis, setJenis] = useState<Jenis>('semua');
   const [status, setStatus] = useState<StatusAkun>('aktif');
   const [cari, setCari] = useState('');
@@ -130,16 +132,18 @@ function DaftarAkses() {
           <Card className="p-0">
             <ul aria-label="Daftar orang" className="divide-y divide-hairline">
               {tampil.map((o) => {
-                const ditutup = halaman.data?.[o.id]?.length ?? 0;
+                const bot = agen.includes(o.id);
+                const ditutup = bot ? 0 : (halaman.data?.[o.id]?.length ?? 0);
                 return (
                   <li key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3 lg:px-5">
                     <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-field bg-ink text-[13px] font-bold text-white">{inisial(o.nama)}</span>
                     <span className="min-w-40 flex-1">
                       <span className="block truncate text-sm font-semibold text-ink">{o.nama}</span>
-                      <span className="block truncate text-xs text-slate">{o.ket || '—'}</span>
+                      <span className="block truncate text-xs text-slate">{o.ket || o.akun?.username || '—'}</span>
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant={o.dw ? 'tunggu' : 'netral'}>{o.dw ? 'Pekerja harian' : 'Karyawan'}</Badge>
+                      <Badge variant={o.dw ? 'tunggu' : 'netral'}>{o.dw ? 'Pekerja harian' : bot ? 'Akun bot' : 'Karyawan'}</Badge>
+                      {bot && <Badge variant="info">Rekrutmen saja</Badge>}
                       {o.akun && <Badge variant={o.akun.modules.includes('hris') ? 'sukses' : 'netral'}>{o.akun.modules.includes('hris') ? 'HRIS' : 'Tanpa HRIS'}</Badge>}
                       {o.akun?.adminModules.includes('*') && <Badge variant="info">Superadmin</Badge>}
                       {ditutup > 0 && <Badge variant="tunggu">{ditutup} halaman ditutup</Badge>}
@@ -164,13 +168,14 @@ function DaftarAkses() {
           halamanBelumAda={halaman.error instanceof ApiError && halaman.error.status === 404}
           tutup={() => setPilih(null)}
           izinAbsen={izinAbsen.data?.userIds}
+          bot={agen.includes(orang.id)}
         />
       )}
     </div>
   );
 }
 
-function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutup, izinAbsen }: {
+function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutup, izinAbsen, bot }: {
   orang: Orang;
   modul: ModulOffice[];
   ditutup: string[];
@@ -179,6 +184,8 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
   tutup: () => void;
   /** Ids allowed to change attendance; undefined until the server answers. */
   izinAbsen: string[] | undefined;
+  /** Limited to recruitment by the server, so the per-page and per-module switches would change nothing. */
+  bot: boolean;
 }) {
   const klienQuery = useQueryClient();
   const [sibuk, setSibuk] = useState('');
@@ -220,7 +227,7 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
               <Switch isSelected={akun.active} isDisabled={sibuk !== ''} onChange={(v) => void simpan('aktif', () => ubahAktifAkun(akun.id, v), v ? 'Akun diaktifkan.' : 'Akun dinonaktifkan.')}>
                 Akun aktif (bisa masuk Teams dan HRIS)
               </Switch>
-              <Switch
+              {!bot && <Switch
                 isSelected={punyaTeams}
                 isDisabled={sibuk !== '' || modulTeams.length === 0}
                 onChange={(v) =>
@@ -232,17 +239,17 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
                 }
               >
                 Akses Teams
-              </Switch>
+              </Switch>}
               <Switch isSelected={akun.modules.includes('hris')} isDisabled={sibuk !== ''} onChange={(v) => void simpan('hris', () => ubahModulAkun(akun.id, 'hris', v), v ? 'Akses HRIS dibuka.' : 'Akses HRIS ditutup.')}>
                 Akses HRIS
               </Switch>
-              {akun.modules.includes('hris') && (
+              {!bot && akun.modules.includes('hris') && (
               <Switch isSelected={superadmin || akun.adminModules.includes('hris')} isDisabled={sibuk !== '' || superadmin} onChange={(v) => void simpan('admin', () => ubahAdminAkun(akun.id, 'hris', v), v ? 'Dijadikan admin HRIS.' : 'Admin HRIS dicabut.')}>
                 Admin HRIS (boleh membuka Kelola)
               </Switch>
               )}
               {superadmin && <p className="text-xs text-slate">Superadmin selalu admin di semua modul.</p>}
-              {izinAbsen && (
+              {!bot && izinAbsen && (
                 <>
                   <Switch isSelected={izinAbsen.includes(akun.id)} isDisabled={sibuk !== ''} onChange={(v) => void simpan('absen', () => ubahIzinAbsen(akun.id, v), v ? 'Boleh mengubah absen.' : 'Izin ubah absen dicabut.')}>
                     Boleh mengubah absen (karyawan dan DW)
@@ -259,7 +266,22 @@ function LembarOrang({ orang, modul, ditutup, halamanSiap, halamanBelumAda, tutu
           )}
         </section>
 
-        {punyaHris && (
+        {bot && (
+          <section className="flex flex-col gap-3">
+            <div>
+              <h3 className="text-base font-bold text-ink">Halaman HRIS</h3>
+              <p className="text-sm text-slate">Akun bot ini dibatasi server untuk rekrutmen, jadi tidak ada sakelar per halaman. Matikan akunnya untuk menghentikan bot.</p>
+            </div>
+            <div className="rounded-xl bg-surface p-3 text-sm text-ink">
+              <p className="font-semibold">Bisa</p>
+              <p>Semua di Rekrutmen: pengajuan tim, lowongan, daftar calon, pipeline, wawancara, dan penawaran.</p>
+              <p className="mt-2 font-semibold">Tidak bisa</p>
+              <p>Menjadikan calon sebagai karyawan, dan semua halaman lain seperti gaji, absensi, dan data karyawan.</p>
+            </div>
+          </section>
+        )}
+
+        {!bot && punyaHris && (
         <section className="flex flex-col gap-3">
           <div>
             <h3 className="text-base font-bold text-ink">Halaman HRIS</h3>
