@@ -8,7 +8,7 @@ import { useQueryAman } from '../../lib/query-aman';
 import { ScanCv } from './ScanCv';
 import { TambahLamaran } from './TambahLamaran';
 
-export function TambahCalon({ disabled }: { disabled: boolean }) {
+export function TambahCalon() {
   const [params, setParams] = useSearchParams();
   const mode = params.get('tambah');
   const lowongan = useQueryAman(['kelola-lowongan-semua'], () => klien.get<Lowongan[]>('/hris/lowongan?tutup=1'), {
@@ -23,7 +23,7 @@ export function TambahCalon({ disabled }: { disabled: boolean }) {
 
   return (
     <>
-      <Button disabled={disabled} onClick={() => buka('pilih')}>
+      <Button onClick={() => buka('pilih')}>
         <Plus aria-hidden size={18} /> Tambah calon
       </Button>
       <LembarBawah

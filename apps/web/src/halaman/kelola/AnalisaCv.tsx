@@ -19,7 +19,7 @@ const STATUS: Record<StatusKriteriaCv, { label: string; varian: 'sukses' | 'tung
 
 const waktuTampil = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 
-/** Group and score from the AI reading; nothing when HR never asked for one. */
+/** Group and score from the AI reading; nothing when there is none. */
 export function LencanaAnalisa({ analisa }: { analisa?: { kelompok: KelompokCv; skor: number } | null }) {
   if (!analisa) return null;
   const k = KELOMPOK[analisa.kelompok];
@@ -89,7 +89,7 @@ export function IsiAnalisa({ analisa, aksi }: { analisa: AnalisaCv; aksi?: (c: C
     <div className="flex flex-col gap-4">
       {analisa.usang && (
         <p className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">
-          CV-nya sudah diganti setelah analisa ini. Analisa ulang supaya hasilnya sesuai.
+          CV-nya sudah diganti setelah analisa ini, jadi perlu dianalisa ulang.
         </p>
       )}
       {analisa.ringkasan && <p className="text-sm text-ink">{analisa.ringkasan}</p>}

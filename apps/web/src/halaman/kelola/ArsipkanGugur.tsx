@@ -100,7 +100,7 @@ export function ArsipkanGugur({ baris }: { baris: BarisAnalisaCv[] }) {
                       {lain.length > 0 && (
                         <span className="block text-sm text-moss-dark">Cocok untuk {lain.map((x) => `${x.posisi} (${x.skor})`).join(', ')}</span>
                       )}
-                      {usang(b) && <span className="block text-xs text-steel">CV atau syaratnya berubah. Analisa ulang dulu.</span>}
+                      {usang(b) && <span className="block text-xs text-steel">CV atau syaratnya berubah, jadi perlu dianalisa ulang.</span>}
                     </span>
                   </Checkbox>
                   <Button asChild variant="outline" size="sm" className="self-start">
