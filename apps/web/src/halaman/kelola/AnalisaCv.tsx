@@ -31,6 +31,49 @@ export function LencanaAnalisa({ analisa }: { analisa?: { kelompok: KelompokCv; 
   );
 }
 
+const HITUNG: [StatusKriteriaCv, string][] = [
+  ['TERPENUHI', 'terpenuhi'],
+  ['SEBAGIAN', 'sebagian'],
+  ['TIDAK_TERLIHAT', 'tidak disebut'],
+  ['BERTENTANGAN', 'tidak sesuai'],
+];
+
+/** Why the server put this reading in its group; follows the rules of HrisCvAnalisa::nilai. */
+export function alasanKelompok(c: Pick<CocokLowongan, 'kelompok' | 'skor' | 'kriteria'>): string {
+  const sebut = (status: StatusKriteriaCv, wajib = false) =>
+    c.kriteria.filter((k) => k.status === status && (!wajib || k.wajib)).map((k) => k.teks).join('; ');
+  const bentrok = sebut('BERTENTANGAN');
+  if (c.kelompok === 'TIDAK_SYARAT') return `CV tidak sesuai dengan syarat wajib: ${sebut('BERTENTANGAN', true)}.`;
+  if (c.kelompok === 'KURANG_COCOK') return `Nilainya di bawah 40 dan CV tidak sesuai dengan: ${bentrok}.`;
+  if (c.kelompok === 'POTENSIAL')
+    return c.kriteria.some((k) => k.wajib)
+      ? 'Nilainya 70 ke atas, semua syarat wajib ada di CV, dan tidak ada yang bertentangan.'
+      : 'Nilainya 70 ke atas dan tidak ada yang bertentangan.';
+  if (c.kriteria.every((k) => k.status === 'TIDAK_TERLIHAT')) return 'CV tidak menyebut satu pun kriteria, jadi perlu ditanyakan ke kandidat.';
+  const wajib = sebut('TIDAK_TERLIHAT', true);
+  return [
+    wajib && `Syarat wajib belum disebut di CV: ${wajib}.`,
+    bentrok && `CV tidak sesuai dengan: ${bentrok}.`,
+    c.skor < 70 && 'Nilainya belum sampai 70.',
+  ].filter(Boolean).join(' ');
+}
+
+export function AlasanKelompok({ c }: { c: CocokLowongan }) {
+  const jumlah = HITUNG.map(([status, label]) => [c.kriteria.filter((k) => k.status === status).length, label] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, label]) => `${n} ${label}`);
+  return (
+    <div className="text-sm break-words text-ink">
+      <p>
+        <span className="font-semibold">Alasan:</span> {alasanKelompok(c)}
+      </p>
+      <p className="text-steel">
+        Dari {c.kriteria.length} kriteria: {jumlah.join(', ')}.
+      </p>
+    </div>
+  );
+}
+
 function Daftar({ judul, isi }: { judul: string; isi: string[] }) {
   if (isi.length === 0) return null;
   return (
@@ -56,6 +99,7 @@ export function DaftarKriteria({ c }: { c: CocokLowongan }) {
               {k.teks}
               {k.wajib && <span className="font-normal text-steel"> · syarat wajib</span>}
             </p>
+            {k.alasan && <p className="text-sm break-words text-ink">{k.alasan}</p>}
             {k.kutipan && <p className="text-xs break-words text-steel">Di CV: “{k.kutipan}”</p>}
           </div>
           <Badge variant={STATUS[k.status].varian}>{STATUS[k.status].label}</Badge>
@@ -77,6 +121,7 @@ function Lowongan({ c, buka, aksi }: { c: CocokLowongan; buka: boolean; aksi?: R
       {c.usang && (
         <p className="mb-2 rounded-lg bg-surface-yellow p-3 text-sm text-ink">Kriteria lowongan ini berubah setelah dianalisa.</p>
       )}
+      <AlasanKelompok c={c} />
       <DaftarKriteria c={c} />
       {aksi && <div className="border-t border-hairline py-3">{aksi}</div>}
     </details>
