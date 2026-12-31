@@ -15,6 +15,7 @@ import { PenyediaAuth } from '../../lib/auth';
 const mock = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
+  postAi: vi.fn(),
   patch: vi.fn(),
 }));
 vi.mock('../../lib/api', () => ({
@@ -31,6 +32,7 @@ vi.mock('../../lib/api', () => ({
     }
   },
   klien: { get: mock.get, post: mock.post, patch: mock.patch },
+  klienAi: { post: mock.postAi },
   pesanError: (_code: string, message: string) => message,
   sesiMati: () => false,
 }));
@@ -158,6 +160,62 @@ describe('DetailLamaran', () => {
     expect(await screen.findByText('Perlu dicek · 55')).toBeTruthy();
     expect(screen.getByText('Di CV: “melayani tamu”')).toBeTruthy();
     expect(screen.getByText(/Kriteria lowongan ini berubah/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull();
+  });
+
+  it('merinci kecocokan lowongan yang dilamar setelah HR menekan Analisa dengan AI', async () => {
+    const lowongan = (id: string, posisi: string, skor: number) => ({
+      lowongan_id: id, posisi, buka: true, kelompok: 'POTENSIAL', skor, usang: false,
+      kriteria: [
+        { teks: `Syarat ${posisi}`, status: 'TERPENUHI', kutipan: 'melayani tamu', wajib: true },
+        { teks: `Tambahan ${posisi}`, status: 'SEBAGIAN', kutipan: 'kasir' },
+      ],
+    });
+    const dasar = {
+      ...detail, tahap: 'BARU', ada_cv: true, cv_terbaca: true, analisa: null as unknown,
+      cocok: { persen: 11, ditemukan: ['ramah'], belum: ['booking'], rincian: [] },
+    };
+    let kini = dasar;
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : kini));
+    mock.postAi.mockImplementation(() => {
+      kini = { ...dasar, analisa: {
+        cocok: [lowongan('low-2', 'Kasir', 90), lowongan('low-1', 'Barista', 75)], ringkasan: 'Pernah di kafe.', kekuatan: [], perlu_digali: [], pertanyaan: [],
+        model: 'uji', oleh: 'Dina', waktu: Date.parse('2026-12-31T10:00:00+07:00'), usang: false,
+      } };
+      return Promise.resolve({});
+    });
+    tampil();
+    expect(await screen.findByText('Kecocokan 11%')).toBeTruthy();
+    expect(screen.getByText('Ditemukan di CV: ramah.')).toBeTruthy();
+    const tombol = screen.getByRole('button', { name: 'Analisa dengan AI' }) as HTMLButtonElement;
+    expect(tombol.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Kandidat setuju/ }));
+    fireEvent.click(tombol);
+
+    const kartu = within(screen.getByRole('region', { name: 'Lowongan yang dilamar' }));
+    expect(await kartu.findByText('Potensial · 75')).toBeTruthy();
+    expect(mock.postAi).toHaveBeenCalledWith('/hris/lamaran/lam-1/analisa', { lowongan_ids: ['low-1'], kandidat_setuju: true });
+    expect(kartu.getByText('Dari 2 kriteria: 1 terpenuhi, 1 sebagian.')).toBeTruthy();
+    expect(screen.queryByText('Kecocokan 11%')).toBeNull();
+    expect(screen.getAllByText(/Syarat Barista/)).toHaveLength(1);
+    expect(screen.getByText('Potensial · 90')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull());
+  });
+
+  it('menampilkan pesan server saat analisa AI gagal, dan tidak menawarkannya bila lowongan tutup', async () => {
+    const baris = { ...detail, tahap: 'BARU', ada_cv: true, cv_terbaca: true };
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : baris));
+    const { ApiError } = await import('../../lib/api');
+    mock.postAi.mockRejectedValue(new ApiError(503, { code: 'ai_gagal', message: 'Saldo AI habis.' } as never));
+    tampil();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Kandidat setuju/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Analisa dengan AI' }));
+    expect(await screen.findByText('Saldo AI habis.')).toBeTruthy();
+
+    cleanup();
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : { ...baris, lowongan_status: 'TUTUP' }));
+    tampil();
+    expect(await screen.findByText('Nadia Putri')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull();
   });
 
