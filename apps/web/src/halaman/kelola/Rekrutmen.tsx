@@ -49,7 +49,7 @@ const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
   },
   arsip: {
     judul: 'Daftar Calon Karyawan',
-    ringkas: 'Pilih CV untuk dianalisa, lalu masukkan calon yang ingin dilanjutkan ke Pipeline.',
+    ringkas: 'Lihat hasil analisa CV, lalu masukkan calon yang ingin dilanjutkan ke Pipeline.',
   },
 };
 

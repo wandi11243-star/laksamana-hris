@@ -800,7 +800,7 @@ export interface LamaranDetail {
     /** Match per part; a part the vacancy says nothing about is missing. */
     rincian?: Array<{ bagian: 'POSISI' | 'KEAHLIAN' | 'PENGALAMAN'; persen: number }>;
   } | null;
-  /** AI reading of this CV; null when HR never asked for one. */
+  /** AI reading of this CV; null when it was never analysed. */
   analisa?: AnalisaCv | null;
   /** What the CV text mentions; null without readable CV text. */
   profil_cv?: { pendidikan: string | null; pengalaman_tahun: number | null } | null;

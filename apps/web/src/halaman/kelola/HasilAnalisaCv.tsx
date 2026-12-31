@@ -97,7 +97,7 @@ export function BarisHasil({ hasil, utama, ringkas = false, sesudahPindah }: {
   const Bungkus = ringkas ? 'div' : 'li';
 
   return (
-    <Bungkus className={ringkas ? 'flex flex-col gap-2 pl-7' : 'flex flex-col gap-2 py-3'}>
+    <Bungkus className={ringkas ? 'flex flex-col gap-2' : 'flex flex-col gap-2 py-3'}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           {!ringkas && (

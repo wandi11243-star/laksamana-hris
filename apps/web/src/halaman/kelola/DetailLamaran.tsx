@@ -20,6 +20,7 @@ import {
   TANPA_LOWONGAN,
 } from './rekrutmen-status';
 import { IsiAnalisa } from './AnalisaCv';
+import { KecocokanAi } from './KecocokanAi';
 import { LencanaSla } from './waktu-rekrutmen';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { formatHpIndonesia } from './format-hp';
@@ -307,7 +308,8 @@ export function DetailLamaran({
       )}
       {data.analisa && (
         <Bagian judul="Analisa CV oleh AI">
-          <IsiAnalisa analisa={data.analisa} />
+          {/* The vacancy applied for is already spelled out in the card above. */}
+          <IsiAnalisa analisa={{ ...data.analisa, cocok: data.analisa.cocok.filter((c) => c.lowongan_id !== data.lowongan_id) }} />
         </Bagian>
       )}
       <KartuDataDiri data={data} wa={wa} id={id} simpanPatch={simpanPatch} />
@@ -602,6 +604,7 @@ function KartuLowongan({ data }: { data: LamaranDetail }) {
   const jauh = diLuar ? -1 : sampai >= 0 ? sampai : Math.max(0, ...TAHAP.map((t, i) => (tercapai.has(t) ? i : 0)));
   const hari = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
   const cocok = data.cocok;
+  const ai = data.analisa?.cocok.find((c) => c.lowongan_id === data.lowongan_id);
   return (
     <section aria-label="Lowongan yang dilamar" className={`${cardVariants()} flex flex-col gap-4 p-4`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -648,11 +651,13 @@ function KartuLowongan({ data }: { data: LamaranDetail }) {
           );
         })}
       </ol>
-      {cocok ? (
+      {ai ? (
+        <KecocokanAi c={ai} />
+      ) : cocok ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h4 className="text-base font-bold text-ink">Kecocokan {cocok.persen}%</h4>
-            <p className="text-xs text-steel">Bantuan menyaring, bukan keputusan.</p>
+            <p className="text-xs text-steel">Hitungan kata kunci. Belum dianalisa AI.</p>
           </div>
           <dl className="grid gap-2">
             {(cocok.rincian ?? []).map((b) => (
@@ -665,6 +670,7 @@ function KartuLowongan({ data }: { data: LamaranDetail }) {
               </div>
             ))}
           </dl>
+          {cocok.ditemukan.length > 0 && <p className="text-xs text-steel">Ditemukan di CV: {cocok.ditemukan.join(', ')}.</p>}
           {cocok.belum.length > 0 && <p className="text-xs text-steel">Belum terlihat di CV: {cocok.belum.join(', ')}.</p>}
         </div>
       ) : (

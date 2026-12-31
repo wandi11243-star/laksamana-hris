@@ -308,7 +308,7 @@ export function ScanCv({ keDaftarCalon = false }: { keDaftarCalon?: boolean }) {
                     {x.lowonganId
                       ? 'Lowongan ini belum punya kriteria, jadi belum ada angka kecocokan.'
                       : keDaftarCalon
-                        ? 'Boleh disimpan tanpa lowongan. Nanti saat ada lowongan, CV ini bisa dicocokkan lewat Analisa CV.'
+                        ? 'Boleh disimpan tanpa lowongan. Nanti saat ada lowongan, CV ini bisa ikut dianalisa.'
                         : 'Pilih lowongan untuk melihat kecocokan dengan kriterianya.'}
                   </p>
                 )

@@ -19,7 +19,7 @@ const STATUS: Record<StatusKriteriaCv, { label: string; varian: 'sukses' | 'tung
 
 const waktuTampil = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 
-/** Group and score from the AI reading; nothing when HR never asked for one. */
+/** Group and score from the AI reading; nothing when there is none. */
 export function LencanaAnalisa({ analisa }: { analisa?: { kelompok: KelompokCv; skor: number } | null }) {
   if (!analisa) return null;
   const k = KELOMPOK[analisa.kelompok];
@@ -45,6 +45,26 @@ function Daftar({ judul, isi }: { judul: string; isi: string[] }) {
   );
 }
 
+/** Every criterion of one vacancy with its verdict and the CV quote behind it. */
+export function DaftarKriteria({ c }: { c: CocokLowongan }) {
+  return (
+    <ul aria-label={`Penilaian untuk ${c.posisi}`} className="divide-y divide-hairline">
+      {c.kriteria.map((k) => (
+        <li key={k.teks} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-ink">
+              {k.teks}
+              {k.wajib && <span className="font-normal text-steel"> · syarat wajib</span>}
+            </p>
+            {k.kutipan && <p className="text-xs break-words text-steel">Di CV: “{k.kutipan}”</p>}
+          </div>
+          <Badge variant={STATUS[k.status].varian}>{STATUS[k.status].label}</Badge>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Lowongan({ c, buka, aksi }: { c: CocokLowongan; buka: boolean; aksi?: ReactNode }) {
   return (
     <details open={buka} className="group rounded-xl border border-hairline px-3 sm:px-4">
@@ -57,20 +77,7 @@ function Lowongan({ c, buka, aksi }: { c: CocokLowongan; buka: boolean; aksi?: R
       {c.usang && (
         <p className="mb-2 rounded-lg bg-surface-yellow p-3 text-sm text-ink">Kriteria lowongan ini berubah setelah dianalisa.</p>
       )}
-      <ul aria-label={`Penilaian untuk ${c.posisi}`} className="divide-y divide-hairline">
-        {c.kriteria.map((k) => (
-          <li key={k.teks} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-ink">
-                {k.teks}
-                {k.wajib && <span className="font-normal text-steel"> · syarat wajib</span>}
-              </p>
-              {k.kutipan && <p className="text-xs break-words text-steel">Di CV: “{k.kutipan}”</p>}
-            </div>
-            <Badge variant={STATUS[k.status].varian}>{STATUS[k.status].label}</Badge>
-          </li>
-        ))}
-      </ul>
+      <DaftarKriteria c={c} />
       {aksi && <div className="border-t border-hairline py-3">{aksi}</div>}
     </details>
   );
@@ -82,7 +89,7 @@ export function IsiAnalisa({ analisa, aksi }: { analisa: AnalisaCv; aksi?: (c: C
     <div className="flex flex-col gap-4">
       {analisa.usang && (
         <p className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">
-          CV-nya sudah diganti setelah analisa ini. Analisa ulang supaya hasilnya sesuai.
+          CV-nya sudah diganti setelah analisa ini, jadi perlu dianalisa ulang.
         </p>
       )}
       {analisa.ringkasan && <p className="text-sm text-ink">{analisa.ringkasan}</p>}

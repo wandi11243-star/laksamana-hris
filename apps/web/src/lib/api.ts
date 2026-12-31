@@ -16,9 +16,6 @@ const DASAR = {
 // Long enough for a photo on a slow phone, short enough that a stuck call shows "Coba lagi" instead of a blank page.
 export const klien = createClient({ ...DASAR, timeoutMs: 45_000 });
 
-/** For calls that wait on the AI; the server itself gives up after 100 seconds. */
-export const klienAi = createClient({ ...DASAR, timeoutMs: 125_000 });
-
 export interface Sesi {
   id: string;
   nama: string;

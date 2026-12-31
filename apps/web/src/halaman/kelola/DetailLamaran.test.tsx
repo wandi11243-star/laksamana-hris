@@ -161,6 +161,36 @@ describe('DetailLamaran', () => {
     expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull();
   });
 
+  it('merinci kecocokan lowongan yang dilamar, dan menjelaskan hitungan kata kunci sebelum dianalisa', async () => {
+    const lowongan = (id: string, posisi: string, skor: number) => ({
+      lowongan_id: id, posisi, buka: true, kelompok: 'POTENSIAL', skor, usang: false,
+      kriteria: [
+        { teks: `Syarat ${posisi}`, status: 'TERPENUHI', kutipan: 'melayani tamu', wajib: true },
+        { teks: `Tambahan ${posisi}`, status: 'SEBAGIAN', kutipan: 'kasir' },
+      ],
+    });
+    const dasar = { ...detail, tahap: 'BARU', ada_cv: true, cocok: { persen: 11, ditemukan: ['ramah'], belum: ['booking'], rincian: [] } };
+    let kini: object = dasar;
+    mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : kini));
+    tampil();
+    expect(await screen.findByText('Kecocokan 11%')).toBeTruthy();
+    expect(screen.getByText('Ditemukan di CV: ramah.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Analisa/ })).toBeNull();
+
+    cleanup();
+    kini = { ...dasar, analisa: {
+      cocok: [lowongan('low-2', 'Kasir', 90), lowongan('low-1', 'Barista', 75)], ringkasan: 'Pernah di kafe.', kekuatan: [], perlu_digali: [], pertanyaan: [],
+      model: 'uji', oleh: 'Agent Curator', waktu: Date.parse('2026-12-31T10:00:00+07:00'), usang: false,
+    } };
+    tampil();
+    const kartu = within(await screen.findByRole('region', { name: 'Lowongan yang dilamar' }));
+    expect(kartu.getByText('Potensial · 75')).toBeTruthy();
+    expect(kartu.getByText('Dari 2 kriteria: 1 terpenuhi, 1 sebagian.')).toBeTruthy();
+    expect(screen.queryByText('Kecocokan 11%')).toBeNull();
+    expect(screen.getAllByText(/Syarat Barista/)).toHaveLength(1);
+    expect(screen.getByText('Potensial · 90')).toBeTruthy();
+  });
+
   it('membuka CV gambar sebagai gambar, bukan mengunduhnya sebagai PDF', async () => {
     const { bukaTerlindungi } = await import('../../lib/unduh');
     mock.get.mockImplementation((path: string) => Promise.resolve(path === '/hris/settings' ? {} : {
