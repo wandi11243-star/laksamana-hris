@@ -9,6 +9,7 @@ vi.mock('./KebutuhanRekrutmen', () => ({ KebutuhanRekrutmen: () => <p>isi permin
 vi.mock('./LowonganRekrutmen', () => ({ LowonganRekrutmen: () => <p>isi lowongan</p> }));
 vi.mock('./LamaranRekrutmen', () => ({ LamaranRekrutmen: () => <p>isi pipeline</p> }));
 vi.mock('./HalamanAnalisaCv', () => ({ HalamanAnalisaCv: () => <p>isi daftar calon</p> }));
+vi.mock('./AnalisaBot', () => ({ AnalisaBot: () => <p>isi bot</p> }));
 vi.mock('./DetailLamaran', () => ({ DetailLamaran: () => <p>isi detail</p> }));
 
 afterEach(cleanup);
@@ -52,6 +53,11 @@ describe('Rekrutmen', () => {
     expect(screen.getByRole('status')).toHaveTextContent(baru);
     expect(screen.getByRole('heading', { level: 1, name: 'Daftar Calon Karyawan' })).toBeInTheDocument();
     expect(screen.getByText('isi daftar calon')).toBeInTheDocument();
+  });
+
+  it('opens the bot page by address only', () => {
+    buka('/kelola/rekrutmen/bot');
+    expect(screen.getByText('isi bot')).toBeInTheDocument();
   });
 
   it('lands on the Dashboard from the bare path', () => {
