@@ -257,7 +257,8 @@ describe('DetailLamaran', () => {
         path === '/hris/settings'
           ? {}
           : path.startsWith('/hris/lowongan')
-            ? [{ id: 'low-2', posisi: 'Kasir', status: 'BUKA' }, { id: 'low-3', posisi: 'Cook Lama', status: 'TUTUP' }]
+            ? [{ id: 'low-2', posisi: 'Kasir', status: 'BUKA' }, { id: 'low-3', posisi: 'Cook Lama', status: 'TUTUP' },
+              { id: 'low-4', posisi: 'Waiters', status: 'DRAF', permintaan_id: 'p-4' }, { id: 'low-5', posisi: 'Salinan', status: 'DRAF', permintaan_id: null }]
             : { ...detail, tahap: 'PRASELEKSI', aksi: null, lowongan_id: null, posisi: null, divisi: null, jenis_kerja: null, lowongan_status: null },
       ),
     );
@@ -265,6 +266,8 @@ describe('DetailLamaran', () => {
     tampil();
     const pilih = await screen.findByLabelText('Pilih lowongan');
     expect(screen.queryByRole('option', { name: 'Cook Lama' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Waiters' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Salinan' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Masukkan ke Pipeline' })).toBeDisabled();
     fireEvent.change(pilih, { target: { value: 'low-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Masukkan ke Pipeline' }));

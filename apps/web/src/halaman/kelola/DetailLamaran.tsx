@@ -558,18 +558,19 @@ function KartuTanpaLowongan({ sibuk, masukkan }: { sibuk: boolean; masukkan?: (l
   const lowongan = useQueryAman(['kelola-lowongan-semua'], () => klien.get<Lowongan[]>('/hris/lowongan?tutup=1'), {
     enabled: Boolean(masukkan),
   });
-  const buka = (lowongan.data ?? []).filter((l) => l.status === 'BUKA');
+  // Same rule as the server: published, or the draft of an approved request.
+  const buka = (lowongan.data ?? []).filter((l) => l.status === 'BUKA' || (l.status === 'DRAF' && l.permintaan_id));
   return (
     <section aria-label="Lowongan" className={`${cardVariants()} flex flex-col gap-3 p-4`}>
       <div>
         <h3 className="text-base font-bold text-ink">{TANPA_LOWONGAN}</h3>
-        <p className="text-sm text-steel">CV ini disimpan untuk dicocokkan saat ada lowongan yang dibuka.</p>
+        <p className="text-sm text-steel">CV ini disimpan untuk dicocokkan dengan lowongan dari Pengajuan Tim.</p>
       </div>
       {masukkan && lowongan.isError && (
         <p role="alert" className="text-sm text-coral-dark">Daftar lowongan belum bisa dimuat.</p>
       )}
       {masukkan && lowongan.data && buka.length === 0 && (
-        <p className="text-sm text-steel">Saat ini tidak ada lowongan yang dibuka.</p>
+        <p className="text-sm text-steel">Belum ada lowongan dari pengajuan yang disetujui.</p>
       )}
       {masukkan && buka.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">

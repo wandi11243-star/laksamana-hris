@@ -61,7 +61,7 @@ describe('HalamanAnalisaCv', () => {
     expect(screen.queryByRole('button', { name: /^Analisa/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     // Cook has no criteria, so no CV can be compared with it.
-    expect(screen.getByText(/1 lowongan belum punya kriteria/)).toBeInTheDocument();
+    expect(screen.getByText(/dilewati saat analisa: Cook\./)).toBeInTheDocument();
   });
 
   it('says a kept CV has no vacancy yet', () => {
