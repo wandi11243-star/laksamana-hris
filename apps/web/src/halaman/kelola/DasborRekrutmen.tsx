@@ -25,8 +25,6 @@ const TAHAP = [
 /** Where a "perlu ditindak" item leads. */
 function tujuan(jenis: JenisTindakRekrutmen, ref: string): string {
   switch (jenis) {
-    case 'DRAF_BELUM_TERBIT':
-      return '/kelola/rekrutmen/lowongan';
     case 'LAMARAN_LEWAT_BATAS':
       return `/kelola/rekrutmen/lamaran/${ref}`;
     default:

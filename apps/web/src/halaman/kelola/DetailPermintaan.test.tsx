@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PermintaanTenaga } from '@laksamana/api';
-import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
+import { PengajuanTim } from './PengajuanTim';
 
 const mocks = vi.hoisted(() => ({
   useQueryAman: vi.fn(),
@@ -57,12 +57,12 @@ const dasar: PermintaanTenaga = {
 function tampil(rows: PermintaanTenaga[], alamat = '/') {
   mocks.useQueryAman.mockImplementation((key: string[]) => {
     const isi =
-      key[0] === 'kelola-permintaan' ? rows : key[0] === 'kelola-lowongan-semua' ? [] : {};
+      key[0] === 'kelola-permintaan' ? rows : key[0] === 'kelola-lowongan-semua' || key[0] === 'permintaan-divisi' ? [] : {};
     return { data: isi, isPending: false, isError: false, refetch: mocks.refetch };
   });
   render(
     <MemoryRouter initialEntries={[alamat]}>
-      <KebutuhanRekrutmen />
+      <PengajuanTim />
     </MemoryRouter>,
   );
 }
@@ -74,12 +74,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-// The table and the mobile list both render the row; the button lives in the sheet.
 async function bukaLembar() {
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat detail' }))[0]!);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat Barista' }))[0]!);
 }
 
-describe('KebutuhanRekrutmen: tunda dan lanjut', () => {
+describe('Permintaan di Pengajuan Tim: tunda dan lanjut', () => {
   it('shows the HR clock on an approved request', () => {
     tampil([dasar]);
     expect(screen.getAllByText('Hari ke-5 dari 21').length).toBeGreaterThan(0);
@@ -128,18 +127,16 @@ describe('KebutuhanRekrutmen: tunda dan lanjut', () => {
 
   it('hides pause for a request that is already filled', async () => {
     tampil([{ ...dasar, pemenuhan: { label: 'TERPENUHI', terisi: 1, jumlah: 1, mulai_kerja: null } }]);
-    fireEvent.click(screen.getByRole('button', { name: /^Selesai/ }));
     await bukaLembar();
     expect(screen.queryByRole('button', { name: 'Tunda proses' })).not.toBeInTheDocument();
   });
 });
 
-describe('KebutuhanRekrutmen: level dan mendesak', () => {
+describe('Permintaan di Pengajuan Tim: level dan mendesak', () => {
   it('shows the urgent badge and the level on the row', () => {
     tampil([{ ...dasar, level: 'LEAD', mendesak: true }]);
     expect(screen.getAllByText('Mendesak').length).toBeGreaterThan(0);
-    expect(screen.getByText('Karyawan')).toBeInTheDocument();
-    expect(screen.getByText('Lead')).toBeInTheDocument();
+    expect(screen.getByText('Bar · Karyawan · Lead')).toBeInTheDocument();
   });
 
   it('filters the cards by status group and by unit', () => {
@@ -181,12 +178,12 @@ describe('KebutuhanRekrutmen: level dan mendesak', () => {
   it('does not offer level for a rejected request', async () => {
     tampil([{ ...dasar, status: 'DITOLAK' }]);
     fireEvent.click(screen.getByRole('button', { name: /^Ditolak/ }));
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat' }))[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Lihat Barista' }))[0]!);
     expect(screen.queryByRole('button', { name: 'Simpan level' })).not.toBeInTheDocument();
   });
 });
 
-describe('KebutuhanRekrutmen: panel detail', () => {
+describe('Permintaan di Pengajuan Tim: panel detail', () => {
   const menunggu: PermintaanTenaga = { ...dasar, status: 'MENUNGGU_HR', lowongan_status: null };
 
   it('opens from the card title and from a ?buka= link', async () => {

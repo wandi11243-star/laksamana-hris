@@ -389,7 +389,7 @@ function NavigasiKelolaMobile({
     ]
     : hrRekrutmenSaja
       ? [
-        { ke: '/kelola/rekrutmen/kebutuhan', label: 'Pengajuan', Ikon: ClipboardText, juga: ['/kelola/rekrutmen/lowongan'] },
+        { ke: '/kelola/rekrutmen/kebutuhan', label: 'Pengajuan', Ikon: ClipboardText },
         { ke: '/kelola/rekrutmen/lamaran', label: 'Pipeline', Ikon: Users },
       ]
       : [

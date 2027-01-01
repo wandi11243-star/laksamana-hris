@@ -5,8 +5,7 @@ import { Rekrutmen } from './Rekrutmen';
 
 vi.mock('./DasborRekrutmen', () => ({ DasborRekrutmenHalaman: () => <p>isi dashboard</p> }));
 
-vi.mock('./KebutuhanRekrutmen', () => ({ KebutuhanRekrutmen: () => <p>isi permintaan</p> }));
-vi.mock('./LowonganRekrutmen', () => ({ LowonganRekrutmen: () => <p>isi lowongan</p> }));
+vi.mock('./PengajuanTim', () => ({ PengajuanTim: () => <p>isi pengajuan</p> }));
 vi.mock('./LamaranRekrutmen', () => ({ LamaranRekrutmen: () => <p>isi pipeline</p> }));
 vi.mock('./HalamanAnalisaCv', () => ({ HalamanAnalisaCv: () => <p>isi daftar calon</p> }));
 vi.mock('./AnalisaBot', () => ({ AnalisaBot: () => <p>isi bot</p> }));
@@ -67,25 +66,11 @@ describe('Rekrutmen', () => {
     expect(screen.queryByRole('link', { name: /Buka lowongan|Tambah lamaran/ })).not.toBeInTheDocument();
   });
 
-  it('shows Permintaan under Pengajuan Tim with the switch', () => {
-    buka('/kelola/rekrutmen/kebutuhan');
+  it('shows requests and vacancies as one list, also from the old vacancy address', () => {
+    buka('/kelola/rekrutmen/lowongan?buka=1');
+    expect(screen.getByRole('status')).toHaveTextContent('/kelola/rekrutmen/kebutuhan?buka=1');
     expect(screen.getByRole('heading', { level: 1, name: 'Pengajuan Tim' })).toBeInTheDocument();
-    expect(screen.getByText('isi permintaan')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Permintaan' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('isi pengajuan')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Buka lowongan' })).toHaveAttribute('href', '/kelola/rekrutmen/kebutuhan?buka=1');
   });
-
-  it('keeps Pengajuan Tim lit while Lowongan is open', () => {
-    buka('/kelola/rekrutmen/lowongan');
-    expect(screen.getByText('isi lowongan')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pengajuan Tim' }).className).toMatch(/bg-gold-soft/);
-    expect(screen.getByRole('link', { name: 'Lowongan' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('shows the switch only under Pengajuan Tim', () => {
-    buka('/kelola/rekrutmen/lamaran');
-    expect(screen.getByText('isi pipeline')).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Bagian pengajuan tim' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Pipeline Kandidat' })).toBeInTheDocument();
-  });
-
 });

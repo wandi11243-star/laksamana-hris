@@ -66,7 +66,7 @@ describe('DasborRekrutmenHalaman', () => {
   it('sends each item to the page that handles it', () => {
     tampil({ data: penuh, isPending: false, isError: false });
     expect(screen.getByRole('link', { name: 'Periksa' })).toHaveAttribute('href', '/kelola/rekrutmen/kebutuhan');
-    expect(screen.getByRole('link', { name: 'Lengkapi' })).toHaveAttribute('href', '/kelola/rekrutmen/lowongan');
+    expect(screen.getByRole('link', { name: 'Lengkapi' })).toHaveAttribute('href', '/kelola/rekrutmen/kebutuhan');
     expect(screen.getByRole('link', { name: 'Buka' })).toHaveAttribute('href', '/kelola/rekrutmen/lamaran/lm-7');
   });
 

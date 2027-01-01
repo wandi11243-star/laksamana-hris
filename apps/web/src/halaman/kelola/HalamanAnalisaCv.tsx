@@ -104,7 +104,7 @@ export function HalamanAnalisaCv() {
       {daftarCalon && tanpaKriteria.length > 0 && (
         <p className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">
           Belum punya kriteria, jadi dilewati saat analisa: {tanpaKriteria.join(', ')}.{' '}
-          <Link className="font-medium text-gold-deep underline" to="/kelola/rekrutmen/lowongan">
+          <Link className="font-medium text-gold-deep underline" to="/kelola/rekrutmen/kebutuhan">
             Isi kriteria lowongan
           </Link>
         </p>
