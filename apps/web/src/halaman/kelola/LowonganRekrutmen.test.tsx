@@ -25,6 +25,12 @@ vi.mock('../../lib/api', () => ({
   pesanError: vi.fn((_code: string, message: string) => message),
 }));
 
+/** The actions behind "Lainnya" of the only card on screen. */
+async function pilihMenu(nama: string) {
+  fireEvent.click(screen.getByRole('button', { name: /^Lainnya untuk/ }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: nama }));
+}
+
 describe('LowonganRekrutmen', () => {
   afterEach(() => {
     cleanup();
@@ -64,9 +70,9 @@ describe('LowonganRekrutmen', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Tutup lowongan' }));
+    await pilihMenu('Tutup lowongan');
     expect(
-      screen.getByText(/Tolak semua 3 lamaran yang masih berjalan/),
+      await screen.findByText(/Tolak semua 3 lamaran yang masih berjalan/),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(
@@ -128,7 +134,7 @@ describe('LowonganRekrutmen', () => {
     const draft = { ...draf, id: 'low-3', posisi: 'Kasir Salinan' };
     mocks.post.mockResolvedValue(draft);
     tampil([terbit]);
-    fireEvent.click(screen.getByRole('button', { name: 'Duplikat' }));
+    await pilihMenu('Duplikat jadi draf baru');
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/hris/lowongan/low-1/duplikat', {}));
     expect(await screen.findByText(/“Kasir Salinan” berhasil dibuat/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Lengkapi lowongan' })).toBeTruthy();
@@ -141,10 +147,10 @@ describe('LowonganRekrutmen', () => {
       configurable: true,
     });
     tampil([terbit]);
-    expect(
-      screen.getByRole('link', { name: 'Lihat di website' }).getAttribute('href'),
-    ).toBe('https://career.laksamanamuda.id/lowongan/barista');
-    fireEvent.change(screen.getByLabelText(/Link untuk dibagikan lewat/), {
+    const jendela = vi.spyOn(window, 'open').mockReturnValue(null);
+    await pilihMenu('Lihat di website');
+    expect(jendela).toHaveBeenCalledWith('https://career.laksamanamuda.id/lowongan/barista', '_blank', 'noopener');
+    fireEvent.change(screen.getByLabelText(/Bagikan link lewat/), {
       target: { value: 'ig' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Salin link' }));
@@ -154,6 +160,15 @@ describe('LowonganRekrutmen', () => {
       ),
     );
     expect(await screen.findByText('Link disalin.')).toBeTruthy();
+  });
+
+  it('menampilkan yang menunggu, di Pipeline, diterima, dan asal pelamar', () => {
+    tampil([{ ...terbit, tampil: 'LINK', menunggu: 7, diterima: 1, hitung: { BARU: 1, DISARING: 1, DITERIMA: 1 }, asal_hitung: { langsung: 8, wa: 2 } }]);
+    expect(screen.getByRole('link', { name: '7 Calon menunggu' })).toHaveAttribute('href', '/kelola/rekrutmen/arsip?lowongan=low-1');
+    expect(screen.getByRole('link', { name: '2 Di Pipeline' })).toHaveAttribute('href', '/kelola/rekrutmen/lamaran?lowongan=low-1');
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(screen.getByText('Yang melamar: 8 orang lewat link biasa, 2 orang lewat WhatsApp.')).toBeInTheDocument();
+    expect(screen.getByText(/Hanya bisa dibuka lewat link/)).toBeInTheDocument();
   });
 
   it('menerbitkan draf dengan pilihan Hanya lewat link dan isian publik', async () => {
@@ -204,24 +219,30 @@ describe('LowonganRekrutmen', () => {
   it('mengubah isian publik lowongan yang sudah terbit dan mengganti tampil', async () => {
     mocks.patch.mockResolvedValue({ ...terbit, berubah: 5 });
     tampil([terbit]);
-    fireEvent.click(screen.getByRole('button', { name: 'Ubah isian publik' }));
+    await pilihMenu('Ubah lowongan');
     fireEvent.click(await screen.findByRole('radio', { name: 'Hanya lewat link' }));
     fireEvent.change(screen.getByLabelText('Usia minimal'), {
       target: { value: '21' },
     });
     fireEvent.change(screen.getByLabelText('Syarat wajib'), { target: { value: 'SMK' } });
+    fireEvent.change(screen.getByLabelText('Kata kunci cocok (nilai 9)'), { target: { value: 'barista\n peracik kopi \n' } });
+    fireEvent.change(screen.getByLabelText('Pendidikan minimal'), { target: { value: 'SMA/SMK' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wajib berdomisili di kota ini' }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan isian publik' }));
     await waitFor(() =>
       expect(mocks.patch).toHaveBeenCalledWith(
         '/hris/lowongan/low-1',
-        expect.objectContaining({ tampil: 'LINK', usia_min: 21, syarat_wajib: 'SMK', berubah: 4 }),
+        expect.objectContaining({
+          tampil: 'LINK', usia_min: 21, syarat_wajib: 'SMK', berubah: 4,
+          saring: { kata_cocok: ['barista', 'peracik kopi'], kata_berkaitan: [], pendidikan_min: 'SMA/SMK', kota: 'Pekanbaru', wajib_domisili: true },
+        }),
       ),
     );
   });
 
   it('menanyakan sebelum membuang perubahan isian publik', async () => {
     tampil([terbit]);
-    fireEvent.click(screen.getByRole('button', { name: 'Ubah isian publik' }));
+    await pilihMenu('Ubah lowongan');
     fireEvent.change(await screen.findByLabelText('Tentang peran'), {
       target: { value: 'Teks baru' },
     });

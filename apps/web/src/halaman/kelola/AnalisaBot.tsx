@@ -41,7 +41,7 @@ export function AnalisaBot() {
       const ambil = (id: string) => klien.get<BahanAnalisa>(`/hris/lamaran/${encodeURIComponent(id)}/analisa/bahan`);
       if (pilihan) return { sisa: null, bahan: await ambil(pilihan) };
       for (let halaman = mulai.current; ; halaman++) {
-        const { data, meta } = await klien.halaman<BarisAnalisaCv[], MetaAnalisaCv>(`/hris/rekrutmen/analisa-cv?sumber=BELUM&halaman=${halaman}`);
+        const { data, meta } = await klien.halaman<BarisAnalisaCv[], MetaAnalisaCv>(`/hris/rekrutmen/analisa-cv?sumber=BELUM&urut=NILAI&halaman=${halaman}`);
         const b = data.find((x) => x.cv_terbaca && !lewati.current.has(x.lamaran_id));
         if (b) {
           // A finished CV leaves the list and shifts the next ones one page back.

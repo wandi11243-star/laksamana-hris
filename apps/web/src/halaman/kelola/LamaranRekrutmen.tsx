@@ -34,7 +34,7 @@ import {
   LABEL_AKSI_REKRUTMEN,
 } from './rekrutmen-status';
 import { LencanaAnalisa } from './AnalisaCv';
-import { LencanaCocok } from './cocok-cv';
+import { LencanaBelumDianalisa } from './SaringCepat';
 import { LencanaSla } from './waktu-rekrutmen';
 import { PanelLamaran } from './DetailLamaran';
 import { TambahLamaran } from './TambahLamaran';
@@ -503,7 +503,7 @@ export function LamaranRekrutmen() {
                           {labelStatusRekrutmen(l.tahap)}
                         </Badge>
                         <LencanaSla sla={l} />
-                        {l.analisa ? <LencanaAnalisa analisa={l.analisa} /> : <LencanaCocok persen={l.cocok} />}
+                        {l.analisa ? <LencanaAnalisa analisa={l.analisa} /> : <LencanaBelumDianalisa />}
                       </div>
                     </td>
                     <td className="px-4 py-3">{tanggal(l.dibuat)}</td>

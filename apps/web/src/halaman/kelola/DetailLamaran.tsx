@@ -24,6 +24,7 @@ import { KecocokanAi } from './KecocokanAi';
 import { LencanaSla } from './waktu-rekrutmen';
 import { pindahTahapLamaran } from './rekrutmen-aksi';
 import { formatHpIndonesia } from './format-hp';
+import { CatatanPelamar, LencanaBelumDianalisa, RincianSaring, teksNilaiSaring } from './SaringCepat';
 import { PanggilLamaran } from './PanggilLamaran';
 import { CatatHasil } from './CatatHasil';
 import { TawarkanLamaran, labelSatuan } from './TawarkanLamaran';
@@ -307,6 +308,15 @@ export function DetailLamaran({
           masukkan={calon ? (lowonganId) => void kirimTahap('BARU', { lowongan_id: lowonganId }) : undefined}
         />
       )}
+      <CatatanPelamar saring={data.saring} tanda={data.tanda} />
+      {data.saring && (
+        <Bagian judul={`Saring cepat: ${teksNilaiSaring(data.saring)}`}>
+          <p className="text-sm text-steel">
+            Untuk {data.saring.posisi}. Dihitung dari formulir atau teks CV, tanpa AI.
+          </p>
+          <RincianSaring saring={data.saring} />
+        </Bagian>
+      )}
       {data.analisa && (
         <Bagian judul="Analisa CV oleh AI">
           {/* The vacancy applied for is already spelled out in the card above. */}
@@ -559,8 +569,6 @@ function TombolAksi({
   );
 }
 
-const LABEL_BAGIAN_COCOK = { POSISI: 'Posisi', KEAHLIAN: 'Keahlian', PENGALAMAN: 'Pengalaman' } as const;
-
 /** A CV kept before any vacancy existed: HR picks the vacancy when it enters the pipeline. */
 function KartuTanpaLowongan({ sibuk, masukkan }: { sibuk: boolean; masukkan?: (lowonganId: string) => void }) {
   const [lowonganId, setLowonganId] = useState('');
@@ -604,7 +612,7 @@ function KartuTanpaLowongan({ sibuk, masukkan }: { sibuk: boolean; masukkan?: (l
   );
 }
 
-/** The vacancy this application is for, with how far it got and the CV keyword match. */
+/** The vacancy this application is for, with how far it got and the AI reading. */
 function KartuLowongan({ data }: { data: LamaranDetail }) {
   const sampai = TAHAP.indexOf(data.tahap);
   const tercapai = new Map<string, number>([['BARU', data.dibuat]]);
@@ -613,7 +621,6 @@ function KartuLowongan({ data }: { data: LamaranDetail }) {
   const diLuar = data.tahap === 'PRASELEKSI' || data.tahap === 'ARSIP';
   const jauh = diLuar ? -1 : sampai >= 0 ? sampai : Math.max(0, ...TAHAP.map((t, i) => (tercapai.has(t) ? i : 0)));
   const hari = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
-  const cocok = data.cocok;
   const ai = data.analisa?.cocok.find((c) => c.lowongan_id === data.lowongan_id);
   return (
     <section aria-label="Lowongan yang dilamar" className={`${cardVariants()} flex flex-col gap-4 p-4`}>
@@ -663,28 +670,11 @@ function KartuLowongan({ data }: { data: LamaranDetail }) {
       </ol>
       {ai ? (
         <KecocokanAi c={ai} />
-      ) : cocok ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h4 className="text-base font-bold text-ink">Kecocokan {cocok.persen}%</h4>
-            <p className="text-xs text-steel">Hitungan kata kunci. Belum dianalisa AI.</p>
-          </div>
-          <dl className="grid gap-2">
-            {(cocok.rincian ?? []).map((b) => (
-              <div key={b.bagian} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-2 text-sm">
-                <dt className="text-ink">{LABEL_BAGIAN_COCOK[b.bagian]}</dt>
-                <dd aria-hidden className="h-4 overflow-hidden rounded-sm bg-surface">
-                  <div className="h-full bg-gold" style={{ width: `${b.persen}%` }} />
-                </dd>
-                <dd className="text-right text-steel tabular-nums">{b.persen}%</dd>
-              </div>
-            ))}
-          </dl>
-          {cocok.ditemukan.length > 0 && <p className="text-xs text-steel">Ditemukan di CV: {cocok.ditemukan.join(', ')}.</p>}
-          {cocok.belum.length > 0 && <p className="text-xs text-steel">Belum terlihat di CV: {cocok.belum.join(', ')}.</p>}
-        </div>
       ) : (
-        <p className="text-xs text-steel">Kecocokan belum bisa dihitung. Perlu CV yang teksnya terbaca dan kriteria di lowongan.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <h4 className="text-base font-bold text-ink">Kecocokan</h4>
+          <LencanaBelumDianalisa />
+        </div>
       )}
     </section>
   );

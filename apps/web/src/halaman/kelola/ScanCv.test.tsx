@@ -94,7 +94,7 @@ describe('ScanCv', () => {
     expect(mocks.post).toHaveBeenCalledWith('/hris/rekrutmen/scan-cv', expect.objectContaining({ cv_nama: 'budi.pdf', lowongan_id: 'w1' }));
     expect(screen.getByLabelText('Nama')).toHaveValue('Budi Santoso');
     expect(screen.getByLabelText('Nomor HP')).toHaveValue('+6281234567890');
-    expect(screen.getByText('75%')).toBeInTheDocument();
+    expect(screen.getByText('3 dari 4')).toBeInTheDocument();
     expect(screen.getByText('Ada: ramah')).toBeInTheDocument();
     expect(screen.getByText('Belum terlihat: sim c')).toBeInTheDocument();
   });
