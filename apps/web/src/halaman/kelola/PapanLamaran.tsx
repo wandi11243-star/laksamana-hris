@@ -38,11 +38,12 @@ interface MetaKolom {
 
 /**
  * Why a card may not be dropped on a stage; null means it may. The server applies
- * the same forward-only rule, this only answers before a request is made.
+ * the same rule (forward only, except Disaring back to Baru), this only answers before a request is made.
  */
 export function alasanTakBisaPindah(l: Pick<LamaranBaris, 'nama' | 'tahap'>, ke: TahapPapan): string | null {
   const dari = TAHAP_PAPAN.indexOf(l.tahap as TahapPapan);
   if (dari < 0 || l.tahap === 'DITERIMA') return `${l.nama} sudah selesai diproses, jadi tahapnya tidak bisa digeser.`;
+  if (l.tahap === 'DISARING' && ke === 'BARU') return null;
   if (TAHAP_PAPAN.indexOf(ke) <= dari)
     return `Tahap hanya bisa maju. ${l.nama} sudah di ${labelStatusRekrutmen(l.tahap)}.`;
   return null;
@@ -81,7 +82,7 @@ interface PropsPapan {
   batasHari?: Partial<Record<string, number>>;
   sibuk: string | null;
   aksi: (l: LamaranBaris) => void;
-  /** A card was dropped on a later stage: the move is saved right away. */
+  /** A card was dropped on a stage it may move to: the move is saved right away. */
   pindah: (l: LamaranBaris, ke: TahapPapan) => void;
   buka: (e: MouseEvent, id: string) => void;
   pesan: (teks: string) => void;
@@ -161,7 +162,7 @@ export function PapanLamaran({
         ))}
       </NativeSelect>
       <div className="hidden items-center justify-between gap-3 lg:flex">
-        <p className="text-xs text-steel">Tarik kartu untuk pindah tahap. Geser ke samping: tombol panah, tarik area kosong, atau Shift + scroll.</p>
+        <p className="text-xs text-steel">Tarik kartu untuk pindah tahap. Dari Disaring bisa dikembalikan ke Baru. Geser ke samping: tombol panah, tarik area kosong, atau Shift + scroll.</p>
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="outline" aria-label="Geser ke kiri" onClick={() => geser(-1)}>
             <CaretLeft aria-hidden size={16} />

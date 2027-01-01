@@ -241,6 +241,17 @@ describe('DetailLamaran', () => {
       ),
     );
   });
+  it('mengembalikan kandidat dari Disaring ke Baru', async () => {
+    mock.get.mockImplementation((path: string) =>
+      Promise.resolve(path === '/hris/settings' ? {} : { ...detail, tahap: 'DISARING', aksi: 'PANGGIL' }),
+    );
+    mock.post.mockResolvedValue({});
+    tampil();
+    fireEvent.click(await screen.findByRole('button', { name: 'Kembalikan ke Baru' }));
+    await waitFor(() =>
+      expect(mock.post).toHaveBeenCalledWith(`/hris/lamaran/${detail.id}/tahap`, { tahap: 'BARU', berubah: 3 }),
+    );
+  });
   it('memasukkan calon yang menunggu ke Pipeline tanpa analisa AI', async () => {
     mock.get.mockImplementation((path: string) =>
       Promise.resolve(path === '/hris/settings' ? {} : { ...detail, tahap: 'PRASELEKSI', aksi: null }),

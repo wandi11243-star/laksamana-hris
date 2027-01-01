@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowsLeftRight, Check, Clock, DownloadSimple, Star, UsersThree, Warning, WhatsappLogo } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowsLeftRight, ArrowUUpLeft, Check, Clock, DownloadSimple, Star, UsersThree, Warning, WhatsappLogo } from '@phosphor-icons/react';
 import { labelAsalKarir, labelKesiapanKarir, labelPengalamanKarir, type AksiLamaran, type LamaranDetail, type Lowongan, type TahapLamaran } from '@laksamana/api';
 import { Badge } from '@/komponen/ui/badge';
 import { Button, buttonVariants } from '@/komponen/ui/button';
@@ -261,6 +261,7 @@ export function DetailLamaran({
         selesai={selesai}
         sibuk={sibuk}
         bisaPindah={tahapLebihTinggi.length > 0}
+        kembalikan={data.tahap === 'DISARING' ? () => void kirimTahap('BARU') : undefined}
         masukPipeline={calon && data.lowongan_id ? () => void kirimTahap('BARU') : undefined}
         setDialog={(d) => {
           setSalah('');
@@ -484,6 +485,7 @@ function TombolAksi({
   sibuk,
   bisaPindah,
   masukPipeline,
+  kembalikan,
   setDialog,
   jalankanAksi,
 }: {
@@ -494,6 +496,7 @@ function TombolAksi({
   sibuk: boolean;
   bisaPindah: boolean;
   masukPipeline?: () => void;
+  kembalikan?: () => void;
   setDialog: (v: Dialog) => void;
   jalankanAksi: () => void;
 }) {
@@ -537,6 +540,12 @@ function TombolAksi({
         <Button variant="outline" onClick={() => setDialog('pindah')}>
           <ArrowsLeftRight size={18} aria-hidden />
           Pindah tahap
+        </Button>
+      )}
+      {kembalikan && (
+        <Button variant="outline" disabled={sibuk} onClick={kembalikan}>
+          <ArrowUUpLeft size={18} aria-hidden />
+          Kembalikan ke {labelStatusRekrutmen('BARU')}
         </Button>
       )}
       <Button variant="outline" onClick={() => setDialog('buffer')}>

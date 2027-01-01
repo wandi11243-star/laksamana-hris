@@ -75,6 +75,11 @@ describe('alasanTakBisaPindah', () => {
     expect(alasanTakBisaPindah(di('DITAWARI'), 'DITERIMA')).toBeNull();
   });
 
+  it('lets a screened candidate go back to new', () => {
+    expect(alasanTakBisaPindah(di('DISARING'), 'BARU')).toBeNull();
+    expect(alasanTakBisaPindah(di('INTERVIEW'), 'DISARING')).toMatch(/hanya bisa maju/);
+  });
+
   it('refuses going back and moving a finished application', () => {
     expect(alasanTakBisaPindah(di('INTERVIEW'), 'BARU')).toMatch(/hanya bisa maju/);
     expect(alasanTakBisaPindah(di('DISARING'), 'DISARING')).toMatch(/hanya bisa maju/);
