@@ -35,6 +35,8 @@ describe('LowonganRekrutmen', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   it('mengirim tolak_sisa saat pilihan ditandai', async () => {
@@ -224,20 +226,50 @@ describe('LowonganRekrutmen', () => {
     fireEvent.change(screen.getByLabelText('Usia minimal'), {
       target: { value: '21' },
     });
+    fireEvent.change(screen.getByLabelText('Kemampuan yang dicari'), { target: { value: ' Latte art ' } });
     fireEvent.change(screen.getByLabelText('Syarat wajib'), { target: { value: 'SMK' } });
     fireEvent.change(screen.getByLabelText('Kata kunci cocok (nilai 9)'), { target: { value: 'barista\n peracik kopi \n' } });
     fireEvent.change(screen.getByLabelText('Pendidikan minimal'), { target: { value: 'SMA/SMK' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Wajib berdomisili di kota ini' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan isian publik' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
     await waitFor(() =>
       expect(mocks.patch).toHaveBeenCalledWith(
         '/hris/lowongan/low-1',
         expect.objectContaining({
-          tampil: 'LINK', usia_min: 21, syarat_wajib: 'SMK', berubah: 4,
+          tampil: 'LINK', usia_min: 21, kriteria: 'Latte art', syarat_wajib: 'SMK', berubah: 4,
           saring: { kata_cocok: ['barista', 'peracik kopi'], kata_berkaitan: [], pendidikan_min: 'SMA/SMK', kota: 'Pekanbaru', wajib_domisili: true },
         }),
       ),
     );
+  });
+
+  it('memakai tabel di layar lebar, bisa diganti ke grid, dan mengingat pilihannya', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    tampil([terbit, draf, { ...draf, id: 'low-4', posisi: 'El Oasis - Kumpulan CV', kumpulan: true, menunggu: 9 }]);
+    const baris = (nama: RegExp) => screen.getByRole('row', { name: nama });
+    expect(baris(/^Kasir/)).toHaveTextContent('Kemampuan yang dicari, Tentang peran, Yang akan dikerjakan, Kualifikasi, Waktu kerja');
+    expect(baris(/^El Oasis/)).toHaveTextContent('Tidak perlu');
+    expect(screen.getByRole('link', { name: '9 calon menunggu untuk El Oasis - Kumpulan CV' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lainnya untuk Barista' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Bagikan link' }));
+    expect(await screen.findByRole('button', { name: 'Salin link' })).toBeInTheDocument();
+    cleanup();
+    tampil([draf]);
+    fireEvent.click(screen.getByRole('button', { name: 'Grid' }));
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    cleanup();
+    tampil([draf]);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText(/^Belum diisi: Kemampuan yang dicari/)).toBeInTheDocument();
+  });
+
+  it('memberi tahu isian yang kosong di formulir draf, dan berkurang saat diisi', async () => {
+    tampil([draf]);
+    fireEvent.click(screen.getByRole('button', { name: 'Lengkapi draf' }));
+    expect(await screen.findByText(/Tanpa ini bot tidak bisa menilai CV/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Kemampuan yang dicari'), { target: { value: 'Pegang kas' } });
+    expect(screen.queryByText(/Tanpa ini bot tidak bisa menilai CV/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Bagian ini kosong di website karir/)).toBeInTheDocument();
   });
 
   it('menanyakan sebelum membuang perubahan isian publik', async () => {

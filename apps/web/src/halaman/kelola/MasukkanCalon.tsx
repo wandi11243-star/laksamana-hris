@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { BarisAnalisaCv, CalonDipindah, MetaAnalisaCv } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { Checkbox } from '@/komponen/ui/checkbox';
+import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ApiError, klien, pesanError } from '../../lib/api';
 
@@ -13,6 +14,7 @@ export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, s
   /** On the tab of those who do not fit yet. */
   keArsip?: boolean;
   dipilih: BarisAnalisaCv[];
+  /** Where they can go: vacancies only, no CV folder. */
   lowongan: MetaAnalisaCv['lowongan'];
   /** The vacancy the list is filtered by. */
   awal: string;
@@ -26,7 +28,7 @@ export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, s
   const [hasil, setHasil] = useState<CalonDipindah | null>(null);
   const [salah, setSalah] = useState('');
   const n = dipilih.length;
-  const tanpaLowongan = dipilih.filter((b) => !b.posisi).length;
+  const tanpaLowongan = dipilih.filter((b) => !b.posisi || b.kumpulan).length;
 
   const kirim = async () => {
     setSibuk(true);
@@ -55,7 +57,7 @@ export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, s
     n === 0
       ? `Centang calon yang mau ${keArsip ? 'diarsipkan' : 'dimasukkan ke Pipeline'}.`
       : tanpaLowongan > 0 && !tujuan && !keArsip
-        ? `${tanpaLowongan} calon belum punya lowongan. Pilih lowongan tujuannya supaya ikut masuk.`
+        ? `${tanpaLowongan} calon belum punya lowongan. Pilih dulu mau dipindahkan ke mana.`
         : `${n} calon dipilih.${keArsip ? ' Bisa dikembalikan dari Arsip.' : ''}`;
 
   return (
@@ -71,12 +73,15 @@ export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, s
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {!keArsip && (
-              <NativeSelect aria-label="Masukkan ke" className="sm:w-60" value={tujuan} onChange={(e) => setTujuan(e.target.value)}>
-                <option value="">Ke lowongan yang dilamar</option>
-                {lowongan.map((l) => <option key={l.id} value={l.id}>Ke {l.posisi}</option>)}
-              </NativeSelect>
+              <Label className="flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:gap-2">
+                <span className="whitespace-nowrap">Pindahkan ke</span>
+                <NativeSelect className="sm:w-60" disabled={n === 0} value={tujuan} onChange={(e) => setTujuan(e.target.value)}>
+                  <option value="">Lowongan yang dilamar</option>
+                  {lowongan.map((l) => <option key={l.id} value={l.id}>{l.posisi}</option>)}
+                </NativeSelect>
+              </Label>
             )}
-            <Button className="sm:min-w-52" memproses={sibuk} disabled={n === 0} onClick={() => void kirim()}>
+            <Button className="sm:min-w-52" memproses={sibuk} disabled={n === 0 || (!keArsip && !tujuan && tanpaLowongan === n)} onClick={() => void kirim()}>
               {keArsip ? 'Pindahkan ke arsip' : 'Masukkan ke Pipeline'}
             </Button>
           </div>

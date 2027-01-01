@@ -814,6 +814,7 @@ export interface LamaranDetail {
   posisi: string | null;
   divisi: string | null;
   jenis_kerja: 'KARYAWAN' | 'PEKERJA_HARIAN' | null;
+  kumpulan?: boolean;
   lowongan_status: string | null;
   tahap: TahapLamaran;
   sumber: SumberLamaran;
@@ -1095,6 +1096,8 @@ export interface Lowongan {
   id: string;
   permintaan_id: string;
   posisi: string;
+  /** A folder for CVs without a position, not a real vacancy. */
+  kumpulan?: boolean;
   divisi?: string;
   divisi_nama?: string | null;
   jenis_kerja?: 'KARYAWAN' | 'PEKERJA_HARIAN';
@@ -2554,6 +2557,8 @@ export interface SaringCepat {
   maks: number;
   /** False when neither the form nor the CV says anything about past work. */
   cukup: boolean;
+  /** Has done the work of this vacancy, or work HR named as related. */
+  kena_posisi?: boolean;
   rincian: Array<{ bagian: string; nilai: number; maks: number; alasan: string }>;
   syarat: Array<{ syarat: string; status: 'TERPENUHI' | 'TIDAK' | 'BELUM_JELAS'; alasan: string }>;
 }
@@ -2590,6 +2595,8 @@ export interface BarisAnalisaCv {
   nama: string;
   /** Null while the CV is kept for a later vacancy. */
   posisi: string | null;
+  /** The vacancy is a CV folder, not a position. */
+  kumpulan?: boolean;
   tahap: TahapLamaran;
   sumber: SumberLamaran;
   dibuat: number | null;
@@ -2608,15 +2615,15 @@ export interface BarisAnalisaCv {
   alasan_kelompok?: string;
 }
 
-/** POTENSIAL: relevant experience, no vacancy yet. BELUM_PASTI: too little to say, or in between. */
+/** POTENSIAL: relevant experience, no vacancy that fits. BELUM_PASTI: too little to say, or in between. */
 export type KelompokCalon = 'COCOK' | 'POTENSIAL' | 'BELUM_PASTI' | 'BELUM_COCOK';
 
 export interface MetaAnalisaCv {
   halaman: number;
   per_halaman: number;
   total: number;
-  /** Open vacancies; one with `kriteria` 0 cannot be compared. */
-  lowongan: Array<{ id: string; posisi: string; divisi: string | null; kriteria: number }>;
+  /** Open vacancies; one with `kriteria` 0 cannot be compared, `kumpulan` is a CV folder. */
+  lowongan: Array<{ id: string; posisi: string; divisi: string | null; kriteria: number; kumpulan?: boolean }>;
   maks_lowongan: number;
   /** Applicants still being screened whose CV fails a must-have. */
   gugur: number;

@@ -110,7 +110,7 @@ describe('HalamanAnalisaCv', () => {
     centang('Pilih Siti');
     centang('Pilih Budi');
     expect(screen.getByText(/1 calon belum punya lowongan/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Masukkan ke'), { target: { value: 'w2' } });
+    fireEvent.change(screen.getByLabelText('Pindahkan ke'), { target: { value: 'w2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Masukkan ke Pipeline' }));
     expect(await screen.findByText('1 calon masuk ke Pipeline, tahap Baru.')).toBeInTheDocument();
     expect(screen.getByText('Budi: Data ini baru saja diubah.')).toBeInTheDocument();
@@ -118,6 +118,21 @@ describe('HalamanAnalisaCv', () => {
       calon: [{ lamaran_id: 'l-Siti', berubah: 2 }, { lamaran_id: 'l-Budi', berubah: 3 }], lowongan_id: 'w2',
     });
     expect(screen.getByRole('button', { name: 'Masukkan ke Pipeline' })).toBeDisabled();
+  });
+
+  it('treats a CV folder as no vacancy: not a destination, not missing criteria, and HR must pick one', () => {
+    const wadah = { id: 'w9', posisi: 'El Oasis - Kumpulan CV', divisi: null, kriteria: 0, kumpulan: true };
+    tampil([baris('Siti', { posisi: wadah.posisi, kumpulan: true, saring: saring(17, { kena_posisi: true }) })], undefined, { lowongan: [...META.lowongan, wadah] });
+    expect(screen.getByText('Pengalaman sesuai: Barista')).toBeInTheDocument();
+    expect(screen.getByText(/dilewati saat analisa: Cook\./)).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Lowongan')).getByRole('option', { name: wadah.posisi })).toBeInTheDocument();
+    const tujuan = screen.getByLabelText('Pindahkan ke');
+    expect(within(tujuan).queryByRole('option', { name: wadah.posisi })).not.toBeInTheDocument();
+    expect(tujuan).toBeDisabled();
+    centang('Pilih Siti');
+    expect(screen.getByRole('button', { name: 'Masukkan ke Pipeline' })).toBeDisabled();
+    fireEvent.change(tujuan, { target: { value: 'w1' } });
+    expect(screen.getByRole('button', { name: 'Masukkan ke Pipeline' })).toBeEnabled();
   });
 
   const JUMLAH = { COCOK: 4, POTENSIAL: 1, BELUM_PASTI: 2, BELUM_COCOK: 3 };
@@ -128,7 +143,7 @@ describe('HalamanAnalisaCv', () => {
     expect(tab.getAllByRole('button').map((t) => t.textContent)).toEqual(['Semua10', 'Cocok4', 'Potensial1', 'Belum pasti2', 'Belum cocok3', 'Arsip']);
     fireEvent.click(tab.getByRole('button', { name: /^Potensial/ }));
     expect(tab.getByRole('button', { name: /^Potensial/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Pengalamannya relevan, tapi belum ada lowongannya.')).toBeInTheDocument();
+    expect(screen.getByText('Pengalamannya relevan, tapi belum ada lowongan yang pas.')).toBeInTheDocument();
     expect(m.useQueryAman).toHaveBeenCalledWith(['analisa-cv', 'CALON', '', 'NILAI', 'POTENSIAL', '1'], expect.anything(), expect.anything());
   });
 

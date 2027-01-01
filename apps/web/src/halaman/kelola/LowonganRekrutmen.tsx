@@ -5,6 +5,8 @@ import {
   ArrowRight,
   Briefcase,
   Check,
+  SquaresFour,
+  Table,
 } from '@phosphor-icons/react';
 import { duplikatLowonganKarir, type Lowongan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
@@ -13,6 +15,7 @@ import { Input } from '@/komponen/ui/input';
 import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
+import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
 import { Textarea } from '@/komponen/ui/textarea';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
@@ -30,10 +33,43 @@ import {
 } from './karir/isian-publik';
 import { FormIsianSaring, isianSaringBerbeda, isianSaringDari, isianSaringKePayload } from './isian-saring';
 import { KartuLowongan, lamaranAktif } from './KartuLowongan';
+import { CatatanBelumDiisi } from './kelengkapan-lowongan';
+import { TabelLowongan } from './TabelLowongan';
+import { TautanLowongan } from './karir/TautanLowongan';
 
 interface DivisiPilihan {
   id: string;
   nama: string;
+}
+
+const KUNCI_TAMPILAN = 'hris.lowongan.tampilan';
+
+/** Table or cards, remembered on this device. A phone is too narrow for the table. */
+function useTampilan() {
+  const [lebar, setLebar] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const layar = window.matchMedia('(min-width: 1024px)');
+    const ubah = () => setLebar(layar.matches);
+    layar.addEventListener('change', ubah);
+    return () => layar.removeEventListener('change', ubah);
+  }, []);
+  const [pilihan, setPilihan] = useState<'tabel' | 'grid'>(() => {
+    try {
+      return localStorage.getItem(KUNCI_TAMPILAN) === 'grid' ? 'grid' : 'tabel';
+    } catch {
+      return 'tabel';
+    }
+  });
+  const pilih = (v: 'tabel' | 'grid') => {
+    setPilihan(v);
+    try {
+      localStorage.setItem(KUNCI_TAMPILAN, v);
+    } catch {
+      // Private mode: the choice lasts until the page is closed.
+    }
+  };
+  return { lebar, tampilan: lebar ? pilihan : 'grid', pilih };
 }
 
 /** HR only. A CV that clearly fails one of these is set apart by Analisa CV. */
@@ -59,6 +95,28 @@ function IsianSyaratWajib({ nilai, ubah }: { nilai: string; ubah: (v: string) =>
   );
 }
 
+/** HR only. What the bot compares a CV with. */
+function IsianKemampuan({ nilai, ubah }: { nilai: string; ubah: (v: string) => void }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label>
+        Kemampuan yang dicari
+        <Textarea
+          value={nilai}
+          onChange={(e) => ubah(e.target.value)}
+          rows={3}
+          maxLength={2000}
+          aria-describedby="bantuan-kemampuan"
+          placeholder={'Pernah melayani tamu restoran\nBisa memakai mesin kasir'}
+        />
+      </Label>
+      <p id="bantuan-kemampuan" className="text-xs text-steel">
+        Satu kemampuan per baris. Dipakai bot untuk menilai CV, tidak tampil di website.
+      </p>
+    </div>
+  );
+}
+
 export function LowonganRekrutmen() {
   const [searchParams, setSearchParams] = useSearchParams();
   const daftar = useQueryAman(['kelola-lowongan-semua'], () =>
@@ -67,6 +125,8 @@ export function LowonganRekrutmen() {
   const divisi = useQueryAman(['permintaan-divisi'], () =>
     klien.get<DivisiPilihan[]>('/hris/permintaan/divisi'),
   );
+  const { lebar, tampilan, pilih } = useTampilan();
+  const [bagikan, setBagikan] = useState<Lowongan | null>(null);
   const [buat, setBuat] = useState(false);
   const [konfirmasiTutup, setKonfirmasiTutup] = useState<Lowongan | null>(null);
   const [fokus, setFokus] = useState<Lowongan | null>(null);
@@ -160,6 +220,7 @@ export function LowonganRekrutmen() {
     setSyaratWajib(l.syarat_wajib ?? '');
     setSaring(isianSaringDari(l));
     setDeskripsi(l.deskripsi ?? '');
+    setKriteria(l.kriteria ?? '');
     setTutupTgl(l.tutup_tgl ?? '');
     setPublik(isianPublikDari(l));
     setSalah('');
@@ -181,6 +242,7 @@ export function LowonganRekrutmen() {
   const kotorPublik =
     ubahPublik !== null &&
     (deskripsi !== (ubahPublik.deskripsi ?? '') ||
+      kriteria !== (ubahPublik.kriteria ?? '') ||
       syaratWajib !== (ubahPublik.syarat_wajib ?? '') ||
       isianSaringBerbeda(saring, isianSaringDari(ubahPublik)) ||
       tutupTgl !== (ubahPublik.tutup_tgl ?? '') ||
@@ -299,20 +361,21 @@ export function LowonganRekrutmen() {
       await klien.patch<Lowongan>(`/hris/lowongan/${ubahPublik.id}`, {
         ...isianPublikKePayload(publik),
         tampil: publik.tampil,
+        kriteria: kriteria.trim() || null,
         syarat_wajib: syaratWajib.trim() || null,
         saring: isianSaringKePayload(saring),
         deskripsi: deskripsi.trim() || null,
         tutup_tgl: tutupTgl || null,
         berubah: ubahPublik.berubah,
       });
-      setPesan('Isian publik disimpan. Website langsung memakai teks terbaru.');
+      setPesan('Lowongan disimpan. Website langsung memakai teks terbaru.');
       setUbahPublik(null);
       void daftar.refetch();
     } catch (e) {
       setSalah(
         e instanceof ApiError
           ? pesanError(e.code, e.message)
-          : 'Isian publik belum tersimpan. Muat ulang lalu coba lagi.',
+          : 'Lowongan belum tersimpan. Muat ulang lalu coba lagi.',
       );
       if (e instanceof ApiError && e.code === 'conflict') void daftar.refetch();
     } finally {
@@ -405,6 +468,18 @@ export function LowonganRekrutmen() {
             siap.
           </p>
         </div>
+        {lebar && (
+          <div role="group" aria-label="Tampilan lowongan" className={kelasRel}>
+            <button type="button" aria-pressed={tampilan === 'tabel'} className={kelasSegmen(tampilan === 'tabel')} onClick={() => pilih('tabel')}>
+              <Table aria-hidden size={16} />
+              Tabel
+            </button>
+            <button type="button" aria-pressed={tampilan === 'grid'} className={kelasSegmen(tampilan === 'grid')} onClick={() => pilih('grid')}>
+              <SquaresFour aria-hidden size={16} />
+              Grid
+            </button>
+          </div>
+        )}
       </div>
       {pesan && (
         <p role="status" className="text-sm font-medium text-moss-dark">
@@ -427,6 +502,17 @@ export function LowonganRekrutmen() {
             Lowongan yang disetujui akan muncul sebagai draf di sini.
           </p>
         </section>
+      ) : tampilan === 'tabel' ? (
+        <TabelLowongan
+          lowongan={daftar.data ?? []}
+          disorot={fokus?.id}
+          sibuk={duplikasi}
+          lengkapi={buka}
+          ubah={bukaUbahPublik}
+          duplikat={(l) => void duplikat(l)}
+          tutup={setKonfirmasiTutup}
+          bagikan={setBagikan}
+        />
       ) : (
         <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {(daftar.data ?? []).map((l) => (
@@ -585,6 +671,7 @@ export function LowonganRekrutmen() {
       >
         {fokus && (
           <div className="flex flex-col gap-4">
+            {!fokus.kumpulan && <CatatanBelumDiisi isian={{ ...publik, kriteria }} />}
             <div className="grid gap-3 sm:grid-cols-2">
               <Label>
                 Posisi
@@ -613,14 +700,7 @@ export function LowonganRekrutmen() {
                 placeholder="Jelaskan pekerjaan dan jadwalnya"
               />
             </Label>
-            <Label>
-              Kemampuan yang dicari
-              <Textarea
-                value={kriteria}
-                onChange={(e) => setKriteria(e.target.value)}
-                rows={3}
-              />
-            </Label>
+            <IsianKemampuan nilai={kriteria} ubah={setKriteria} />
             <IsianSyaratWajib nilai={syaratWajib} ubah={setSyaratWajib} />
             <FormIsianSaring nilai={saring} ubah={setSaring} lowongan={fokus} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -763,6 +843,7 @@ export function LowonganRekrutmen() {
               Lowongan sudah terbit. Posisi, jumlah, dan biaya tidak bisa
               diubah di sini.
             </p>
+            {!ubahPublik.kumpulan && <CatatanBelumDiisi isian={{ ...publik, kriteria }} />}
             <PilihTampil
               nilai={publik.tampil}
               ubah={(tampil) => setPublik({ ...publik, tampil })}
@@ -777,6 +858,7 @@ export function LowonganRekrutmen() {
               />
             </Label>
             <FormIsianPublik nilai={publik} ubah={setPublik} />
+            <IsianKemampuan nilai={kriteria} ubah={setKriteria} />
             <IsianSyaratWajib nilai={syaratWajib} ubah={setSyaratWajib} />
             <FormIsianSaring nilai={saring} ubah={setSaring} lowongan={ubahPublik} />
             <Label>
@@ -800,7 +882,7 @@ export function LowonganRekrutmen() {
             )}
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <Button onClick={() => void simpanPublik()} disabled={sibuk}>
-                {sibuk ? 'Menyimpan…' : 'Simpan isian publik'}
+                {sibuk ? 'Menyimpan…' : 'Simpan perubahan'}
               </Button>
               <Button
                 variant="outline"
@@ -812,6 +894,9 @@ export function LowonganRekrutmen() {
             </div>
           </div>
         )}
+      </LembarBawah>
+      <LembarBawah pusat ukuran="ringkas" terbuka={bagikan !== null} tutup={() => setBagikan(null)} judul={`Bagikan link: ${bagikan?.posisi ?? ''}`}>
+        {bagikan && <TautanLowongan lowongan={bagikan} />}
       </LembarBawah>
       {konfirmasiTutup && (
         <LembarBawah
