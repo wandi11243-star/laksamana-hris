@@ -1,15 +1,12 @@
 import { InputUang } from '@/komponen/ui/isian-uang';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { useSearchParams } from 'react-router';
 import {
   ArrowRight,
   Briefcase,
   Check,
-  PencilSimpleLine,
-  Copy,
 } from '@phosphor-icons/react';
-import { duplikatLowonganKarir, labelAsalKarir, type Lowongan } from '@laksamana/api';
+import { duplikatLowonganKarir, type Lowongan } from '@laksamana/api';
 import { Button } from '@/komponen/ui/button';
 import { cardVariants, CardTitle } from '@/komponen/ui/card';
 import { Input } from '@/komponen/ui/input';
@@ -17,7 +14,6 @@ import { Label } from '@/komponen/ui/label';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/komponen/ui/toggle-group';
 import { Textarea } from '@/komponen/ui/textarea';
-import { Badge } from '@/komponen/ui/badge';
 import { KonfirmasiBuang, useTanyaBuang } from '../../komponen/KonfirmasiBuang';
 import { LembarBawah } from '../../komponen/LembarBawah';
 import { ApiError, klien, pesanError } from '../../lib/api';
@@ -33,30 +29,11 @@ import {
   type IsianPublik,
 } from './karir/isian-publik';
 import { FormIsianSaring, isianSaringBerbeda, isianSaringDari, isianSaringKePayload } from './isian-saring';
-import { TautanLowongan } from './karir/TautanLowongan';
-import {
-  IkonStatusRekrutmen,
-  labelStatusRekrutmen,
-  TINT_STATUS_REKRUTMEN,
-} from './rekrutmen-status';
+import { KartuLowongan, lamaranAktif } from './KartuLowongan';
 
 interface DivisiPilihan {
   id: string;
   nama: string;
-}
-
-function Rupiah({ nilai }: { nilai: number | null | undefined }) {
-  return (
-    <>
-      {nilai == null
-        ? 'Belum diisi'
-        : new Intl.NumberFormat('id-ID', {
-            style: 'currency',
-            currency: 'IDR',
-            maximumFractionDigits: 0,
-          }).format(nilai)}
-    </>
-  );
 }
 
 /** HR only. A CV that clearly fails one of these is set apart by Analisa CV. */
@@ -453,106 +430,16 @@ export function LowonganRekrutmen() {
       ) : (
         <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {(daftar.data ?? []).map((l) => (
-            <li id={`lowongan-${l.id}`} key={l.id} className={`${cardVariants()} flex min-w-0 flex-col gap-3 ${fokus?.id === l.id ? 'ring-2 ring-gold' : ''}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 wrap-anywhere">
-                  <h2 className="text-ink text-lg font-bold lg:text-xl">
-                    <Link className="hover:underline" to={`/kelola/rekrutmen/kebutuhan?buka=${encodeURIComponent(l.permintaan_id)}`}>
-                      {l.posisi}
-                    </Link>
-                  </h2>
-                  <p className="text-sm text-steel">
-                    {l.divisi_nama || l.divisi || 'Divisi belum diisi'} ·{' '}
-                    {l.jenis_kerja === 'PEKERJA_HARIAN'
-                      ? 'Pekerja Harian'
-                      : 'Karyawan'}{' '}
-                    · {l.jumlah ?? 1} orang
-                  </p>
-                </div>
-                <Badge
-                  variant="netral"
-                  className={
-                    TINT_STATUS_REKRUTMEN[l.status] ?? 'bg-steel-light text-ink'
-                  }
-                >
-                  <IkonStatusRekrutmen status={l.status} />
-                  {labelStatusRekrutmen(l.status)}
-                </Badge>
-              </div>
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-surface p-3 text-sm">
-                <div>
-                  <p className="text-xs text-steel">Biaya per orang</p>
-                  <p className="font-medium">
-                    <Rupiah nilai={l.biaya_per_orang} />
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-steel">Diterima</p>
-                  <p className="font-medium">
-                    Diterima {l.diterima ?? 0} dari {l.jumlah ?? 0}
-                  </p>
-                </div>
-              </div>
-              <Button
-                asChild
-                variant={l.status === 'DRAF' ? 'lembut' : 'default'}
-                className="whitespace-normal text-center"
-              >
-                <Link to={`/kelola/rekrutmen/lamaran?lowongan=${encodeURIComponent(l.id)}`}>
-                  {(l.hitung?.BARU ?? 0) +
-                    (l.hitung?.DISARING ?? 0) +
-                    (l.hitung?.INTERVIEW ?? 0) +
-                    (l.hitung?.DITAWARI ?? 0)}{' '}
-                  lamaran aktif · Lihat di Pipeline Kandidat
-                </Link>
-              </Button>
-              {l.asal_hitung && Object.values(l.asal_hitung).some((n) => n > 0) && (
-                <p className="text-xs text-steel">
-                  Asal pelamar: {Object.entries(l.asal_hitung).filter(([, n]) => n > 0).map(([asal, n]) => `${labelAsalKarir(asal)} ${n}`).join(' · ')}
-                </p>
-              )}
-              {l.status === 'BUKA' && (
-                <>
-                  <p className="text-sm text-steel">
-                    Diterbitkan{l.terbit_oleh ? ` oleh ${l.terbit_oleh}` : ''}.
-                    Lamaran bisa dicatat di Pipeline Kandidat.
-                  </p>
-                  <TautanLowongan lowongan={l} />
-                </>
-              )}
-              {l.status === 'TUTUP' && (
-                <p className="text-sm text-steel">
-                  Lowongan ini tidak menerima pelamar baru.
-                </p>
-              )}
-              <div className="mt-auto flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                {l.status === 'DRAF' && (
-                  <Button className="sm:grow" onClick={() => buka(l)}>
-                    <PencilSimpleLine aria-hidden size={17} />
-                    Lengkapi draf
-                  </Button>
-                )}
-                {l.status === 'BUKA' && (
-                  <Button variant="lembut" className="sm:grow" onClick={() => bukaUbahPublik(l)}>
-                    <PencilSimpleLine aria-hidden size={17} />
-                    Ubah isian publik
-                  </Button>
-                )}
-                <Button variant="lembut" className="sm:grow" disabled={duplikasi} onClick={() => void duplikat(l)}>
-                  <Copy aria-hidden size={17} />
-                  Duplikat
-                </Button>
-                {l.status === 'BUKA' && (
-                  <Button
-                    variant="bahaya"
-                    className="border-coral-dark/60 bg-coral-light hover:bg-coral-light/60 sm:basis-full"
-                    onClick={() => setKonfirmasiTutup(l)}
-                  >
-                    Tutup lowongan
-                  </Button>
-                )}
-              </div>
-            </li>
+            <KartuLowongan
+              key={l.id}
+              lowongan={l}
+              disorot={fokus?.id === l.id}
+              sibuk={duplikasi}
+              lengkapi={() => buka(l)}
+              ubah={() => bukaUbahPublik(l)}
+              duplikat={() => void duplikat(l)}
+              tutup={() => setKonfirmasiTutup(l)}
+            />
           ))}
         </ul>
       )}
@@ -867,7 +754,7 @@ export function LowonganRekrutmen() {
         ukuran="lebar"
         terbuka={ubahPublik !== null}
         tutup={cegahPublik.mintaTutup}
-        judul={`Isian publik: ${ubahPublik?.posisi ?? ''}`}
+        judul={`Ubah lowongan: ${ubahPublik?.posisi ?? ''}`}
         sibuk={sibuk}
       >
         {ubahPublik && (
@@ -940,11 +827,7 @@ export function LowonganRekrutmen() {
               Pelamar baru tidak lagi dicatat pada lowongan ini.
             </p>
             {(() => {
-              const aktif =
-                (konfirmasiTutup.hitung?.BARU ?? 0) +
-                (konfirmasiTutup.hitung?.DISARING ?? 0) +
-                (konfirmasiTutup.hitung?.INTERVIEW ?? 0) +
-                (konfirmasiTutup.hitung?.DITAWARI ?? 0);
+              const aktif = lamaranAktif(konfirmasiTutup);
               return aktif > 0 ? (
                 <label className="flex items-start gap-3 rounded-xl bg-surface p-3 text-sm">
                   <input

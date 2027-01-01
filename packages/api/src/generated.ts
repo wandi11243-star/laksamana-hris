@@ -7148,6 +7148,8 @@ export interface components {
             usia_min?: number | null;
             /** @description Share address on the career site; `/lowongan/{slug}-{kode_link}` when tampil is LINK. Null until published. */
             url_publik?: string | null;
+            /** @description Applicants still on Daftar Calon, not in the Pipeline yet. */
+            menunggu?: number;
             /** @description Website applicants of this vacancy per source: {"<asal>": count}; a missing `asal` counts as "langsung". `{}` when there are none. */
             asal_hitung?: {
                 [key: string]: number;

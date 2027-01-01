@@ -1109,6 +1109,8 @@ export interface Lowongan {
   berubah: number;
   hitung?: Record<TahapPipeline, number>;
   diterima?: number;
+  /** Applicants still on Daftar Calon, not in the Pipeline yet. */
+  menunggu?: number;
   asal_hitung?: Record<string, number>;
   // Rekrutmen Fase 4 (website karir). Hand-written until `pnpm gen:api` covers it.
   slug?: string | null;
