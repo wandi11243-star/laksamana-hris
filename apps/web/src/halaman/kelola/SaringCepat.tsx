@@ -12,10 +12,10 @@ const STATUS = {
 const angka = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 const WARNA = {
-  sukses: { kotak: 'bg-teal-light text-moss-dark', batang: 'bg-brand-teal' },
-  tunggu: { kotak: 'bg-gold-soft text-yellow-dark', batang: 'bg-gold-bright' },
-  tolak: { kotak: 'bg-coral-light text-coral-dark', batang: 'bg-brand-coral' },
-  netral: { kotak: 'bg-surface text-slate', batang: 'bg-hairline-strong' },
+  sukses: { teks: 'text-moss-dark', kotak: 'bg-teal-light text-moss-dark', batang: 'bg-brand-teal' },
+  tunggu: { teks: 'text-yellow-dark', kotak: 'bg-gold-soft text-yellow-dark', batang: 'bg-gold-bright' },
+  tolak: { teks: 'text-coral-dark', kotak: 'bg-coral-light text-coral-dark', batang: 'bg-brand-coral' },
+  netral: { teks: 'text-slate', kotak: 'bg-surface text-slate', batang: 'bg-hairline-strong' },
 } as const;
 
 /** The points as a share of the maximum. Deductions can push points below zero; the share stops at 0. */
@@ -29,16 +29,16 @@ function warnaNilai(s: SaringCepat): keyof typeof WARNA {
   return persen >= 40 ? 'tunggu' : 'tolak';
 }
 
-/** The total as a coloured tile, the first thing to read in a row. */
-export function KotakNilai({ saring }: { saring: SaringCepat }) {
+/** The share with a bar, so a column of them can be compared at a glance. */
+export function NilaiSaring({ saring }: { saring: SaringCepat }) {
+  const w = WARNA[warnaNilai(saring)];
   return (
-    <span
-      title="Saring cepat dari formulir atau teks CV, tanpa AI"
-      className={cn('flex h-13 w-15 flex-col items-center justify-center rounded-lg tabular-nums', WARNA[warnaNilai(saring)].kotak)}
-    >
-      <span className="text-xl leading-6 font-bold">{saring.cukup ? `${persenSaring(saring)}%` : '?'}</span>
-      <span className="text-xs leading-4">nilai</span>
-    </span>
+    <div title="Saring cepat dari formulir atau teks CV, tanpa AI" className="w-16 lg:w-20">
+      <p className={cn('text-lg leading-6 font-bold tabular-nums', w.teks)}>{saring.cukup ? `${persenSaring(saring)}%` : '?'}</p>
+      <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-hairline">
+        <span className={cn('block h-full rounded-full', w.batang)} style={{ width: `${saring.cukup ? persenSaring(saring) : 0}%` }} />
+      </span>
+    </div>
   );
 }
 

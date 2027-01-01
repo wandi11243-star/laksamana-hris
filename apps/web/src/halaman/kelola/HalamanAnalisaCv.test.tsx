@@ -45,6 +45,7 @@ function tampil(data: BarisAnalisaCv[], alamat = '/kelola/rekrutmen/analisa-cv',
     </QueryClientProvider>,
   );
 }
+const rincian = (nama: string) => fireEvent.click(screen.getByRole('button', { name: `Rincian ${nama}` }));
 const centang = (nama: RegExp | string) => fireEvent.click(screen.getByRole('checkbox', { name: nama }));
 
 beforeEach(() => {
@@ -55,8 +56,11 @@ afterEach(cleanup);
 describe('HalamanAnalisaCv', () => {
   it('lists applicants with the reading the agent sent, and has no analyse button', () => {
     tampil([baris('Siti', { analisa: analisa(cocok('w2', 'Kasir', 82)) }), baris('Budi'), baris('Foto', { cv_terbaca: false })]);
-    expect(screen.getByText('Paling cocok: Kasir')).toBeInTheDocument();
     expect(screen.getAllByText('Belum dianalisa')).toHaveLength(2);
+    expect(screen.queryByText('Paling cocok: Kasir')).not.toBeInTheDocument();
+    rincian('Siti');
+    expect(screen.getByText('Paling cocok: Kasir')).toBeInTheDocument();
+    rincian('Foto');
     expect(screen.getByText(/Teks CV belum bisa dibaca/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Analisa/ })).not.toBeInTheDocument();
     // Cook has no criteria, so no CV can be compared with it.
@@ -76,8 +80,10 @@ describe('HalamanAnalisaCv', () => {
       }),
       baris('Budi', { saring: saring(6, { cukup: false }) }),
     ]);
-    expect(screen.getByRole('checkbox', { name: 'Pilih Siti' }).closest('li')).toHaveTextContent('52%nilai');
-    expect(screen.getAllByText(/Tidak memenuhi syarat/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('checkbox', { name: 'Pilih Siti' }).closest('li')).toHaveTextContent(/52%.*Gagal syarat.*1 perlu dicek/);
+    rincian('Siti');
+    rincian('Budi');
+    expect(screen.getByText('Tidak memenuhi syarat')).toBeInTheDocument();
     expect(screen.getByText(/Nomor HP juga dipakai: Contoh\./)).toBeInTheDocument();
     expect(screen.getAllByText('"barista" ada di jawaban formulir.')).toHaveLength(2);
     expect(screen.getByText('12 dari 23 = 52%')).toBeInTheDocument();
@@ -119,7 +125,7 @@ describe('HalamanAnalisaCv', () => {
   it('has a tab per group with its count, and asks the server for one group', () => {
     tampil([baris('Siti', { kelompok: 'COCOK' }), baris('Budi', { kelompok: 'POTENSIAL', posisi: null })], undefined, { kelompok: JUMLAH });
     const tab = within(screen.getByRole('group', { name: 'Kelompok calon' }));
-    expect(tab.getAllByRole('button').map((t) => t.textContent)).toEqual(['Semua10', 'Cocok4', 'Potensial1', 'Belum pasti2', 'Belum cocok3']);
+    expect(tab.getAllByRole('button').map((t) => t.textContent)).toEqual(['Semua10', 'Cocok4', 'Potensial1', 'Belum pasti2', 'Belum cocok3', 'Arsip']);
     fireEvent.click(tab.getByRole('button', { name: /^Potensial/ }));
     expect(tab.getByRole('button', { name: /^Potensial/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Pengalamannya relevan, tapi belum ada lowongannya.')).toBeInTheDocument();
@@ -146,12 +152,12 @@ describe('HalamanAnalisaCv', () => {
   const gugur = (lebih: Partial<CocokLowongan> = {}) =>
     cocok('w1', 'Barista', 60, { kelompok: 'TIDAK_SYARAT', kriteria: [{ teks: 'Lulusan IT', status: 'BERTENTANGAN', kutipan: 'S1 Akuntansi', wajib: true }], ...lebih });
 
-  it('can switch from results to failed must-haves, and does not recommend the failed vacancy', async () => {
+  it('leads from Belum cocok to everyone failing a must-have, and does not recommend the failed vacancy', () => {
     const hasil = baris('Siti', { analisa: analisa(gugur()) });
-    tampil([hasil], undefined, { gugur: 2 });
-    expect(await screen.findByText('Belum ada lowongan yang cocok')).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Tidak memenuhi syarat (2)' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Tampilkan'), { target: { value: 'GUGUR' } });
+    tampil([hasil], '/kelola/rekrutmen/arsip?kelompok=belum_cocok', { gugur: 2 });
+    rincian('Siti');
+    expect(screen.getByText('Belum ada lowongan yang cocok')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Lihat 2 pelamar yang gagal syarat wajib/ }));
     expect(screen.getByText('Syarat: Lulusan IT. Di CV: “S1 Akuntansi”')).toBeInTheDocument();
     expect(m.post).not.toHaveBeenCalled();
   });
@@ -188,8 +194,8 @@ describe('HalamanAnalisaCv', () => {
         baris('Budi', { analisa: analisa(cocok('w1', 'Barista', 10)) }),
         baris('Cici', { analisa: analisa(cocok('w1', 'Barista', 95, { buka: false })) }),
       ],
-      '/kelola/rekrutmen/analisa-cv?tampil=sudah',
     );
+    for (const n of ['Siti', 'Budi', 'Cici']) rincian(n);
     expect(screen.getByText('Belum ada lowongan yang cocok')).toBeInTheDocument();
     expect(screen.getByText('Lowongan yang dibandingkan sudah tidak dibuka')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lihat analisa Siti' }));
@@ -197,7 +203,7 @@ describe('HalamanAnalisaCv', () => {
     expect(within(lembar).getAllByText('Di CV: “dua tahun di kedai”')).toHaveLength(2);
     expect(within(lembar).getByRole('link', { name: 'Sudah di Barista', hidden: true })).toHaveAttribute('href', '/kelola/rekrutmen/lamaran/l-Siti');
     fireEvent.click(within(lembar).getByRole('button', { name: 'Masukkan ke Kasir' }));
-    expect(await screen.findByText(/Masuk ke Pipeline Kasir, tahap Baru\. Lamaran sebelumnya tetap ada\./)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Masuk ke Pipeline Kasir, tahap Baru\. Lamaran sebelumnya tetap ada\./)).length).toBeGreaterThan(0);
     expect(m.post).toHaveBeenCalledExactlyOnceWith('/hris/lowongan/w2/lamaran', { kandidat_id: 'k-Siti', sumber: 'ARSIP' });
   });
 
@@ -215,7 +221,8 @@ describe('HalamanAnalisaCv', () => {
       tahap: 'PRASELEKSI', berubah: 4, terdaftar: [{ lowongan_id: 'w1', lamaran_id: 'l-Siti', tahap: 'PRASELEKSI' }],
       analisa: analisa(cocok('w2', 'Kasir', 82)),
     });
-    tampil([calon], '/kelola/rekrutmen/arsip?tampil=sudah');
+    tampil([calon]);
+    rincian('Siti');
     fireEvent.click(screen.getByRole('button', { name: 'Lihat analisa Siti' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Masukkan ke Kasir' }));
     await waitFor(() => expect(m.post).toHaveBeenCalledExactlyOnceWith('/hris/lamaran/l-Siti/tahap', { tahap: 'BARU', berubah: 4, lowongan_id: 'w2' }));

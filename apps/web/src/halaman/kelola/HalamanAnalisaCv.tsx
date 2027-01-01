@@ -1,10 +1,7 @@
 import { useState } from 'react';
-import { CaretDown } from '@phosphor-icons/react';
 import { Link, useSearchParams } from 'react-router';
 import type { BarisAnalisaCv, KelompokCalon, MetaAnalisaCv } from '@laksamana/api';
-import { Badge } from '@/komponen/ui/badge';
 import { Button } from '@/komponen/ui/button';
-import { Checkbox } from '@/komponen/ui/checkbox';
 import { cardVariants } from '@/komponen/ui/card';
 import { NativeSelect } from '@/komponen/ui/native-select';
 import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
@@ -13,11 +10,9 @@ import { klien } from '../../lib/api';
 import { useQueryAman } from '../../lib/query-aman';
 import { ArsipkanGugur } from './ArsipkanGugur';
 import { ArsipKandidat } from './ArsipKandidat';
-import { BarisHasil } from './HasilAnalisaCv';
+import { BarisCalon, KOLOM_CALON } from './BarisCalon';
 import { MasukkanCalon } from './MasukkanCalon';
-import { CatatanPelamar, KotakNilai, LencanaBelumDianalisa, LencanaKelompok, RincianSaring } from './SaringCepat';
 import { TambahCalon } from './TambahCalon';
-import { labelSumberLamaran, TANPA_LOWONGAN } from './rekrutmen-status';
 
 const URUT = [
   { nilai: 'NILAI', label: 'Nilai tertinggi' },
@@ -33,20 +28,17 @@ const TAB: Array<{ id: KelompokCalon | ''; label: string; arti: string; kosong: 
   { id: 'BELUM_COCOK', label: 'Belum cocok', arti: 'Belum sesuai. Centang lalu pindahkan ke arsip kalau setuju.', kosong: 'Tidak ada calon yang belum cocok.' },
 ];
 
-/** One set of columns for the heading and every row, so nothing shifts from row to row. */
-const KOLOM = 'grid grid-cols-[1.25rem_3.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 lg:grid-cols-[1.25rem_3.75rem_minmax(0,1fr)_7rem_9rem_4.5rem] lg:gap-x-4';
-
-type Tampil = 'CALON' | 'SUDAH' | 'GUGUR' | 'ARSIP';
+type Tampil = 'CALON' | 'GUGUR' | 'ARSIP';
 
 /** Applicants and the AI reading the recruitment agent sent for each CV. */
 export function HalamanAnalisaCv() {
   const [params, setParams] = useSearchParams();
   const pilihanTampil = params.get('tampil')?.toUpperCase();
-  const tampil = pilihanTampil === 'SUDAH' || pilihanTampil === 'GUGUR' || pilihanTampil === 'ARSIP'
+  const tampil = pilihanTampil === 'GUGUR' || pilihanTampil === 'ARSIP'
     ? pilihanTampil
     : (pilihanTampil === 'SEMUA' || params.has('kandidat') ? 'ARSIP' : 'CALON');
   const daftarCalon = tampil === 'CALON';
-  const saring = tampil === 'SUDAH' || daftarCalon ? (params.get('lowongan') ?? '') : '';
+  const saring = daftarCalon ? (params.get('lowongan') ?? '') : '';
   const urut = daftarCalon ? (URUT.find((u) => u.nilai === params.get('urut')?.toUpperCase())?.nilai ?? 'NILAI') : '';
   const tab = (daftarCalon && TAB.find((t) => t.id === params.get('kelompok')?.toUpperCase())) || TAB[0]!;
   const halaman = Math.max(1, Number(params.get('halaman')) || 1);
@@ -55,7 +47,7 @@ export function HalamanAnalisaCv() {
   const daftar = useQueryAman(['analisa-cv', sumber, saring, urut, tab.id, String(halaman)], () =>
     klien.halaman<BarisAnalisaCv[], MetaAnalisaCv>(
       `/hris/rekrutmen/analisa-cv?sumber=${sumber}&halaman=${halaman}${saring ? `&lowongan=${encodeURIComponent(saring)}` : ''}${urut ? `&urut=${urut}` : ''}${tab.id ? `&kelompok=${tab.id}` : ''}`,
-    ), { enabled: tampil !== 'ARSIP', tahanData: daftarCalon },
+    ), { tahanData: tampil !== 'GUGUR' },
   );
   // Changing tab keeps the last list on screen until the new one is here, but never the list of another view.
   const lama = daftar.isPlaceholderData === true;
@@ -67,7 +59,6 @@ export function HalamanAnalisaCv() {
   // Ticks belong to the rows on screen: another page, filter or order starts empty.
   const [centang, setCentang] = useState<string[]>([]);
   const dicentang = baris.filter((b) => centang.includes(b.lamaran_id));
-  const bisa = (meta?.lowongan ?? []).filter((l) => l.kriteria > 0);
   const tanpaKriteria = (meta?.lowongan ?? []).filter((l) => l.kriteria === 0).map((l) => l.posisi);
 
   const ganti = (ubah: Record<string, string>, tujuan: Tampil = tampil) => {
@@ -82,48 +73,52 @@ export function HalamanAnalisaCv() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <label className="grid w-full gap-1 text-sm font-medium sm:max-w-xs">
-          Tampilkan
-          <NativeSelect value={tampil} onChange={(e) => ganti({}, e.target.value as Tampil)}>
-            <option value="CALON">Daftar calon</option>
-            <option value="SUDAH">Hasil analisa</option>
-            <option value="GUGUR">Tidak memenuhi syarat{meta?.gugur ? ` (${meta.gugur})` : ''}</option>
-            <option value="ARSIP">Arsip</option>
-          </NativeSelect>
-        </label>
-        <TambahCalon />
-      </div>
-
-      {tampil === 'ARSIP' ? <ArsipKandidat hanyaArsip /> : (
-      <>
-      <section aria-label={daftarCalon ? 'Daftar CV' : 'Hasil analisa'} className={`${cardVariants()} min-w-0 p-4 lg:p-5`}>
-        {daftarCalon && tanpaKriteria.length > 0 && (
-          <p className="mb-4 rounded-lg bg-surface-yellow p-3 text-sm text-ink">
-            Belum punya kriteria, jadi dilewati saat analisa: {tanpaKriteria.join(', ')}.{' '}
-            <Link className="font-medium text-gold-deep underline" to="/kelola/rekrutmen/lowongan">
-              Isi kriteria lowongan
-            </Link>
-          </p>
-        )}
-        {daftarCalon && (
-          <div className="mb-4 flex flex-col gap-2">
-            <div role="group" aria-label="Kelompok calon" className={kelasRel}>
-              {TAB.map((t) => (
-                <button key={t.id} type="button" aria-pressed={t === tab} className={kelasSegmen(t === tab)}
-                  onClick={() => ganti({ ...tetap, kelompok: t.id.toLowerCase() })}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {tampil === 'GUGUR' ? (
+          <Button variant="outline" onClick={() => ganti({ kelompok: 'belum_cocok' }, 'CALON')}>Kembali ke Belum cocok</Button>
+        ) : (
+          <div role="group" aria-label="Kelompok calon" className={kelasRel}>
+            {TAB.map((t) => {
+              const aktif = daftarCalon && t === tab;
+              return (
+                <button key={t.id} type="button" aria-pressed={aktif} className={kelasSegmen(aktif)}
+                  onClick={() => ganti({ ...tetap, kelompok: t.id.toLowerCase() }, 'CALON')}>
                   {t.label}
                   {meta?.kelompok && (
                     <span className="tabular-nums">{t.id ? meta.kelompok[t.id] : Object.values(meta.kelompok).reduce((a, b) => a + b, 0)}</span>
                   )}
                 </button>
-              ))}
-            </div>
-            <p className="text-sm text-steel">{tab.arti}</p>
+              );
+            })}
+            <button type="button" aria-pressed={tampil === 'ARSIP'} className={kelasSegmen(tampil === 'ARSIP')} onClick={() => ganti({}, 'ARSIP')}>
+              Arsip
+            </button>
           </div>
         )}
-        {daftarCalon && (
-          <div className="mb-4 grid gap-3 border-b border-hairline pb-4 sm:grid-cols-2 lg:max-w-2xl">
+        <TambahCalon />
+      </div>
+
+      {daftarCalon && tanpaKriteria.length > 0 && (
+        <p className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">
+          Belum punya kriteria, jadi dilewati saat analisa: {tanpaKriteria.join(', ')}.{' '}
+          <Link className="font-medium text-gold-deep underline" to="/kelola/rekrutmen/lowongan">
+            Isi kriteria lowongan
+          </Link>
+        </p>
+      )}
+
+      {daftarCalon && (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 text-sm text-steel">
+            <p>{tab.arti}</p>
+            {saring && <p>CV yang belum punya lowongan ikut dinilai untuk lowongan ini.</p>}
+            {tab.id === 'BELUM_COCOK' && (meta?.gugur ?? 0) > 0 && (
+              <button type="button" className="min-h-11 cursor-pointer text-left font-semibold text-gold-deep underline" onClick={() => ganti({}, 'GUGUR')}>
+                Lihat {meta?.gugur} pelamar yang gagal syarat wajib menurut bot, termasuk yang sudah di Pipeline
+              </button>
+            )}
+          </div>
+          <div className="grid shrink-0 grid-cols-2 gap-3 lg:w-104">
             <label className="grid min-w-0 gap-1 text-sm font-medium">
               Lowongan
               <NativeSelect value={saring} onChange={(e) => ganti({ ...tetap, lowongan: e.target.value })}>
@@ -137,42 +132,26 @@ export function HalamanAnalisaCv() {
                 {URUT.map((u) => <option key={u.nilai} value={u.nilai}>{u.label}</option>)}
               </NativeSelect>
             </label>
-            {saring && <p className="text-xs text-steel sm:col-span-2">CV yang belum punya lowongan ikut tampil dan dinilai untuk lowongan ini.</p>}
           </div>
-        )}
-        {tampil === 'SUDAH' && (
-          <div className="mb-4 border-b border-hairline pb-4">
-              <label className="grid min-w-0 gap-1 text-sm font-medium sm:max-w-xs">
-                Lowongan
-                <NativeSelect value={saring} onChange={(e) => ganti(e.target.value ? { lowongan: e.target.value } : {})}>
-                  <option value="">Semua lowongan</option>
-                  {bisa.map((l) => <option key={l.id} value={l.id}>{l.posisi}</option>)}
-                </NativeSelect>
-              </label>
-          </div>
-        )}
+        </div>
+      )}
 
-        <div className="flex flex-col gap-3">
+      {tampil === 'ARSIP' ? <ArsipKandidat hanyaArsip /> : (
+        <section aria-label={daftarCalon ? 'Daftar CV' : 'Gagal syarat wajib'} className={cn(cardVariants(), 'min-w-0 overflow-hidden p-0')}>
           {(daftar.isPending || (lama && !data)) && (
-            <p role="status" className="text-sm text-steel">
+            <p role="status" className="p-4 text-sm text-steel">
               Memuat CV…
             </p>
           )}
           {ulang && (
-            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+            <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
               Daftar CV belum bisa dimuat.
               <Button variant="outline" size="sm" onClick={() => void daftar.refetch()}>
                 Coba lagi
               </Button>
             </div>
           )}
-          {tampil === 'GUGUR' && data && <ArsipkanGugur baris={baris} />}
-
-          {tampil !== 'GUGUR' && data && baris.length === 0 && (
-            <p className="text-sm text-steel">
-              {daftarCalon ? tab.kosong : 'Belum ada hasil analisa.'}
-            </p>
-          )}
+          {tampil === 'GUGUR' && data && <div className="p-4 lg:p-5"><ArsipkanGugur baris={baris} /></div>}
 
           {daftarCalon && data && (
             <MasukkanCalon
@@ -187,71 +166,35 @@ export function HalamanAnalisaCv() {
               selesai={() => setCentang([])}
             />
           )}
+          {daftarCalon && data && baris.length === 0 && <p className="px-4 py-10 text-center text-sm text-steel">{tab.kosong}</p>}
           {daftarCalon && baris.length > 0 && (
             <div aria-busy={lama} className={cn(lama && 'pointer-events-none opacity-60')}>
-              <div aria-hidden className={cn(KOLOM, 'border-b border-hairline pb-2 text-xs font-semibold text-steel max-lg:hidden')}>
+              <div aria-hidden className={cn(KOLOM_CALON, 'border-b border-hairline bg-surface py-3 text-xs font-semibold tracking-wide text-steel uppercase max-lg:hidden')}>
                 <span />
-                <span className="text-center">Nilai</span>
                 <span>Calon</span>
+                <span>Nilai</span>
                 <span>Kelompok</span>
+                <span>Catatan</span>
                 <span>Analisa bot</span>
                 <span />
               </div>
               <ul className="divide-y divide-hairline-soft">
                 {baris.map((b) => (
-                  <li key={b.lamaran_id} className="flex flex-col gap-2 py-3">
-                    <div className={KOLOM}>
-                      <Checkbox
-                        aria-label={`Pilih ${b.nama}`}
-                        isSelected={centang.includes(b.lamaran_id)}
-                        onChange={(ya) => setCentang((sebelum) => (ya ? [...sebelum, b.lamaran_id] : sebelum.filter((x) => x !== b.lamaran_id)))}
-                      />
-                      {b.saring ? <KotakNilai saring={b.saring} /> : <span />}
-                      <div className="min-w-0 max-lg:col-span-2">
-                        <p className="font-semibold break-words text-ink">{b.nama}</p>
-                        <p className="text-xs break-words text-steel">
-                          {b.posisi ? `Melamar ${b.posisi}` : TANPA_LOWONGAN} · {labelSumberLamaran(b.sumber)}
-                          {!b.analisa && !b.cv_terbaca && ` · ${b.ada_cv === false ? 'Belum ada CV' : 'Teks CV belum bisa dibaca'}`}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-2 max-lg:col-span-3 lg:contents">
-                        <span><LencanaKelompok kelompok={b.kelompok} /></span>
-                        <span>{b.analisa ? <Badge variant="sukses">Sudah dianalisa</Badge> : <LencanaBelumDianalisa />}</span>
-                      </div>
-                      <Button asChild variant="outline" size="sm" className="justify-self-end">
-                        <Link aria-label={`Buka lamaran ${b.nama}`} to={`/kelola/rekrutmen/lamaran/${b.lamaran_id}?dari=calon`}>
-                          Buka
-                        </Link>
-                      </Button>
-                    </div>
-                    <div className="flex max-w-3xl flex-col gap-2 empty:hidden lg:pl-9">
-                      <CatatanPelamar saring={b.saring} tanda={b.tanda} />
-                      {b.saring && (
-                        <details className="group/nilai text-sm">
-                          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 font-semibold text-gold-deep [&::-webkit-details-marker]:hidden" aria-label={`Alasan nilai ${b.nama}`}>
-                            Alasan nilai{b.saring.lowongan_id !== saring && ` untuk ${b.saring.posisi}`}
-                            <CaretDown aria-hidden size={16} className="group-open/nilai:rotate-180" />
-                          </summary>
-                          {b.alasan_kelompok && <p className="mb-2 text-ink">{b.alasan_kelompok}</p>}
-                          <RincianSaring saring={b.saring} />
-                        </details>
-                      )}
-                      {b.analisa && <BarisHasil hasil={b} ringkas sesudahPindah={setPindah} />}
-                    </div>
-                  </li>
+                  <BarisCalon
+                    key={b.lamaran_id}
+                    calon={b}
+                    saring={saring}
+                    dicentang={centang.includes(b.lamaran_id)}
+                    centang={(ya) => setCentang((sebelum) => (ya ? [...sebelum, b.lamaran_id] : sebelum.filter((x) => x !== b.lamaran_id)))}
+                    sesudahPindah={setPindah}
+                  />
                 ))}
               </ul>
             </div>
           )}
 
-          {tampil === 'SUDAH' && baris.length > 0 && (
-            <ul className="divide-y divide-hairline-soft">
-              {baris.map((b) => <BarisHasil key={b.lamaran_id} hasil={b} utama={saring || undefined} />)}
-            </ul>
-          )}
-
           {jumlahHalaman > 1 && (
-            <div className="flex items-center justify-between gap-2 text-sm text-steel">
+            <div className="flex items-center justify-between gap-2 border-t border-hairline-soft p-4 text-sm text-steel">
               <Button variant="outline" size="sm" disabled={halaman <= 1} onClick={() => ganti({ ...tetap, halaman: String(halaman - 1) })}>
                 Sebelumnya
               </Button>
@@ -261,10 +204,7 @@ export function HalamanAnalisaCv() {
               </Button>
             </div>
           )}
-        </div>
-
-      </section>
-      </>
+        </section>
       )}
 
       {pindah && (
@@ -272,7 +212,6 @@ export function HalamanAnalisaCv() {
           {pindah}
         </p>
       )}
-
     </div>
   );
 }

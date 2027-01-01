@@ -59,10 +59,10 @@ export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, s
         : `${n} calon dipilih.${keArsip ? ' Bisa dikembalikan dari Arsip.' : ''}`;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div>
       {/* Always there, so ticking someone does not push the list down. */}
       {ada && (
-        <div className="flex flex-col gap-3 rounded-lg bg-surface-soft p-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-b border-hairline-soft px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:px-5">
           <div className="min-w-0">
             <Checkbox isSelected={semua} onChange={pilihSemua}>
               Pilih semua di halaman ini
@@ -83,7 +83,7 @@ export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, s
         </div>
       )}
       {hasil && (
-        <div role="status" className="text-sm text-ink">
+        <div role="status" className="border-b border-hairline-soft px-4 py-3 text-sm text-ink lg:px-5">
           <p className={hasil.dipindah.length > 0 ? 'text-moss-dark' : undefined}>
             {hasil.dipindah.length} calon {keArsip ? 'dipindahkan ke arsip.' : 'masuk ke Pipeline, tahap Baru.'}
           </p>
@@ -97,7 +97,7 @@ export function MasukkanCalon({ ada, keArsip = false, dipilih, lowongan, awal, s
           )}
         </div>
       )}
-      {salah && <p role="alert" className="text-sm text-coral-dark">{salah}</p>}
+      {salah && <p role="alert" className="border-b border-hairline-soft px-4 py-3 text-sm text-coral-dark lg:px-5">{salah}</p>}
     </div>
   );
 }
