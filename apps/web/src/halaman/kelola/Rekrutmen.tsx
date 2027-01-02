@@ -1,34 +1,26 @@
-import { Link, Navigate, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/komponen/ui/button';
 import { ChartBar, ClipboardText, Plus, Tray, Users } from '@phosphor-icons/react';
 import { TabHub } from '../../komponen/TabHub';
-import { kelasRel, kelasSegmen } from '@/komponen/ui/tabs';
-import { KebutuhanRekrutmen } from './KebutuhanRekrutmen';
-import { LowonganRekrutmen } from './LowonganRekrutmen';
+import { PengajuanTim } from './PengajuanTim';
 import { LamaranRekrutmen } from './LamaranRekrutmen';
 import { DetailLamaran } from './DetailLamaran';
 import { HalamanAnalisaCv } from './HalamanAnalisaCv';
 import { AnalisaBot } from './AnalisaBot';
 import { DasborRekrutmenHalaman } from './DasborRekrutmen';
 
-// Paths keep their old names so saved links and the guide still land. Lowongan
-// sits under Pengajuan Tim; Arsip is now the applicant list with an archive filter.
+// Paths keep their old names so saved links and the guide still land. Requests and
+// vacancies share Pengajuan Tim; Arsip is now the applicant list with an archive filter.
 const TAB_REKRUTMEN = [
   { ke: '/kelola/rekrutmen/dasbor', label: 'Dashboard', pendek: 'Dashboard', Ikon: ChartBar },
   {
     ke: '/kelola/rekrutmen/kebutuhan',
     label: 'Pengajuan Tim',
     pendek: 'Pengajuan',
-    juga: ['/kelola/rekrutmen/lowongan'],
     Ikon: ClipboardText,
   },
   { ke: '/kelola/rekrutmen/arsip', label: 'Daftar Calon Karyawan', pendek: 'Calon Karyawan', Ikon: Tray },
   { ke: '/kelola/rekrutmen/lamaran', label: 'Pipeline Kandidat', pendek: 'Pipeline', Ikon: Users },
-];
-
-const BAGIAN_PENGAJUAN = [
-  { ke: '/kelola/rekrutmen/kebutuhan', label: 'Permintaan' },
-  { ke: '/kelola/rekrutmen/lowongan', label: 'Lowongan' },
 ];
 
 const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
@@ -38,11 +30,7 @@ const JUDUL_BAGIAN: Record<string, { judul: string; ringkas: string }> = {
   },
   kebutuhan: {
     judul: 'Pengajuan Tim',
-    ringkas: 'Dari permintaan tenaga kepala divisi sampai lowongan terbit.',
-  },
-  lowongan: {
-    judul: 'Pengajuan Tim',
-    ringkas: 'Dari permintaan tenaga kepala divisi sampai lowongan terbit.',
+    ringkas: 'Satu baris untuk satu posisi, dari permintaan kepala divisi sampai lowongan terbit.',
   },
   lamaran: {
     judul: 'Pipeline Kandidat',
@@ -79,6 +67,8 @@ export function Rekrutmen() {
     return <Navigate to="/kelola/rekrutmen/dasbor" replace />;
   if (pathname === '/kelola/rekrutmen/pelamar')
     return <Navigate to="/kelola/rekrutmen/lamaran" replace />;
+  if (pathname === '/kelola/rekrutmen/lowongan')
+    return <Navigate to={`/kelola/rekrutmen/kebutuhan${params.size ? `?${params}` : ''}`} replace />;
   if (pathname.endsWith('/scan-cv') || (pathname.endsWith('/analisa-cv') && params.get('tampil') === 'unggah'))
     return <Navigate to="/kelola/rekrutmen/arsip?tambah=unggah" replace />;
   if (pathname.endsWith('/analisa-cv'))
@@ -91,7 +81,7 @@ export function Rekrutmen() {
 
   const tabLamaran = pathname.endsWith('/lamaran');
   const bagian = JUDUL_BAGIAN[pathname.split('/').at(-1) ?? ''];
-  const bagianPengajuan = pathname.endsWith('/kebutuhan') || pathname.endsWith('/lowongan');
+  const bagianPengajuan = pathname.endsWith('/kebutuhan');
   return (
     <div className="flex flex-col gap-4">
       <TabHub label="Bagian rekrutmen" tab={TAB_REKRUTMEN} />
@@ -106,29 +96,15 @@ export function Rekrutmen() {
         </div>
         {bagianPengajuan && (
           <Button asChild>
-            <Link to="/kelola/rekrutmen/lowongan?buka=1">
+            <Link to="/kelola/rekrutmen/kebutuhan?buka=1">
               <Plus aria-hidden size={18} />
               Buka lowongan
             </Link>
           </Button>
         )}
       </div>
-      {bagianPengajuan && (
-        <nav aria-label="Bagian pengajuan tim" className={kelasRel}>
-          {BAGIAN_PENGAJUAN.map((b) => (
-            <NavLink
-              key={b.ke}
-              to={b.ke}
-              className={({ isActive }) => kelasSegmen(isActive)}
-            >
-              {b.label}
-            </NavLink>
-          ))}
-        </nav>
-      )}
       {pathname.endsWith('/dasbor') && <DasborRekrutmenHalaman />}
-      {pathname.endsWith('/kebutuhan') && <KebutuhanRekrutmen />}
-      {pathname.endsWith('/lowongan') && <LowonganRekrutmen />}
+      {bagianPengajuan && <PengajuanTim />}
       {tabLamaran && <LamaranRekrutmen />}
       {pathname.endsWith('/arsip') && <HalamanAnalisaCv />}
     </div>

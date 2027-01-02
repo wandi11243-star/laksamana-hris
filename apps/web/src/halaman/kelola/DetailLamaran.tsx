@@ -229,6 +229,8 @@ export function DetailLamaran({
   const selesai = ['DITERIMA', 'DITOLAK', 'MUNDUR', 'ARSIP'].includes(data.tahap);
   // A waiting applicant is not on the stage ladder yet; entering the pipeline is its own button.
   const calon = data.tahap === 'PRASELEKSI';
+  // Waiting in a CV folder is the same as having no vacancy: HR picks one first.
+  const berlowongan = Boolean(data.lowongan_id) && !(calon && data.kumpulan);
   const tahapLebihTinggi = calon
     ? []
     : TAHAP.filter((t) => TAHAP.indexOf(t) > TAHAP.indexOf(data.tahap));
@@ -263,7 +265,7 @@ export function DetailLamaran({
         sibuk={sibuk}
         bisaPindah={tahapLebihTinggi.length > 0}
         kembalikan={data.tahap === 'DISARING' ? () => void kirimTahap('BARU') : undefined}
-        masukPipeline={calon && data.lowongan_id ? () => void kirimTahap('BARU') : undefined}
+        masukPipeline={calon && berlowongan ? () => void kirimTahap('BARU') : undefined}
         setDialog={(d) => {
           setSalah('');
           setCatatan('');
@@ -300,10 +302,11 @@ export function DetailLamaran({
         {data.konversi.dw_pekerja_id && <p className="text-sm">Terdaftar di pool DW</p>}
       </Bagian>}
       {konversiTerbuka && <section className={`${cardVariants()} p-4`}>{data.jenis_kerja === 'KARYAWAN' ? <JadikanKaryawan id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} /> : <MasukkanPool id={id} selesai={() => { setKonversiTerbuka(false); void selesaiAksi(); }} />}<Button variant="outline" className="mt-3 w-full" onClick={() => setKonversiTerbuka(false)}>Kembali ke lamaran</Button></section>}
-      {data.lowongan_id ? (
+      {berlowongan ? (
         <KartuLowongan data={data} />
       ) : (
         <KartuTanpaLowongan
+          judul={data.posisi ?? TANPA_LOWONGAN}
           sibuk={sibuk}
           masukkan={calon ? (lowonganId) => void kirimTahap('BARU', { lowongan_id: lowonganId }) : undefined}
         />
@@ -570,17 +573,17 @@ function TombolAksi({
 }
 
 /** A CV kept before any vacancy existed: HR picks the vacancy when it enters the pipeline. */
-function KartuTanpaLowongan({ sibuk, masukkan }: { sibuk: boolean; masukkan?: (lowonganId: string) => void }) {
+function KartuTanpaLowongan({ judul, sibuk, masukkan }: { judul: string; sibuk: boolean; masukkan?: (lowonganId: string) => void }) {
   const [lowonganId, setLowonganId] = useState('');
   const lowongan = useQueryAman(['kelola-lowongan-semua'], () => klien.get<Lowongan[]>('/hris/lowongan?tutup=1'), {
     enabled: Boolean(masukkan),
   });
   // Same rule as the server: published, or the draft of an approved request.
-  const buka = (lowongan.data ?? []).filter((l) => l.status === 'BUKA' || (l.status === 'DRAF' && l.permintaan_id));
+  const buka = (lowongan.data ?? []).filter((l) => !l.kumpulan && (l.status === 'BUKA' || (l.status === 'DRAF' && l.permintaan_id)));
   return (
     <section aria-label="Lowongan" className={`${cardVariants()} flex flex-col gap-3 p-4`}>
       <div>
-        <h3 className="text-base font-bold text-ink">{TANPA_LOWONGAN}</h3>
+        <h3 className="text-base font-bold text-ink">{judul}</h3>
         <p className="text-sm text-steel">CV ini disimpan untuk dicocokkan dengan lowongan dari Pengajuan Tim.</p>
       </div>
       {masukkan && lowongan.isError && (

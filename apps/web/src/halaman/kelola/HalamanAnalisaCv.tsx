@@ -23,7 +23,7 @@ const URUT = [
 const TAB: Array<{ id: KelompokCalon | ''; label: string; arti: string; kosong: string }> = [
   { id: '', label: 'Semua', arti: 'Semua calon yang menunggu seleksi.', kosong: 'Belum ada calon yang menunggu seleksi.' },
   { id: 'COCOK', label: 'Cocok', arti: 'Sesuai dengan lowongan yang sedang dicari.', kosong: 'Belum ada calon yang cocok.' },
-  { id: 'POTENSIAL', label: 'Potensial', arti: 'Pengalamannya relevan, tapi belum ada lowongannya.', kosong: 'Belum ada calon potensial tanpa lowongan.' },
+  { id: 'POTENSIAL', label: 'Potensial', arti: 'Pengalamannya relevan, tapi belum ada lowongan yang pas.', kosong: 'Belum ada calon potensial.' },
   { id: 'BELUM_PASTI', label: 'Belum pasti', arti: 'Datanya kurang atau nilainya di tengah. Lihat dulu sebelum memutuskan.', kosong: 'Tidak ada calon yang perlu dilihat dulu.' },
   { id: 'BELUM_COCOK', label: 'Belum cocok', arti: 'Belum sesuai. Centang lalu pindahkan ke arsip kalau setuju.', kosong: 'Tidak ada calon yang belum cocok.' },
 ];
@@ -59,7 +59,10 @@ export function HalamanAnalisaCv() {
   // Ticks belong to the rows on screen: another page, filter or order starts empty.
   const [centang, setCentang] = useState<string[]>([]);
   const dicentang = baris.filter((b) => centang.includes(b.lamaran_id));
-  const tanpaKriteria = (meta?.lowongan ?? []).filter((l) => l.kriteria === 0).map((l) => l.posisi);
+  const lowongan = (meta?.lowongan ?? []).filter((l) => !l.kumpulan);
+  const kumpulan = (meta?.lowongan ?? []).filter((l) => l.kumpulan);
+  const lihatKumpulan = kumpulan.some((l) => l.id === saring);
+  const tanpaKriteria = lowongan.filter((l) => l.kriteria === 0).map((l) => l.posisi);
 
   const ganti = (ubah: Record<string, string>, tujuan: Tampil = tampil) => {
     setPindah('');
@@ -101,7 +104,7 @@ export function HalamanAnalisaCv() {
       {daftarCalon && tanpaKriteria.length > 0 && (
         <p className="rounded-lg bg-surface-yellow p-3 text-sm text-ink">
           Belum punya kriteria, jadi dilewati saat analisa: {tanpaKriteria.join(', ')}.{' '}
-          <Link className="font-medium text-gold-deep underline" to="/kelola/rekrutmen/lowongan">
+          <Link className="font-medium text-gold-deep underline" to="/kelola/rekrutmen/kebutuhan">
             Isi kriteria lowongan
           </Link>
         </p>
@@ -111,7 +114,9 @@ export function HalamanAnalisaCv() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 text-sm text-steel">
             <p>{tab.arti}</p>
-            {saring && <p>CV yang belum punya lowongan ikut dinilai untuk lowongan ini.</p>}
+            {saring && meta && (
+              <p>{lihatKumpulan ? 'Isi Kumpulan CV dinilai untuk semua lowongan yang dicari.' : 'CV dari Kumpulan CV dan yang belum punya lowongan ikut dinilai untuk lowongan ini.'}</p>
+            )}
             {tab.id === 'BELUM_COCOK' && (meta?.gugur ?? 0) > 0 && (
               <button type="button" className="min-h-11 cursor-pointer text-left font-semibold text-gold-deep underline" onClick={() => ganti({}, 'GUGUR')}>
                 Lihat {meta?.gugur} pelamar yang gagal syarat wajib menurut bot, termasuk yang sudah di Pipeline
@@ -123,7 +128,12 @@ export function HalamanAnalisaCv() {
               Lowongan
               <NativeSelect value={saring} onChange={(e) => ganti({ ...tetap, lowongan: e.target.value })}>
                 <option value="">Semua lowongan</option>
-                {(meta?.lowongan ?? []).map((l) => <option key={l.id} value={l.id}>{l.posisi}</option>)}
+                {lowongan.map((l) => <option key={l.id} value={l.id}>{l.posisi}</option>)}
+                {kumpulan.length > 0 && (
+                  <optgroup label="Kumpulan CV">
+                    {kumpulan.map((l) => <option key={l.id} value={l.id}>{l.posisi}</option>)}
+                  </optgroup>
+                )}
               </NativeSelect>
             </label>
             <label className="grid min-w-0 gap-1 text-sm font-medium">
@@ -159,8 +169,8 @@ export function HalamanAnalisaCv() {
               keArsip={tab.id === 'BELUM_COCOK'}
               ada={baris.length > 0}
               dipilih={dicentang}
-              lowongan={meta?.lowongan ?? []}
-              awal={saring}
+              lowongan={lowongan}
+              awal={lihatKumpulan ? '' : saring}
               semua={baris.length > 0 && dicentang.length === baris.length}
               pilihSemua={(ya) => setCentang(ya ? baris.map((b) => b.lamaran_id) : [])}
               selesai={() => setCentang([])}

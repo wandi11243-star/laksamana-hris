@@ -119,7 +119,7 @@ export const BAB_5_9: BabPanduan[] = [
     nomor: 6,
     judul: 'Rekrutmen (Start to Finish)',
     judulPendek: 'Rekrutmen',
-    ringkas: 'Panduan langkah demi langkah alur 7 tahap: Permintaan Tenaga (Kepala Divisi), pemeriksaan & persetujuan di Kebutuhan, buka Lowongan, seleksi Lamaran, Offering PDF, hingga konversi jadi Karyawan atau DW.',
+    ringkas: 'Panduan langkah demi langkah alur 7 tahap: Permintaan Tenaga (Kepala Divisi), pemeriksaan, persetujuan & lowongan di Pengajuan Tim, seleksi Lamaran, Offering PDF, hingga konversi jadi Karyawan atau DW.',
     tinta: 'lilac',
     ikon: 'briefcase',
     peran: ['kepala', 'hr'],
@@ -129,14 +129,14 @@ export const BAB_5_9: BabPanduan[] = [
         judul: 'Alur 7 Tahap Rekrutmen Laksamana Muda',
         ringkas: 'Setiap kebutuhan tenaga tercatat rapi dari permintaan kepala divisi sampai kandidat resmi menjadi karyawan aktif atau masuk pool DW.',
         peran: ['kepala', 'hr'],
-        rute: ['/permintaan-tenaga', '/kelola/rekrutmen/kebutuhan', '/kelola/rekrutmen/lowongan', '/kelola/rekrutmen/lamaran', '/kelola/rekrutmen/arsip'],
+        rute: ['/permintaan-tenaga', '/kelola/rekrutmen/kebutuhan', '/kelola/rekrutmen/lamaran', '/kelola/rekrutmen/arsip'],
         alur: {
           judul: 'Alur End-to-End Rekrutmen (7 Tahap)',
           ringkas: 'Kandidat dapat masuk dari halaman karir publik maupun diinput manual oleh HR melalui tombol Tambah lamaran.',
           langkah: [
             { judul: '1. Permintaan Tenaga', peran: 'Kepala Divisi', keterangan: 'Kepala Divisi mengajukan kebutuhan posisi (Karyawan atau Pekerja Harian, Tambahan atau Pengganti) lewat /permintaan-tenaga.', tinta: 'kuning' },
-            { judul: '2. Pemeriksaan & Persetujuan', peran: 'HR & Penyetuju', keterangan: 'HR meninjau di tab Kebutuhan, melengkapi estimasi biaya/rincian, dan mengirim ke penyetuju sesuai Pengaturan Rekrutmen.', tinta: 'info' },
-            { judul: '3. Buka Lowongan', peran: 'HR', keterangan: 'Draf lowongan dilengkapi (deskripsi, syarat, rentang gaji) lalu diterbitkan di tab Lowongan.', tinta: 'info' },
+            { judul: '2. Pemeriksaan & Persetujuan', peran: 'HR & Penyetuju', keterangan: 'HR meninjau di tab Pengajuan Tim, melengkapi estimasi biaya/rincian, dan mengirim ke penyetuju sesuai Pengaturan Rekrutmen.', tinta: 'info' },
+            { judul: '3. Buka Lowongan', peran: 'HR', keterangan: 'Draf lowongan dilengkapi (deskripsi, syarat, rentang gaji) lalu diterbitkan di baris yang sama di Pengajuan Tim.', tinta: 'info' },
             { judul: '4. Lamaran Masuk', peran: 'HR', keterangan: 'Pelamar masuk ke tab Lamaran (lencana jumlah lamaran baru muncul otomatis di sidebar Kelola).', tinta: 'kuning' },
             { judul: '5. Seleksi, Panggil & Nilai', peran: 'HR & Kepala Divisi', keterangan: 'Buka detail lamaran untuk menyaring CV, jadwalkan panggilan/wawancara, dan catat skor penilaian.', tinta: 'info' },
             { judul: '6. Penawaran (Offering)', peran: 'HR', keterangan: 'Susun penawaran gaji/upah harian dan unduh dokumen surat penawaran (PDF) untuk disepakati kandidat.', tinta: 'coral' },
@@ -145,9 +145,9 @@ export const BAB_5_9: BabPanduan[] = [
         },
         langkah: [
           'Kepala Divisi membuka menu Permintaan tenaga (/permintaan-tenaga) di HP, tekan tombol buat permintaan, pilih Divisi, tulis Posisi, Jumlah orang, Jenis kerja (Karyawan / Pekerja Harian), Jenis kebutuhan (Tambahan / Pengganti), Tanggal dibutuhkan, Alasan, dan Kualifikasi.',
-          'HR membuka Tim → Rekrutmen → tab Kebutuhan (/kelola/rekrutmen/kebutuhan) untuk melihat semua permintaan baru yang masuk.',
+          'HR membuka Tim → Rekrutmen → tab Pengajuan Tim (/kelola/rekrutmen/kebutuhan) untuk melihat semua permintaan baru yang masuk.',
           'HR memeriksa kelengkapan permintaan, melengkapi estimasi biaya per orang bila perlu, lalu meneruskan ke penyetuju (atau langsung menyetujui bila akun termasuk penyetuju rekrutmen).',
-          'Setelah disetujui, draf lowongan otomatis siap dilengkapi di tab Lowongan.',
+          'Setelah disetujui, draf lowongan otomatis siap dilengkapi di baris yang sama: tekan Lengkapi.',
         ],
         gambar: [
           {
@@ -161,8 +161,8 @@ export const BAB_5_9: BabPanduan[] = [
           },
           {
             src: '/panduan/06-rekrutmen-kebutuhan.webp',
-            alt: 'Halaman Rekrutmen tab Kebutuhan di Kelola menampilkan daftar permintaan tenaga aktif',
-            judul: 'Rekrutmen — Tab Kebutuhan',
+            alt: 'Halaman Rekrutmen tab Pengajuan Tim di Kelola menampilkan daftar permintaan tenaga aktif',
+            judul: 'Rekrutmen — Pengajuan Tim',
             keterangan: 'Kartu ringkasan di atas menghitung permintaan baru, menunggu persetujuan, dan draf belum terbit sehingga HR langsung tahu prioritas hari ini.',
             perangkat: 'desktop',
             rute: '/kelola/rekrutmen/kebutuhan',
@@ -175,9 +175,9 @@ export const BAB_5_9: BabPanduan[] = [
         judul: 'HR: Mengelola Lowongan, Seleksi, Penawaran & Konversi',
         ringkas: 'Langkah praktis HR dari menerbitkan lowongan, memproses pelamar di Detail Lamaran, membuat PDF Penawaran, hingga konversi otomatis jadi karyawan/DW.',
         peran: ['hr'],
-        rute: ['/kelola/rekrutmen/lowongan', '/kelola/rekrutmen/lamaran', '/kelola/rekrutmen/arsip'],
+        rute: ['/kelola/rekrutmen/kebutuhan', '/kelola/rekrutmen/lamaran', '/kelola/rekrutmen/arsip'],
         langkah: [
-          'Tab Lowongan: tekan "+ Buka lowongan" bila HR membuat lowongan langsung (tanpa lewat permintaan divisi), atau buka draf dari permintaan yang sudah disetujui, lengkapi kriteria lalu terbitkan. Jika kuota penuh, gunakan tombol "Tutup lowongan" (tersedia opsi menolak sisa pelamar otomatis).',
+          'Tab Pengajuan Tim: tekan "+ Buka lowongan" bila HR membuat lowongan langsung (tanpa lewat permintaan divisi), atau buka draf dari permintaan yang sudah disetujui, lengkapi kriteria lalu terbitkan. Jika kuota penuh, gunakan tombol "Tutup lowongan" (tersedia opsi menolak sisa pelamar otomatis).',
           'Tab Lamaran: pantau pelamar yang masuk per lowongan. Untuk pelamar walk-in, Instagram, atau rujukan tim, tekan "+ Tambah lamaran", isi nama, No. HP (sistem otomatis mendeteksi bila HP sudah pernah melamar sebelumnya), sumber, domisili, dan unggah CV.',
           'Klik satu baris pelamar untuk membuka Detail Lamaran (/kelola/rekrutmen/lamaran/:id). Di sini HR menjalankan tahapan seleksi secara berurutan: Saring berkas → Panggil wawancara (catat jadwal & lokasi) → Isi Penilaian wawancara → buat Penawaran.',
           'Pada tahap Penawaran: isi komponen gaji/tarif harian, tanggal mulai kerja, dan status kerja (Probation/Kontrak/DW), lalu cetak/unduh surat Penawaran (PDF) untuk diberikan ke kandidat.',
@@ -188,10 +188,10 @@ export const BAB_5_9: BabPanduan[] = [
           {
             src: '/panduan/06-rekrutmen-lowongan.webp',
             alt: 'Halaman Rekrutmen tab Lowongan di Kelola menampilkan daftar lowongan aktif',
-            judul: 'Rekrutmen — Tab Lowongan',
+            judul: 'Rekrutmen — Lowongan di Pengajuan Tim',
             keterangan: 'Pantau lowongan berstatus draf, tayang, atau ditutup beserta target jumlah orang dan jumlah pelamar masuk.',
             perangkat: 'desktop',
-            rute: '/kelola/rekrutmen/lowongan',
+            rute: '/kelola/rekrutmen/kebutuhan',
             sorotan: ['Status draf / tayang / tutup', 'Jumlah pelamar per posisi'],
           },
           {

@@ -37,6 +37,7 @@ export function BarisCalon({ calon: b, saring, dicentang, centang, sesudahPindah
             {b.nama}
           </Link>
           <p className="text-xs break-words text-steel">{b.posisi ?? TANPA_LOWONGAN} · {labelSumberLamaran(b.sumber)}</p>
+          {b.saring?.kena_posisi && <p className="text-xs font-medium break-words text-moss-dark">Pengalaman sesuai: {b.saring.posisi}</p>}
         </div>
         <div>{b.saring && <NilaiSaring saring={b.saring} />}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm max-lg:col-span-2 max-lg:col-start-1 lg:contents">

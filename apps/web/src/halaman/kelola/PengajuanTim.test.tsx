@@ -8,7 +8,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LowonganRekrutmen } from './LowonganRekrutmen';
+import { PengajuanTim } from './PengajuanTim';
 
 const mocks = vi.hoisted(() => ({
   useQueryAman: vi.fn(),
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
 }));
 vi.mock('../../lib/query-aman', () => ({ useQueryAman: mocks.useQueryAman }));
+vi.mock('../../lib/today', () => ({ useToday: () => ({ data: {} }) }));
 vi.mock('../../lib/api', () => ({
   ApiError: class ApiError extends Error {
     code = '';
@@ -31,10 +32,12 @@ async function pilihMenu(nama: string) {
   fireEvent.click(await screen.findByRole('menuitem', { name: nama }));
 }
 
-describe('LowonganRekrutmen', () => {
+describe('PengajuanTim', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   it('mengirim tolak_sisa saat pilihan ditandai', async () => {
@@ -66,7 +69,7 @@ describe('LowonganRekrutmen', () => {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <LowonganRekrutmen />
+          <PengajuanTim />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -107,8 +110,8 @@ describe('LowonganRekrutmen', () => {
     berubah: 5,
   };
 
-  function tampil(lowongan: unknown[]) {
-    mocks.useQueryAman.mockImplementation((key: string[]) =>
+  function tampil(lowongan: unknown[], permintaan: unknown[] = []) {
+    mocks.useQueryAman.mockImplementation((key: string[]) => key[0] === 'kelola-permintaan' ? { data: permintaan, isPending: false, isError: false, refetch: vi.fn() } :
       key[0] === 'kelola-lowongan-semua'
         ? {
             data: lowongan,
@@ -124,7 +127,7 @@ describe('LowonganRekrutmen', () => {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <LowonganRekrutmen />
+          <PengajuanTim />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -175,7 +178,7 @@ describe('LowonganRekrutmen', () => {
     mocks.patch.mockResolvedValue({ ...draf, berubah: 6 });
     mocks.post.mockResolvedValue({});
     tampil([draf]);
-    fireEvent.click(screen.getByRole('button', { name: 'Lengkapi draf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lengkapi Kasir' }));
     fireEvent.change(await screen.findByLabelText('Tentang peran'), {
       target: { value: 'Menjaga kasir malam' },
     });
@@ -207,7 +210,7 @@ describe('LowonganRekrutmen', () => {
 
   it('menolak usia minimal yang bukan angka sebelum menyimpan draf', async () => {
     tampil([draf]);
-    fireEvent.click(screen.getByRole('button', { name: 'Lengkapi draf' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lengkapi Kasir' }));
     fireEvent.change(await screen.findByLabelText('Usia minimal'), {
       target: { value: '0' },
     });
@@ -224,20 +227,77 @@ describe('LowonganRekrutmen', () => {
     fireEvent.change(screen.getByLabelText('Usia minimal'), {
       target: { value: '21' },
     });
+    fireEvent.change(screen.getByLabelText('Kemampuan yang dicari'), { target: { value: ' Latte art ' } });
     fireEvent.change(screen.getByLabelText('Syarat wajib'), { target: { value: 'SMK' } });
     fireEvent.change(screen.getByLabelText('Kata kunci cocok (nilai 9)'), { target: { value: 'barista\n peracik kopi \n' } });
     fireEvent.change(screen.getByLabelText('Pendidikan minimal'), { target: { value: 'SMA/SMK' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Wajib berdomisili di kota ini' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan isian publik' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
     await waitFor(() =>
       expect(mocks.patch).toHaveBeenCalledWith(
         '/hris/lowongan/low-1',
         expect.objectContaining({
-          tampil: 'LINK', usia_min: 21, syarat_wajib: 'SMK', berubah: 4,
+          tampil: 'LINK', usia_min: 21, kriteria: 'Latte art', syarat_wajib: 'SMK', berubah: 4,
           saring: { kata_cocok: ['barista', 'peracik kopi'], kata_berkaitan: [], pendidikan_min: 'SMA/SMK', kota: 'Pekanbaru', wajib_domisili: true },
         }),
       ),
     );
+  });
+
+  it('memakai tabel di layar lebar, bisa diganti ke grid, dan mengingat pilihannya', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    tampil([terbit, draf, { ...draf, id: 'low-4', posisi: 'El Oasis - Kumpulan CV', kumpulan: true, menunggu: 9 }]);
+    const baris = (nama: RegExp) => screen.getByRole('row', { name: nama });
+    expect(baris(/^Kasir/)).toHaveTextContent('Kemampuan yang dicari, Tentang peran, Yang akan dikerjakan, Kualifikasi, Waktu kerja');
+    expect(screen.queryByText('El Oasis - Kumpulan CV')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Kumpulan CV 1' }));
+    expect(screen.getByRole('link', { name: '9 calon menunggu untuk El Oasis - Kumpulan CV' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Belum selesai 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lainnya untuk Barista' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Bagikan link' }));
+    expect(await screen.findByRole('button', { name: 'Salin link' })).toBeInTheDocument();
+    cleanup();
+    tampil([draf]);
+    fireEvent.click(screen.getByRole('button', { name: 'Grid' }));
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    cleanup();
+    tampil([draf]);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText(/^Belum diisi: Kemampuan yang dicari/)).toBeInTheDocument();
+  });
+
+  it('menyatukan permintaan dan lowongannya jadi satu baris, yang perlu HR paling atas', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const minta = { jumlah: 1, jenis_kerja: 'KARYAWAN', berubah: 1, divisi: '1', divisi_nama: 'Bar' };
+    tampil(
+      [terbit, draf, { ...draf, id: 'low-5', permintaan_id: null, posisi: 'Salinan' }],
+      [
+        { ...minta, id: 'req-1', posisi: 'Barista', status: 'DISETUJUI', lowongan_status: 'BUKA' },
+        { ...minta, id: 'req-2', posisi: 'Kasir', status: 'DISETUJUI', lowongan_status: 'DRAF' },
+        { ...minta, id: 'req-3', posisi: 'Cook', status: 'MENUNGGU_HR', lowongan_status: null },
+      ],
+    );
+    const isi = screen.getAllByRole('row').slice(1).map((r) => r.textContent);
+    expect(isi.map((t) => t?.match(/^(Cook|Kasir|Salinan|Barista)/)?.[0])).toEqual(['Cook', 'Kasir', 'Salinan', 'Barista']);
+    expect(screen.getByRole('button', { name: 'Periksa Cook' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Draf 2' }));
+    expect(screen.queryByText('Barista')).not.toBeInTheDocument();
+  });
+
+  it('membuka draf langsung dari detail permintaan', async () => {
+    tampil([draf], [{ id: 'req-2', posisi: 'Kasir', jumlah: 1, jenis_kerja: 'KARYAWAN', berubah: 1, divisi: '1', status: 'DISETUJUI', lowongan_status: 'DRAF', kualifikasi: '' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Kasir' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lengkapi lowongan' }));
+    expect(await screen.findByRole('dialog', { name: 'Lengkapi lowongan' })).toBeInTheDocument();
+  });
+
+  it('memberi tahu isian yang kosong di formulir draf, dan berkurang saat diisi', async () => {
+    tampil([draf]);
+    fireEvent.click(screen.getByRole('button', { name: 'Lengkapi Kasir' }));
+    expect(await screen.findByText(/Tanpa ini bot tidak bisa menilai CV/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Kemampuan yang dicari'), { target: { value: 'Pegang kas' } });
+    expect(screen.queryByText(/Tanpa ini bot tidak bisa menilai CV/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Bagian ini kosong di website karir/)).toBeInTheDocument();
   });
 
   it('menanyakan sebelum membuang perubahan isian publik', async () => {
